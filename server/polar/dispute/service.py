@@ -160,7 +160,10 @@ class DisputeService:
         and records the decision on the support thread. The resulting ``lost``
         state is reconciled through the same path as the Stripe webhook.
         """
-        if dispute.status != DisputeStatus.needs_response:
+        if (
+            dispute.payment_processor == PaymentProcessor.asaas
+            or dispute.status != DisputeStatus.needs_response
+        ):
             raise DisputeNotOpenError(dispute.id)
 
         assert dispute.payment_processor_id is not None
@@ -194,7 +197,10 @@ class DisputeService:
         self, session: AsyncSession, dispute: Dispute
     ) -> bool:
         """Judged at case open, to announce it, and again when the sweep runs."""
-        if dispute.status != DisputeStatus.needs_response:
+        if (
+            dispute.payment_processor == PaymentProcessor.asaas
+            or dispute.status != DisputeStatus.needs_response
+        ):
             return False
 
         # ChargebackStop is already working this one, and may yet prevent it.
@@ -251,6 +257,59 @@ class DisputeService:
             return False
         summary = await transaction_service.get_summary(session, account)
         return summary.balance.amount >= amount
+
+    async def reconcile_asaas(
+        self,
+        session: AsyncSession,
+        order: Order,
+        payment: Payment,
+        *,
+        processor_id: str,
+        status: DisputeStatus,
+        total: int,
+        reason: str | None,
+    ) -> None:
+        repository = DisputeRepository.from_session(session)
+        dispute = await repository.get_by_payment_processor_dispute_id(
+            PaymentProcessor.asaas, processor_id
+        )
+        event: Literal[
+            WebhookEventType.dispute_created, WebhookEventType.dispute_updated
+        ]
+        if dispute is None:
+            amount, tax_amount = order.calculate_refunded_tax_from_total(total)
+            dispute = await repository.create(
+                Dispute(
+                    payment_processor=PaymentProcessor.asaas,
+                    payment_processor_id=processor_id,
+                    status=status,
+                    amount=amount,
+                    tax_amount=tax_amount,
+                    currency=payment.currency,
+                    reason=reason,
+                    payment=payment,
+                    order=order,
+                )
+            )
+            event = WebhookEventType.dispute_created
+        else:
+            if (
+                dispute.payment_id != payment.id
+                or dispute.amount + dispute.tax_amount != total
+            ):
+                raise DisputeError("Inconsistent Asaas chargeback")
+            if dispute.closed or dispute.status == status:
+                return
+            if (
+                dispute.status == DisputeStatus.under_review
+                and status == DisputeStatus.needs_response
+            ):
+                return
+            dispute.status = status
+            event = WebhookEventType.dispute_updated
+        if status == DisputeStatus.lost and not order.refunded:
+            await self._revoke(session, dispute)
+        await self._send_webhook(session, dispute, event)
 
     async def upsert_from_stripe(
         self, session: AsyncSession, stripe_dispute: stripe_lib.Dispute

@@ -22,6 +22,7 @@ async def payment_webhook(event_id: Annotated[UUID, LoggableField]) -> None:
                 UUID(event.data["checkout_id"]),
                 connection_id=UUID(event.data["connection_id"]),
                 payment_id=event.data["payment_id"],
+                event_type=event.data.get("event"),
             )
     except ExternalEventAlreadyHandled:
         return

@@ -22,6 +22,19 @@ class AsaasCard(BaseModel):
     creditCardBrand: str
 
 
+class AsaasRefund(BaseModel):
+    status: str
+    value: Decimal = Field(gt=0, decimal_places=2, max_digits=18)
+
+
+class AsaasChargeback(BaseModel):
+    id: str = Field(min_length=1, max_length=255)
+    payment: str
+    status: str
+    value: Decimal = Field(gt=0, decimal_places=2, max_digits=18)
+    reason: str | None = None
+
+
 class AsaasPayment(BaseModel):
     id: str = Field(pattern=r"^pay_[A-Za-z0-9_]+$")
     customer: str
@@ -32,6 +45,16 @@ class AsaasPayment(BaseModel):
     status: str
     deleted: bool
     creditCard: AsaasCard | None = None
+    refunds: list[AsaasRefund] | None = None
+    chargeback: AsaasChargeback | None = None
+
+    @property
+    def refunded_amount(self) -> int:
+        return sum(
+            int(refund.value * 100)
+            for refund in self.refunds or ()
+            if refund.status == "DONE"
+        )
 
     def verify(
         self,

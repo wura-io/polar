@@ -266,6 +266,8 @@ class RefundService:
         payment = await payment_repository.get_succeeded_by_order(order.id)
         if payment is None:
             raise RefundUnknownPayment(order.id, payment_type="order")
+        if payment.processor == PaymentProcessor.asaas:
+            raise RefundsBlocked(order)
 
         payment_transaction_repository = PaymentTransactionRepository.from_session(
             session
@@ -338,6 +340,40 @@ class RefundService:
         await self._on_created(session, refund)
 
         return refund
+
+    async def reconcile_asaas(
+        self, session: AsyncSession, order: Order, payment: Payment, refunded_total: int
+    ) -> None:
+        # Asaas has no stable refund ID. Apply only the increase in the sum of
+        # completed refunds while the caller holds the order lock.
+        delta = refunded_total - order.refunded_amount - order.refunded_tax_amount
+        if delta <= 0:
+            return
+        if delta > order.remaining_balance:
+            raise RefundAmountTooHigh(order)
+        amount, tax_amount = order.calculate_refunded_tax_from_total(delta)
+        refund = await RefundRepository.from_session(session).create(
+            Refund(
+                status=RefundStatus.succeeded,
+                reason=RefundReason.other,
+                amount=amount,
+                tax_amount=tax_amount,
+                currency=order.currency,
+                payment=payment,
+                order=order,
+                organization=order.organization,
+                customer=order.customer,
+                subscription=None,
+                dispute=None,
+                pledge=None,
+                processor=PaymentProcessor.asaas,
+                processor_id=f"asaas:{payment.id}:{refunded_total}",
+                processor_reason="external",
+                revoke_benefits=delta == order.remaining_balance,
+            ),
+            flush=True,
+        )
+        await self._on_created(session, refund)
 
     async def upsert_from_stripe(
         self, session: AsyncSession, stripe_refund: stripe_lib.Refund
@@ -569,10 +605,11 @@ class RefundService:
         if refund.reason == RefundReason.dispute_prevention:
             enqueue_job("refund.send_chargeback_prevention_notice", refund.id)
 
-        try:
-            await refund_transaction_service.create(session, refund=refund)
-        except RefundTransactionAlreadyExistsError:
-            pass
+        if refund.processor == PaymentProcessor.stripe:
+            try:
+                await refund_transaction_service.create(session, refund=refund)
+            except RefundTransactionAlreadyExistsError:
+                pass
 
         order = refund.order
         if order is not None:
@@ -622,21 +659,21 @@ class RefundService:
                 except AlreadyRevertedError:
                     pass
 
-            # Reduce positive customer balance
-            customer_balance = await wallet_service.get_billing_wallet_balance(
-                session, order.customer, order.currency, for_update=True
-            )
-            if customer_balance > 0:
-                reduction_amount = min(
-                    customer_balance, refund.amount + refund.tax_amount
+            if refund.processor == PaymentProcessor.stripe:
+                customer_balance = await wallet_service.get_billing_wallet_balance(
+                    session, order.customer, order.currency, for_update=True
                 )
-                await wallet_service.create_balance_transaction(
-                    session,
-                    order.customer,
-                    -reduction_amount,
-                    order.currency,
-                    order=order,
-                )
+                if customer_balance > 0:
+                    reduction_amount = min(
+                        customer_balance, refund.amount + refund.tax_amount
+                    )
+                    await wallet_service.create_balance_transaction(
+                        session,
+                        order.customer,
+                        -reduction_amount,
+                        order.currency,
+                        order=order,
+                    )
 
             await event_service.create_event(
                 session,
