@@ -250,18 +250,58 @@ class AsaasSandboxCards:
         if existing is not None:
             existing.verify(checkout_id, customer_id, amount)
             return existing.id
-        today = utc_now().date()
+        payment = await self._post_card(
+            checkout_id,
+            customer_id,
+            amount,
+            ip_address,
+            self._test_card(test_card, utc_now().year + 2),
+        )
+        return payment.id if payment else None
+
+    async def charge_token(
+        self,
+        *,
+        reference: UUID,
+        customer_id: str,
+        amount: int,
+        token: SecretStr,
+        ip_address: str,
+    ) -> AsaasPayment | None:
+        """Dispatch once after the caller has durably claimed the attempt."""
+        if not ip_address or not token.get_secret_value() or amount <= 0:
+            raise AsaasClientError("Incomplete Asaas card payment.", 400)
+        existing = await self.find_payment(reference)
+        if existing is not None:
+            existing.verify(reference, customer_id, amount)
+            return existing
+        return await self._post_card(
+            reference,
+            customer_id,
+            amount,
+            ip_address,
+            {"creditCardToken": token.get_secret_value()},
+        )
+
+    async def _post_card(
+        self,
+        reference: UUID,
+        customer_id: str,
+        amount: int,
+        ip_address: str,
+        credentials: dict[str, str] | dict[str, dict[str, str]],
+    ) -> AsaasPayment | None:
         try:
             response = await self.client.post(
                 "/payments",
                 json={
                     "customer": customer_id,
                     "billingType": "CREDIT_CARD",
-                    "externalReference": str(checkout_id),
+                    "externalReference": str(reference),
                     "value": amount / 100,
-                    "dueDate": today.isoformat(),
+                    "dueDate": utc_now().date().isoformat(),
                     "remoteIp": ip_address,
-                    **self._test_card(test_card, today.year + 2),
+                    **credentials,
                 },
             )
         except httpx2.RequestError:
@@ -278,5 +318,5 @@ class AsaasSandboxCards:
             payment = AsaasPayment.model_validate_json(response.content)
         except ValidationError:
             return None
-        payment.verify(checkout_id, customer_id, amount)
-        return payment.id
+        payment.verify(reference, customer_id, amount)
+        return payment
