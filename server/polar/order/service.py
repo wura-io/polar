@@ -1170,9 +1170,10 @@ class OrderService:
             payment_repository = PaymentRepository.from_session(session)
             assert payment.amount == order.total_amount
             await payment_repository.update(payment, update_dict={"order": order})
-            enqueue_job(
-                "order.balance", order_id=order.id, charge_id=payment.processor_id
-            )
+            if payment.processor == PaymentProcessor.stripe:
+                enqueue_job(
+                    "order.balance", order_id=order.id, charge_id=payment.processor_id
+                )
         else:
             await self._emit_balance_credit_order_event(session, order, organization)
 

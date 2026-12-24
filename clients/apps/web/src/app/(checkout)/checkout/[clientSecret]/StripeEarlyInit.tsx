@@ -8,10 +8,12 @@ export const StripeEarlyInit = ({
 }: {
   publishableKey: string
 }) => (
-  <script
-    // oxlint-disable-next-line react/no-danger
-    dangerouslySetInnerHTML={{
-      __html: `(function () {
+  <>
+    <link rel="preload" href={STRIPE_JS_URL} as="script" />
+    <script
+      // oxlint-disable-next-line react/no-danger
+      dangerouslySetInnerHTML={{
+        __html: `(function () {
   var key = ${JSON.stringify(publishableKey)};
   window.__polarStripe = {
     key: key,
@@ -33,6 +35,7 @@ export const StripeEarlyInit = ({
     }),
   };
 })();`,
-    }}
-  />
+      }}
+    />
+  </>
 )

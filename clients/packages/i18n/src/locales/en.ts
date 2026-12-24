@@ -25,6 +25,12 @@ export default {
       buyerTermsLink: 'Buyer Terms',
     },
     form: {
+      asaasSandbox: 'Asaas sandbox · Visa test card',
+      asaasTestCard:
+        'This test uses a fictitious card and billing details. No money will move.',
+      asaasDecline: 'Simulate a declined card',
+      asaasUnsupported:
+        'Asaas card tests require a one-time, fixed price in BRL.',
       email: 'Email',
       cardholderName: 'Cardholder name',
       purchasingAsBusiness: "I'm purchasing as a business",

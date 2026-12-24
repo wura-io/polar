@@ -51,7 +51,7 @@ const lastElementsOptions = () => {
   return calls.length ? calls[calls.length - 1][0] : null
 }
 
-vi.mock('@stripe/stripe-js', () => ({
+vi.mock('@stripe/stripe-js/pure', () => ({
   loadStripe: mockLoadStripe,
 }))
 
@@ -148,6 +148,22 @@ const recurringProduct = {
 }
 
 describe('CheckoutForm', () => {
+  it('offers test cards without mounting Stripe Elements on an Asaas checkout', () => {
+    const checkout = createCheckout({
+      payment_processor: 'asaas',
+      currency: 'brl',
+    })
+    render(<FormWrapper checkout={checkout} {...defaultProps} locale="en" />)
+    expect(screen.getByText(/Asaas sandbox/)).toBeInTheDocument()
+    const decline = screen.getByRole('checkbox', {
+      name: 'Simulate a declined card',
+    })
+    fireEvent.click(decline)
+    expect(decline).toBeChecked()
+    expect(mockLoadStripe).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('mock-payment-element')).not.toBeInTheDocument()
+  })
+
   describe('CTA button label', () => {
     it('shows "Start trial" when trial is active', () => {
       const checkout = createCheckout({

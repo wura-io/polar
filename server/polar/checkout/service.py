@@ -4,6 +4,7 @@ import uuid
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from datetime import datetime
 
+import httpx2
 import sentry_sdk
 import stripe as stripe_lib
 import structlog
@@ -23,6 +24,7 @@ from polar.checkout.guard import has_product_checkout
 from polar.checkout.legacy_schemas import CheckoutProductPriceUpdateMixin
 from polar.checkout.schemas import (
     CheckoutConfirm,
+    CheckoutConfirmAsaas,
     CheckoutConfirmBase,
     CheckoutConfirmSharedPaymentToken,
     CheckoutConfirmStripe,
@@ -58,6 +60,7 @@ from polar.exceptions import (
     ResourceNotFound,
     ValidationError,
 )
+from polar.integrations.asaas.card import AsaasCardDeclined, AsaasSandboxCards
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
 )
@@ -841,8 +844,12 @@ class CheckoutService:
                     break
 
         ip_country = self._get_ip_country(ip_geolocation_client, ip_address)
+        requested_currency = query_prefill.get("currency") if query_prefill else None
         currencies = self._get_currencies(
-            None, product, product.organization, ip_country
+            requested_currency if isinstance(requested_currency, str) else None,
+            product,
+            product.organization,
+            ip_country,
         )
 
         try:
@@ -1161,7 +1168,9 @@ class CheckoutService:
         checkout: Checkout,
         checkout_confirm: CheckoutConfirm,
     ) -> Checkout:
-        if checkout.payment_processor != PaymentProcessor.stripe:
+        if isinstance(checkout_confirm, CheckoutConfirmAsaas) != (
+            checkout.payment_processor == PaymentProcessor.asaas
+        ):
             raise NotPermitted("Confirmation does not match the payment processor.")
         errors: list[ValidationError] = []
         try:
@@ -1348,7 +1357,12 @@ class CheckoutService:
                 checkout, checkout_confirm.shared_payment_token_id
             )
 
-        if checkout.payment_processor == PaymentProcessor.stripe:
+        payment_method: PaymentMethod | None = None
+        if isinstance(checkout_confirm, CheckoutConfirmAsaas):
+            generate_customer_session = await self._confirm_asaas(
+                session, auth_subject, checkout, checkout_confirm
+            )
+        elif checkout.payment_processor == PaymentProcessor.stripe:
             async with self._create_or_update_customer(
                 session, auth_subject, checkout
             ) as (customer, generate_customer_session):
@@ -1408,7 +1422,6 @@ class CheckoutService:
                     raise TrialAlreadyRedeemed(checkout)
 
                 intent: stripe_lib.PaymentIntent | stripe_lib.SetupIntent | None = None
-                payment_method: PaymentMethod | None = None
                 if (
                     isinstance(checkout_confirm, CheckoutConfirmSharedPaymentToken)
                     and not checkout.is_payment_required
@@ -1582,6 +1595,63 @@ class CheckoutService:
             checkout.customer_session_token = None
 
         return checkout
+
+    async def _confirm_asaas(
+        self,
+        session: AsyncSession,
+        auth_subject: AuthSubject[User | Anonymous],
+        checkout: Checkout,
+        confirmation: CheckoutConfirmAsaas,
+    ) -> bool:
+        if checkout.payment_method_type not in (None, "card"):
+            raise NotPermitted("This checkout only accepts card payments.")
+        if not checkout.supports_asaas_card:
+            raise PaymentError(checkout, None, "Asaas requires a one-time BRL price.")
+        async with self._create_or_update_customer(session, auth_subject, checkout) as (
+            customer,
+            generate_session,
+        ):
+            checkout.customer = customer
+            if (
+                checkout.discount
+                and checkout.discount.max_redemptions_per_customer is not None
+            ):
+                await CustomerRepository.from_session(session).get_by_id(
+                    customer.id, for_update=True
+                )
+                if await discount_service.check_per_customer_limit_reached(
+                    session, checkout.discount, checkout=checkout, customer=customer
+                ):
+                    raise DiscountRedemptionLimitReached(checkout)
+            if not checkout.is_payment_required:
+                return generate_session
+            ip = (checkout.customer_signals or {}).get("ip_address")
+            if not ip:
+                raise PaymentError(checkout, None, "Missing buyer IP address.")
+            key = await asaas_connection_service.get_checkout_key(session, checkout)
+            cards = AsaasSandboxCards(checkout.organization_id, key)
+            try:
+                async with cards.client:
+                    customer_id = await cards.customer(customer.id)
+                    payment_id = await cards.charge(
+                        checkout_id=checkout.id,
+                        customer_id=customer_id,
+                        amount=checkout.total_amount,
+                        test_card=confirmation.asaas_test_card,
+                        ip_address=ip,
+                    )
+            except AsaasCardDeclined as exc:
+                raise PaymentError(checkout, None, exc.message) from None
+            except httpx2.HTTPError:
+                raise PaymentNotReady() from None
+            checkout.payment_method_type = "card"
+            enqueue_job(
+                "checkout.verify_asaas_card",
+                checkout_id=checkout.id,
+                customer_id=customer_id,
+                payment_id=payment_id,
+            )
+            return generate_session
 
     async def _validate_shared_payment_token(
         self, checkout: Checkout, shared_payment_token_id: str
@@ -1845,6 +1915,11 @@ class CheckoutService:
         in the meantime, the checkout is left confirmed.
         """
         if checkout.status != CheckoutStatus.confirmed:
+            return checkout
+
+        # An Asaas charge can settle after the client disconnects. Only the
+        # verification job can resolve it; never reopen it for another charge.
+        if checkout.payment_processor == PaymentProcessor.asaas:
             return checkout
 
         if checkout.payment_processor == PaymentProcessor.stripe:
@@ -2895,6 +2970,7 @@ class CheckoutService:
         checkout = await self._update_ip_country(session, checkout, ip_country)
 
         exclude = {
+            "asaas_test_card",
             "product_id",
             "product_price_id",
             "amount",
@@ -3627,7 +3703,10 @@ class CheckoutService:
 
         stripe_customer_id = customer.stripe_customer_id
         customer_name = checkout.customer_billing_name or checkout.customer_name
-        if stripe_customer_id is None:
+        if (
+            checkout.payment_processor == PaymentProcessor.stripe
+            and stripe_customer_id is None
+        ):
             create_params: CustomerCreateParams = {}
             if customer.email is not None:
                 create_params["email"] = customer.email
@@ -3635,7 +3714,8 @@ class CheckoutService:
                 create_params["name"] = customer_name
             stripe_customer = await stripe_service.create_customer(**create_params)
             stripe_customer_id = stripe_customer.id
-        else:
+        elif checkout.payment_processor == PaymentProcessor.stripe:
+            assert stripe_customer_id is not None
             update_params: CustomerModifyParams = {}
             if customer.email is not None:
                 update_params["email"] = customer.email

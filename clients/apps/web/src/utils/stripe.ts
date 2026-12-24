@@ -1,4 +1,5 @@
-import { loadStripe, type Stripe } from '@stripe/stripe-js'
+import type { Stripe } from '@stripe/stripe-js'
+import { loadStripe } from '@stripe/stripe-js/pure'
 
 export const STRIPE_JS_URL = 'https://js.stripe.com/endive/stripe.js'
 

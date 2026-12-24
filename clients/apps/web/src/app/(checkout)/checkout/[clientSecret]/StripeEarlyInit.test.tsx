@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StripeEarlyInit } from './StripeEarlyInit'
 
-vi.mock('@stripe/stripe-js', () => ({ loadStripe: vi.fn() }))
+vi.mock('@stripe/stripe-js/pure', () => ({ loadStripe: vi.fn() }))
 
 const runEarlyInit = () => {
   const container = document.createElement('div')

@@ -22724,11 +22724,11 @@
         "x-codeSamples": [
           {
             "lang": "python",
-            "source": "from polar.v2027_01 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.checkout_links.create(\n    payment_processor='stripe',\n    allow_discount_codes=True,\n    require_billing_address=False,\n    products=['00000000-0000-4000-8000-000000000000'],\n)\nprint(response)\n"
+            "source": "from polar.v2027_01 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.checkout_links.create(\n    allow_discount_codes=True,\n    require_billing_address=False,\n    products=['00000000-0000-4000-8000-000000000000'],\n)\nprint(response)\n"
           },
           {
             "lang": "typescript",
-            "source": "import { createPolar } from \"@polar-sh/sdk/2027-01\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.checkoutLinks.create(\n  {\n    \"payment_processor\": \"stripe\",\n    \"allow_discount_codes\": true,\n    \"require_billing_address\": false,\n    \"products\": [\n      \"00000000-0000-4000-8000-000000000000\"\n    ]\n  },\n);\nconsole.log(response);\n"
+            "source": "import { createPolar } from \"@polar-sh/sdk/2027-01\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.checkoutLinks.create(\n  {\n    \"allow_discount_codes\": true,\n    \"require_billing_address\": false,\n    \"products\": [\n      \"00000000-0000-4000-8000-000000000000\"\n    ]\n  },\n);\nconsole.log(response);\n"
           }
         ]
       }
@@ -40828,9 +40828,197 @@
             "$ref": "#/components/schemas/CheckoutConfirmStripe"
           },
           {
+            "$ref": "#/components/schemas/CheckoutConfirmAsaas"
+          },
+          {
             "$ref": "#/components/schemas/CheckoutConfirmSharedPaymentToken"
           }
         ]
+      },
+      "CheckoutConfirmAsaas": {
+        "properties": {
+          "custom_field_data": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "examples": [
+                    "2026-01-01T00:00:00.000000Z"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "x-polar-catalog-reference": {
+                "resource": "custom_fields"
+              }
+            },
+            "type": "object",
+            "title": "Custom Field Data",
+            "description": "Key-value object storing custom field values."
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid4",
+            "title": "Product Id",
+            "description": "ID of the product to checkout. Must be present in the checkout's product list."
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Amount",
+            "description": "Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. "
+          },
+          "seats": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Seats",
+            "description": "Number of seats for seat-based pricing."
+          },
+          "units": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Units",
+            "description": "Number of units for unit-based pricing."
+          },
+          "is_business_customer": {
+            "type": "boolean",
+            "title": "Is Business Customer"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "description": "The name of the customer.",
+                "examples": [
+                  "John Doe"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "customer_email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email",
+                "description": "Email address of the customer."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Email"
+          },
+          "customer_billing_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Billing Name"
+          },
+          "customer_billing_address": {
+            "$ref": "#/components/schemas/AddressInput",
+            "description": "Billing address of the customer."
+          },
+          "customer_tax_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Tax Id"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Locale of the customer, given as an IETF BCP 47 language tag, e.g. `en`, `en-US` or `en-GB-oxendict`. If `null` or unsupported, the locale will default to `en`.",
+                "examples": [
+                  "en",
+                  "en-US",
+                  "fr",
+                  "fr-CA"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
+          "payment_method_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method Type",
+            "description": "Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`."
+          },
+          "discount_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Code",
+            "description": "Discount code to apply to the checkout."
+          },
+          "allow_trial": {
+            "type": "boolean",
+            "const": false,
+            "title": "Allow Trial",
+            "description": "Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."
+          },
+          "asaas_test_card": {
+            "type": "string",
+            "enum": [
+              "visa",
+              "visa_declined"
+            ],
+            "title": "Asaas Test Card"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asaas_test_card"
+        ],
+        "title": "CheckoutConfirmAsaas",
+        "description": "Confirm an Asaas sandbox checkout with a fictitious test card."
       },
       "CheckoutConfirmSharedPaymentToken": {
         "properties": {
@@ -41921,7 +42109,7 @@
             "type": "string",
             "const": "stripe",
             "title": "Payment Processor",
-            "description": "Payment processor to use. Currently only Stripe is supported."
+            "description": "Legacy field. Omit it to let the organization and checkout currency determine the payment processor. It cannot override that selection."
           },
           "label": {
             "anyOf": [
@@ -42031,7 +42219,6 @@
         },
         "type": "object",
         "required": [
-          "payment_processor",
           "products"
         ],
         "title": "CheckoutLinkCreateProducts",
