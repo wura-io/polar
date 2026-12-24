@@ -31,6 +31,12 @@ requires `remoteIp` and specifies the payer's device. Confirm the off-session
 rule with Asaas before enabling renewals. Do not silently replay a historical
 checkout IP. The public checkout remains one-time only.
 
+Sandbox evidence (2026-12-24): a fictitious card was tokenized for an existing
+customer. One on-session `POST /payments` with `creditCardToken` instead of
+the card and holder objects returned `CONFIRMED`. A separate GET verified
+the payment and Polar fulfilled the one-time checkout once, even after the
+verification worker restarted. This did not exercise off-session authorization.
+
 Test monthly and annual periods, a zero-cost trial, a coupon expiring at renewal,
 upgrade, scheduled cancellation and card replacement during a pending renewal.
 Assert invoice counts, access, `customer.state_changed` and cancellation behavior.
