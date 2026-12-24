@@ -31,6 +31,7 @@ from polar.federation_policy.endpoints import router as federation_policy_router
 from polar.feedback.endpoints import router as feedback_router
 from polar.file.endpoints import router as files_router
 from polar.integrations.asaas.endpoints import router as payment_providers_router
+from polar.integrations.asaas.endpoints import webhook_router as asaas_webhook_router
 from polar.integrations.chargeback_stop.endpoints import (
     router as chargeback_stop_router,
 )
@@ -125,6 +126,7 @@ router.include_router(oauth2_router)
 router.include_router(meter_router)
 # /integrations/stripe
 router.include_router(stripe_router)
+router.include_router(asaas_webhook_router)
 # /benefits
 router.include_router(benefits_router)
 # /notifications

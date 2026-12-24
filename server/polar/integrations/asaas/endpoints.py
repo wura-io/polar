@@ -1,9 +1,10 @@
 from typing import Any
 
-from fastapi import Depends
+from fastapi import Depends, Request
+from pydantic import ValidationError
 
 from polar.authz.dependencies import AuthorizeOrgManageUser, AuthorizeOrgManageUserRead
-from polar.exceptions import BadRequest, ResourceNotFound
+from polar.exceptions import BadRequest, NotPermitted, ResourceNotFound
 from polar.openapi import APITag
 from polar.postgres import (
     AsyncReadSession,
@@ -14,13 +15,21 @@ from polar.postgres import (
 from polar.routing import APIRouter
 
 from .client import AsaasClientError
-from .schemas import AsaasConnectionTest, PaymentProviderSettings, PaymentProviderUpdate
+from .schemas import (
+    AsaasConnectionTest,
+    AsaasNotification,
+    PaymentProviderSettings,
+    PaymentProviderUpdate,
+)
 from .service import ConnectionConflict
 from .service import asaas_connection as asaas_connection_service
 
 router = APIRouter(
     prefix="/organizations/{id}/payment-providers",
     tags=["payment_providers", APITag.private],
+)
+webhook_router = APIRouter(
+    prefix="/integrations/asaas", tags=["integrations_asaas", APITag.private]
 )
 
 connection_errors: dict[int | str, dict[str, Any]] = {
@@ -63,3 +72,25 @@ async def update_payment_providers(
     session: AsyncSession = Depends(get_db_session),
 ) -> PaymentProviderSettings:
     return await asaas_connection_service.update(session, authz.organization, data)
+
+
+@webhook_router.post(
+    "/webhook",
+    name="integrations.asaas.webhook",
+    responses={
+        400: {"model": BadRequest.schema()},
+        403: {"model": NotPermitted.schema()},
+    },
+)
+async def asaas_webhook(
+    request: Request,
+    session: AsyncSession = Depends(get_db_session),
+) -> None:
+    tokens = request.headers.getlist("asaas-access-token")
+    if len(tokens) != 1 or not tokens[0]:
+        raise NotPermitted()
+    try:
+        notification = AsaasNotification.model_validate_json(await request.body())
+    except ValidationError:
+        raise BadRequest("Invalid Asaas notification.") from None
+    await asaas_connection_service.receive_webhook(session, notification, tokens[0])

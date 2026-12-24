@@ -1,3 +1,4 @@
+from hmac import compare_digest
 from uuid import UUID
 
 from pydantic import SecretStr
@@ -5,16 +6,18 @@ from sqlalchemy.exc import IntegrityError
 
 from polar.config import settings
 from polar.enums import PaymentProcessor
-from polar.exceptions import BadRequest, PolarError, ResourceNotFound
+from polar.exceptions import BadRequest, NotPermitted, PolarError, ResourceNotFound
+from polar.external_event.service import external_event as external_event_service
 from polar.kit.crypto import generate_token
 from polar.models import AsaasConnection, Checkout, Organization
 from polar.models.asaas_connection import AsaasEnvironment
+from polar.models.external_event import ExternalEventSource
 from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncReadSession, AsyncSession
 
 from .client import verify_account
 from .repository import AsaasConnectionRepository
-from .schemas import PaymentProviderSettings, PaymentProviderUpdate
+from .schemas import AsaasNotification, PaymentProviderSettings, PaymentProviderUpdate
 
 
 class ConnectionConflict(PolarError):
@@ -74,8 +77,18 @@ class AsaasConnectionService:
     ) -> PaymentProviderSettings:
         key = data.api_key
         secret = data.webhook_secret
-        if secret is not None and not 32 <= len(secret.get_secret_value()) <= 255:
-            raise BadRequest("Use a webhook token between 32 and 255 characters.")
+        if secret is not None:
+            token = secret.get_secret_value()
+            if (
+                not 32 <= len(token) <= 255
+                or not token.isascii()
+                or not token.isprintable()
+                or " " in token
+                or token.startswith("$aact_")
+            ):
+                raise BadRequest(
+                    "Use a separate webhook token of 32 to 255 printable ASCII characters without spaces."
+                )
         if data.processor == PaymentProcessor.asaas:
             if self.environment != AsaasEnvironment.sandbox:
                 raise BadRequest("Asaas card processing is only available in sandbox.")
@@ -103,7 +116,7 @@ class AsaasConnectionService:
         if connection is None:
             connection = AsaasConnection(
                 id=AsaasConnection.generate_id(),
-                organization=organization,
+                organization=locked,
                 environment=self.environment,
                 account_id=account_id,
             )
@@ -121,6 +134,44 @@ class AsaasConnectionService:
         except IntegrityError:
             raise ConnectionConflict() from None
         return self.describe(account_id)
+
+    async def receive_webhook(
+        self, session: AsyncSession, notification: AsaasNotification, token: str
+    ) -> None:
+        connection = await AsaasConnectionRepository.from_session(
+            session
+        ).get_by_account(self.environment, notification.account.id)
+        if connection is None or self.environment != AsaasEnvironment.sandbox:
+            raise NotPermitted()
+        expected = await connection.webhook_secret_encrypted.decrypt(
+            id=str(connection.id)
+        )
+        if not compare_digest(expected.encode(), token.encode()):
+            raise NotPermitted()
+
+        payment = notification.payment
+        if not notification.event.startswith("PAYMENT_") or payment is None:
+            return
+        if not payment.externalReference:
+            return
+        try:
+            checkout_id = UUID(payment.externalReference)
+        except ValueError:
+            # An organization may also collect payments outside Polar.
+            return
+
+        await external_event_service.enqueue(
+            session,
+            ExternalEventSource.asaas,
+            "asaas.webhook.payment",
+            f"{connection.id}:{notification.id}",
+            {
+                "event": notification.event,
+                "connection_id": str(connection.id),
+                "checkout_id": str(checkout_id),
+                "payment_id": payment.id,
+            },
+        )
 
     async def resolve_checkout(
         self, session: AsyncReadSession, organization_id: UUID, currency: str
