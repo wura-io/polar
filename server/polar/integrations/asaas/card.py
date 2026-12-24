@@ -27,6 +27,10 @@ class AsaasCard(BaseModel):
     creditCardBrand: str
 
 
+class AsaasTokenizedCard(AsaasCard):
+    creditCardToken: SecretStr = Field(min_length=1, exclude=True, repr=False)
+
+
 class AsaasRefund(BaseModel):
     status: str
     value: Decimal = Field(gt=0, decimal_places=2, max_digits=18)
@@ -116,7 +120,14 @@ class AsaasSandboxCards:
             )
             response.raise_for_status()
             matches = [response.json()]
-        if len(matches) != 1 or matches[0].get("externalReference") != reference:
+        if (
+            not isinstance(matches, list)
+            or len(matches) != 1
+            or not isinstance(matches[0], dict)
+            or matches[0].get("externalReference") != reference
+            or not isinstance(matches[0].get("id"), str)
+            or not matches[0]["id"].strip()
+        ):
             raise AsaasClientError("Ambiguous Asaas customer", status_code=502)
         return str(matches[0]["id"])
 
@@ -174,6 +185,58 @@ class AsaasSandboxCards:
             return False
         return True if response.is_success else None
 
+    @staticmethod
+    def _test_card(
+        test_card: Literal["visa", "visa_declined"], expiry_year: int
+    ) -> dict[str, dict[str, str]]:
+        # Official Asaas sandbox fixtures. The browser never sends a PAN or CVV.
+        number = {"visa": "4539656048392220", "visa_declined": "4916561358240741"}
+        return {
+            "creditCard": {
+                "holderName": "Cliente Teste Polar",
+                "number": number[test_card],
+                "expiryMonth": "12",
+                "expiryYear": str(expiry_year),
+                "ccv": "123",
+            },
+            "creditCardHolderInfo": {
+                "name": "Cliente Teste Polar",
+                "email": "polar-sandbox@example.com",
+                "cpfCnpj": "52998224725",
+                "postalCode": "01001000",
+                "addressNumber": "100",
+                "phone": "11900000000",
+            },
+        }
+
+    async def tokenize(
+        self,
+        *,
+        customer_id: str,
+        test_card: Literal["visa", "visa_declined"],
+        ip_address: str,
+        expiry_year: int,
+    ) -> AsaasTokenizedCard:
+        fixture = self._test_card(test_card, expiry_year)
+        try:
+            response = await self.client.post(
+                "/creditCard/tokenizeCreditCard",
+                json={"customer": customer_id, "remoteIp": ip_address, **fixture},
+            )
+            if response.status_code == 400:
+                raise AsaasCardDeclined()
+            response.raise_for_status()
+            card = AsaasTokenizedCard.model_validate_json(response.content)
+        except httpx2.HTTPError, ValidationError:
+            raise AsaasClientError("Unable to tokenize Asaas card.", 502) from None
+        if (
+            card.creditCardNumber != fixture["creditCard"]["number"][-4:]
+            or card.creditCardBrand.upper() != "VISA"
+            or not card.creditCardToken.get_secret_value().strip()
+        ):
+            raise AsaasClientError("Invalid Asaas sandbox card.", 502)
+        return card
+
     async def charge(
         self,
         *,
@@ -188,8 +251,6 @@ class AsaasSandboxCards:
             existing.verify(checkout_id, customer_id, amount)
             return existing.id
         today = utc_now().date()
-        # Official Asaas sandbox fixtures. The browser never sends a PAN or CVV.
-        number = {"visa": "4539656048392220", "visa_declined": "4916561358240741"}
         try:
             response = await self.client.post(
                 "/payments",
@@ -200,21 +261,7 @@ class AsaasSandboxCards:
                     "value": amount / 100,
                     "dueDate": today.isoformat(),
                     "remoteIp": ip_address,
-                    "creditCard": {
-                        "holderName": "Cliente Teste Polar",
-                        "number": number[test_card],
-                        "expiryMonth": "12",
-                        "expiryYear": str(today.year + 2),
-                        "ccv": "123",
-                    },
-                    "creditCardHolderInfo": {
-                        "name": "Cliente Teste Polar",
-                        "email": "polar-sandbox@example.com",
-                        "cpfCnpj": "52998224725",
-                        "postalCode": "01001000",
-                        "addressNumber": "100",
-                        "phone": "11900000000",
-                    },
+                    **self._test_card(test_card, today.year + 2),
                 },
             )
         except httpx2.RequestError:

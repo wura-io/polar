@@ -64,6 +64,9 @@ from polar.integrations.asaas.card import AsaasCardDeclined, AsaasSandboxCards
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
 )
+from polar.integrations.asaas.subscription_card import (
+    subscription_card as asaas_subscription_card_service,
+)
 from polar.integrations.stripe.service import (
     STRIPE_METADATA_SHARED_PAYMENT_TOKEN,
 )
@@ -1716,6 +1719,10 @@ class CheckoutService:
         subscription: Subscription | None = None
         order: Order | None = None
         if product.is_recurring:
+            if checkout.payment_processor == PaymentProcessor.asaas:
+                payment_method = await asaas_subscription_card_service.for_fulfillment(
+                    session, checkout, payment, payment_method
+                )
             (
                 subscription,
                 created,
