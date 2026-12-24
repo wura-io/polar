@@ -120,6 +120,7 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
             )
             or order.refunds_blocked
             or not order.organization.can_refund
+            or pending.total_amount != payment.amount
             or not 0 < pending.total_amount <= order.remaining_balance
             or pending.amount > order.refundable_amount
             or pending.tax_amount > order.refundable_tax_amount

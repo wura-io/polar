@@ -5,6 +5,12 @@
 [Refund array](https://docs.asaas.com/docs/estornos) |
 [Chargeback](https://docs.asaas.com/docs/contestando-um-chargeback)
 
+- Until [partial refund validation](https://github.com/wura-io/polar/issues/4)
+  is complete, initiate only full Asaas card refunds. Require the entire original
+  payment, including tax. Reject smaller amounts, tax-only requests and the
+  balance after a partial return. Never round a request up to a full refund.
+  Block old unsent partial jobs, but keep reconciling submitted and external
+  refunds, including partial returns. Stripe still supports partial refunds.
 - Use Polar `POST /v1/refunds/` with existing permissions and tax allocation.
   Reserve the request before dispatch. Serialize per payment; include pending
   amounts in the safety check. Send the gross amount explicitly: omitting

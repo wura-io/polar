@@ -44,6 +44,7 @@ from tests.fixtures.random_objects import (
     create_order,
     create_payment,
     create_product,
+    create_refund,
 )
 
 
@@ -144,7 +145,7 @@ class TestProcessRefund:
     def request_body(self, paid_card: Payment) -> dict[str, object]:
         return {
             "order_id": str(paid_card.order_id),
-            "amount": 1350,
+            "amount": 2700,
             "reason": "customer_request",
             "comment": "Private merchant note",
             "metadata": {"case": "example"},
@@ -177,8 +178,71 @@ class TestProcessRefund:
         assert "Order not found" in response.text
         enqueue.assert_not_called()
 
+    @pytest.mark.parametrize("previous_refund", [False, True])
+    async def test_partial_refund_blocked(
+        self,
+        client: httpx2.AsyncClient,
+        session: AsyncSession,
+        paid_card: Payment,
+        request_body: dict[str, object],
+        previous_refund: bool,
+        mocker: MockerFixture,
+    ) -> None:
+        order = paid_card.order
+        assert order is not None
+        if previous_refund:
+            order.update_refunds(1, 0)
+            await session.flush()
+        enqueue = mocker.patch("polar.refund.service.enqueue_job")
+        response = await client.post(
+            "/v1/refunds/", json={**request_body, "amount": 2699}
+        )
+        assert response.status_code == 403
+        assert "Only full refunds" in response.json()["detail"]
+        assert not await RefundRepository.from_session(session).get_all_by_order(
+            order.id
+        )
+        enqueue.assert_not_called()
+
+    @pytest.mark.parametrize("submitted", [False, True])
+    async def test_previously_queued_partial_refund(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        paid_card: Payment,
+        refund_post: Mock,
+        charge: dict[str, object],
+        submitted: bool,
+    ) -> None:
+        order = paid_card.order
+        assert order is not None
+        refund = await create_refund(
+            save_fixture,
+            order,
+            paid_card,
+            processor=PaymentProcessor.asaas,
+            processor_id="Polar legacy",
+            processor_reason="submitted" if submitted else "requested",
+            status=RefundStatus.pending,
+            amount=1350,
+            tax_amount=145,
+            currency="brl",
+        )
+        if submitted:
+            charge["refunds"] = [
+                {"description": refund.processor_id, "value": 14.95, "status": "DONE"}
+            ]
+        await process_refund(refund.id)
+        await session.refresh(refund)
+        await session.refresh(order)
+        assert refund.status == (
+            RefundStatus.succeeded if submitted else RefundStatus.failed
+        )
+        assert order.refunded_amount == (1350 if submitted else 0)
+        refund_post.assert_not_called()
+
     @pytest.mark.parametrize("timeout", [False, True])
-    async def test_partial_refund(
+    async def test_full_refund(
         self,
         client: httpx2.AsyncClient,
         session: AsyncSession,
@@ -197,7 +261,7 @@ class TestProcessRefund:
         assert response.status_code == 201, response.text
         data = response.json()
         assert data["status"] == "pending"
-        assert data["tax_amount"] == 145
+        assert data["tax_amount"] == 290
         refund_id = UUID(data["id"])
         enqueue.assert_called_once_with("asaas.refund", refund_id)
         refund_post.assert_not_called()
@@ -205,7 +269,7 @@ class TestProcessRefund:
         message = Message.decode(actor.message(refund_id).encode())
         await process_refund(*message.args)
         body = json.loads(refund_post.call_args.args[0].content)
-        assert body == {"value": 14.95, "description": f"Polar {refund_id}"}
+        assert body == {"value": 29.90, "description": f"Polar {refund_id}"}
         revoke.assert_not_called()
         duplicate = await client.post("/v1/refunds/", json=request_body)
         assert duplicate.status_code == 409
@@ -223,8 +287,9 @@ class TestProcessRefund:
         await process_refund(*message.args)
         await process_refund(*message.args)
         await session.refresh(order)
-        assert order.refunded_amount == 1350
-        assert order.refunded_tax_amount == 145
+        assert order.status == OrderStatus.refunded
+        assert order.refunded_amount == 2700
+        assert order.refunded_tax_amount == 290
         refunds = await RefundRepository.from_session(session).get_all_by_order(
             order.id
         )
@@ -249,7 +314,7 @@ class TestProcessRefund:
         with_reference: bool,
         revoke_benefits: bool,
     ) -> None:
-        request_body.update(amount=2700, revoke_benefits=revoke_benefits)
+        request_body["revoke_benefits"] = revoke_benefits
         revoke = mocker.spy(benefit_grant_service, "enqueue_benefits_grants")
         response = await client.post("/v1/refunds/", json=request_body)
         refund_id = UUID(response.json()["id"])
@@ -324,7 +389,7 @@ class TestProcessRefund:
         response = await client.post("/v1/refunds/", json=request_body)
         refund_id = UUID(response.json()["id"])
         await process_refund(refund_id)
-        charge["refunds"] = [{"value": 14.95, "status": "DONE"}]
+        charge["refunds"] = [{"value": 29.90, "status": "DONE"}]
         with pytest.raises(PolarTaskError, match="Unmatched Asaas refund"):
             await process_refund(refund_id)
         refund_post.assert_called_once()
@@ -362,7 +427,7 @@ class TestProcessRefund:
             charge["refunds"] = [
                 {
                     "description": f"Polar {refund_id}",
-                    "value": 14.95,
+                    "value": 29.90,
                     "status": "CANCELLED",
                 }
             ]

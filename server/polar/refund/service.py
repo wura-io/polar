@@ -118,10 +118,9 @@ class RevokeSubscriptionBenefitsProhibited(RefundError):
 
 
 class RefundsBlocked(RefundError):
-    def __init__(self, order: Order) -> None:
+    def __init__(self, order: Order, message: str | None = None) -> None:
         self.order = order
-        message = f"Refunds are blocked for order: {order.id}"
-        super().__init__(message, 403)
+        super().__init__(message or f"Refunds are blocked for order: {order.id}", 403)
 
 
 class MissingRelatedDispute(RefundError):
@@ -322,8 +321,14 @@ class RefundService:
                 or tax_amount > order.refundable_tax_amount
             ):
                 raise RefundAmountTooHigh(order)
-            if amount:
-                tax_amount = order.calculate_refunded_tax_from_subtotal(amount)
+            if (
+                amount != order.refundable_amount
+                or tax_amount != order.refundable_tax_amount
+                or amount + tax_amount != payment.amount
+            ):
+                raise RefundsBlocked(
+                    order, "Only full refunds are available for Asaas payments."
+                )
         else:
             payment_transaction = await PaymentTransactionRepository.from_session(
                 session
