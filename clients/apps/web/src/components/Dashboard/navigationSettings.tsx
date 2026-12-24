@@ -99,6 +99,7 @@ const settingsGroupsList = (
       title: 'Payments',
       routes: [
         section('payments', <Wallet size="1em" />),
+        section('payment-providers', <CreditCard size="1em" />),
         section('subscriptions', <RefreshCw size="1em" />),
         section('disputes', <Flag size="1em" />),
         section('customer-portal', <CircleUserRound size="1em" />),

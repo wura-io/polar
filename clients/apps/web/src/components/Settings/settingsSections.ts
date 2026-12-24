@@ -7,6 +7,7 @@ export type SettingsSection = {
 
 export const SETTINGS_SECTIONS = {
   payments: { title: 'Payments' },
+  'payment-providers': { title: 'Payment providers' },
   subscriptions: { title: 'Subscriptions' },
   disputes: {
     title: 'Disputes',
