@@ -4311,6 +4311,50 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/organizations/{id}/payment-providers/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Payment Providers
+     * @description **Scopes**: `organizations:read` `organizations:write`
+     */
+    get: operations['payment_providers:get_payment_providers']
+    /**
+     * Update Payment Providers
+     * @description **Scopes**: `organizations:write`
+     */
+    put: operations['payment_providers:update_payment_providers']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/organizations/{id}/payment-providers/asaas/test': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Verify Asaas Connection
+     * @description **Scopes**: `organizations:write`
+     */
+    post: operations['payment_providers:verify_asaas_connection']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/disputes/': {
     parameters: {
       query?: never
@@ -9807,6 +9851,27 @@ export interface components {
       /** Detail */
       detail: string
     }
+    /** AsaasClientError */
+    AsaasClientError: {
+      /**
+       * Error
+       * @example AsaasClientError
+       * @constant
+       */
+      error: 'AsaasClientError'
+      /** Detail */
+      detail: string
+    }
+    /** AsaasConnectionTest */
+    AsaasConnectionTest: {
+      /** Api Key */
+      api_key?: string | null
+    }
+    /**
+     * AsaasEnvironment
+     * @enum {string}
+     */
+    AsaasEnvironment: 'sandbox' | 'production'
     /**
      * AttachedCustomField
      * @description Schema of a custom field attached to a resource.
@@ -20135,6 +20200,17 @@ export interface components {
       /** Ids */
       ids: string[]
       snapshot: components['schemas']['Snapshot']
+    }
+    /** ConnectionConflict */
+    ConnectionConflict: {
+      /**
+       * Error
+       * @example ConnectionConflict
+       * @constant
+       */
+      error: 'ConnectionConflict'
+      /** Detail */
+      detail: string
     }
     /** CostMetadata */
     'CostMetadata-Input': {
@@ -37719,7 +37795,22 @@ export interface components {
      * PaymentProcessor
      * @enum {string}
      */
-    PaymentProcessor: 'stripe'
+    PaymentProcessor: 'stripe' | 'asaas'
+    /** PaymentProviderSettings */
+    PaymentProviderSettings: {
+      processor: components['schemas']['PaymentProcessor']
+      environment: components['schemas']['AsaasEnvironment']
+      /** Account Suffix */
+      account_suffix: string | null
+    }
+    /** PaymentProviderUpdate */
+    PaymentProviderUpdate: {
+      /** Api Key */
+      api_key?: string | null
+      processor: components['schemas']['PaymentProcessor']
+      /** Webhook Secret */
+      webhook_secret?: string | null
+    }
     /**
      * PaymentRecoveryOrder
      * @description Unpaid order details available with a payment recovery token.
@@ -63298,6 +63389,188 @@ export interface operations {
       }
     }
   }
+  'payment_providers:get_payment_providers': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentProviderSettings']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'payment_providers:update_payment_providers': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PaymentProviderUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentProviderSettings']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ConnectionConflict']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AsaasClientError']
+        }
+      }
+    }
+  }
+  'payment_providers:verify_asaas_connection': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AsaasConnectionTest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentProviderSettings']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ConnectionConflict']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AsaasClientError']
+        }
+      }
+    }
+  }
   'disputes:list': {
     parameters: {
       query?: {
@@ -79956,6 +80229,9 @@ export const aggregationFunctionValues: ReadonlyArray<
 export const appealDecisionValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['AppealDecision']
 > = ['approved', 'rejected']
+export const asaasEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['AsaasEnvironment']
+> = ['sandbox', 'production']
 export const authorizeResponseOrganizationSub_typeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['AuthorizeResponseOrganization']['sub_type']
 > = ['organization']
@@ -82993,7 +83269,7 @@ export const paymentMethodAssessmentValues: ReadonlyArray<
 > = ['copyable', 'india_card', 'paypal', 'not_copyable', 'missing']
 export const paymentProcessorValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PaymentProcessor']
-> = ['stripe']
+> = ['stripe', 'asaas']
 export const paymentSortPropertyValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PaymentSortProperty']
 > = [

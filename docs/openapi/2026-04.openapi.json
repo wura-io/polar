@@ -67624,7 +67624,8 @@
       "PaymentProcessor": {
         "type": "string",
         "enum": [
-          "stripe"
+          "stripe",
+          "asaas"
         ],
         "title": "PaymentProcessor"
       },

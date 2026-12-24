@@ -1,0 +1,248 @@
+'use client'
+
+import { extractApiErrorMessage } from '@/utils/api/errors'
+import { api } from '@/utils/client'
+import { schemas, unwrap } from '@polar-sh/client'
+import { Alert, Button, Text } from '@polar-sh/orbit'
+import { Box } from '@polar-sh/orbit/Box'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import AsaasCredentialFields from './AsaasCredentialFields'
+import { SettingsSection } from './SettingsGroup'
+
+const endpoint = '/v1/organizations/{id}/payment-providers/'
+type Action = 'test' | 'asaas' | 'stripe'
+
+export default function PaymentProviders({
+  organization,
+}: {
+  organization: schemas['Organization']
+}) {
+  const queryClient = useQueryClient()
+  const queryKey = ['payment-providers', organization.id]
+  const params = { path: { id: organization.id } }
+  const settings = useQuery({
+    queryKey,
+    queryFn: () => unwrap(api.GET(endpoint, { params })),
+  })
+  const [editing, setEditing] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
+  const action = useMutation({
+    mutationFn: async (kind: Action) => {
+      // Keep credentials out of the mutation cache and the settings query.
+      const fields = form.current ? new FormData(form.current) : null
+      const api_key = fields?.get('api_key')?.toString().trim() || undefined
+      const webhook_secret =
+        fields?.get('webhook_secret')?.toString().trim() || undefined
+      const result =
+        kind === 'test'
+          ? await api.POST(
+              '/v1/organizations/{id}/payment-providers/asaas/test',
+              {
+                params,
+                body: { api_key },
+              },
+            )
+          : await api.PUT(endpoint, {
+              params,
+              body:
+                kind === 'stripe'
+                  ? { processor: 'stripe' }
+                  : { processor: 'asaas', api_key, webhook_secret },
+            })
+      if (result.error) {
+        throw new Error(extractApiErrorMessage(result.error))
+      }
+      return result.data
+    },
+    onSuccess: (data, kind) => {
+      if (kind !== 'test') {
+        queryClient.setQueryData(queryKey, data)
+        setEditing(false)
+        setSwitching(false)
+      }
+    },
+  })
+
+  if (settings.isPending) return <Text color="muted">Loading providers...</Text>
+  if (settings.isError) {
+    return (
+      <Alert
+        variant="danger"
+        title="Could not load payment providers"
+        actions={[{ text: 'Retry', onClick: () => void settings.refetch() }]}
+      />
+    )
+  }
+
+  const { processor, account_suffix, environment } = settings.data
+  const active = processor === 'asaas'
+  const sandbox = environment === 'sandbox'
+  const cancel = () => {
+    action.reset()
+    setEditing(false)
+    setSwitching(false)
+  }
+
+  return (
+    <SettingsSection
+      title={`Checkout for ${organization.name}`}
+      description="Choose who processes new BRL checkouts. Other currencies use Stripe. Existing checkouts never switch accounts."
+    >
+      <Box
+        flexDirection="column"
+        gap="l"
+        borderRadius="l"
+        borderWidth={1}
+        borderStyle="solid"
+        borderColor="border-primary"
+        padding="xl"
+      >
+        <Box alignItems="center" justifyContent="between" gap="m">
+          <Text variant="heading-xs" as="h3">
+            Stripe
+          </Text>
+          {active ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={action.isPending || editing || switching}
+              onClick={() => {
+                action.reset()
+                setSwitching(true)
+              }}
+            >
+              Switch to Stripe
+            </Button>
+          ) : (
+            <Text variant="caption">Default</Text>
+          )}
+        </Box>
+        {switching && (
+          <Alert
+            variant="warning"
+            title="Disable Asaas for this organization?"
+            description="Unpaid Asaas checkouts will need a new link. Payments already submitted will still be verified."
+            actions={[
+              {
+                text: 'Confirm switch',
+                loading: action.isPending,
+                onClick: () => action.mutate('stripe'),
+              },
+              { text: 'Cancel', disabled: action.isPending, onClick: cancel },
+            ]}
+          />
+        )}
+      </Box>
+      <Box
+        flexDirection="column"
+        gap="l"
+        borderRadius="l"
+        borderWidth={1}
+        borderStyle="solid"
+        borderColor="border-primary"
+        padding="xl"
+      >
+        <Box alignItems="center" justifyContent="between" gap="m">
+          <Text variant="heading-xs" as="h3">
+            Asaas
+          </Text>
+          <Text variant="caption">
+            {sandbox ? 'Sandbox' : 'Production'}
+            {active && ' / Default for BRL'}
+          </Text>
+        </Box>
+        <Text color="muted" variant="caption">
+          {active && `Account ending in ${account_suffix}. `}
+          {sandbox
+            ? 'One-time BRL card payments only. Use test cards. No money will move.'
+            : 'Asaas payments are not available in production yet.'}
+        </Text>
+        {sandbox &&
+          (editing ? (
+            <Box
+              as="form"
+              ref={form}
+              flexDirection="column"
+              gap="l"
+              onChange={() => action.reset()}
+              onSubmit={(event) => {
+                event.preventDefault()
+                action.mutate('asaas')
+              }}
+            >
+              <AsaasCredentialFields
+                active={active}
+                pending={action.isPending}
+              />
+              <Box flexWrap="wrap" gap="s">
+                <Button
+                  type="submit"
+                  disabled={action.isPending}
+                  loading={action.isPending && action.variables === 'asaas'}
+                >
+                  {active ? 'Save credentials' : 'Use Asaas for BRL'}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={action.isPending}
+                  onClick={() => {
+                    if (form.current?.reportValidity()) action.mutate('test')
+                  }}
+                >
+                  Test connection
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={action.isPending}
+                  onClick={cancel}
+                >
+                  Cancel
+                </Button>
+              </Box>
+            </Box>
+          ) : (
+            <Box gap="s" flexWrap="wrap">
+              {active && (
+                <Button
+                  disabled={switching}
+                  loading={action.isPending && action.variables === 'test'}
+                  onClick={() => action.mutate('test')}
+                >
+                  Test connection
+                </Button>
+              )}
+              <Button
+                variant={active ? 'secondary' : 'default'}
+                disabled={action.isPending || switching}
+                onClick={() => {
+                  action.reset()
+                  setEditing(true)
+                }}
+              >
+                {active ? 'Rotate credentials' : 'Connect Asaas'}
+              </Button>
+            </Box>
+          ))}
+      </Box>
+      <Box aria-live="polite" flexDirection="column">
+        {action.isError && (
+          <Alert variant="danger" title={action.error.message} />
+        )}
+        {action.isSuccess && (
+          <Alert
+            variant="success"
+            title={
+              action.variables === 'test'
+                ? `Connected to Asaas account ending in ${action.data.account_suffix}.`
+                : action.variables === 'stripe'
+                  ? 'Stripe is now the default provider.'
+                  : 'Asaas credentials saved.'
+            }
+          />
+        )}
+      </Box>
+    </SettingsSection>
+  )
+}

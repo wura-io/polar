@@ -1,0 +1,39 @@
+from typing import Self
+
+from pydantic import (
+    ModelWrapValidatorHandler,
+    SecretStr,
+    ValidationError,
+    model_validator,
+)
+
+from polar.enums import PaymentProcessor
+from polar.exceptions import BadRequest
+from polar.kit.schemas import Schema
+from polar.models.asaas_connection import AsaasEnvironment
+
+
+class PaymentProviderSettings(Schema):
+    processor: PaymentProcessor
+    environment: AsaasEnvironment
+    account_suffix: str | None
+
+
+class AsaasConnectionTest(Schema):
+    api_key: SecretStr | None = None
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def validate_credentials(
+        cls, data: object, handler: ModelWrapValidatorHandler[Self]
+    ) -> Self:
+        # FastAPI's default 422 includes the original input, including secrets.
+        try:
+            return handler(data)
+        except ValidationError:
+            raise BadRequest("Invalid payment provider settings.") from None
+
+
+class PaymentProviderUpdate(AsaasConnectionTest):
+    processor: PaymentProcessor
+    webhook_secret: SecretStr | None = None

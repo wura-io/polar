@@ -58,6 +58,9 @@ from polar.exceptions import (
     ResourceNotFound,
     ValidationError,
 )
+from polar.integrations.asaas.service import (
+    asaas_connection as asaas_connection_service,
+)
 from polar.integrations.stripe.service import (
     STRIPE_METADATA_SHARED_PAYMENT_TOKEN,
 )
@@ -645,8 +648,12 @@ class CheckoutService:
         ):
             require_billing_address = True
 
+        processor, connection_id = await asaas_connection_service.resolve_checkout(
+            session, product.organization.id, currency
+        )
         checkout = Checkout(
-            payment_processor=PaymentProcessor.stripe,
+            payment_processor=processor,
+            asaas_connection_id=connection_id,
             client_secret=generate_token(prefix=CHECKOUT_CLIENT_SECRET_PREFIX),
             amount=amount,
             currency=currency,
@@ -939,6 +946,9 @@ class CheckoutService:
             except PolarRequestValidationError:
                 pass
 
+        processor, connection_id = await asaas_connection_service.resolve_checkout(
+            session, checkout_link.organization.id, currency
+        )
         checkout = Checkout(
             client_secret=generate_token(prefix=CHECKOUT_CLIENT_SECRET_PREFIX),
             amount=amount,
@@ -965,7 +975,8 @@ class CheckoutService:
             discount=discount,
             embed_origin=embed_origin,
             customer_ip_address=ip_address,
-            payment_processor=checkout_link.payment_processor,
+            payment_processor=processor,
+            asaas_connection_id=connection_id,
             success_url=checkout_link.success_url,
             return_url=checkout_link.return_url,
             user_metadata=checkout_link.user_metadata,
@@ -1150,6 +1161,8 @@ class CheckoutService:
         checkout: Checkout,
         checkout_confirm: CheckoutConfirm,
     ) -> Checkout:
+        if checkout.payment_processor != PaymentProcessor.stripe:
+            raise NotPermitted("Confirmation does not match the payment processor.")
         errors: list[ValidationError] = []
         try:
             checkout = await self._update_checkout_tax(
@@ -2542,6 +2555,7 @@ class CheckoutService:
         if checkout.status != CheckoutStatus.open:
             raise NotOpenCheckout(checkout)
 
+        original_currency = checkout.currency
         updated_currency = (
             checkout_update.currency
             if isinstance(checkout_update, CheckoutUpdate)
@@ -2689,6 +2703,15 @@ class CheckoutService:
             checkout = await self._update_price(
                 checkout, checkout_update, currency_prices
             )
+
+        if checkout.currency != original_currency:
+            processor, _ = await asaas_connection_service.resolve_checkout(
+                session, checkout.organization_id, checkout.currency
+            )
+            if processor != checkout.payment_processor:
+                raise NotPermitted(
+                    "Start a new checkout to change currency across payment providers."
+                )
 
         # When changing product, remove the discount if it's not applicable
         if (
