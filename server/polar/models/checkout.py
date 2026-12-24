@@ -171,6 +171,9 @@ class Checkout(
     payment_processor: Mapped[PaymentProcessor] = mapped_column(
         String, nullable=False, default=PaymentProcessor.stripe, index=True
     )
+    asaas_connection_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("asaas_connections.id", ondelete="restrict"), nullable=True
+    )
     status: Mapped[CheckoutStatus] = mapped_column(
         String, nullable=False, default=CheckoutStatus.open, index=True
     )
