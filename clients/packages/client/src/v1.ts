@@ -16176,7 +16176,77 @@ export interface components {
     }
     CheckoutConfirm:
       | components['schemas']['CheckoutConfirmStripe']
+      | components['schemas']['CheckoutConfirmAsaas']
       | components['schemas']['CheckoutConfirmSharedPaymentToken']
+    /**
+     * CheckoutConfirmAsaas
+     * @description Confirm an Asaas sandbox checkout with a fictitious test card.
+     */
+    CheckoutConfirmAsaas: {
+      /**
+       * Custom Field Data
+       * @description Key-value object storing custom field values.
+       */
+      custom_field_data?: {
+        [key: string]: string | number | boolean | null
+      }
+      /**
+       * Product Id
+       * Format: uuid4
+       * @description ID of the product to checkout. Must be present in the checkout's product list.
+       */
+      product_id?: string
+      /**
+       * Amount
+       * @description Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       */
+      amount?: number
+      /**
+       * Seats
+       * @description Number of seats for seat-based pricing.
+       */
+      seats?: number
+      /**
+       * Units
+       * @description Number of units for unit-based pricing.
+       */
+      units?: number
+      /** Is Business Customer */
+      is_business_customer?: boolean
+      /** Customer Name */
+      customer_name?: string | null
+      /** Customer Email */
+      customer_email?: string | null
+      /** Customer Billing Name */
+      customer_billing_name?: string | null
+      /** @description Billing address of the customer. */
+      customer_billing_address?: components['schemas']['AddressInput']
+      /** Customer Tax Id */
+      customer_tax_id?: string | null
+      /** Locale */
+      locale?: string | null
+      /**
+       * Payment Method Type
+       * @description Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`.
+       */
+      payment_method_type?: string | null
+      /**
+       * Discount Code
+       * @description Discount code to apply to the checkout.
+       */
+      discount_code?: string | null
+      /**
+       * Allow Trial
+       * @description Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
+       * @constant
+       */
+      allow_trial?: false
+      /**
+       * Asaas Test Card
+       * @enum {string}
+       */
+      asaas_test_card: 'visa' | 'visa_declined'
+    }
     /**
      * CheckoutConfirmSharedPaymentToken
      * @description Confirm a checkout session using a Stripe shared payment token granted by an agent.
@@ -80498,6 +80568,9 @@ export const catalogMigrationStatusValues: ReadonlyArray<
 export const catalogStatusValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CatalogStatus']
 > = ['draft', 'live', 'archived']
+export const checkoutConfirmAsaasAsaas_test_cardValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CheckoutConfirmAsaas']['asaas_test_card']
+> = ['visa', 'visa_declined']
 export const checkoutCreatedEventNameValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CheckoutCreatedEvent']['name']
 > = ['checkout.created']

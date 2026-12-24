@@ -53,7 +53,7 @@ from .customer import Customer
 from .discount import Discount
 from .organization import Organization
 from .product import Product
-from .product_price import ProductPrice
+from .product_price import ProductPrice, ProductPriceAmountType
 from .subscription import Subscription
 
 if TYPE_CHECKING:
@@ -462,7 +462,23 @@ class Checkout(
         return self.is_payment_required or self.is_payment_setup_required
 
     @property
+    def supports_asaas_card(self) -> bool:
+        return (
+            self.currency == "brl"
+            and self.product is not None
+            and not self.product.is_recurring
+            and self.product_price is not None
+            and self.product_price.amount_type == ProductPriceAmountType.fixed
+        )
+
+    @property
     def payment_method_types(self) -> list[str]:
+        if self.payment_processor == PaymentProcessor.asaas:
+            return (
+                ["card"]
+                if self.is_payment_required and self.supports_asaas_card
+                else []
+            )
         return get_payment_method_types(
             mode=get_payment_mode(
                 is_payment_required=self.is_payment_required,

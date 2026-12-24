@@ -40,6 +40,7 @@ class PaymentRepository(
             select(Payment.id)
             .where(
                 Payment.status == PaymentStatus.succeeded,
+                Payment.processor == PaymentProcessor.stripe,
                 Payment.created_at > since,
                 Payment.created_at < older_than,
                 ~select(Transaction.id)

@@ -6,10 +6,16 @@ import structlog
 from dramatiq import Retry
 
 from polar.config import settings
+from polar.enums import PaymentProcessor
 from polar.exceptions import PolarTaskError
+from polar.integrations.asaas.card import AsaasSandboxCards
+from polar.integrations.asaas.service import (
+    asaas_connection as asaas_connection_service,
+)
 from polar.kit.utils import utc_now
 from polar.logging import Logger
 from polar.models.checkout import CheckoutStatus
+from polar.models.payment import Payment, PaymentStatus, PaymentTrigger
 from polar.observability.task_logging import LoggableField
 from polar.payment.repository import PaymentRepository
 from polar.payment_method.repository import PaymentMethodRepository
@@ -51,6 +57,64 @@ class PaymentMethodDoesNotExist(CheckoutTaskError):
         self.payment_method_id = payment_method_id
         message = f"The payment method with id {payment_method_id} does not exist."
         super().__init__(message)
+
+
+@actor(actor_name="checkout.verify_asaas_card", priority=TaskPriority.HIGH)
+async def verify_asaas_card(
+    checkout_id: Annotated[uuid.UUID, LoggableField],
+    customer_id: str,
+    payment_id: str | None,
+) -> None:
+    session = SQLAlchemyMiddleware.get()
+    repository = CheckoutRepository.from_session(session)
+    checkout = await repository.get_by_id(
+        checkout_id, options=repository.get_eager_options(), for_update=True
+    )
+    if checkout is None:
+        raise CheckoutDoesNotExist(checkout_id)
+    if checkout.status != CheckoutStatus.confirmed:
+        return
+    if (
+        checkout.payment_processor != PaymentProcessor.asaas
+        or checkout.currency != "brl"
+    ):
+        raise CheckoutTaskError("Unexpected Asaas checkout")
+    key = await asaas_connection_service.get_checkout_key(
+        session, checkout, reconcile=True
+    )
+    cards = AsaasSandboxCards(checkout.organization_id, key)
+    async with cards.client:
+        charge = await cards.find_payment(checkout.id)
+    if charge is None:
+        raise Retry()
+    charge.verify(checkout.id, customer_id, checkout.total_amount)
+    if payment_id is not None and charge.id != payment_id:
+        raise CheckoutTaskError("Unexpected Asaas payment")
+    if charge.status in {"PENDING", "AWAITING_RISK_ANALYSIS", "AUTHORIZED"}:
+        raise Retry()
+    if charge.status not in {"CONFIRMED", "RECEIVED"} or charge.creditCard is None:
+        raise CheckoutTaskError("Asaas card payment not confirmed")
+
+    payment = await PaymentRepository.from_session(session).create(
+        Payment(
+            processor=PaymentProcessor.asaas,
+            processor_id=charge.id,
+            status=PaymentStatus.succeeded,
+            trigger=PaymentTrigger.purchase,
+            amount=checkout.total_amount,
+            currency=checkout.currency,
+            customer_email=checkout.customer_email,
+            method="card",
+            method_metadata={
+                "brand": charge.creditCard.creditCardBrand.lower(),
+                "last4": charge.creditCard.creditCardNumber,
+            },
+            checkout=checkout,
+            organization=checkout.organization,
+        ),
+        flush=True,
+    )
+    await checkout_service.handle_success(session, checkout, payment=payment)
 
 
 @actor(actor_name="checkout.success", priority=TaskPriority.HIGH)

@@ -588,6 +588,12 @@ class CheckoutUpdatePublic(CheckoutUpdateBase):
 class CheckoutConfirmBase(CheckoutUpdatePublic): ...
 
 
+class CheckoutConfirmAsaas(CheckoutConfirmBase):
+    """Confirm an Asaas sandbox checkout with a fictitious test card."""
+
+    asaas_test_card: Literal["visa", "visa_declined"]
+
+
 class CheckoutConfirmStripe(CheckoutConfirmBase):
     """Confirm a checkout session using a Stripe confirmation token."""
 
@@ -617,6 +623,12 @@ class CheckoutConfirmSharedPaymentToken(CheckoutConfirmBase):
 
 
 def get_checkout_confirm_discriminator_value(v: Any) -> str:
+    if isinstance(v, CheckoutConfirmAsaas):
+        return "asaas"
+    if isinstance(v, dict) and "asaas_test_card" in v:
+        if "confirmation_token_id" in v or "shared_payment_token_id" in v:
+            return "mixed_processors"
+        return "asaas"
     if isinstance(v, dict):
         shared_payment_token_id = v.get("shared_payment_token_id")
     else:
@@ -626,6 +638,7 @@ def get_checkout_confirm_discriminator_value(v: Any) -> str:
 
 CheckoutConfirm = Annotated[
     Annotated[CheckoutConfirmStripe, Tag("stripe")]
+    | Annotated[CheckoutConfirmAsaas, Tag("asaas")]
     | Annotated[CheckoutConfirmSharedPaymentToken, Tag("shared_payment_token")],
     Discriminator(get_checkout_confirm_discriminator_value),
     SetSchemaReference("CheckoutConfirm"),

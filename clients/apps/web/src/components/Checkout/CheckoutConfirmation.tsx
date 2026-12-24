@@ -260,7 +260,9 @@ export const CheckoutConfirmation = ({
                   />
                 )}
               <p className="dark:text-polar-500 text-center text-xs text-gray-500">
-                {t('checkout.footer.merchantOfRecord')}
+                {checkout.payment_processor === 'asaas'
+                  ? t('checkout.form.asaasSandbox')
+                  : t('checkout.footer.merchantOfRecord')}
               </p>
             </>
           )}
