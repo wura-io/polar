@@ -7,6 +7,7 @@ import stripe as stripe_lib
 from httpx2 import AsyncClient
 from pytest_mock import MockerFixture
 
+from polar.enums import PaymentProcessor
 from polar.integrations.stripe.service import (
     STRIPE_METADATA_SHARED_PAYMENT_TOKEN,
     StripeService,
@@ -205,6 +206,38 @@ class TestOrderAccess:
 @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
 @pytest.mark.api_version(V2027_01)
 class TestPayOrder:
+    async def test_stripe_retry_cannot_replace_an_asaas_card(
+        self,
+        client: AsyncClient,
+        save_fixture: SaveFixture,
+        product: Product,
+        customer: Customer,
+        stripe_service_mock: MagicMock,
+    ) -> None:
+        card = await create_payment_method(
+            save_fixture, customer, processor=PaymentProcessor.asaas
+        )
+        subscription = await create_subscription(
+            save_fixture, customer=customer, product=product, payment_method=card
+        )
+        order = await create_order(
+            save_fixture,
+            product=product,
+            customer=customer,
+            subscription=subscription,
+            status=OrderStatus.pending,
+        )
+        response = await client.patch(
+            f"/v1/customer-portal/orders/{order.id}/pay",
+            json={
+                "payment_processor": "stripe",
+                "confirmation_token_id": "ctoken_test",
+            },
+        )
+        assert response.status_code == 409
+        assert response.json()["error"] == "OrderNotEligibleForRetry"
+        stripe_service_mock.create_payment_intent.assert_not_awaited()
+
     async def test_decline_returns_payment_required(
         self,
         client: AsyncClient,
@@ -860,13 +893,22 @@ class TestPayOrder:
         ]
         stripe_service_mock.create_setup_intent.assert_not_awaited()
 
-    async def test_rejects_shared_payment_token_as_payment_method_id(
+    @pytest.mark.parametrize(
+        ("processor", "method_type"),
+        [
+            (PaymentProcessor.stripe, SHARED_PAYMENT_TOKEN_TYPE),
+            (PaymentProcessor.asaas, "card"),
+        ],
+    )
+    async def test_rejects_subscription_scoped_payment_method_id(
         self,
         client: AsyncClient,
         save_fixture: SaveFixture,
         product: Product,
         customer: Customer,
         stripe_service_mock: MagicMock,
+        processor: PaymentProcessor,
+        method_type: str,
     ) -> None:
         subscription = await create_subscription(
             save_fixture, customer=customer, product=product
@@ -882,8 +924,8 @@ class TestPayOrder:
         payment_method = await create_payment_method(
             save_fixture,
             customer,
-            processor_id="spt_123",
-            type=SHARED_PAYMENT_TOKEN_TYPE,
+            processor=processor,
+            type=method_type,
         )
 
         response = await client.patch(
