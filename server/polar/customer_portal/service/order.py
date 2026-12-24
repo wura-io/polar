@@ -38,6 +38,7 @@ from polar.order.service import (
     ReceiptNotAllocated,
 )
 from polar.order.service import order as order_service
+from polar.payment_method.repository import PaymentMethodRepository
 from polar.receipt.service import receipt as receipt_service
 from polar.subscription.repository import SubscriptionRepository
 from polar.tax.calculation.base import InvalidTaxIDError, TaxCalculationLogicalError
@@ -219,6 +220,12 @@ class CustomerOrderService:
     ) -> Order:
         if not order.is_payable_by_customer:
             raise OrderNotEligibleForRetry(order)
+        if order.subscription and order.subscription.payment_method_id:
+            pinned = await PaymentMethodRepository.from_session(session).get_by_id(
+                order.subscription.payment_method_id, include_deleted=True
+            )
+            if pinned is not None and pinned.processor == PaymentProcessor.asaas:
+                raise OrderNotEligibleForRetry(order)
         if order.status == OrderStatus.draft:
             if order.subscription is not None:
                 is_payable = order.subscription.can_reactivate_ended_trial()

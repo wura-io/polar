@@ -10254,6 +10254,25 @@ class TestUpdatePaymentMethodFromRetry:
 
 @pytest.mark.anyio
 class TestUpdatePaymentMethodFromNewDefault:
+    async def test_stripe_default_preserves_asaas_subscription(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        customer: Customer,
+        product: Product,
+    ) -> None:
+        card = await create_payment_method(
+            save_fixture, customer, processor=PaymentProcessor.asaas
+        )
+        subscription = await create_active_subscription(
+            save_fixture, product=product, customer=customer, payment_method=card
+        )
+        default = await create_payment_method(save_fixture, customer)
+        await subscription_service.update_payment_method_from_new_default(
+            session, customer, default
+        )
+        assert subscription.payment_method == card
+
     async def test_single_payable_subscription(
         self,
         session: AsyncSession,

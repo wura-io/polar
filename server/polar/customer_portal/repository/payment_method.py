@@ -9,7 +9,6 @@ from polar.kit.repository import (
     RepositorySoftDeletionMixin,
 )
 from polar.models import PaymentMethod
-from polar.models.payment_method import SHARED_PAYMENT_TOKEN_TYPE
 
 from ..utils import get_customer_id
 
@@ -26,5 +25,5 @@ class CustomerPaymentMethodRepository(
     ) -> Select[PaymentMethod]:
         return self.get_base_statement().where(
             PaymentMethod.customer_id == get_customer_id(auth_subject),
-            PaymentMethod.type != SHARED_PAYMENT_TOKEN_TYPE,
+            PaymentMethod.is_customer_reusable,
         )

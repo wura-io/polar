@@ -709,6 +709,31 @@ class TestDelete:
         await session.refresh(subscription)
         assert subscription.payment_method_id == payment_method_2.id
 
+    @pytest.mark.parametrize(
+        "processor", [PaymentProcessor.stripe, PaymentProcessor.asaas]
+    )
+    async def test_deletion_never_switches_processors(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        customer: Customer,
+        product: Product,
+        processor: PaymentProcessor,
+    ) -> None:
+        card = await create_payment_method(save_fixture, customer, processor=processor)
+        other = (
+            PaymentProcessor.asaas
+            if processor == PaymentProcessor.stripe
+            else PaymentProcessor.stripe
+        )
+        await create_payment_method(save_fixture, customer, processor=other)
+        subscription = await create_active_subscription(
+            save_fixture, product=product, customer=customer, payment_method=card
+        )
+        with pytest.raises(PaymentMethodInUseByActiveSubscription):
+            await payment_method_service.delete(session, card)
+        assert subscription.payment_method_id == card.id
+
     async def test_delete_payment_method_ignores_shared_payment_token_alternative(
         self,
         session: AsyncSession,

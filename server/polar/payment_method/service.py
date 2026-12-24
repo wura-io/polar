@@ -250,14 +250,16 @@ class PaymentMethodService:
     ) -> PaymentMethod | None:
         repository = PaymentMethodRepository.from_session(session)
         if customer.default_payment_method_id is not None:
-            return await repository.get_by_id(
+            method = await repository.get_by_id_and_customer(
                 customer.default_payment_method_id,
+                customer.id,
                 options=repository.get_eager_options(),
             )
+            return method if method and method.is_customer_reusable else None
 
         payment_methods = await repository.list_by_customer(
             customer.id,
-            exclude_shared_payment_tokens=True,
+            reusable_only=True,
             options=repository.get_eager_options(),
         )
         if len(payment_methods) > 0:
@@ -345,10 +347,12 @@ class PaymentMethodService:
         payment_method: PaymentMethod,
     ) -> PaymentMethod | None:
         repository = PaymentMethodRepository.from_session(session)
+        if payment_method.processor == PaymentProcessor.asaas:
+            return None
         alternative_methods = await repository.list_by_customer(
             payment_method.customer_id,
             exclude_id=payment_method.id,
-            exclude_shared_payment_tokens=True,
+            reusable_only=True,
         )
 
         if not alternative_methods:

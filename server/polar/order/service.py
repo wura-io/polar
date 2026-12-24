@@ -1697,8 +1697,7 @@ class OrderService:
         explicitly requested one (which must belong to the customer), else the
         customer's default. Raises PaymentFailed if none is usable.
 
-        Shared payment tokens are excluded: their limit is reserved for the
-        subscription renewals they were granted for.
+        Subscription-scoped methods cannot pay unrelated orders.
         """
         repository = PaymentMethodRepository.from_session(session)
         if payment_method_id is not None:
@@ -1708,7 +1707,7 @@ class OrderService:
             if (
                 payment_method is None
                 or payment_method.customer_id != customer.id
-                or payment_method.is_shared_payment_token
+                or not payment_method.is_customer_reusable
             ):
                 raise PaymentFailed(PaymentFailedReason.missing_payment_method)
             return payment_method
@@ -2144,10 +2143,10 @@ class OrderService:
             log.warning("Payment already in progress", order_id=order.id)
             raise PaymentAlreadyInProgress(order)
 
-        if (
-            payment_method.processor == PaymentProcessor.stripe
-            and order.due_amount < get_minimum_currency_amount(order.currency)
-        ):
+        if payment_method.processor != PaymentProcessor.stripe:
+            raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+
+        if order.due_amount < get_minimum_currency_amount(order.currency):
             # Under the currency minimum, mark it as paid
             repository = OrderRepository.from_session(session)
             previous_status = order.status
@@ -2522,7 +2521,7 @@ class OrderService:
             )
             if (
                 saved_payment_method is None
-                or saved_payment_method.is_shared_payment_token
+                or not saved_payment_method.is_customer_reusable
             ):
                 raise NotExistingPaymentMethod(payment_method_id)
 

@@ -5599,9 +5599,16 @@ class SubscriptionService:
         untouched.
         """
         repository = SubscriptionRepository.from_session(session)
-        subscriptions = await repository.list_payable_by_customer(customer.id)
+        subscriptions = await repository.list_payable_by_customer(
+            customer.id, options=(joinedload(Subscription.payment_method),)
+        )
         if len(subscriptions) == 1:
             subscription = subscriptions[0]
+            if (
+                subscription.payment_method is not None
+                and subscription.payment_method.processor != payment_method.processor
+            ):
+                return
             subscription.payment_method = payment_method
             await repository.update(subscription)
 
