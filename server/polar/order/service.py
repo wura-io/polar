@@ -2776,7 +2776,7 @@ class OrderService:
             }
 
         # Balance the order in the ledger
-        if payment is not None:
+        if payment is not None and payment.processor == PaymentProcessor.stripe:
             enqueue_job(
                 "order.balance", order_id=order.id, charge_id=payment.processor_id
             )
