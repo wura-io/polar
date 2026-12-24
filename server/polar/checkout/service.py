@@ -1645,6 +1645,9 @@ class CheckoutService:
             except httpx2.HTTPError:
                 raise PaymentNotReady() from None
             checkout.payment_method_type = "card"
+            checkout.payment_processor_metadata = {"asaas_customer_id": customer_id}
+            if payment_id is not None:
+                checkout.payment_processor_metadata["asaas_payment_id"] = payment_id
             enqueue_job(
                 "checkout.verify_asaas_card",
                 checkout_id=checkout.id,
@@ -1875,13 +1878,17 @@ class CheckoutService:
             )
 
     async def handle_failure(
-        self, session: AsyncSession, checkout: Checkout, payment: Payment | None = None
+        self,
+        session: AsyncSession,
+        checkout: Checkout,
+        payment: Payment | None = None,
+        *,
+        reopen: bool = True,
     ) -> Checkout:
         if checkout.status != CheckoutStatus.confirmed:
             return checkout
 
-        # Put back checkout in open state so the customer can try another payment method
-        checkout.status = CheckoutStatus.open
+        checkout.status = CheckoutStatus.open if reopen else CheckoutStatus.failed
         checkout.payment_processor_metadata = {
             k: v
             for k, v in checkout.payment_processor_metadata.items()

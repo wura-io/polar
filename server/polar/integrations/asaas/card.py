@@ -27,14 +27,22 @@ class AsaasPayment(BaseModel):
     customer: str
     externalReference: UUID
     value: Decimal
+    netValue: Decimal | None = Field(default=None, decimal_places=2)
     billingType: Literal["CREDIT_CARD"]
     status: str
     deleted: bool
     creditCard: AsaasCard | None = None
 
-    def verify(self, checkout_id: UUID, customer_id: str, amount: int) -> None:
+    def verify(
+        self,
+        checkout_id: UUID,
+        customer_id: str,
+        amount: int,
+        *,
+        allow_deleted: bool = False,
+    ) -> None:
         if (
-            self.deleted
+            (self.deleted and not allow_deleted)
             or self.externalReference != checkout_id
             or self.customer != customer_id
             or self.value * 100 != amount
@@ -60,14 +68,14 @@ class AsaasSandboxCards:
             timeout=httpx2.Timeout(65, connect=5),
         )
 
-    async def customer(self, customer_id: UUID) -> str:
+    async def customer(self, customer_id: UUID, *, create: bool = True) -> str:
         reference = f"polar:{self.organization_id}:{customer_id}"
         response = await self.client.get(
             "/customers", params={"externalReference": reference}
         )
         response.raise_for_status()
         matches = response.json()["data"]
-        if not matches:
+        if not matches and create:
             response = await self.client.post(
                 "/customers",
                 json={
@@ -83,7 +91,9 @@ class AsaasSandboxCards:
             raise AsaasClientError("Ambiguous Asaas customer", status_code=502)
         return str(matches[0]["id"])
 
-    async def find_payment(self, checkout_id: UUID) -> AsaasPayment | None:
+    async def find_payment(
+        self, checkout_id: UUID, *, payment_id: str | None = None
+    ) -> AsaasPayment | None:
         response = await self.client.get(
             "/payments", params={"externalReference": str(checkout_id)}
         )
@@ -93,7 +103,19 @@ class AsaasSandboxCards:
         except ValidationError:
             raise AsaasClientError("Invalid Asaas payment", status_code=502) from None
         if result.totalCount == 0 and not result.data:
-            return None
+            if payment_id is None:
+                return None
+            # Deleted charges may no longer appear in the listing.
+            response = await self.client.get(f"/payments/{payment_id}")
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            try:
+                return AsaasPayment.model_validate_json(response.content)
+            except ValidationError:
+                raise AsaasClientError(
+                    "Invalid Asaas payment", status_code=502
+                ) from None
         if result.totalCount != 1 or len(result.data) != 1:
             raise AsaasClientError("Ambiguous Asaas payment", status_code=502)
         return result.data[0]

@@ -16,6 +16,7 @@ from polar.checkout.schemas import (
     CheckoutConfirmAsaas,
     CheckoutConfirmStripe,
     CheckoutProductsCreate,
+    CheckoutPublic,
     CheckoutUpdate,
 )
 from polar.checkout.service import NotOpenCheckout, PaymentError
@@ -23,11 +24,14 @@ from polar.checkout.service import checkout as checkout_service
 from polar.checkout.tasks import verify_asaas_card
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.exceptions import NotPermitted
+from polar.external_event.service import external_event as external_event_service
 from polar.integrations.asaas.client import SANDBOX_API_BASE_URL, AsaasClientError
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
+from polar.integrations.asaas.tasks import payment_webhook
 from polar.models import Organization, User, UserOrganization
 from polar.models.checkout import CheckoutStatus
+from polar.models.external_event import ExternalEventSource
 from polar.models.order import OrderStatus
 from polar.models.webhook_endpoint import WebhookEventType
 from polar.order.repository import OrderRepository
@@ -152,6 +156,8 @@ class TestAsaasCheckout:
             "existing",
             "ambiguous",
             "wrong_method",
+            "webhook",
+            "deleted",
         ],
     )
     async def test_card(
@@ -246,6 +252,7 @@ class TestAsaasCheckout:
         charge = {
             "id": "pay_0_test",
             "value": 29.90,
+            "netValue": 28.61,
             "status": "CONFIRMED",
             "deleted": False,
             "externalReference": str(checkout.id),
@@ -273,7 +280,14 @@ class TestAsaasCheckout:
                 httpx2.Response(200, json={"totalCount": 1, "data": [pending]})
             )
         verified = {**charge, "value": 1} if scenario == "mismatch" else charge
+        if scenario == "deleted":
+            verified = {**charge, "deleted": True}
         lookups.append(httpx2.Response(200, json={"totalCount": 1, "data": [verified]}))
+        if scenario == "webhook":
+            received = {**charge, "status": "RECEIVED", "netValue": 28.60}
+            lookups.append(
+                httpx2.Response(200, json={"totalCount": 1, "data": [received]})
+            )
         http_mocks["GET", f"{url}/payments"] = Mock(side_effect=lookups)
         post = http_mocks["POST", f"{url}/payments"] = Mock(
             return_value=httpx2.Response(
@@ -303,6 +317,7 @@ class TestAsaasCheckout:
             session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
         )
         assert checkout.status == CheckoutStatus.confirmed
+        assert not CheckoutPublic.model_validate(checkout).payment_processor_metadata
         await checkout_service.cancel_payment(session, checkout)
         with pytest.raises(NotOpenCheckout):
             await checkout_service.confirm(
@@ -342,6 +357,41 @@ class TestAsaasCheckout:
             assert await orders.get_earliest_by_checkout_id(checkout.id) is None
         webhook = mocker.spy(order_service, "send_webhook")
         jobs = mocker.patch("polar.order.service.enqueue_job")
+        if scenario in {"webhook", "deleted", "timeout"}:
+            mocker.patch("polar.external_event.service.enqueue_job")
+            for connection_id in (uuid4(), checkout.asaas_connection_id):
+                event = await external_event_service.enqueue(
+                    session,
+                    ExternalEventSource.asaas,
+                    "asaas.webhook.payment",
+                    str(uuid4()),
+                    {
+                        "checkout_id": str(checkout.id),
+                        "connection_id": str(connection_id),
+                        "payment_id": charge["id"],
+                    },
+                )
+                await payment_webhook(event.id)
+                await payment_webhook(event.id)
+                if connection_id != checkout.asaas_connection_id:
+                    assert checkout.status == CheckoutStatus.confirmed
+            result = await checkout_service.get_by_client_secret(
+                session, checkout.client_secret
+            )
+            if scenario == "deleted":
+                assert result.status == CheckoutStatus.failed
+                assert await orders.get_earliest_by_checkout_id(checkout.id) is None
+                return
+            assert result.status == CheckoutStatus.succeeded
+            if scenario == "webhook":
+                late = await external_event_service.enqueue(
+                    session,
+                    ExternalEventSource.asaas,
+                    "asaas.webhook.payment",
+                    str(uuid4()),
+                    {**event.data, "event": "PAYMENT_CREATED"},
+                )
+                await payment_webhook(late.id)
         for _ in range(2):
             await verify_asaas_card(checkout.id, "cus_test", payment_id)
         if scenario == "existing":
@@ -371,5 +421,17 @@ class TestAsaasCheckout:
         )
         assert payment is not None
         assert payment.processor == PaymentProcessor.asaas
+        if scenario == "webhook":
+            assert payment.processor_metadata == {
+                "status": "RECEIVED",
+                "net_amount": 2860,
+                "fee_amount": 130,
+            }
+        else:
+            assert payment.processor_metadata == {
+                "status": "CONFIRMED",
+                "net_amount": 2861,
+                "fee_amount": 129,
+            }
         assert payment.organization_id == organization.id
         assert payment.method_metadata == {"brand": "visa", "last4": "2220"}

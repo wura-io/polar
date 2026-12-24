@@ -818,6 +818,11 @@ class CheckoutBase(CustomFieldDataOutputMixin, TimestampedSchema, IDSchema):
 
     payment_processor_metadata: dict[str, str]
 
+    @field_validator("payment_processor_metadata")
+    @classmethod
+    def exclude_asaas_references(cls, metadata: dict[str, str]) -> dict[str, str]:
+        return {k: v for k, v in metadata.items() if not k.startswith("asaas_")}
+
     customer_billing_address_fields: Annotated[
         SkipJsonSchema[CheckoutCustomerBillingAddressFields], Version(up_to=V2026_10)
     ] = Field(
