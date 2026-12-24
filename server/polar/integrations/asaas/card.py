@@ -25,6 +25,7 @@ class AsaasCard(BaseModel):
 class AsaasRefund(BaseModel):
     status: str
     value: Decimal = Field(gt=0, decimal_places=2, max_digits=18)
+    description: str | None = None
 
 
 class AsaasChargeback(BaseModel):
@@ -142,6 +143,20 @@ class AsaasSandboxCards:
         if result.totalCount != 1 or len(result.data) != 1:
             raise AsaasClientError("Ambiguous Asaas payment", status_code=502)
         return result.data[0]
+
+    async def request_refund(
+        self, charge: AsaasPayment, amount: int, reference: str
+    ) -> bool | None:
+        try:
+            response = await self.client.post(
+                f"/payments/{charge.id}/refund",
+                json={"value": amount / 100, "description": reference},
+            )
+        except httpx2.RequestError:
+            return None
+        if response.status_code in {400, 401, 403, 404}:
+            return False
+        return True if response.is_success else None
 
     async def charge(
         self,

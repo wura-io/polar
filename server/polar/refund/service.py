@@ -11,12 +11,15 @@ from polar.auth.models import AuthSubject
 from polar.auth.permission import OrganizationPermission
 from polar.authz.service import assert_resource_permission, get_accessible_org_ids
 from polar.benefit.grant.service import benefit_grant as benefit_grant_service
+from polar.checkout.repository import CheckoutRepository
+from polar.config import settings
 from polar.customer_seat.service import seat_service as customer_seat_service
 from polar.dispute.repository import DisputeRepository
 from polar.enums import PaymentProcessor
 from polar.event.service import event as event_service
 from polar.event.system import OrderRefundedMetadata, SystemEvent, build_system_event
 from polar.exceptions import PolarError, PolarRequestValidationError, ResourceNotFound
+from polar.integrations.asaas.repository import AsaasConnectionRepository
 from polar.integrations.stripe.service import stripe as stripe_service
 from polar.integrations.stripe.utils import get_expandable_id
 from polar.kit.db.postgres import AsyncSession
@@ -32,7 +35,9 @@ from polar.models import (
     Platform,
     User,
 )
-from polar.models.dispute import DisputeAlertProcessor
+from polar.models.asaas_connection import AsaasEnvironment
+from polar.models.checkout import CheckoutStatus
+from polar.models.dispute import DisputeAlertProcessor, DisputeStatus
 from polar.models.order import RefundAmountTooHigh
 from polar.models.refund import Refund, RefundFailureReason, RefundReason, RefundStatus
 from polar.models.webhook_endpoint import WebhookEventType
@@ -266,17 +271,65 @@ class RefundService:
         payment = await payment_repository.get_succeeded_by_order(order.id)
         if payment is None:
             raise RefundUnknownPayment(order.id, payment_type="order")
+        repository = RefundRepository.from_session(session)
         if payment.processor == PaymentProcessor.asaas:
-            raise RefundsBlocked(order)
-
-        payment_transaction_repository = PaymentTransactionRepository.from_session(
-            session
-        )
-        payment_transaction = await payment_transaction_repository.get_by_payment_id(
-            payment.id
-        )
-        if payment_transaction is None:
-            raise RefundPaymentTransactionNotFound(payment.id)
+            await OrderRepository.from_session(session).refresh_for_payment_update(
+                order
+            )
+            if (
+                settings.is_production()
+                or order.refunds_blocked
+                or not order.paid
+                or order.checkout_id is None
+                or order.checkout_id != payment.checkout_id
+                or order.organization_id != payment.organization_id
+                or order.total_amount != payment.amount
+                or order.currency != "brl"
+                or payment.currency != order.currency
+                or payment.method != "card"
+                or is_subscription
+            ):
+                raise RefundsBlocked(order)
+            connection = await AsaasConnectionRepository.from_session(
+                session
+            ).get_active(order.organization_id, AsaasEnvironment.sandbox)
+            checkout = await CheckoutRepository.from_session(session).get_by_id(
+                order.checkout_id
+            )
+            if (
+                connection is None
+                or checkout is None
+                or checkout.asaas_connection_id != connection.id
+                or checkout.organization_id != order.organization_id
+                or checkout.customer_id != order.customer_id
+                or checkout.status != CheckoutStatus.succeeded
+                or checkout.payment_processor != PaymentProcessor.asaas
+            ):
+                raise RefundsBlocked(order)
+            pending = await repository.get_pending_asaas(payment.id)
+            if pending is not None:
+                raise RefundPendingCreation(pending.id)
+            disputes = await DisputeRepository.from_session(session).get_all_by_order(
+                order.id
+            )
+            if any(d.status != DisputeStatus.won for d in disputes):
+                raise RefundDisputedPayment(order)
+            if (
+                amount < 0
+                or tax_amount < 0
+                or amount + tax_amount <= 0
+                or amount > order.refundable_amount
+                or tax_amount > order.refundable_tax_amount
+            ):
+                raise RefundAmountTooHigh(order)
+            if amount:
+                tax_amount = order.calculate_refunded_tax_from_subtotal(amount)
+        else:
+            payment_transaction = await PaymentTransactionRepository.from_session(
+                session
+            ).get_by_payment_id(payment.id)
+            if payment_transaction is None:
+                raise RefundPaymentTransactionNotFound(payment.id)
 
         refund = Refund(
             id=uuid.uuid4(),
@@ -331,15 +384,40 @@ class RefundService:
             else:
                 refund.apply_stripe(stripe_refund)
 
+        elif payment.processor == PaymentProcessor.asaas:
+            refund.processor_id = f"Polar {refund.id}"
+            refund.processor_reason = "requested"
         else:
             raise NotImplementedError()
 
-        repository = RefundRepository.from_session(session)
         refund = await repository.create(refund, flush=True)
 
         await self._on_created(session, refund)
+        if payment.processor == PaymentProcessor.asaas:
+            enqueue_job("asaas.refund", refund.id)
 
         return refund
+
+    async def finish_asaas_request(
+        self,
+        session: AsyncSession,
+        order: Order,
+        refund: Refund,
+        status: Literal[
+            RefundStatus.succeeded, RefundStatus.failed, RefundStatus.canceled
+        ],
+    ) -> None:
+        if refund.status != RefundStatus.pending:
+            return
+        refund.order = order
+        refund.customer = order.customer
+        refund.status = status
+        if refund.succeeded:
+            if refund.total_amount > order.remaining_balance:
+                raise RefundAmountTooHigh(order)
+            await self._on_succeeded(session, refund)
+            await self._revoke_benefits(session, refund)
+        await self._on_updated(session, refund)
 
     async def reconcile_asaas(
         self, session: AsyncSession, order: Order, payment: Payment, refunded_total: int
@@ -572,11 +650,7 @@ class RefundService:
         return refund
 
     async def _on_created(self, session: AsyncSession, refund: Refund) -> None:
-        order = refund.order
-        customer = refund.customer
         organization = refund.organization
-        assert order is not None
-        assert customer is not None
         assert organization is not None
 
         await webhook_service.send(
@@ -585,7 +659,14 @@ class RefundService:
 
         if refund.succeeded:
             await self._on_succeeded(session, refund)
+        if refund.processor != PaymentProcessor.asaas or refund.succeeded:
+            await self._revoke_benefits(session, refund)
 
+    async def _revoke_benefits(self, session: AsyncSession, refund: Refund) -> None:
+        order = refund.order
+        customer = refund.customer
+        assert order is not None
+        assert customer is not None
         if refund.revoke_benefits and order.seats is not None:
             await customer_seat_service.revoke_all_seats_for_order(session, order)
         elif refund.revoke_benefits and order.product is not None:
