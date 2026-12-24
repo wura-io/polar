@@ -18,6 +18,9 @@ from polar.authz.service import (
 from polar.checkout_link.repository import CheckoutLinkRepository
 from polar.discount.service import discount as discount_service
 from polar.exceptions import PolarRequestValidationError, ValidationError
+from polar.integrations.asaas.service import (
+    asaas_connection as asaas_connection_service,
+)
 from polar.kit.crypto import generate_token
 from polar.kit.pagination import PaginationParams
 from polar.kit.services import ResourceServiceReader
@@ -167,7 +170,11 @@ class CheckoutLinkService(ResourceServiceReader[CheckoutLink]):
         if checkout_link_create.units is not None:
             self._validate_units_for_products(checkout_link_create.units, products)
 
+        processor, _ = await asaas_connection_service.resolve_checkout(
+            session, organization.id, organization.default_presentment_currency
+        )
         checkout_link = CheckoutLink(
+            payment_processor=processor,
             client_secret=generate_token(prefix=CHECKOUT_LINK_CLIENT_SECRET_PREFIX),
             organization=organization,
             discount=discount,
@@ -177,6 +184,7 @@ class CheckoutLinkService(ResourceServiceReader[CheckoutLink]):
             ],
             **checkout_link_create.model_dump(
                 exclude={
+                    "payment_processor",
                     "products",
                     "product_id",
                     "product_price_id",

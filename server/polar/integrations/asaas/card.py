@@ -42,6 +42,11 @@ class AsaasPayment(BaseModel):
             raise AsaasClientError("Asaas payment mismatch", status_code=502)
 
 
+class AsaasPaymentList(BaseModel):
+    totalCount: int = Field(strict=True)
+    data: list[AsaasPayment]
+
+
 class AsaasSandboxCards:
     def __init__(self, organization_id: UUID, api_key: SecretStr) -> None:
         key = api_key.get_secret_value()
@@ -83,15 +88,15 @@ class AsaasSandboxCards:
             "/payments", params={"externalReference": str(checkout_id)}
         )
         response.raise_for_status()
-        data = response.json()
-        if data["totalCount"] == 0:
-            return None
-        if data["totalCount"] != 1:
-            raise AsaasClientError("Ambiguous Asaas payment", status_code=502)
         try:
-            return AsaasPayment.model_validate(data["data"][0])
+            result = AsaasPaymentList.model_validate_json(response.content)
         except ValidationError:
             raise AsaasClientError("Invalid Asaas payment", status_code=502) from None
+        if result.totalCount == 0 and not result.data:
+            return None
+        if result.totalCount != 1 or len(result.data) != 1:
+            raise AsaasClientError("Ambiguous Asaas payment", status_code=502)
+        return result.data[0]
 
     async def charge(
         self,

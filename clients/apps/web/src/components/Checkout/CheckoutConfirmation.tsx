@@ -24,8 +24,6 @@ import CheckoutBenefits from './CheckoutBenefits'
 import CheckoutSeatInvitations from './CheckoutSeatInvitations'
 import { loadPolarStripe } from '@/utils/stripe'
 
-const stripePromise = loadPolarStripe()
-
 const isIntegrationError = (
   // oxlint-disable-next-line typescript/no-explicit-any
   err: any,
@@ -132,6 +130,9 @@ export const CheckoutConfirmation = ({
     [],
   )
   const [checkout, setCheckout] = useState(_checkout)
+  const [stripePromise] = useState(() =>
+    _checkout.payment_processor === 'stripe' ? loadPolarStripe() : null,
+  )
   const { status, organization } = checkout
   const requiresPayingAppAction =
     checkout.payment_processor_metadata.intent_next_action_type ===

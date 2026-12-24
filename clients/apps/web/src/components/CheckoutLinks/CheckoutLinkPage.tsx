@@ -2,10 +2,20 @@ import { useDashboardOrganization } from '@/hooks/dashboardOrganization'
 import { CONFIG } from '@/utils/config'
 import { schemas } from '@polar-sh/client'
 import CopyToClipboardInput from '@polar-sh/ui/components/atoms/CopyToClipboardInput'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@polar-sh/orbit'
-import { Checkbox } from '@polar-sh/orbit'
-import { Label } from '@polar-sh/ui/components/ui/label'
-import { useMemo, useState } from 'react'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Text,
+} from '@polar-sh/orbit'
+import { Box } from '@polar-sh/orbit/Box'
+import { useState } from 'react'
 import { toast } from '../Toast/use-toast'
 import { CheckoutLinkForm } from './CheckoutLinkForm'
 
@@ -16,29 +26,63 @@ interface CheckoutLinkPageProps {
 export const CheckoutLinkPage = ({ checkoutLink }: CheckoutLinkPageProps) => {
   const organization = useDashboardOrganization()
 
-  const [darkmode, setDarkmode] = useState<boolean>(true)
-  const [embedType, setEmbedType] = useState<string>('link')
+  return (
+    <Box width="100%" flexDirection="column" gap="3xl">
+      <ShareCheckoutLink key={checkoutLink.id} checkoutLink={checkoutLink} />
+      <CheckoutLinkForm
+        checkoutLink={checkoutLink}
+        organization={organization}
+        onClose={() => {}}
+      />
+    </Box>
+  )
+}
 
-  const checkoutEmbed = useMemo(() => {
-    const theme = darkmode ? 'dark' : 'light'
+const ShareCheckoutLink = ({ checkoutLink }: CheckoutLinkPageProps) => {
+  const [currency, setCurrency] = useState('auto')
+  const currencies = [
+    ...new Set(checkoutLink.products[0]?.prices.map((p) => p.price_currency)),
+  ].filter((code) =>
+    checkoutLink.products.every((product) =>
+      product.prices.some((price) => price.price_currency === code),
+    ),
+  )
+  const url = new URL(checkoutLink.url)
+  const selected =
+    currencies.length > 1 && currencies.find((code) => code === currency)
+  if (selected) url.searchParams.set('currency', selected)
 
-    return `
-<a href="${checkoutLink?.url}" data-polar-checkout data-polar-checkout-theme="${theme}">Purchase</a>
+  const checkoutEmbed = `
+<a href="${url.href}" data-polar-checkout data-polar-checkout-theme="dark">Purchase</a>
 <script src="${CONFIG.CHECKOUT_EMBED_SCRIPT_SRC}" defer data-auto-init></script>
   `.trim()
-  }, [checkoutLink, darkmode])
-
-  const showDarkmodeToggle = embedType === 'svg' || embedType === 'checkout'
 
   const triggerClassName =
     'dark:data-[state=active]:bg-polar-900 data-[state=active]:bg-white w-full rounded-full!'
 
   return (
-    <div className="flex w-full flex-col gap-8">
-      <Tabs
-        defaultValue={embedType}
-        onValueChange={(value) => setEmbedType(value)}
-      >
+    <Box flexDirection="column" gap="m">
+      {currencies.length > 1 && (
+        <Box flexDirection="column" gap="s">
+          <Text as="label" htmlFor="link-currency">
+            Link currency
+          </Text>
+          <Select value={selected || 'auto'} onValueChange={setCurrency}>
+            <SelectTrigger id="link-currency">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Automatic</SelectItem>
+              {currencies.map((code) => (
+                <SelectItem key={code} value={code}>
+                  {code.toUpperCase()}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Box>
+      )}
+      <Tabs defaultValue="link">
         <TabsList className="dark:bg-polar-800 mb-4 w-full rounded-full bg-gray-100">
           <TabsTrigger className={triggerClassName} value="link">
             Link
@@ -50,7 +94,7 @@ export const CheckoutLinkPage = ({ checkoutLink }: CheckoutLinkPageProps) => {
 
         <TabsContent value="link">
           <CopyToClipboardInput
-            value={checkoutLink.url}
+            value={url.href}
             className="bg-white"
             onCopy={() => {
               toast({
@@ -73,28 +117,7 @@ export const CheckoutLinkPage = ({ checkoutLink }: CheckoutLinkPageProps) => {
             }}
           />
         </TabsContent>
-
-        {showDarkmodeToggle && (
-          <div className="mt-4 flex flex-row gap-x-2">
-            <Checkbox
-              id="darkmode"
-              checked={darkmode}
-              onCheckedChange={(checked) => {
-                setDarkmode(checked === true)
-              }}
-            />
-            <Label htmlFor="darkmode" className="grow text-xs">
-              Dark Mode
-            </Label>
-          </div>
-        )}
       </Tabs>
-
-      <CheckoutLinkForm
-        checkoutLink={checkoutLink}
-        organization={organization}
-        onClose={() => {}}
-      />
-    </div>
+    </Box>
   )
 }

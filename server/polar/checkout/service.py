@@ -844,8 +844,12 @@ class CheckoutService:
                     break
 
         ip_country = self._get_ip_country(ip_geolocation_client, ip_address)
+        requested_currency = query_prefill.get("currency") if query_prefill else None
         currencies = self._get_currencies(
-            None, product, product.organization, ip_country
+            requested_currency if isinstance(requested_currency, str) else None,
+            product,
+            product.organization,
+            ip_country,
         )
 
         try:
@@ -1599,10 +1603,9 @@ class CheckoutService:
         checkout: Checkout,
         confirmation: CheckoutConfirmAsaas,
     ) -> bool:
-        if not checkout.supports_asaas_card or checkout.payment_method_type not in (
-            None,
-            "card",
-        ):
+        if checkout.payment_method_type not in (None, "card"):
+            raise NotPermitted("This checkout only accepts card payments.")
+        if not checkout.supports_asaas_card:
             raise PaymentError(checkout, None, "Asaas requires a one-time BRL price.")
         async with self._create_or_update_customer(session, auth_subject, checkout) as (
             customer,

@@ -27,13 +27,13 @@ import {
   ElementsConsumer,
   PaymentElement,
 } from '@stripe/react-stripe-js'
-import {
-  loadStripe,
+import type {
   Stripe,
   StripeElements,
   StripeElementsOptionsMode,
   StripePaymentElementChangeEvent,
 } from '@stripe/stripe-js'
+import { loadStripe } from '@stripe/stripe-js/pure'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   UseFormReturn,

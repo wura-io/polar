@@ -34,6 +34,7 @@ from polar.order.repository import OrderRepository
 from polar.order.service import order as order_service
 from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
+from polar.version import V2027_01
 from polar.worker import SQLAlchemyMiddleware
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import create_checkout_link, create_product
@@ -41,6 +42,55 @@ from tests.fixtures.random_objects import create_checkout_link, create_product
 
 @pytest.mark.anyio
 class TestAsaasCheckout:
+    @pytest.mark.api_version(V2027_01)
+    @pytest.mark.auth
+    async def test_link_currency_selects_processor(
+        self,
+        client: httpx2.AsyncClient,
+        session: AsyncSession,
+        organization: Organization,
+        user_organization: UserOrganization,
+        save_fixture: SaveFixture,
+        http_mocks: dict[tuple[str, str], Mock],
+    ) -> None:
+        product = await create_product(
+            save_fixture,
+            organization=organization,
+            recurring_interval=None,
+            prices=[(2990, "brl"), (590, "usd")],
+            is_tax_applicable=False,
+        )
+        http_mocks["GET", f"{SANDBOX_API_BASE_URL}/myAccount/status"] = Mock(
+            return_value=httpx2.Response(200, json={"id": str(uuid4())})
+        )
+        await asaas_connection.update(
+            session,
+            organization,
+            PaymentProviderUpdate(
+                processor=PaymentProcessor.asaas, api_key=SecretStr("$aact_hmlg_test")
+            ),
+        )
+        response = await client.post(
+            "/v1/checkout-links/", json={"products": [str(product.id)]}
+        )
+        assert response.status_code == 201
+        url = f"/v1/checkout-links/{response.json()['client_secret']}/redirect"
+        for params, processor, amount in (
+            ({}, PaymentProcessor.stripe, 590),
+            ({"currency": "brl"}, PaymentProcessor.asaas, 2990),
+        ):
+            redirect = await client.get(url, params=params)
+            assert redirect.status_code == 307
+            location = redirect.headers["location"]
+            assert "currency=" not in location
+            checkout = await checkout_service.get_by_client_secret(
+                session, location.rsplit("/", 1)[1]
+            )
+            assert checkout.payment_processor == processor
+            assert checkout.total_amount == amount
+        unavailable = await client.get(url, params={"currency": "eur"})
+        assert unavailable.status_code == 422
+
     @pytest.mark.parametrize(
         "token", ["confirmation_token_id", "shared_payment_token_id"]
     )
@@ -91,7 +141,18 @@ class TestAsaasCheckout:
 
     @pytest.mark.auth
     @pytest.mark.parametrize(
-        "scenario", ["success", "decline", "timeout", "mismatch", "risk", "recurring"]
+        "scenario",
+        [
+            "success",
+            "decline",
+            "timeout",
+            "mismatch",
+            "risk",
+            "recurring",
+            "existing",
+            "ambiguous",
+            "wrong_method",
+        ],
     )
     async def test_card(
         self,
@@ -154,6 +215,14 @@ class TestAsaasCheckout:
             await checkout_service.confirm(
                 session, auth_subject, checkout, CheckoutConfirmStripe()
             )
+        if scenario == "wrong_method":
+            confirm.payment_method_type = "apple_pay"
+            with pytest.raises(NotPermitted, match="only accepts card"):
+                await checkout_service.confirm(
+                    session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
+                )
+            assert checkout.status == CheckoutStatus.open
+            return
         if scenario == "recurring":
             with pytest.raises(PaymentError, match="one-time BRL price"):
                 await checkout_service.confirm(
@@ -186,6 +255,16 @@ class TestAsaasCheckout:
         }
         missing = {"totalCount": 0, "data": []}
         lookups = [httpx2.Response(200, json=missing)]
+        if scenario in {"existing", "ambiguous"}:
+            lookups = [
+                httpx2.Response(
+                    200,
+                    json={
+                        "totalCount": 1 if scenario == "existing" else 0,
+                        "data": [charge],
+                    },
+                )
+            ]
         if scenario == "timeout":
             lookups.append(httpx2.Response(200, json=missing))
         if scenario == "risk":
@@ -204,6 +283,14 @@ class TestAsaasCheckout:
         if scenario == "timeout":
             post.side_effect = httpx2.ReadTimeout("uncertain")
         orders = OrderRepository.from_session(session)
+        if scenario == "ambiguous":
+            with pytest.raises(AsaasClientError, match="Ambiguous"):
+                await checkout_service.confirm(
+                    session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
+                )
+            post.assert_not_called()
+            assert await orders.get_earliest_by_checkout_id(checkout.id) is None
+            return
         if scenario == "decline":
             with pytest.raises(PaymentError):
                 await checkout_service.confirm(
@@ -223,12 +310,13 @@ class TestAsaasCheckout:
             )
         assert checkout.customer is not None
         assert checkout.customer.stripe_customer_id is None
-        payload = json.loads(post.call_args.args[0].content)
-        assert (
-            payload["value"],
-            payload["externalReference"],
-            payload["remoteIp"],
-        ) == (29.9, str(checkout.id), "192.0.2.2")
+        if scenario != "existing":
+            payload = json.loads(post.call_args.args[0].content)
+            assert (
+                payload["value"],
+                payload["externalReference"],
+                payload["remoteIp"],
+            ) == (29.9, str(checkout.id), "192.0.2.2")
         assert await orders.get_earliest_by_checkout_id(checkout.id) is None
         if scenario == "mismatch":
             with pytest.raises(AsaasClientError):
@@ -256,7 +344,10 @@ class TestAsaasCheckout:
         jobs = mocker.patch("polar.order.service.enqueue_job")
         for _ in range(2):
             await verify_asaas_card(checkout.id, "cus_test", payment_id)
-        post.assert_called_once()
+        if scenario == "existing":
+            post.assert_not_called()
+        else:
+            post.assert_called_once()
         assert (
             await checkout_service.get_by_client_secret(session, checkout.client_secret)
         ).status == CheckoutStatus.succeeded

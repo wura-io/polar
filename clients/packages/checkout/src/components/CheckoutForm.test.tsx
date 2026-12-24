@@ -51,7 +51,7 @@ const lastElementsOptions = () => {
   return calls.length ? calls[calls.length - 1][0] : null
 }
 
-vi.mock('@stripe/stripe-js', () => ({
+vi.mock('@stripe/stripe-js/pure', () => ({
   loadStripe: mockLoadStripe,
 }))
 

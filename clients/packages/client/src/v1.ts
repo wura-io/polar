@@ -16736,10 +16736,10 @@ export interface components {
       trial_payment_setup_required?: boolean | null
       /**
        * Payment Processor
-       * @description Payment processor to use. Currently only Stripe is supported.
+       * @description Legacy field. Omit it to let the organization and checkout currency determine the payment processor. It cannot override that selection.
        * @constant
        */
-      payment_processor: 'stripe'
+      payment_processor?: 'stripe'
       /**
        * Label
        * @description Optional label to distinguish links internally

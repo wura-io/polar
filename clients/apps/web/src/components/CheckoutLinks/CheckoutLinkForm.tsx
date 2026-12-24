@@ -197,7 +197,6 @@ export const CheckoutLinkForm = ({
   const onSubmit: SubmitHandler<CheckoutLinkCreateForm> = useCallback(
     async (data) => {
       const body: schemas['CheckoutLinkCreateProducts'] = {
-        payment_processor: 'stripe',
         ...data,
         discount_id: data.discount_id || null,
         success_url: data.success_url || null,
