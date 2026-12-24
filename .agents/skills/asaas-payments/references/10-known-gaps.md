@@ -2,7 +2,7 @@
 
 | Uncertainty | Safe behavior | Evidence needed |
 | --- | --- | --- |
-| Refund description missing or altered | Do not infer the request from amount or resend | Compare the response and subsequent GET after a partial refund, including two equal amounts |
+| Missing refund description | Never infer a partial refund from amount alone or resend. Only accept a single unlabelled DONE that covers the entire verified, undisputed, REFUNDED payment and matches a submitted full request with no prior returns. | In sandbox both payment and refunds GETs omitted the description for a full card refund. Check partial refunds separately. |
 | Crash between durable claim and POST | Treat as unresolved; do not dispatch again automatically | Verify provider history and job state before manual resolution |
 | Notification before resource update | Retry reads, not the money movement | Capture ordering and verify one transition when the read catches up |
 | Card replacement during renewal | Keep an in-flight attempt pinned | Check which token funded the existing payment and the next cycle |

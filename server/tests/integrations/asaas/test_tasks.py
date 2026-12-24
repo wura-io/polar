@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 import httpx2
 import pytest
-from dramatiq import Retry
+from dramatiq import Message, Retry
 from pydantic import SecretStr
 from pytest_mock import MockerFixture
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -36,7 +36,7 @@ from polar.models.webhook_endpoint import WebhookEventType
 from polar.order.repository import OrderRepository
 from polar.postgres import AsyncSession
 from polar.refund.repository import RefundRepository
-from polar.worker import SQLAlchemyMiddleware
+from polar.worker import SQLAlchemyMiddleware, broker
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
@@ -201,7 +201,9 @@ class TestProcessRefund:
         refund_id = UUID(data["id"])
         enqueue.assert_called_once_with("asaas.refund", refund_id)
         refund_post.assert_not_called()
-        await process_refund(refund_id)
+        actor = broker.get_actor("asaas.refund")
+        message = Message.decode(actor.message(refund_id).encode())
+        await process_refund(*message.args)
         body = json.loads(refund_post.call_args.args[0].content)
         assert body == {"value": 14.95, "description": f"Polar {refund_id}"}
         revoke.assert_not_called()
@@ -215,11 +217,11 @@ class TestProcessRefund:
         assert order.refunded_amount == 0
         charge["refunds"] = [{**body, "status": "PENDING"}]
         with pytest.raises(Retry):
-            await process_refund(refund_id)
+            await process_refund(*message.args)
         revoke.assert_not_called()
         charge["refunds"] = [{**body, "status": "DONE"}]
-        await process_refund(refund_id)
-        await process_refund(refund_id)
+        await process_refund(*message.args)
+        await process_refund(*message.args)
         await session.refresh(order)
         assert order.refunded_amount == 1350
         assert order.refunded_tax_amount == 145
@@ -233,6 +235,8 @@ class TestProcessRefund:
         revoke.assert_awaited_once()
         refund_post.assert_called_once()
 
+    @pytest.mark.parametrize("with_reference", [True, False])
+    @pytest.mark.parametrize("revoke_benefits", [True, False])
     async def test_webhook_before_poll(
         self,
         client: httpx2.AsyncClient,
@@ -242,8 +246,10 @@ class TestProcessRefund:
         refund_post: Mock,
         charge: dict[str, object],
         mocker: MockerFixture,
+        with_reference: bool,
+        revoke_benefits: bool,
     ) -> None:
-        request_body.update(amount=2700, revoke_benefits=False)
+        request_body.update(amount=2700, revoke_benefits=revoke_benefits)
         revoke = mocker.spy(benefit_grant_service, "enqueue_benefits_grants")
         response = await client.post("/v1/refunds/", json=request_body)
         refund_id = UUID(response.json()["id"])
@@ -253,7 +259,11 @@ class TestProcessRefund:
         charge.update(
             status="REFUNDED",
             refunds=[
-                {"description": f"Polar {refund_id}", "value": 29.90, "status": "DONE"}
+                {
+                    "description": f"Polar {refund_id}" if with_reference else None,
+                    "value": 29.90,
+                    "status": "DONE",
+                }
             ],
         )
         mocker.patch("polar.external_event.service.enqueue_job")
@@ -277,7 +287,7 @@ class TestProcessRefund:
             paid_card.order_id
         )
         assert [(r.id, r.total_amount) for r in refunds] == [(refund_id, 2990)]
-        revoke.assert_not_called()
+        assert revoke.await_count == int(revoke_benefits)
         refund_post.assert_called_once()
 
     async def test_disabled_before_dispatch(

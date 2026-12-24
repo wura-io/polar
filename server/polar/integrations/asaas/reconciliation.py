@@ -79,8 +79,21 @@ async def reconcile_adjustments(
             for item in charge.refunds or ()
             if item.description == pending.processor_id
         ]
+        # Asaas can omit the description on a completed full card refund.
+        if (
+            charge.status == "REFUNDED"
+            and not charge.deleted
+            and chargeback is None
+            and charge.refunds
+            and len(charge.refunds) == 1
+            and not charge.refunds[0].description
+            and refunded
+            == payment.amount
+            == pending.total_amount
+            == order.remaining_balance
+        ):
+            matches = charge.refunds
         if not matches and refunded > order.refunded_amount + order.refunded_tax_amount:
-            # Missing descriptions cannot distinguish our request from an external refund.
             raise PolarTaskError("Unmatched Asaas refund while a request is pending")
         if matches:
             item = matches[0]

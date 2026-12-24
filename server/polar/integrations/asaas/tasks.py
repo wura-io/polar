@@ -79,7 +79,7 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
         raise PolarTaskError("Invalid Asaas refund checkout")
     order = await lock_payment_order(session, payment)
     pending = await refunds.get_pending_asaas(payment.id)
-    if pending is None or pending.id != refund_id:
+    if pending is None or pending.id != request.id:
         return
     if (
         pending.order_id != order.id
