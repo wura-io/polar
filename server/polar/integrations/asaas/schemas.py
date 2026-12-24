@@ -1,6 +1,8 @@
 from typing import Self
+from uuid import UUID
 
 from pydantic import (
+    Field,
     ModelWrapValidatorHandler,
     SecretStr,
     ValidationError,
@@ -37,3 +39,19 @@ class AsaasConnectionTest(Schema):
 class PaymentProviderUpdate(AsaasConnectionTest):
     processor: PaymentProcessor
     webhook_secret: SecretStr | None = None
+
+
+class AsaasWebhookAccount(Schema):
+    id: UUID
+
+
+class AsaasWebhookPayment(Schema):
+    id: str = Field(pattern=r"^pay_[A-Za-z0-9_]+$", max_length=255)
+    externalReference: str | None = None
+
+
+class AsaasNotification(Schema):
+    id: str = Field(min_length=1, max_length=255)
+    event: str = Field(min_length=1, max_length=100)
+    account: AsaasWebhookAccount
+    payment: AsaasWebhookPayment | None = None
