@@ -4,24 +4,83 @@ from dramatiq import Retry
 
 from polar.checkout.repository import CheckoutRepository
 from polar.checkout.service import checkout as checkout_service
+from polar.dispute.service import dispute as dispute_service
 from polar.enums import PaymentProcessor
 from polar.exceptions import PolarTaskError
 from polar.models import Payment
 from polar.models.checkout import CheckoutStatus
+from polar.models.dispute import DisputeStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
+from polar.order.repository import OrderRepository
 from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
+from polar.refund.service import refund as refund_service
 
 from .card import AsaasPayment, AsaasSandboxCards
 from .service import asaas_connection as asaas_connection_service
 
+CHARGEBACK_STATUSES = {
+    "REQUESTED": DisputeStatus.needs_response,
+    "IN_DISPUTE": DisputeStatus.under_review,
+    "DISPUTE_LOST": DisputeStatus.under_review,
+    "DONE": DisputeStatus.lost,
+    "REVERSED": DisputeStatus.won,
+}
+
 
 def record_settlement(payment: Payment, charge: AsaasPayment) -> None:
+    if (
+        payment.processor_metadata.get("status") == "RECEIVED"
+        and charge.status == "CONFIRMED"
+    ):
+        return
     metadata = {**payment.processor_metadata, "status": charge.status}
     if charge.netValue is not None:
         net = int(charge.netValue * 100)
         metadata.update(net_amount=net, fee_amount=payment.amount - net)
     payment.processor_metadata = metadata
+
+
+async def reconcile_adjustments(
+    session: AsyncSession, payment: Payment, charge: AsaasPayment
+) -> None:
+    chargeback = charge.chargeback
+    refunded = charge.refunded_amount
+    if not refunded and chargeback is None:
+        if charge.status in {"REFUNDED", "CHARGEBACK_REQUESTED", "CHARGEBACK_DISPUTE"}:
+            raise Retry()
+        return
+    if payment.order_id is None:
+        raise Retry()
+    orders = OrderRepository.from_session(session)
+    order = await orders.get_by_id(
+        payment.order_id, options=orders.get_eager_options(), for_update=True
+    )
+    if (
+        order is None
+        or order.checkout_id != payment.checkout_id
+        or order.organization_id != payment.organization_id
+        or order.total_amount != payment.amount
+        or order.currency != payment.currency
+        or not order.paid
+    ):
+        raise PolarTaskError("Asaas order mismatch")
+    if refunded:
+        await refund_service.reconcile_asaas(session, order, payment, refunded)
+    if chargeback is not None:
+        status = CHARGEBACK_STATUSES.get(chargeback.status)
+        total = int(chargeback.value * 100)
+        if chargeback.payment != charge.id or total > payment.amount or status is None:
+            raise PolarTaskError("Invalid Asaas chargeback")
+        await dispute_service.reconcile_asaas(
+            session,
+            order,
+            payment,
+            processor_id=chargeback.id,
+            status=status,
+            total=total,
+            reason=chargeback.reason,
+        )
 
 
 async def reconcile_card(
@@ -31,6 +90,7 @@ async def reconcile_card(
     payment_id: str | None,
     customer_id: str | None = None,
     connection_id: UUID | None = None,
+    event_type: str | None = None,
 ) -> None:
     repository = CheckoutRepository.from_session(session)
     checkout = await repository.get_by_id(
@@ -75,28 +135,66 @@ async def reconcile_card(
     ):
         raise PolarTaskError("Unexpected Asaas payment")
 
+    # Notifications can precede visibility of the adjustment in the read API.
+    if (
+        event_type == "PAYMENT_REFUNDED"
+        and charge.refunded_amount < checkout.total_amount
+        and charge.chargeback is None
+    ):
+        raise Retry()
+    if event_type == "PAYMENT_PARTIALLY_REFUNDED" and not charge.refunded_amount:
+        raise Retry()
+    if (
+        event_type
+        in {
+            "PAYMENT_CHARGEBACK_REQUESTED",
+            "PAYMENT_CHARGEBACK_DISPUTE",
+            "PAYMENT_AWAITING_CHARGEBACK_REVERSAL",
+        }
+        and charge.chargeback is None
+    ):
+        raise Retry()
+
     payments = PaymentRepository.from_session(session)
     if settled:
         payment = await payments.get_by_processor_id(PaymentProcessor.asaas, charge.id)
-        if payment is None or payment.checkout_id != checkout.id:
+        if (
+            payment is None
+            or payment.checkout_id != checkout.id
+            or payment.organization_id != checkout.organization_id
+            or payment.amount != checkout.total_amount
+            or payment.currency != checkout.currency
+            or not payment.is_succeeded
+        ):
             raise PolarTaskError("Asaas payment does not belong to this checkout")
         if not charge.deleted and charge.status in {"CONFIRMED", "RECEIVED"}:
             record_settlement(payment, charge)
+        await reconcile_adjustments(session, payment, charge)
         return
 
-    if charge.deleted or charge.status in {
-        "CANCELED",
-        "CANCELLED",
-        "REPROVED_BY_RISK_ANALYSIS",
-        "REFUNDED",
-    }:
+    if (
+        charge.deleted
+        or charge.refunded_amount == checkout.total_amount
+        or charge.status
+        in {
+            "CANCELED",
+            "CANCELLED",
+            "REPROVED_BY_RISK_ANALYSIS",
+            "REFUNDED",
+        }
+    ):
         # A persisted charge owns this reference, so a retry needs a new checkout.
         await checkout_service.handle_failure(session, checkout, reopen=False)
         return
     if charge.status in {"PENDING", "AWAITING_RISK_ANALYSIS", "AUTHORIZED"}:
-        if connection_id is None:
+        if connection_id is None or event_type in {
+            "PAYMENT_CONFIRMED",
+            "PAYMENT_RECEIVED",
+        }:
             raise Retry()
         return
+    if charge.chargeback is not None and charge.chargeback.status != "REVERSED":
+        raise PolarTaskError("Asaas charge disputed before fulfillment")
     if charge.status not in {"CONFIRMED", "RECEIVED"} or charge.creditCard is None:
         raise PolarTaskError("Asaas card payment not confirmed")
 
@@ -121,3 +219,4 @@ async def reconcile_card(
     )
     record_settlement(payment, charge)
     await checkout_service.handle_success(session, checkout, payment=payment)
+    await reconcile_adjustments(session, payment, charge)
