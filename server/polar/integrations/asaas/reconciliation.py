@@ -178,12 +178,7 @@ async def reconcile_card(
     settled = checkout.status == CheckoutStatus.succeeded
     if checkout.status != CheckoutStatus.confirmed and not (settled and connection_id):
         return
-    if (
-        checkout.payment_processor != PaymentProcessor.asaas
-        or not checkout.supports_asaas_card
-        or not checkout.is_payment_required
-        or checkout.customer_id is None
-    ):
+    if not checkout.has_asaas_card_payment or checkout.customer_id is None:
         return
 
     metadata = checkout.payment_processor_metadata
@@ -260,6 +255,11 @@ async def reconcile_card(
     if charge.status not in {"CONFIRMED", "RECEIVED"} or charge.creditCard is None:
         raise PolarTaskError("Asaas card payment not confirmed")
 
+    if not expected_id:
+        checkout.payment_processor_metadata = {
+            **metadata,
+            "asaas_payment_id": charge.id,
+        }
     payment = await payments.create(
         Payment(
             processor=PaymentProcessor.asaas,

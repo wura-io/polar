@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from polar.checkout.service import NotConfirmedCheckout
 from polar.checkout.service import checkout as checkout_service
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
-from polar.exceptions import BadRequest, NotPermitted
+from polar.exceptions import BadRequest, NotPermitted, PolarTaskError
 from polar.external_event.service import external_event as external_event_service
 from polar.integrations.asaas.card import AsaasCardDeclined
 from polar.integrations.asaas.client import SANDBOX_API_BASE_URL, AsaasClientError
@@ -222,6 +222,8 @@ class TestPortalRenewal:
         organization: Organization,
         tokenize: Mock,
         client: httpx2.AsyncClient,
+        redis: Redis,
+        http_mocks: dict[tuple[str, str], Mock],
         scenario: str,
         mocker: MockerFixture,
     ) -> None:
@@ -330,6 +332,55 @@ class TestPortalRenewal:
         duplicate = await client.post(path, json={"replacement": "visa"})
         assert duplicate.status_code == 409
         assert tokenize.call_count == 2
+        mocker.patch.object(RedisMiddleware, "get", return_value=redis)
+        mocker.patch.object(
+            SQLAlchemyMiddleware,
+            "get_async_session",
+            side_effect=async_sessionmaker(
+                session.bind,
+                expire_on_commit=False,
+                join_transaction_mode="create_savepoint",
+            ),
+        )
+        confirmed = {
+            "id": "pay_recovered",
+            "customer": "cus_test",
+            "value": 14.95,
+            "netValue": 14,
+            "billingType": "CREDIT_CARD",
+            "status": "CONFIRMED",
+            "externalReference": str(attempt.id),
+            "deleted": False,
+            "creditCard": {"creditCardNumber": "8275", "creditCardBrand": "MASTERCARD"},
+        }
+        url = f"{SANDBOX_API_BASE_URL}/payments"
+        http_mocks["GET", url] = Mock(
+            side_effect=[
+                httpx2.Response(200, json={"totalCount": 0, "data": []}),
+                httpx2.Response(200, json={"totalCount": 1, "data": [confirmed]}),
+            ]
+        )
+        post = http_mocks["POST", url] = Mock(
+            return_value=httpx2.Response(200, json=confirmed)
+        )
+        invoice = order.invoice_number
+        await renewal(attempt.id)
+        await renewal(attempt.id)
+        await renewal(attempt.id)
+        post.assert_called_once()
+        assert (
+            json.loads(post.call_args.args[0].content)["creditCardToken"]
+            == "replacement-secret"
+        )
+        recovered = await OrderRepository.from_session(session).get_by_id(order.id)
+        assert recovered is not None
+        assert recovered.paid
+        assert recovered.invoice_number == invoice
+        assert recovered.next_payment_attempt_at is None
+        active = await SubscriptionRepository.from_session(session).get_by_id(sub.id)
+        assert active is not None
+        assert active.status == SubscriptionStatus.active
+        assert active.past_due_at is None
 
 
 @pytest.mark.anyio
@@ -342,6 +393,7 @@ class TestRenewal:
             "declined",
             "expired",
             "wrong_customer",
+            "wrong_payment",
             "canceled",
             "webhook",
             "risk_declined",
@@ -422,6 +474,9 @@ class TestRenewal:
         url = f"{SANDBOX_API_BASE_URL}/payments"
         empty = httpx2.Response(200, json={"totalCount": 0, "data": []})
         lookup = http_mocks["GET", url] = Mock(return_value=empty)
+        http_mocks["GET", f"{url}/pay_renewal"] = Mock(
+            return_value=httpx2.Response(404)
+        )
         post = http_mocks["POST", url] = Mock(
             return_value=httpx2.Response(
                 400 if scenario == "declined" else 200, json=matched
@@ -457,6 +512,8 @@ class TestRenewal:
         assert order.payment_lock_acquired_at is not None
         if scenario == "wrong_customer":
             matched["customer"] = "cus_other"
+        if scenario == "wrong_payment":
+            matched["id"] = "pay_unrelated"
         if scenario == "risk_declined":
             matched["status"] = "REPROVED_BY_RISK_ANALYSIS"
         lookup.return_value = httpx2.Response(
@@ -466,6 +523,14 @@ class TestRenewal:
             with pytest.raises(AsaasClientError):
                 await renewal(attempt.id)
             assert order.status == OrderStatus.pending
+            return
+        if scenario == "wrong_payment":
+            with pytest.raises(PolarTaskError, match="payment mismatch"):
+                await renewal(attempt.id)
+            await session.refresh(attempt)
+            assert attempt.status == PaymentStatus.pending
+            assert attempt.processor_id == "pay_renewal"
+            post.assert_called_once()
             return
         if scenario == "webhook":
             mocker.patch("polar.external_event.service.enqueue_job")

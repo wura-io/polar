@@ -229,7 +229,7 @@ async def process_renewal(
                 ):
                     raise Retry()
             try:
-                await cards.charge_token(
+                accepted = await cards.charge_token(
                     reference=attempt.id,
                     customer_id=customer_id,
                     amount=attempt.amount,
@@ -250,9 +250,15 @@ async def process_renewal(
                     skip_dunning=order.next_payment_attempt_at is not None,
                 )
                 return
+            if accepted is not None:
+                attempt.processor_id = accepted.id
             enqueue_job("asaas.renewal", attempt.id, delay=5000)
             return
 
+        if attempt.processor_id != f"asaas:submitted:{attempt.id}":
+            if provider_id is not None and provider_id != attempt.processor_id:
+                raise PolarTaskError("Asaas renewal payment mismatch")
+            provider_id = attempt.processor_id
         charge = await cards.find_payment(attempt.id, payment_id=provider_id)
     if charge is None:
         raise Retry()

@@ -195,6 +195,16 @@ class SubscriptionCardService:
         )
         if saved is None or (method is not None and saved.id != method.id):
             raise NotPermitted("Asaas checkout card mismatch.")
+        if (
+            payment is not None
+            and checkout.payment_processor_metadata.get("asaas_submitted")
+            and any(
+                payment.method_metadata.get(field)
+                != saved.payment_method.method_metadata[field]
+                for field in ("brand", "last4")
+            )
+        ):
+            raise NotPermitted("Asaas payment card mismatch.")
         return saved.payment_method
 
     async def get_for_subscription(

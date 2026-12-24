@@ -2,8 +2,8 @@
 
 [Acceptance criteria](https://github.com/wura-io/polar/issues/5)
 
-`SubscriptionCardService.prepare` is internal sandbox setup, **not** a public
-recurring checkout. It needs a persisted customer and buyer IP on the locked
+`SubscriptionCardService.prepare` is internal sandbox setup, **not** permission
+to debit a saved card automatically. It needs a persisted customer and buyer IP on the locked
 checkout. The [tokenization endpoint](https://docs.asaas.com/reference/tokenizacao-de-cartao-de-credito)
 requires `CREDIT_CARD:WRITE` and does not charge the customer. Use the checkout ID
 as the local method reference, never the token. `AsaasCardToken` stores the
@@ -30,6 +30,39 @@ The [card payment reference](https://docs.asaas.com/reference/criar-cobranca-com
 requires `remoteIp` and specifies the payer's device. Confirm the off-session
 rule with Asaas before enabling renewals. Do not silently replay a historical
 checkout IP. The public checkout remains one-time only.
+
+## Local manual renewal rehearsal
+
+Deploy the token schema, renewal worker and portal before the initial payment
+worker. Only then opt in with `POLAR_ASAAS_LOCAL_MANUAL_RENEWALS=true` on both
+the local worker and API. Default is off; only development and automated tests
+honor it. It is not a switch for unattended charges. Use a new fixed-price BRL
+monthly or yearly subscription with a test card, not an upgrade or metered plan.
+
+- Confirm with the current device IP. A trial requiring a card uses tokenization
+  and `checkout.success`, without creating a provider payment. Otherwise the
+  checkout records a short-lived dispatch permission with the encrypted card
+  binding before `asaas.initial_payment` can run. The actor consumes it once.
+  The checkout ID identifies the first charge only. A replay or timeout permits
+  reads only, even after opting out. An empty lookup does not mean failure.
+- Polar calculates and invoices the next cycle. Zero due needs no card. Positive
+  balances enter the existing grace period, without a Stripe fallback, wallet
+  credit or provider subscription. On expiry Polar applies its cancellation
+  policy. Changes of plan with a nonzero immediate charge are unsupported.
+- An authenticated billing user pays the invoice in the portal. This is a
+  `retry_customer` payment, **not** an automatic `subscription_cycle` debit.
+  The pending payment UUID is the external reference. The order lock and a
+  durable claim protect the POST; the current portal IP expires from Redis
+  after 120 seconds. Reconcile by reference and verify the account, customer,
+  amount and card before settling. Investigate unresolved claims manually.
+- Replacement during payment is blocked, including on other pending orders
+  for the same subscription. The replacement must have a distinct token and
+  is saved for this and future invoices, not as a customer default.
+- Do not infer refund support for subscriptions from one-time refunds. Polar
+  still blocks merchant-initiated Asaas subscription refunds.
+
+The checkout, recovery and replacement paths have been exercised with simulated
+provider responses. They are not evidence of sandbox off-session support.
 
 Sandbox evidence (2026-12-24): a fictitious card was tokenized for an existing
 customer. One on-session `POST /payments` with `creditCardToken` instead of

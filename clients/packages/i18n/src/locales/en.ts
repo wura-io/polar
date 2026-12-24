@@ -31,6 +31,8 @@ export default {
       asaasSandbox: 'Asaas sandbox · Visa test card',
       asaasTestCard:
         'This test uses a fictitious card and billing details. No money will move.',
+      asaasManualRenewal:
+        'This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.',
       asaasDecline: 'Simulate a declined card',
       asaasUnsupported:
         'Asaas card tests require a one-time, fixed price in BRL.',

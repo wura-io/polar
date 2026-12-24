@@ -148,6 +148,33 @@ const recurringProduct = {
 }
 
 describe('CheckoutForm', () => {
+  it.each([true, false])(
+    'respects the server gate for manual Asaas renewals (%s)',
+    (enabled) => {
+      const checkout = createCheckout({
+        payment_processor: 'asaas',
+        currency: 'brl',
+        product: recurringProduct,
+        payment_method_types: enabled ? ['card'] : [],
+        is_payment_form_required: true,
+      })
+      render(<FormWrapper checkout={checkout} {...defaultProps} locale="en" />)
+      if (enabled) {
+        expect(
+          screen.getByText(/Confirm each renewal in the customer portal/),
+        ).toBeInTheDocument()
+      } else {
+        expect(
+          screen.getByText(/one-time, fixed price in BRL/),
+        ).toBeInTheDocument()
+        expect(
+          screen.queryByText(/Simulate a declined card/),
+        ).not.toBeInTheDocument()
+      }
+      expect(mockLoadStripe).not.toHaveBeenCalled()
+    },
+  )
+
   it('offers test cards without mounting Stripe Elements on an Asaas checkout', () => {
     const checkout = createCheckout({
       payment_processor: 'asaas',
