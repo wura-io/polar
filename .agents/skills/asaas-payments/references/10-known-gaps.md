@@ -6,7 +6,9 @@
 | Missing refund description | Never infer a partial refund from amount alone or resend. Only accept a single unlabelled DONE that covers the entire verified, undisputed, REFUNDED payment and matches a submitted full request with no prior returns. | In sandbox both payment and refunds GETs omitted the description for a full card refund. Check partial refunds separately. |
 | Crash between durable claim and POST | Treat as unresolved; do not dispatch again automatically | Verify provider history and job state before manual resolution |
 | Notification before resource update | Retry reads, not the money movement | Capture ordering and verify one transition when the read catches up |
-| Card replacement during renewal | Keep an in-flight attempt pinned | Check which token funded the existing payment and the next cycle |
+| Off-session card debit | Keep the public recurring checkout blocked. The local rehearsal uses the current buyer IP and manual renewal. Never use the server or a past checkout IP. | Obtain the Asaas rule for `remoteIp` with `creditCardToken` on `/payments` when no buyer is present. Test an authorized sandbox cycle without creating a second schedule. |
+| Card replacement during renewal | Block replacement while any attempt is pending. Reject a repeated token for different card details. | Validate distinct Visa and Mastercard tokens in the sandbox, the card actually charged and the next cycle. |
+| Subscription parity | No immediate paid plan changes or merchant-initiated subscription refunds. One-time refunds remain full only. | Validate proration, account isolation, access events, full refunds and webhook delivery before broader rollout. |
 | New payment method or status | Do not grant access by default | Confirm the current API contract and add sanitized fixtures |
 
 Record environment, date, operation, expected and observed state, and a link to

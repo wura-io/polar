@@ -1156,9 +1156,10 @@ const AsaasCheckoutForm = (props: CheckoutFormProps) => {
   const { checkout, confirm, locale } = props
   const t = useTranslations(locale || 'en')
   const [decline, setDecline] = useState(false)
+  const recurring = checkout.product?.is_recurring
   const supported =
     checkout.currency === 'brl' &&
-    !checkout.product?.is_recurring &&
+    (!recurring || checkout.payment_method_types.includes('card')) &&
     checkout.product_price?.amount_type === 'fixed'
 
   return (
@@ -1183,7 +1184,11 @@ const AsaasCheckoutForm = (props: CheckoutFormProps) => {
         <>
           <CheckoutBanner
             title={t('checkout.form.asaasSandbox')}
-            description={t('checkout.form.asaasTestCard')}
+            description={
+              recurring
+                ? t('checkout.form.asaasManualRenewal')
+                : t('checkout.form.asaasTestCard')
+            }
           />
           <label>
             <Checkbox

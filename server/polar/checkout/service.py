@@ -1132,6 +1132,13 @@ class CheckoutService:
         ip_address: str | None = None,
     ) -> Checkout:
         checkout = await self._update_checkout(session, checkout, checkout_confirm)
+        if (
+            isinstance(checkout_confirm, CheckoutConfirmAsaas)
+            and checkout.payment_processor == PaymentProcessor.asaas
+            and checkout.should_save_payment_method
+            and not ip_address
+        ):
+            raise PaymentError(checkout, None, "Missing buyer IP address.")
         if ip_address is not None:
             checkout.customer_signals = {
                 **(checkout.customer_signals or {}),
@@ -1615,17 +1622,57 @@ class CheckoutService:
             generate_session,
         ):
             checkout.customer = customer
-            if (
+            check_trial = (
+                checkout.trial_end is not None
+                and checkout.organization.prevent_trial_abuse
+            )
+            if check_trial or (
                 checkout.discount
                 and checkout.discount.max_redemptions_per_customer is not None
             ):
                 await CustomerRepository.from_session(session).get_by_id(
                     customer.id, for_update=True
                 )
-                if await discount_service.check_per_customer_limit_reached(
+            if (
+                check_trial
+                and await trial_redemption_service.check_trial_already_redeemed(
+                    session,
+                    checkout.organization,
+                    customer_email=customer.email,
+                    customer_id=customer.id,
+                )
+            ):
+                raise TrialAlreadyRedeemed(checkout)
+            if (
+                checkout.discount
+                and checkout.discount.max_redemptions_per_customer is not None
+                and await discount_service.check_per_customer_limit_reached(
                     session, checkout.discount, checkout=checkout, customer=customer
-                ):
-                    raise DiscountRedemptionLimitReached(checkout)
+                )
+            ):
+                raise DiscountRedemptionLimitReached(checkout)
+            if checkout.should_save_payment_method:
+                await session.flush()
+                try:
+                    method = await asaas_subscription_card_service.prepare(
+                        session, checkout.id, confirmation.asaas_test_card
+                    )
+                except AsaasCardDeclined as exc:
+                    raise PaymentError(checkout, None, exc.message) from None
+                checkout.payment_method_type = "card"
+                if checkout.is_payment_required:
+                    checkout.payment_processor_metadata = {
+                        **checkout.payment_processor_metadata,
+                        "asaas_dispatch_before": str(int(utc_now().timestamp()) + 120),
+                    }
+                    enqueue_job("asaas.initial_payment", checkout.id)
+                else:
+                    enqueue_job(
+                        "checkout.success",
+                        checkout_id=checkout.id,
+                        payment_method_id=method.id,
+                    )
+                return generate_session
             if not checkout.is_payment_required:
                 return generate_session
             ip = (checkout.customer_signals or {}).get("ip_address")

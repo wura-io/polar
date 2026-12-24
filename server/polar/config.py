@@ -382,6 +382,8 @@ class Settings(BaseSettings):
     # subscriptions are auto-cancelled — silently, without notifying customers.
     ORGANIZATION_SUBSCRIPTION_CANCELLATION_DELAY: timedelta = timedelta(days=7)
 
+    ASAAS_LOCAL_MANUAL_RENEWALS: bool = False
+
     # Stripe
     STRIPE_SECRET_KEY: str = ""
     STRIPE_PUBLISHABLE_KEY: str = ""
