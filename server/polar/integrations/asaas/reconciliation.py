@@ -7,13 +7,15 @@ from polar.checkout.service import checkout as checkout_service
 from polar.dispute.service import dispute as dispute_service
 from polar.enums import PaymentProcessor
 from polar.exceptions import PolarTaskError
-from polar.models import Payment
+from polar.models import Checkout, Order, Payment
 from polar.models.checkout import CheckoutStatus
 from polar.models.dispute import DisputeStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
+from polar.models.refund import RefundStatus
 from polar.order.repository import OrderRepository
 from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
+from polar.refund.repository import RefundRepository
 from polar.refund.service import refund as refund_service
 
 from .card import AsaasPayment, AsaasSandboxCards
@@ -41,15 +43,7 @@ def record_settlement(payment: Payment, charge: AsaasPayment) -> None:
     payment.processor_metadata = metadata
 
 
-async def reconcile_adjustments(
-    session: AsyncSession, payment: Payment, charge: AsaasPayment
-) -> None:
-    chargeback = charge.chargeback
-    refunded = charge.refunded_amount
-    if not refunded and chargeback is None:
-        if charge.status in {"REFUNDED", "CHARGEBACK_REQUESTED", "CHARGEBACK_DISPUTE"}:
-            raise Retry()
-        return
+async def lock_payment_order(session: AsyncSession, payment: Payment) -> Order:
     if payment.order_id is None:
         raise Retry()
     orders = OrderRepository.from_session(session)
@@ -65,6 +59,61 @@ async def reconcile_adjustments(
         or not order.paid
     ):
         raise PolarTaskError("Asaas order mismatch")
+    return order
+
+
+async def reconcile_adjustments(
+    session: AsyncSession, payment: Payment, charge: AsaasPayment
+) -> None:
+    chargeback = charge.chargeback
+    refunded = charge.refunded_amount
+    if not charge.refunds and chargeback is None:
+        if charge.status in {"REFUNDED", "CHARGEBACK_REQUESTED", "CHARGEBACK_DISPUTE"}:
+            raise Retry()
+        return
+    order = await lock_payment_order(session, payment)
+    pending = await RefundRepository.from_session(session).get_pending_asaas(payment.id)
+    if pending is not None and pending.processor_reason == "submitted":
+        matches = [
+            item
+            for item in charge.refunds or ()
+            if item.description == pending.processor_id
+        ]
+        # Asaas can omit the description on a completed full card refund.
+        if (
+            charge.status == "REFUNDED"
+            and not charge.deleted
+            and chargeback is None
+            and charge.refunds
+            and len(charge.refunds) == 1
+            and not charge.refunds[0].description
+            and refunded
+            == payment.amount
+            == pending.total_amount
+            == order.remaining_balance
+        ):
+            matches = charge.refunds
+        if not matches and refunded > order.refunded_amount + order.refunded_tax_amount:
+            raise PolarTaskError("Unmatched Asaas refund while a request is pending")
+        if matches:
+            item = matches[0]
+            if len(matches) != 1 or item.value * 100 != pending.total_amount:
+                raise PolarTaskError("Inconsistent Asaas refund")
+            if item.status == "DONE":
+                if (
+                    refunded
+                    < order.refunded_amount
+                    + order.refunded_tax_amount
+                    + pending.total_amount
+                ):
+                    raise PolarTaskError("Asaas refund already accounted for")
+                await refund_service.finish_asaas_request(
+                    session, order, pending, RefundStatus.succeeded
+                )
+            elif item.status == "CANCELLED":
+                await refund_service.finish_asaas_request(
+                    session, order, pending, RefundStatus.canceled
+                )
     if refunded:
         await refund_service.reconcile_asaas(session, order, payment, refunded)
     if chargeback is not None:
@@ -81,6 +130,32 @@ async def reconcile_adjustments(
             total=total,
             reason=chargeback.reason,
         )
+
+
+async def verified_charge(
+    cards: AsaasSandboxCards,
+    checkout: Checkout,
+    payment_id: str | None,
+    customer_id: str | None = None,
+) -> AsaasPayment:
+    metadata = checkout.payment_processor_metadata
+    expected_id = metadata.get("asaas_payment_id")
+    expected_customer = metadata.get("asaas_customer_id", customer_id)
+    if expected_customer is None:
+        # Sessions created before the webhook rollout did not pin a customer ID.
+        assert checkout.customer_id is not None
+        expected_customer = await cards.customer(checkout.customer_id, create=False)
+    charge = await cards.find_payment(checkout.id, payment_id=expected_id)
+    if charge is None:
+        raise Retry()
+    charge.verify(
+        checkout.id, expected_customer, checkout.total_amount, allow_deleted=True
+    )
+    if (expected_id and charge.id != expected_id) or (
+        payment_id and charge.id != payment_id
+    ):
+        raise PolarTaskError("Unexpected Asaas payment")
+    return charge
 
 
 async def reconcile_card(
@@ -120,20 +195,7 @@ async def reconcile_card(
     )
     cards = AsaasSandboxCards(checkout.organization_id, key)
     async with cards.client:
-        expected_customer = metadata.get("asaas_customer_id", customer_id)
-        if expected_customer is None:
-            # Sessions created before the webhook rollout did not pin a customer ID.
-            expected_customer = await cards.customer(checkout.customer_id, create=False)
-        charge = await cards.find_payment(checkout.id, payment_id=expected_id)
-    if charge is None:
-        raise Retry()
-    charge.verify(
-        checkout.id, expected_customer, checkout.total_amount, allow_deleted=True
-    )
-    if (expected_id and charge.id != expected_id) or (
-        payment_id and charge.id != payment_id
-    ):
-        raise PolarTaskError("Unexpected Asaas payment")
+        charge = await verified_charge(cards, checkout, payment_id, customer_id)
 
     # Notifications can precede visibility of the adjustment in the read API.
     if (

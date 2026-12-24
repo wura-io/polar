@@ -2,16 +2,20 @@ import { useCreateRefund } from '@/hooks/queries'
 import { extractApiErrorMessage } from '@/utils/api/errors'
 import { enums, schemas } from '@polar-sh/client'
 import { formatCurrency } from '@polar-sh/currency'
-import { Button, InlineModalHeader, Text } from '@polar-sh/orbit'
-import MoneyInput from '@polar-sh/ui/components/atoms/MoneyInput'
+import { DEFAULT_LOCALE, useTranslations } from '@polar-sh/i18n'
 import {
+  Button,
+  Checkbox,
+  InlineModalHeader,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Text,
 } from '@polar-sh/orbit'
-import { Checkbox } from '@polar-sh/orbit'
+import { Box } from '@polar-sh/orbit/Box'
+import MoneyInput from '@polar-sh/ui/components/atoms/MoneyInput'
 import {
   Form,
   FormControl,
@@ -27,11 +31,12 @@ import { RefundReasonDisplay } from './utils'
 interface RefundModalProps {
   order: schemas['Order']
   hide: () => void
+  fullOnly: boolean
 }
 
-export const RefundModal = ({ order, hide }: RefundModalProps) => {
+export const RefundModal = ({ order, hide, fullOnly }: RefundModalProps) => {
+  const t = useTranslations(DEFAULT_LOCALE)
   const maximumRefundAmount = order.refundable_amount
-  const canRefund = maximumRefundAmount > 0
 
   const form = useForm<schemas['RefundCreate']>({
     defaultValues: {
@@ -44,6 +49,7 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
 
   const amount = useWatch({ control: form.control, name: 'amount' }) ?? 0
   const isMaximumRefund = amount === maximumRefundAmount
+  const canRefund = maximumRefundAmount > 0 && (!fullOnly || isMaximumRefund)
   const previewTax = isMaximumRefund
     ? order.refundable_tax_amount
     : order.net_amount > 0
@@ -89,24 +95,27 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
   }
 
   return (
-    <div className="flex flex-col overflow-y-auto">
+    <Box flexDirection="column" overflowY="auto">
       <InlineModalHeader hide={hide}>
         <Text variant="heading-xxs" as="h2">
           Refund Order
         </Text>
       </InlineModalHeader>
-      <div className="flex flex-col gap-8 px-8 pb-12">
-        <p className="dark:text-polar-500 text-gray-500">
-          You can refund in part or full. Your customer will see it on their
-          bank statement in 5-10 days.
-        </p>
+      <Box flexDirection="column" gap="3xl" px="3xl" pb="5xl">
+        <Text color="muted">
+          {fullOnly
+            ? t('refunds.asaasFullOnly')
+            : 'You can refund in part or full. Your customer will see it on their bank statement in 5-10 days.'}
+        </Text>
 
         <Form {...form}>
-          <form
+          <Box
+            as="form"
             onSubmit={form.handleSubmit(handleRefundOrder)}
-            className="flex flex-col gap-4"
+            flexDirection="column"
+            gap="l"
           >
-            <div className="flex flex-col gap-4">
+            <Box flexDirection="column" gap="l">
               <FormField
                 control={form.control}
                 name="amount"
@@ -125,7 +134,7 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
                 }}
                 render={({ field }) => (
                   <FormItem>
-                    <div className="flex h-4 flex-row items-center justify-between">
+                    <Box alignItems="center" justifyContent="between">
                       <FormLabel>Amount (excl. tax)</FormLabel>
                       {canRefund && !isMaximumRefund && (
                         <button
@@ -141,12 +150,13 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
                           Refund fully
                         </button>
                       )}
-                    </div>
+                    </Box>
                     <FormControl>
                       <MoneyInput
                         placeholder={0}
                         currency={order.currency}
                         {...field}
+                        disabled={fullOnly}
                       />
                     </FormControl>
                     {amount > 0 && amount <= maximumRefundAmount && (
@@ -208,39 +218,49 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
                     <FormItem>
                       <FormLabel>Revoke Benefits</FormLabel>
                       <FormControl>
-                        <div className="flex flex-row items-center gap-x-2">
+                        <Box alignItems="center" columnGap="s">
                           <Checkbox
                             defaultChecked={field.value}
                             onCheckedChange={field.onChange}
                           />
-                          <p className="text-sm">
-                            Revoke the associated customer benefits
-                          </p>
-                        </div>
+                          <Text>Revoke the associated customer benefits</Text>
+                        </Box>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               )}
-            </div>
-            <div className="dark:text-polar-500 dark:bg-polar-800 space-y-1.5 rounded-xl bg-gray-50 p-3 text-sm text-gray-500">
-              <p>
-                The original payment processing fees stay deducted from your
-                balance. No additional fees are charged for the refund itself.
-              </p>
-              <p>
-                <a
-                  href="https://polar.sh/docs/features/refunds"
-                  className="underline hover:no-underline"
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
-                  Learn more about refunds
-                </a>
-              </p>
-            </div>
-            <div className="flex flex-col gap-4 md:flex-row-reverse md:items-center md:justify-start">
+            </Box>
+            {!fullOnly && (
+              <Box
+                flexDirection="column"
+                backgroundColor="background-secondary"
+                gap="xs"
+                borderRadius="xl"
+                p="m"
+              >
+                <Text color="muted">
+                  The original payment processing fees stay deducted from your
+                  balance. No additional fees are charged for the refund itself.
+                </Text>
+                <Text color="muted">
+                  <a
+                    href="https://polar.sh/docs/features/refunds"
+                    className="underline hover:no-underline"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    Learn more about refunds
+                  </a>
+                </Text>
+              </Box>
+            )}
+            <Box
+              gap="l"
+              flexDirection={{ base: 'column', md: 'row-reverse' }}
+              alignItems={{ base: 'stretch', md: 'center' }}
+            >
               <Button
                 type="submit"
                 disabled={!canRefund}
@@ -251,10 +271,10 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
               <Button variant="ghost" onClick={hide}>
                 Cancel
               </Button>
-            </div>
-          </form>
+            </Box>
+          </Box>
         </Form>
-      </div>
-    </div>
+      </Box>
+    </Box>
   )
 }

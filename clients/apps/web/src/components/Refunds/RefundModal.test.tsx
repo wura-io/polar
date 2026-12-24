@@ -1,11 +1,35 @@
 import { schemas } from '@polar-sh/client'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { RefundModal } from './RefundModal'
 
+const mutateAsync = vi.fn().mockResolvedValue({})
 vi.mock('@/hooks/queries', () => ({
-  useCreateRefund: () => ({ isPending: false }),
+  useCreateRefund: () => ({ isPending: false, mutateAsync }),
 }))
+
+it('locks the Asaas amount and submits the full subtotal before tax', async () => {
+  const order = {
+    id: 'order-asaas',
+    currency: 'brl',
+    net_amount: 2700,
+    tax_amount: 290,
+    refundable_amount: 2700,
+    refundable_tax_amount: 290,
+    subscription_id: null,
+  } as schemas['Order']
+  render(<RefundModal order={order} hide={vi.fn()} fullOnly />)
+  expect(screen.getByRole('textbox')).toBeDisabled()
+  expect(
+    screen.getByText(/full amount of an Asaas payment/),
+  ).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Refund Order' }))
+  await waitFor(() =>
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ order_id: order.id, amount: 2700 }),
+    ),
+  )
+})
 
 describe('RefundModal tax preview', () => {
   it.each([
@@ -48,7 +72,7 @@ describe('RefundModal tax preview', () => {
       subscription_id: null,
     } as schemas['Order']
 
-    render(<RefundModal order={order} hide={vi.fn()} />)
+    render(<RefundModal order={order} hide={vi.fn()} fullOnly={false} />)
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: '50' },
     })

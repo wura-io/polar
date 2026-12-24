@@ -1,15 +1,20 @@
+import re
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
 import httpx2
+import structlog
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 
 from polar.config import settings
 from polar.kit.http import TLS13_CONTEXT
 from polar.kit.utils import utc_now
+from polar.logging import Logger
 
 from .client import SANDBOX_API_BASE_URL, AsaasClientError
+
+log: Logger = structlog.get_logger()
 
 
 class AsaasCardDeclined(AsaasClientError):
@@ -25,6 +30,7 @@ class AsaasCard(BaseModel):
 class AsaasRefund(BaseModel):
     status: str
     value: Decimal = Field(gt=0, decimal_places=2, max_digits=18)
+    description: str | None = None
 
 
 class AsaasChargeback(BaseModel):
@@ -142,6 +148,31 @@ class AsaasSandboxCards:
         if result.totalCount != 1 or len(result.data) != 1:
             raise AsaasClientError("Ambiguous Asaas payment", status_code=502)
         return result.data[0]
+
+    async def request_refund(
+        self, charge: AsaasPayment, amount: int, reference: str
+    ) -> bool | None:
+        try:
+            response = await self.client.post(
+                f"/payments/{charge.id}/refund",
+                json={"value": amount / 100, "description": reference},
+            )
+        except httpx2.RequestError:
+            return None
+        if response.status_code in {400, 401, 403, 404}:
+            try:
+                code = response.json()["errors"][0]["code"]
+            except ValueError, KeyError, IndexError, TypeError:
+                code = None
+            log.warning(
+                "asaas.refund.rejected",
+                status_code=response.status_code,
+                error_code=code
+                if isinstance(code, str) and re.fullmatch(r"[a-z_]{1,64}", code)
+                else "unknown",
+            )
+            return False
+        return True if response.is_success else None
 
     async def charge(
         self,
