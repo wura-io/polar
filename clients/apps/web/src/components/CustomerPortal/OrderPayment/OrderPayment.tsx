@@ -14,20 +14,34 @@ import { useTheme } from 'next-themes'
 import Link from 'next/link'
 import { useState } from 'react'
 import { PortalText } from '../PortalPrimitives'
+import { AsaasRenewal } from './AsaasRenewal'
 import { OrderPaymentCard } from './OrderPaymentCard'
 import { OrderPaymentForm } from './OrderPaymentForm'
 import { OrderPaymentSummary } from './OrderPaymentSummary'
 import { useHandleOrderPaid } from './useHandleOrderPaid'
 
-export const OrderPayment = ({
-  api,
-  order: initialOrder,
-  doneHref,
-}: {
+type OrderPaymentProps = {
   api: Client
   order: schemas['CustomerOrder']
   doneHref: string
-}) => {
+}
+
+export const OrderPayment = (props: OrderPaymentProps) => {
+  const { order } = props
+  if (
+    order.status === 'pending' &&
+    order.payment_processor_metadata.processor === 'asaas'
+  ) {
+    return <AsaasRenewal {...props} />
+  }
+  return <StripeOrderPayment {...props} />
+}
+
+const StripeOrderPayment = ({
+  api,
+  order: initialOrder,
+  doneHref,
+}: OrderPaymentProps) => {
   const theme = useTheme()
   const themingPreset = getThemePreset(theme.resolvedTheme as 'light' | 'dark')
   const [stripePromise] = useState(() => loadPolarStripe())

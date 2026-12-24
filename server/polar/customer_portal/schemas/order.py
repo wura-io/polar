@@ -126,6 +126,12 @@ class CustomerOrderUpdate(OrderUpdateBase):
     """Schema to update an order."""
 
 
+class CustomerOrderPayAsaas(Schema):
+    model_config = ConfigDict(extra="forbid")
+
+    replacement: Literal["visa", "mastercard"] | None = None
+
+
 ReturnURL = Annotated[
     Annotated[str, AfterValidator(get_safe_return_url)] | None,
     Field(

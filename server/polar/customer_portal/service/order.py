@@ -218,7 +218,10 @@ class CustomerOrderService:
     async def pay(
         self, session: AsyncSession, order: Order, order_pay: CustomerOrderPay
     ) -> Order:
-        if not order.is_payable_by_customer:
+        if (
+            not order.is_payable_by_customer
+            or order.payment_processor_metadata.get("processor") == "asaas"
+        ):
             raise OrderNotEligibleForRetry(order)
         if order.subscription and order.subscription.payment_method_id:
             pinned = await PaymentMethodRepository.from_session(session).get_by_id(

@@ -1,15 +1,19 @@
+from typing import Literal
 from uuid import UUID, uuid4
 
 from dramatiq import Retry
 from sqlalchemy.orm import joinedload
 
+from polar.config import settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import NotPermitted, PolarTaskError
+from polar.kit.utils import utc_now
 from polar.models import Order, Payment, Subscription
 from polar.models.checkout import CheckoutStatus
 from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
 from polar.order.repository import OrderRepository
+from polar.order.service import ManualRetryLimitExceeded, PaymentAlreadyInProgress
 from polar.order.service import order as order_service
 from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
@@ -28,13 +32,19 @@ RENEWAL_REASONS = {
 
 
 async def request_renewal(
-    session: AsyncSession, redis: Redis, order: Order, *, buyer_ip: str | None
+    session: AsyncSession,
+    redis: Redis,
+    order: Order,
+    *,
+    buyer_ip: str | None,
+    replacement: Literal["visa", "mastercard"] | None = None,
 ) -> Payment:
     if (
         not buyer_ip
         or order.status != OrderStatus.pending
         or order.billing_reason not in RENEWAL_REASONS
         or order.subscription_id is None
+        or order.subscription is None
         or not order.organization.can_renew_subscriptions
         or order.currency != "brl"
         or order.due_amount <= 0
@@ -48,17 +58,46 @@ async def request_renewal(
     payments = PaymentRepository.from_session(session)
     async with order_service.acquire_payment_lock(session, order):
         await session.refresh(order, attribute_names=["status"])
+        await session.refresh(
+            order.subscription,
+            attribute_names=["payment_method_id", "status", "ended_at", "past_due_at"],
+            with_for_update=True,
+        )
+        deadline = order.subscription.past_due_deadline
+        if deadline is not None and deadline <= utc_now():
+            raise NotPermitted("The payment grace period has ended.")
         if (
             order.status != OrderStatus.pending
             or await payments.has_unresolved_or_paid_order(order.id)
         ):
             raise NotPermitted("Order already has a payment in progress.")
+        if (
+            await payments.count_customer_retry_payments_for_order(order.id)
+            >= settings.CUSTOMER_RETRY_MAX_ATTEMPTS
+        ):
+            raise ManualRetryLimitExceeded(order)
         token = await subscription_card_service.get_for_subscription(
             session,
             order.subscription_id,
             organization_id=order.organization_id,
             customer_id=order.customer_id,
         )
+        if replacement is not None:
+            if await payments.has_pending_asaas_subscription_payment(
+                order.subscription_id
+            ):
+                raise PaymentAlreadyInProgress(order)
+            await subscription_card_service.replace(
+                token,
+                organization_id=order.organization_id,
+                customer_id=order.customer_id,
+                test_card=replacement,
+                buyer_ip=buyer_ip,
+            )
+        order.payment_processor_metadata = {
+            "processor": "asaas",
+            "intent_status": "processing",
+        }
         reference = uuid4()
         attempt = await payments.create(
             Payment(
@@ -159,6 +198,10 @@ async def process_renewal(
             != attempt.processor_metadata["payment_method_id"]
         ):
             attempt.status = PaymentStatus.failed
+            order.payment_processor_metadata = {
+                "processor": "asaas",
+                "intent_status": "requires_payment_method",
+            }
             await order_service.handle_payment_failure(
                 session, order, skip_dunning=True
             )
@@ -195,6 +238,10 @@ async def process_renewal(
                 )
             except AsaasCardDeclined:
                 attempt.status = PaymentStatus.failed
+                order.payment_processor_metadata = {
+                    "processor": "asaas",
+                    "intent_status": "requires_payment_method",
+                }
                 attempt.decline_reason = "asaas_card_declined"
                 await session.flush()
                 await order_service.handle_payment_failure(
@@ -219,6 +266,10 @@ async def process_renewal(
     if charge.status in {"REPROVED_BY_RISK_ANALYSIS", "CANCELED", "CANCELLED"}:
         attempt.processor_id = charge.id
         attempt.status = PaymentStatus.failed
+        order.payment_processor_metadata = {
+            "processor": "asaas",
+            "intent_status": "requires_payment_method",
+        }
         attempt.decline_reason = "asaas_card_rejected"
         await session.flush()
         await order_service.handle_payment_failure(
@@ -239,6 +290,10 @@ async def process_renewal(
         raise PolarTaskError("Unverified Asaas renewal card or settlement")
     attempt.processor_id = charge.id
     attempt.status = PaymentStatus.succeeded
+    order.payment_processor_metadata = {
+        "processor": "asaas",
+        "intent_status": "succeeded",
+    }
     record_settlement(attempt, charge)
     await session.flush()
     await order_service.handle_payment(session, order, attempt)
