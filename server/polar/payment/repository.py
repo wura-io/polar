@@ -33,6 +33,34 @@ class PaymentRepository(
 ):
     model = Payment
 
+    async def has_unresolved_or_paid_order(self, order_id: UUID) -> bool:
+        statement = self.get_base_statement().where(
+            Payment.order_id == order_id, Payment.status != PaymentStatus.failed
+        )
+        return bool(await self.session.scalar(select(statement.exists())))
+
+    async def claim_asaas_renewal(self, payment_id: UUID) -> bool:
+        attempt = await self.get_by_id(payment_id, for_update=True)
+        if (
+            attempt is None
+            or attempt.processor != PaymentProcessor.asaas
+            or attempt.status != PaymentStatus.pending
+            or attempt.processor_id != f"asaas:requested:{attempt.id}"
+        ):
+            return False
+        attempt.processor_id = f"asaas:submitted:{attempt.id}"
+        return True
+
+    async def get_pending_asaas_renewal(self, order_id: UUID) -> Payment | None:
+        return await self.get_one_or_none(
+            self.get_base_statement().where(
+                Payment.order_id == order_id,
+                Payment.processor == PaymentProcessor.asaas,
+                Payment.status == PaymentStatus.pending,
+                Payment.checkout_id.is_(None),
+            )
+        )
+
     async def get_succeeded_without_transaction_ids(
         self, since: datetime, older_than: datetime, *, limit: int
     ) -> Sequence[UUID]:

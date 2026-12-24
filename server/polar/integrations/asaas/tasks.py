@@ -14,9 +14,16 @@ from polar.models.checkout import CheckoutStatus
 from polar.models.external_event import ExternalEventSource
 from polar.models.refund import RefundStatus
 from polar.observability.task_logging import LoggableField
+from polar.payment.repository import PaymentRepository
 from polar.refund.repository import RefundRepository
 from polar.refund.service import refund as refund_service
-from polar.worker import SQLAlchemyMiddleware, TaskPriority, actor, enqueue_job
+from polar.worker import (
+    RedisMiddleware,
+    SQLAlchemyMiddleware,
+    TaskPriority,
+    actor,
+    enqueue_job,
+)
 
 from .card import AsaasSandboxCards
 from .reconciliation import (
@@ -25,7 +32,15 @@ from .reconciliation import (
     reconcile_card,
     verified_charge,
 )
+from .renewal import process_renewal
 from .service import asaas_connection as asaas_connection_service
+
+
+@actor(actor_name="asaas.renewal", priority=TaskPriority.MEDIUM, time_limit=120_000)
+async def renewal(payment_id: Annotated[UUID, LoggableField]) -> None:
+    await process_renewal(
+        SQLAlchemyMiddleware.get(), RedisMiddleware.get(), UUID(str(payment_id))
+    )
 
 
 @actor(actor_name="asaas.webhook.payment", priority=TaskPriority.MEDIUM)
@@ -35,9 +50,24 @@ async def payment_webhook(event_id: Annotated[UUID, LoggableField]) -> None:
         async with external_event_service.handle(
             session, ExternalEventSource.asaas, event_id
         ) as event:
+            reference = UUID(event.data["checkout_id"])
+            attempt = await PaymentRepository.from_session(session).get_by_id(reference)
+            if (
+                attempt is not None
+                and attempt.processor == PaymentProcessor.asaas
+                and attempt.checkout_id is None
+            ):
+                await process_renewal(
+                    session,
+                    RedisMiddleware.get(),
+                    reference,
+                    connection_id=UUID(event.data["connection_id"]),
+                    provider_id=event.data["payment_id"],
+                )
+                return
             await reconcile_card(
                 session,
-                UUID(event.data["checkout_id"]),
+                reference,
                 connection_id=UUID(event.data["connection_id"]),
                 payment_id=event.data["payment_id"],
                 event_type=event.data.get("event"),
