@@ -1033,6 +1033,23 @@ export interface paths {
     patch: operations['customer_portal:orders:update']
     trace?: never
   }
+  '/v1/customer-portal/orders/{id}/pay-asaas': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Pay a sandbox renewal with the subscription card */
+    post: operations['customer_portal:orders:pay_asaas']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/customer-portal/orders/{id}/pay': {
     parameters: {
       query?: never
@@ -23183,6 +23200,11 @@ export interface components {
       | components['schemas']['CustomerOrderPayConfirmationToken']
       | components['schemas']['CustomerOrderPaySharedPaymentToken']
       | components['schemas']['CustomerOrderPayWithoutCredentials']
+    /** CustomerOrderPayAsaas */
+    CustomerOrderPayAsaas: {
+      /** Replacement */
+      replacement?: ('visa' | 'mastercard') | null
+    }
     /** CustomerOrderPayConfirmationToken */
     CustomerOrderPayConfirmationToken: {
       /**
@@ -53550,6 +53572,78 @@ export interface operations {
       }
     }
   }
+  'customer_portal:orders:pay_asaas': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The order ID. */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerOrderPayAsaas']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CustomerOrder']
+        }
+      }
+      /** @description Asaas renewal unavailable. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NotPermitted']
+        }
+      }
+      /** @description Order not found. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Payment already in progress. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentAlreadyInProgress']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Manual retry limit exceeded. */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ManualRetryLimitExceeded']
+        }
+      }
+    }
+  }
   'customer_portal:orders:pay': {
     parameters: {
       query?: never
@@ -81445,6 +81539,9 @@ export const customerMeterSortPropertyValues: ReadonlyArray<
 export const customerOAuthPlatformValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CustomerOAuthPlatform']
 > = ['github', 'discord']
+export const customerOrderPayAsaasReplacementAnyOf0Values: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CustomerOrderPayAsaas']['replacement']
+> = ['visa', 'mastercard']
 export const customerOrderSortPropertyValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CustomerOrderSortProperty']
 > = [

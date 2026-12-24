@@ -1,9 +1,11 @@
 import json
+from datetime import timedelta
 from unittest.mock import Mock
 from uuid import uuid4
 
 import httpx2
 import pytest
+import time_machine
 from dramatiq import Retry
 from pydantic import SecretStr
 from pytest_mock import MockerFixture
@@ -23,13 +25,16 @@ from polar.integrations.asaas.subscription_card import subscription_card
 from polar.integrations.asaas.tasks import payment_webhook, renewal
 from polar.kit.trial import TrialInterval
 from polar.models import Checkout, Customer, Organization
+from polar.models.billing_entry import BillingEntryType
 from polar.models.checkout import CheckoutStatus
+from polar.models.discount import DiscountDuration, DiscountType
 from polar.models.external_event import ExternalEventSource
 from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.models.payment import PaymentStatus
 from polar.models.subscription import SubscriptionStatus
 from polar.order.repository import OrderRepository
 from polar.order.service import PaymentAlreadyInProgress
+from polar.order.service import order as order_service
 from polar.payment.repository import PaymentRepository
 from polar.payment_method.repository import PaymentMethodRepository
 from polar.payment_method.schemas import PaymentMethodCard
@@ -37,11 +42,15 @@ from polar.payment_method.service import payment_method as payment_method_servic
 from polar.postgres import AsyncSession
 from polar.redis import Redis
 from polar.subscription.repository import SubscriptionRepository
+from polar.version import V2027_01
 from polar.worker import RedisMiddleware, SQLAlchemyMiddleware
+from tests.fixtures.auth import CUSTOMER_AUTH_SUBJECT
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
     create_active_subscription,
+    create_billing_entry,
     create_checkout,
+    create_discount,
     create_order,
     create_payment,
     create_payment_method,
@@ -197,6 +206,130 @@ class TestPrepare:
         with pytest.raises(NotPermitted):
             await subscription_card.prepare(session, recurring_checkout.id, "visa")
         tokenize.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
+@pytest.mark.api_version(V2027_01)
+class TestPortalRenewal:
+    @pytest.mark.parametrize("scenario", ["replace", "same_token", "free", "expired"])
+    async def test_discounted_renewal(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        customer: Customer,
+        recurring_checkout: Checkout,
+        organization: Organization,
+        tokenize: Mock,
+        client: httpx2.AsyncClient,
+        scenario: str,
+        mocker: MockerFixture,
+    ) -> None:
+        checkout = recurring_checkout
+        method = await subscription_card.prepare(session, checkout.id, "visa")
+        checkout.status = CheckoutStatus.succeeded
+        assert checkout.product is not None
+        assert checkout.product_price is not None
+        checkout.product.is_tax_applicable = False
+        discount = await create_discount(
+            save_fixture,
+            organization=organization,
+            type=DiscountType.percentage,
+            basis_points=10000 if scenario == "free" else 5000,
+            duration=DiscountDuration.forever,
+        )
+        sub = await create_active_subscription(
+            save_fixture,
+            product=checkout.product,
+            customer=customer,
+            currency="brl",
+            payment_method=method,
+            discount=discount,
+        )
+        sub.checkout = checkout
+        await create_billing_entry(
+            save_fixture,
+            type=BillingEntryType.cycle,
+            customer=customer,
+            product_price=checkout.product_price,
+            amount=2990,
+            currency="brl",
+            subscription=sub,
+        )
+        jobs = mocker.patch("polar.order.service.enqueue_job")
+        wallet = mocker.patch(
+            "polar.order.service.wallet_service.get_billing_wallet_balance"
+        )
+        order = await order_service.create_subscription_order(
+            session, sub, OrderBillingReasonInternal.subscription_cycle
+        )
+        await session.flush()
+        wallet.assert_not_awaited()
+        assert not any(
+            call.args[0] == "order.trigger_payment" for call in jobs.call_args_list
+        )
+        assert order.invoice_number
+        assert order.payment_processor_metadata["processor"] == "asaas"
+        if scenario == "free":
+            assert order.status == OrderStatus.paid
+            assert order.due_amount == 0
+            assert sub.status == SubscriptionStatus.active
+            return
+        assert order.due_amount == 1495
+        assert sub.past_due_at is not None
+        assert order.next_payment_attempt_at == sub.past_due_deadline
+        stripe_card = await create_payment_method(save_fixture, customer)
+        await order_service.schedule_retry_for_past_due_orders(
+            session, customer, stripe_card
+        )
+        assert sub.payment_method_id == method.id
+        assert not any(
+            call.args[0] == "order.trigger_payment" for call in jobs.call_args_list
+        )
+        path = f"/v1/customer-portal/orders/{order.id}/pay-asaas"
+        if scenario == "expired":
+            assert sub.past_due_deadline
+            with time_machine.travel(sub.past_due_deadline + timedelta(seconds=1)):
+                await order_service.process_dunning_order(session, order)
+            assert sub.status == SubscriptionStatus.canceled
+            assert order.next_payment_attempt_at is None
+            tokenize.assert_called_once()
+            return
+        tokenize.return_value = httpx2.Response(
+            200,
+            json={
+                "creditCardBrand": "MASTERCARD",
+                "creditCardNumber": "8275",
+                "creditCardToken": TOKEN
+                if scenario == "same_token"
+                else "replacement-secret",
+            },
+        )
+        response = await client.post(path, json={"replacement": "mastercard"})
+        if scenario == "same_token":
+            assert response.status_code == 403
+            assert (
+                await PaymentRepository.from_session(session).get_pending_asaas_renewal(
+                    order.id
+                )
+                is None
+            )
+            return
+        assert response.status_code == 202
+        assert "replacement-secret" not in response.text
+        assert (
+            response.json()["payment_processor_metadata"]["intent_status"]
+            == "processing"
+        )
+        attempt = await PaymentRepository.from_session(
+            session
+        ).get_pending_asaas_renewal(order.id)
+        assert attempt is not None
+        assert attempt.amount == 1495
+        assert attempt.method_metadata["last4"] == "8275"
+        duplicate = await client.post(path, json={"replacement": "visa"})
+        assert duplicate.status_code == 409
+        assert tokenize.call_count == 2
 
 
 @pytest.mark.anyio

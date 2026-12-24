@@ -1,0 +1,89 @@
+import { type Client, type schemas } from '@polar-sh/client'
+import { formatCurrency } from '@polar-sh/currency'
+import { Alert, Button, Text } from '@polar-sh/orbit'
+import { Box } from '@polar-sh/orbit/Box'
+import { useState } from 'react'
+import {
+  ConfirmingPaymentAlert,
+  UnconfirmedPaymentAlert,
+} from './OrderPaymentAlerts'
+import { OrderPaymentCard } from './OrderPaymentCard'
+import { OrderPaymentSummary } from './OrderPaymentSummary'
+import { useHandleOrderPaid } from './useHandleOrderPaid'
+import { useOrderPayment } from './useOrderPayment'
+
+export const AsaasRenewal = ({
+  api,
+  order,
+  doneHref,
+}: {
+  api: Client
+  order: schemas['CustomerOrder']
+  doneHref: string
+}) => {
+  const [replacement, setReplacement] =
+    useState<schemas['CustomerOrderPayAsaas']['replacement']>(null)
+  const onSucceeded = useHandleOrderPaid(order, doneHref)
+  const { state, payAsaas, clearError } = useOrderPayment({
+    api,
+    orderId: order.id,
+    onSucceeded,
+    processing: order.payment_processor_metadata.intent_status === 'processing',
+  })
+  const busy = state.status !== 'idle' && state.status !== 'failed'
+  return (
+    <Box flexDirection="column" rowGap="xl">
+      <OrderPaymentSummary order={order} />
+      <OrderPaymentCard rowGap="l">
+        <Text variant="heading-xs">Renew with Asaas · Sandbox</Text>
+        <Text color="muted">
+          Pay this invoice with your subscription card, or replace it with a
+          test card for this and future invoices. No real money will move.
+        </Text>
+        {state.status === 'unconfirmed' ? (
+          <UnconfirmedPaymentAlert />
+        ) : busy ? (
+          <ConfirmingPaymentAlert />
+        ) : (
+          <>
+            {state.status === 'failed' && (
+              <Alert
+                variant="danger"
+                title="Payment failed"
+                description={state.error}
+              />
+            )}
+            <Box
+              flexDirection="column"
+              gap="s"
+              role="group"
+              aria-label="Subscription card"
+            >
+              {([null, 'visa', 'mastercard'] as const).map((card) => (
+                <Button
+                  key={card ?? 'saved'}
+                  variant={replacement === card ? 'default' : 'secondary'}
+                  aria-pressed={replacement === card}
+                  onClick={() => {
+                    clearError()
+                    setReplacement(card)
+                  }}
+                >
+                  {card === null
+                    ? 'Use saved card'
+                    : card === 'visa'
+                      ? 'Replace with Visa ending in 2220'
+                      : 'Replace with Mastercard ending in 8275'}
+                </Button>
+              ))}
+            </Box>
+            <Button onClick={() => void payAsaas(replacement)}>
+              {replacement ? 'Save card and pay' : 'Pay'}{' '}
+              {formatCurrency('compact')(order.due_amount, order.currency)}
+            </Button>
+          </>
+        )}
+      </OrderPaymentCard>
+    </Box>
+  )
+}

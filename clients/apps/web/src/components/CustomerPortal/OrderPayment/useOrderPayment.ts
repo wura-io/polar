@@ -1,19 +1,21 @@
 import { useCustomerOrderPay } from '@/hooks/queries/customerPortal'
 import { extractApiErrorMessage } from '@/utils/api/errors'
 import { type Client, type schemas } from '@polar-sh/client'
-import type { Stripe, StripeElements } from '@stripe/stripe-js'
+import type { Stripe } from '@stripe/stripe-js'
 import { useEffect, useRef, useState } from 'react'
+
+import {
+  getPayBody,
+  retrieveIntent,
+  type OrderPaymentSource,
+} from './stripePayment'
+export type { OrderPaymentSource } from './stripePayment'
 
 export const POLL_INTERVAL_MS = 2000
 export const MAX_POLL_ATTEMPTS = 60
 
 const PAYMENT_FAILED = 'Your payment failed. Try again or use another card.'
 const PAYMENT_NOT_COMPLETED = "Your payment wasn't completed. Try again."
-
-export type OrderPaymentSource =
-  | { elements: StripeElements }
-  | { paymentMethodId: string }
-  | null
 
 export type OrderPaymentState =
   | { status: 'idle' }
@@ -24,20 +26,6 @@ export type OrderPaymentState =
   | { status: 'unconfirmed' }
   | { status: 'failed'; error: string }
 
-const EMPTY_BILLING_DETAILS = {
-  name: null,
-  email: null,
-  phone: null,
-  address: {
-    line1: null,
-    line2: null,
-    postal_code: null,
-    city: null,
-    state: null,
-    country: null,
-  },
-}
-
 // The intent can't succeed without a new payment method, so no webhook will mark
 // the order as paid. A pending order stays pending, so polling can't tell.
 const FAILED_INTENT_STATUSES = ['requires_payment_method', 'canceled']
@@ -45,76 +33,6 @@ const FAILED_INTENT_STATUSES = ['requires_payment_method', 'canceled']
 export const getRedirectClientSecret = (search: URLSearchParams) =>
   search.get('payment_intent_client_secret') ??
   search.get('setup_intent_client_secret')
-
-// The confirmation page is a sibling of the pay page
-const getReturnUrl = () => {
-  const url = new URL('confirmation', window.location.href)
-  url.search = window.location.search
-  return url.toString()
-}
-
-const getPayBody = async (
-  stripe: Stripe | null,
-  source: OrderPaymentSource,
-): Promise<schemas['CustomerOrderPay'] | { error: string }> => {
-  if (source === null) {
-    return {}
-  }
-  if ('paymentMethodId' in source) {
-    return {
-      payment_method_id: source.paymentMethodId,
-      return_url: getReturnUrl(),
-    }
-  }
-  if (!stripe) {
-    return { error: 'The payment form failed to load. Refresh the page.' }
-  }
-  const { error: submitError } = await source.elements.submit()
-  if (submitError) {
-    return { error: submitError.message || 'Check your card details.' }
-  }
-  // Billing details come from the order, so Stripe mustn't collect them
-  const { confirmationToken, error } = await stripe.createConfirmationToken({
-    elements: source.elements,
-    params: {
-      payment_method_data: { billing_details: EMPTY_BILLING_DETAILS },
-    },
-  })
-  if (error || !confirmationToken) {
-    return { error: error?.message || 'Check your card details.' }
-  }
-  return {
-    payment_processor: 'stripe',
-    confirmation_token_id: confirmationToken.id,
-    return_url: getReturnUrl(),
-  }
-}
-
-const retrieveIntent = async (
-  stripe: Stripe,
-  clientSecret: string,
-): Promise<
-  { status: string; lastError?: string } | { error: string | undefined }
-> => {
-  if (clientSecret.startsWith('seti_')) {
-    const { setupIntent, error } =
-      await stripe.retrieveSetupIntent(clientSecret)
-    return setupIntent
-      ? {
-          status: setupIntent.status,
-          lastError: setupIntent.last_setup_error?.message,
-        }
-      : { error: error?.message }
-  }
-  const { paymentIntent, error } =
-    await stripe.retrievePaymentIntent(clientSecret)
-  return paymentIntent
-    ? {
-        status: paymentIntent.status,
-        lastError: paymentIntent.last_payment_error?.message,
-      }
-    : { error: error?.message }
-}
 
 const getConfirmedState = async (
   api: Client,
@@ -126,6 +44,12 @@ const getConfirmedState = async (
   if (order?.status === 'paid') {
     return { status: 'succeeded' }
   }
+  if (
+    order?.payment_processor_metadata?.processor === 'asaas' &&
+    order.payment_processor_metadata.intent_status === 'requires_payment_method'
+  ) {
+    return { status: 'failed', error: PAYMENT_FAILED }
+  }
   if (order?.status === 'draft') {
     return { status: 'failed', error: PAYMENT_FAILED }
   }
@@ -136,13 +60,17 @@ export const useOrderPayment = ({
   api,
   orderId,
   onSucceeded,
+  processing = false,
 }: {
   api: Client
   orderId: string
   onSucceeded: () => void
+  processing?: boolean
 }) => {
   const payOrder = useCustomerOrderPay(api)
-  const [state, setState] = useState<OrderPaymentState>({ status: 'idle' })
+  const [state, setState] = useState<OrderPaymentState>(
+    processing ? { status: 'confirming' } : { status: 'idle' },
+  )
   const onSucceededRef = useRef(onSucceeded)
   const redirectConfirmedRef = useRef(false)
 
@@ -270,5 +198,27 @@ export const useOrderPayment = ({
       current.status === 'failed' ? { status: 'idle' } : current,
     )
 
-  return { state, pay, confirmRedirect, clearError }
+  const payAsaas = async (
+    replacement: schemas['CustomerOrderPayAsaas']['replacement'],
+  ) => {
+    setState({ status: 'paying' })
+    try {
+      const { error, response } = await api.POST(
+        '/v1/customer-portal/orders/{id}/pay-asaas',
+        {
+          params: { path: { id: orderId } },
+          body: { replacement },
+        },
+      )
+      if (error && response.status !== 409 && response.status < 500) {
+        fail(extractApiErrorMessage(error, PAYMENT_FAILED))
+        return
+      }
+    } catch {
+      // A lost response does not mean the charge failed. Poll the order instead.
+    }
+    setState({ status: 'confirming' })
+  }
+
+  return { state, pay, payAsaas, confirmRedirect, clearError }
 }

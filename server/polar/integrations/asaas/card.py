@@ -187,10 +187,14 @@ class AsaasSandboxCards:
 
     @staticmethod
     def _test_card(
-        test_card: Literal["visa", "visa_declined"], expiry_year: int
+        test_card: Literal["visa", "visa_declined", "mastercard"], expiry_year: int
     ) -> dict[str, dict[str, str]]:
         # Official Asaas sandbox fixtures. The browser never sends a PAN or CVV.
-        number = {"visa": "4539656048392220", "visa_declined": "4916561358240741"}
+        number = {
+            "visa": "4539656048392220",
+            "visa_declined": "4916561358240741",
+            "mastercard": "5263837253278275",
+        }
         return {
             "creditCard": {
                 "holderName": "Cliente Teste Polar",
@@ -213,7 +217,7 @@ class AsaasSandboxCards:
         self,
         *,
         customer_id: str,
-        test_card: Literal["visa", "visa_declined"],
+        test_card: Literal["visa", "visa_declined", "mastercard"],
         ip_address: str,
         expiry_year: int,
     ) -> AsaasTokenizedCard:
@@ -231,7 +235,8 @@ class AsaasSandboxCards:
             raise AsaasClientError("Unable to tokenize Asaas card.", 502) from None
         if (
             card.creditCardNumber != fixture["creditCard"]["number"][-4:]
-            or card.creditCardBrand.upper() != "VISA"
+            or card.creditCardBrand.upper()
+            != ("MASTERCARD" if test_card == "mastercard" else "VISA")
             or not card.creditCardToken.get_secret_value().strip()
         ):
             raise AsaasClientError("Invalid Asaas sandbox card.", 502)

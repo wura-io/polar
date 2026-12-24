@@ -24,6 +24,44 @@ from .service import asaas_connection as asaas_connection_service
 
 
 class SubscriptionCardService:
+    async def replace(
+        self,
+        token: AsaasCardToken,
+        *,
+        organization_id: UUID,
+        customer_id: UUID,
+        test_card: Literal["visa", "mastercard"],
+        buyer_ip: str,
+    ) -> None:
+        method = token.payment_method
+        if method.method_metadata["brand"] == test_card:
+            return
+        cards = AsaasSandboxCards(
+            organization_id, SecretStr(await token.connection.get_api_key())
+        )
+        expiry_year = utc_now().year + 2
+        async with cards.client:
+            if (
+                await cards.customer(customer_id, create=False)
+                != token.asaas_customer_id
+            ):
+                raise NotPermitted("Asaas customer mismatch.")
+            card = await cards.tokenize(
+                customer_id=token.asaas_customer_id,
+                test_card=test_card,
+                ip_address=buyer_ip,
+                expiry_year=expiry_year,
+            )
+        if card.creditCardToken == await token.get_token():
+            raise NotPermitted("The replacement card could not be distinguished.")
+        await token.set_token(card.creditCardToken)
+        method.method_metadata = {
+            "brand": test_card,
+            "last4": card.creditCardNumber,
+            "exp_month": 12,
+            "exp_year": expiry_year,
+        }
+
     async def prepare(
         self,
         session: AsyncSession,

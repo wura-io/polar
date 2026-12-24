@@ -33,6 +33,20 @@ class PaymentRepository(
 ):
     model = Payment
 
+    async def has_pending_asaas_subscription_payment(
+        self, subscription_id: UUID
+    ) -> bool:
+        statement = (
+            self.get_base_statement()
+            .join(Payment.order)
+            .where(
+                Order.subscription_id == subscription_id,
+                Payment.processor == PaymentProcessor.asaas,
+                Payment.status == PaymentStatus.pending,
+            )
+        )
+        return bool(await self.session.scalar(select(statement.exists())))
+
     async def has_unresolved_or_paid_order(self, order_id: UUID) -> bool:
         statement = self.get_base_statement().where(
             Payment.order_id == order_id, Payment.status != PaymentStatus.failed
