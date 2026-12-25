@@ -483,6 +483,14 @@ class Checkout(
         )
 
     @property
+    def asaas_auto_renewal(self) -> bool:
+        return (
+            settings.asaas_auto_renewals_enabled
+            and self.payment_processor == PaymentProcessor.asaas
+            and self.payment_processor_metadata.get("asaas_auto_renew") == "true"
+        )
+
+    @property
     def has_asaas_card_payment(self) -> bool:
         # A local feature toggle must not strand a submitted payment or its refunds.
         return (

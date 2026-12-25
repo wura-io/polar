@@ -20,16 +20,27 @@ order creation and payment attempts. Polar owns trial dates, discounts, taxes,
 proration, invoicing, cancellation and dunning. Do not create an Asaas subscription
 alongside a Polar schedule. One renewal order must not produce two charges.
 
-Before enabling recurring cards, prove that a tokenized payment for the matching
-account and customer supports the intended off-session flow. Do not fabricate
-`remoteIp`. Correlate each attempt to its order and cycle, not the initial checkout.
-Reconcile an uncertain attempt before scheduling another. Do not apply Stripe
-decline codes to Asaas.
+## Two-step payment for sandbox renewals
 
-The [card payment reference](https://docs.asaas.com/reference/criar-cobranca-com-cartao-de-credito)
-requires `remoteIp` and specifies the payer's device. Confirm the off-session
-rule with Asaas before enabling renewals. Do not silently replay a historical
-checkout IP. The public checkout remains one-time only.
+On 2026-12-24, an isolated sandbox test with an existing fictitious Visa token
+returned HTTP 200 `PENDING` from [create payment](https://docs.asaas.com/reference/criar-nova-cobranca)
+and HTTP 200 `CONFIRMED` from [pay an existing payment](https://docs.asaas.com/reference/pagar-uma-cobranca-com-cartao-de-credito).
+GET by ID and by reference verified the same single charge. Neither POST sent
+`remoteIp`. This was not a scheduler test or production approval.
+
+1. Reserve the order and persist a unique Polar attempt. Claim creation before
+   POST `/payments` with customer, `CREDIT_CARD`, value, due date and the attempt
+   UUID as `externalReference`. Do not send card data or a token in this call.
+2. Check the unique match, customer, account, price and `PENDING` state. Persist
+   the provider ID and a separate single-use debit claim before sending only
+   `creditCardToken` to `/payments/{id}/payWithCreditCard`.
+3. After an uncertain result, retry reads, never the claimed POST. `PENDING`
+   after dispatch is not permission to try again. Webhooks reconcile only.
+   Confirm by GET before fulfilling. Do not apply Stripe decline codes.
+
+The [one-step card contract](https://docs.asaas.com/reference/criar-cobranca-com-cartao-de-credito)
+still requires the current buyer IP. Never fabricate or replay an IP. 3DS
+has its own device requirements; don't assume a challenge can run unattended.
 
 ## Local manual renewal rehearsal
 

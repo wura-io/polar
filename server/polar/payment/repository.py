@@ -65,6 +65,32 @@ class PaymentRepository(
         attempt.processor_id = f"asaas:submitted:{attempt.id}"
         return True
 
+    async def claim_asaas_debit(self, payment_id: UUID, provider_id: str) -> bool:
+        attempt = await self.get_by_id(payment_id, for_update=True)
+        if (
+            attempt is None
+            or attempt.processor != PaymentProcessor.asaas
+            or not (
+                attempt.trigger == PaymentTrigger.subscription_cycle
+                or (
+                    attempt.trigger == PaymentTrigger.retry_customer
+                    and attempt.processor_metadata.get("charge_reference")
+                    and attempt.processor_id == provider_id
+                )
+            )
+            or attempt.status != PaymentStatus.pending
+            or attempt.processor_id
+            not in {f"asaas:submitted:{payment_id}", provider_id}
+            or attempt.processor_metadata.get("debit_submitted")
+        ):
+            return False
+        attempt.processor_id = provider_id
+        attempt.processor_metadata = {
+            **attempt.processor_metadata,
+            "debit_submitted": True,
+        }
+        return True
+
     async def get_pending_asaas_renewal(self, order_id: UUID) -> Payment | None:
         return await self.get_one_or_none(
             self.get_base_statement().where(
