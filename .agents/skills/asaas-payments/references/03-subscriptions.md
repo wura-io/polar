@@ -62,6 +62,20 @@ the same Asaas charge and original external reference. Never treat a timeout,
 unrecognized error or delayed notification as a definitive refusal. Investigate
 unresolved and overdue charges before considering a manual intervention.
 
+### Verified sandbox cycle (2026-12-25)
+
+The native checkout required consent, tokenized a fictitious card and confirmed
+the initial monthly payment. We shortened only this subscription's first period
+through the Polar API. The scheduler advanced it once. We used `force=True` on
+`order.create_subscription_order` for that existing cycle to skip the invoice
+grace period, not to dispatch a payment. The renewal worker paid by token.
+
+Independent reads by reference and ID confirmed two distinct BRL 29.90 payments
+(`CONFIRMED`, BRL 1.38 fee each). Polar recorded two paid orders, two invoice
+numbers, one active grant and no balance use. Immediate cancellation revoked the
+grant. This did not test inbound webhook delivery, refusal, portal recovery or
+production authorization.
+
 ## Local manual renewal rehearsal
 
 Deploy the token schema, renewal worker and portal before the initial payment
