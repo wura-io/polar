@@ -1,5 +1,5 @@
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx2
 from pydantic import SecretStr
@@ -9,13 +9,23 @@ from polar.checkout.repository import CheckoutRepository
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest, NotPermitted
 from polar.kit.utils import utc_now
-from polar.models import AsaasCardToken, Checkout, Payment, PaymentMethod, Subscription
+from polar.models import (
+    AsaasCardToken,
+    Checkout,
+    Order,
+    Payment,
+    PaymentMethod,
+    Subscription,
+)
 from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.checkout import CheckoutStatus
+from polar.models.payment import PaymentStatus, PaymentTrigger
 from polar.models.product_price import ProductPriceAmountType
+from polar.payment.repository import PaymentRepository
 from polar.payment_method.repository import PaymentMethodRepository
 from polar.postgres import AsyncReadSession, AsyncSession
 from polar.subscription.repository import SubscriptionRepository
+from polar.worker import enqueue_job
 
 from .card import AsaasSandboxCards
 from .client import AsaasClientError
@@ -24,6 +34,41 @@ from .service import asaas_connection as asaas_connection_service
 
 
 class SubscriptionCardService:
+    async def queue_renewal(
+        self,
+        session: AsyncSession,
+        order: Order,
+        token: AsaasCardToken,
+        trigger: Literal[
+            PaymentTrigger.subscription_cycle, PaymentTrigger.retry_customer
+        ],
+    ) -> Payment:
+        """The caller holds the order's payment lock until settlement."""
+        order.payment_processor_metadata = {
+            "processor": "asaas",
+            "intent_status": "processing",
+        }
+        reference = uuid4()
+        attempt = await PaymentRepository.from_session(session).create(
+            Payment(
+                id=reference,
+                processor=PaymentProcessor.asaas,
+                processor_id=f"asaas:requested:{reference}",
+                processor_metadata={"payment_method_id": str(token.id)},
+                status=PaymentStatus.pending,
+                trigger=trigger,
+                order=order,
+                organization=order.organization,
+                amount=order.due_amount,
+                currency=order.currency,
+                method="card",
+                method_metadata=token.payment_method.method_metadata,
+            ),
+            flush=True,
+        )
+        enqueue_job("asaas.renewal", reference)
+        return attempt
+
     async def replace(
         self,
         token: AsaasCardToken,

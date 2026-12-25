@@ -132,12 +132,25 @@ async def payment_webhook(event_id: Annotated[UUID, LoggableField]) -> None:
             session, ExternalEventSource.asaas, event_id
         ) as event:
             reference = UUID(event.data["checkout_id"])
-            attempt = await PaymentRepository.from_session(session).get_by_id(reference)
+            payments = PaymentRepository.from_session(session)
+            attempt = await payments.get_by_id(reference)
             if (
                 attempt is not None
                 and attempt.processor == PaymentProcessor.asaas
                 and attempt.checkout_id is None
             ):
+                if attempt.is_failed:
+                    recovery = await payments.get_by_processor_id(
+                        PaymentProcessor.asaas, event.data["payment_id"]
+                    )
+                    if (
+                        recovery is None
+                        or recovery.order_id != attempt.order_id
+                        or recovery.processor_metadata.get("charge_reference")
+                        != str(reference)
+                    ):
+                        return
+                    reference = recovery.id
                 await process_renewal(
                     session,
                     RedisMiddleware.get(),

@@ -383,6 +383,11 @@ class Settings(BaseSettings):
     ORGANIZATION_SUBSCRIPTION_CANCELLATION_DELAY: timedelta = timedelta(days=7)
 
     ASAAS_LOCAL_MANUAL_RENEWALS: bool = False
+    ASAAS_SANDBOX_AUTO_RENEWALS: bool = False
+
+    @property
+    def asaas_auto_renewals_enabled(self) -> bool:
+        return self.ASAAS_SANDBOX_AUTO_RENEWALS and not self.is_production()
 
     # Stripe
     STRIPE_SECRET_KEY: str = ""
