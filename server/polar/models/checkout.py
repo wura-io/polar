@@ -471,8 +471,13 @@ class Checkout(
             and (
                 not self.product.is_recurring
                 or (
-                    settings.ASAAS_LOCAL_MANUAL_RENEWALS
-                    and (settings.is_development() or settings.is_testing())
+                    (
+                        settings.asaas_auto_renewals_enabled
+                        or (
+                            settings.ASAAS_LOCAL_MANUAL_RENEWALS
+                            and (settings.is_development() or settings.is_testing())
+                        )
+                    )
                     and self.subscription_id is None
                     and self.product.recurring_interval
                     in {RecurringInterval.month, RecurringInterval.year}
@@ -480,6 +485,16 @@ class Checkout(
                     and not self.has_metered_prices
                 )
             )
+        )
+
+    @property
+    def asaas_auto_renew_required(self) -> bool:
+        return (
+            settings.asaas_auto_renewals_enabled
+            and self.payment_processor == PaymentProcessor.asaas
+            and self.product is not None
+            and self.product.is_recurring
+            and self.supports_asaas_card
         )
 
     @property

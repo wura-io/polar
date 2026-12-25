@@ -592,6 +592,10 @@ class CheckoutConfirmAsaas(CheckoutConfirmBase):
     """Confirm an Asaas sandbox checkout with a fictitious test card."""
 
     asaas_test_card: Literal["visa", "visa_declined"]
+    asaas_auto_renew: Omissible[Annotated[bool, Field(strict=True)]] = Field(
+        default=MISSING,
+        description="Authorize automatic payments on the test card for future Asaas sandbox subscription invoices.",
+    )
 
 
 class CheckoutConfirmStripe(CheckoutConfirmBase):
@@ -971,6 +975,13 @@ class CheckoutPublic(CheckoutBase):
     )
     discount: CheckoutDiscount | None
     organization: CheckoutOrganization
+    asaas_auto_renew_required: Annotated[
+        bool,
+        Version(starting_from=V2027_01),
+        Field(
+            description="Whether confirmation requires consent to automatic Asaas sandbox renewals."
+        ),
+    ]
     attached_custom_fields: list[AttachedCustomField] | None
     payment_method_types: Annotated[
         list[str],

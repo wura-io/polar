@@ -1617,6 +1617,11 @@ class CheckoutService:
             raise NotPermitted("This checkout only accepts card payments.")
         if not checkout.supports_asaas_card:
             raise PaymentError(checkout, None, "Asaas requires a one-time BRL price.")
+        auto_renew = confirmation.asaas_auto_renew is True
+        if auto_renew != checkout.asaas_auto_renew_required:
+            raise PaymentError(
+                checkout, None, "Review the Asaas renewal terms and confirm again."
+            )
         async with self._create_or_update_customer(session, auth_subject, checkout) as (
             customer,
             generate_session,
@@ -1660,6 +1665,11 @@ class CheckoutService:
                 except AsaasCardDeclined as exc:
                     raise PaymentError(checkout, None, exc.message) from None
                 checkout.payment_method_type = "card"
+                if auto_renew:
+                    checkout.payment_processor_metadata = {
+                        **checkout.payment_processor_metadata,
+                        "asaas_auto_renew": "true",
+                    }
                 if checkout.is_payment_required:
                     checkout.payment_processor_metadata = {
                         **checkout.payment_processor_metadata,
@@ -3032,6 +3042,7 @@ class CheckoutService:
 
         exclude = {
             "asaas_test_card",
+            "asaas_auto_renew",
             "product_id",
             "product_price_id",
             "amount",

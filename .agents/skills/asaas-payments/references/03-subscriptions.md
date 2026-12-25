@@ -42,6 +42,26 @@ The [one-step card contract](https://docs.asaas.com/reference/criar-cobranca-com
 still requires the current buyer IP. Never fabricate or replay an IP. 3DS
 has its own device requirements; don't assume a challenge can run unattended.
 
+## Sandbox opt-in and recovery
+
+Deploy the token schema and worker first, then API and checkout. Keep
+`POLAR_ASAAS_SANDBOX_AUTO_RENEWALS` off until all instances have the new code.
+Set it on API and workers together in sandbox or local testing, never production.
+It takes precedence over the manual rehearsal for new checkouts only. The buyer
+must confirm `asaas_auto_renew: true` when `asaas_auto_renew_required` is true.
+Older manual subscriptions have no consent and must stay manual.
+
+Use a new fixed monthly or annual BRL subscription. The initial payment and
+tokenization still use the current device IP. The Polar cycle produces one
+invoice, skips zero due and queues a `subscription_cycle` payment for a positive
+balance. Disable the flag to stop new automatic sends, not reconciliation.
+
+A definitive `invalid_creditCard` followed by a verified pending charge enters
+Polar dunning. An authorized portal retry creates a new local attempt but uses
+the same Asaas charge and original external reference. Never treat a timeout,
+unrecognized error or delayed notification as a definitive refusal. Investigate
+unresolved and overdue charges before considering a manual intervention.
+
 ## Local manual renewal rehearsal
 
 Deploy the token schema, renewal worker and portal before the initial payment
