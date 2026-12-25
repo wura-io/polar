@@ -16280,6 +16280,11 @@ export interface components {
        * @enum {string}
        */
       asaas_test_card: 'visa' | 'visa_declined'
+      /**
+       * Asaas Auto Renew
+       * @description Authorize automatic payments on the test card for future Asaas sandbox subscription invoices.
+       */
+      asaas_auto_renew?: boolean
     }
     /**
      * CheckoutConfirmSharedPaymentToken
@@ -17816,6 +17821,11 @@ export interface components {
           )
         | null
       organization: components['schemas']['CheckoutOrganization']
+      /**
+       * Asaas Auto Renew Required
+       * @description Whether confirmation requires consent to automatic Asaas sandbox renewals.
+       */
+      asaas_auto_renew_required: boolean
       /** Attached Custom Fields */
       attached_custom_fields:
         | components['schemas']['AttachedCustomField'][]
@@ -18096,6 +18106,11 @@ export interface components {
           )
         | null
       organization: components['schemas']['CheckoutOrganization']
+      /**
+       * Asaas Auto Renew Required
+       * @description Whether confirmation requires consent to automatic Asaas sandbox renewals.
+       */
+      asaas_auto_renew_required: boolean
       /** Attached Custom Fields */
       attached_custom_fields:
         | components['schemas']['AttachedCustomField'][]

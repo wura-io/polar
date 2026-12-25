@@ -33,6 +33,8 @@ export default {
         'This test uses a fictitious card and billing details. No money will move.',
       asaasManualRenewal:
         'This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.',
+      asaasAutoRenew:
+        'I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.',
       asaasDecline: 'Simulate a declined card',
       asaasUnsupported:
         'Asaas card tests require a one-time, fixed price in BRL.',

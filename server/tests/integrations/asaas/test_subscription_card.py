@@ -214,7 +214,9 @@ class TestPrepare:
 @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
 @pytest.mark.api_version(V2027_01)
 class TestPortalRenewal:
-    @pytest.mark.parametrize("scenario", ["replace", "same_token", "free", "expired"])
+    @pytest.mark.parametrize(
+        "scenario", ["replace", "same_token", "free", "expired", "automatic"]
+    )
     async def test_discounted_renewal(
         self,
         session: AsyncSession,
@@ -234,6 +236,12 @@ class TestPortalRenewal:
         checkout.status = CheckoutStatus.succeeded
         assert checkout.product is not None
         assert checkout.product_price is not None
+        mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
+        if scenario in {"automatic", "free"}:
+            checkout.payment_processor_metadata = {
+                **checkout.payment_processor_metadata,
+                "asaas_auto_renew": "true",
+            }
         checkout.product.is_tax_applicable = False
         discount = await create_discount(
             save_fixture,
@@ -274,6 +282,16 @@ class TestPortalRenewal:
         )
         assert order.invoice_number
         assert order.payment_processor_metadata["processor"] == "asaas"
+        attempt = await PaymentRepository.from_session(
+            session
+        ).get_pending_asaas_renewal(order.id)
+        if scenario == "automatic":
+            assert attempt is not None
+            assert attempt.amount == 1495
+            assert attempt.trigger == PaymentTrigger.subscription_cycle
+            assert sub.status == SubscriptionStatus.active
+            return
+        assert attempt is None
         if scenario == "free":
             assert order.status == OrderStatus.paid
             assert order.due_amount == 0

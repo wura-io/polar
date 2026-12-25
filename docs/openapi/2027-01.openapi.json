@@ -41011,6 +41011,11 @@
               "visa_declined"
             ],
             "title": "Asaas Test Card"
+          },
+          "asaas_auto_renew": {
+            "type": "boolean",
+            "title": "Asaas Auto Renew",
+            "description": "Authorize automatic payments on the test card for future Asaas sandbox subscription invoices."
           }
         },
         "type": "object",
@@ -44565,6 +44570,11 @@
           "organization": {
             "$ref": "#/components/schemas/CheckoutOrganization"
           },
+          "asaas_auto_renew_required": {
+            "type": "boolean",
+            "title": "Asaas Auto Renew Required",
+            "description": "Whether confirmation requires consent to automatic Asaas sandbox renewals."
+          },
           "attached_custom_fields": {
             "anyOf": [
               {
@@ -44645,6 +44655,7 @@
           "prices",
           "discount",
           "organization",
+          "asaas_auto_renew_required",
           "attached_custom_fields",
           "payment_method_types",
           "ucp"
@@ -45217,6 +45228,11 @@
           "organization": {
             "$ref": "#/components/schemas/CheckoutOrganization"
           },
+          "asaas_auto_renew_required": {
+            "type": "boolean",
+            "title": "Asaas Auto Renew Required",
+            "description": "Whether confirmation requires consent to automatic Asaas sandbox renewals."
+          },
           "attached_custom_fields": {
             "anyOf": [
               {
@@ -45308,6 +45324,7 @@
           "prices",
           "discount",
           "organization",
+          "asaas_auto_renew_required",
           "attached_custom_fields",
           "payment_method_types",
           "ucp",

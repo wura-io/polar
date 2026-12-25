@@ -95,16 +95,24 @@ async def request_renewal(
                 test_card=replacement,
                 buyer_ip=buyer_ip,
             )
-        pending_id = order.payment_processor_metadata.get("pending_charge")
-        original = order.payment_processor_metadata.get("charge_reference")
+        previous = await payments.get_latest_for_order(order.id)
+        if previous is not None:
+            await session.refresh(
+                previous, attribute_names=["status", "processor_metadata"]
+            )
         attempt = await subscription_card_service.queue_renewal(
             session, order, token, PaymentTrigger.retry_customer
         )
-        if pending_id and original:
-            attempt.processor_id = pending_id
+        if (
+            previous is not None
+            and previous.processor == PaymentProcessor.asaas
+            and previous.is_failed
+            and previous.processor_metadata.get("pending_charge")
+        ):
+            attempt.processor_id = previous.processor_metadata["pending_charge"]
             attempt.processor_metadata = {
                 **attempt.processor_metadata,
-                "charge_reference": original,
+                "charge_reference": previous.processor_metadata["charge_reference"],
             }
         # Never put the device IP in the task payload or payment metadata.
         await redis.set(f"asaas:buyer:{attempt.id}", buyer_ip, ex=120)
@@ -131,11 +139,9 @@ async def _fail_renewal(
         attempt.processor_id = f"asaas:failed:{attempt.id}"
         attempt.processor_metadata = {
             **attempt.processor_metadata,
-            "provider_id": pending.id,
+            "pending_charge": pending.id,
+            "charge_reference": str(pending.externalReference),
         }
-        order.payment_processor_metadata.update(
-            pending_charge=pending.id, charge_reference=str(pending.externalReference)
-        )
     await session.flush()
     await order_service.handle_payment_failure(
         session,
@@ -286,12 +292,14 @@ async def process_renewal(
     if (
         order is None
         or order.billing_reason not in RENEWAL_REASONS
+        or order.invoice_number is None
         or order.subscription is None
         or order.subscription.checkout is None
         or order.organization_id != attempt.organization_id
         or order.subscription.organization_id != order.organization_id
         or order.subscription.customer_id != order.customer_id
         or order.total_amount != attempt.amount
+        or attempt.amount <= 0
         or attempt.currency != order.currency
         or order.currency != "brl"
     ):

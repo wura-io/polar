@@ -61,6 +61,9 @@ from polar.exceptions import (
     ValidationError,
 )
 from polar.file.s3 import S3_SERVICES
+from polar.integrations.asaas.subscription_card import (
+    subscription_card as asaas_subscription_card_service,
+)
 from polar.integrations.stripe.service import (
     STRIPE_METADATA_PAYMENT_TRIGGER,
     STRIPE_METADATA_SHARED_PAYMENT_TOKEN,
@@ -1853,18 +1856,21 @@ class OrderService:
         )
         total_amount = amounts.total_amount
 
-        asaas = False
+        processor_metadata: dict[str, str] = {}
         if subscription.currency == "brl" and subscription.checkout_id is not None:
             origin = await CheckoutRepository.from_session(session).get_by_id(
                 subscription.checkout_id, include_deleted=True
             )
-            asaas = (
+            if (
                 origin is not None
                 and origin.payment_processor == PaymentProcessor.asaas
-            )
+            ):
+                processor_metadata["processor"] = "asaas"
+                if origin.asaas_auto_renewal:
+                    processor_metadata["renewal"] = "automatic"
         customer_balance = (
             0
-            if asaas
+            if processor_metadata.get("processor") == "asaas"
             else await wallet_service.get_billing_wallet_balance(
                 session, customer, subscription.currency, for_update=lock_balance
             )
@@ -1879,7 +1885,7 @@ class OrderService:
             tax_amount=amounts.tax_amount,
             net_amount=amounts.net_amount,
             applied_balance_amount=applied_balance_amount,
-            payment_processor_metadata={"processor": "asaas"} if asaas else {},
+            payment_processor_metadata=processor_metadata,
             currency=subscription.currency,
             billing_reason=billing_reason,
             billing_name=customer.billing_name,
@@ -1972,7 +1978,28 @@ class OrderService:
                 OrderBillingReasonInternal.subscription_cycle_after_trial,
             }:
                 raise PaymentFailed(PaymentFailedReason.missing_payment_method)
-            # The buyer must authorize this invoice in the portal, not a background retry.
+            if (
+                order.payment_processor_metadata.get("renewal") == "automatic"
+                and subscription.organization.can_renew_subscriptions
+                and subscription.status == SubscriptionStatus.active
+                and not subscription.cancel_at_period_end
+                and subscription.ended_at is None
+            ):
+                try:
+                    token = await asaas_subscription_card_service.get_for_subscription(
+                        session,
+                        subscription.id,
+                        organization_id=order.organization_id,
+                        customer_id=order.customer_id,
+                    )
+                except NotPermitted:
+                    pass
+                else:
+                    async with self.acquire_payment_lock(session, order):
+                        await asaas_subscription_card_service.queue_renewal(
+                            session, order, token, PaymentTrigger.subscription_cycle
+                        )
+                    return order
             order = await self.handle_payment_failure(session, order)
             await self._on_order_updated(session, order, OrderStatus.pending)
         # Sync mode, attempt payment immediately and raise if it fails
