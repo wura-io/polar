@@ -20,6 +20,44 @@ same ID, another ID, then the wrong account. Verify order, payment, grant,
 notification and balance counts. A synthetic POST against a real sandbox
 payment tests reconciliation, not internet delivery from Asaas.
 
+## Recurring card isolation
+
+Run from `server/` without external credentials:
+
+```sh
+uv run pytest tests/test_sdk.py::TestSDK::test_recurring_checkout_account_isolation \
+  tests/integrations/asaas/test_subscription_card.py::TestRenewal::test_other_merchant_cannot_settle_pending_renewal \
+  tests/integrations/asaas/test_endpoints.py::TestWebhook
+```
+
+- Use two organizations concurrently, not one organization reconfigured
+  between requests. Use distinct account IDs, keys and webhook secrets. Give
+  their monthly products the same name but different BRL prices. Compare the
+  SDK checkout and link redirect with `?currency=brl`: different checkout
+  IDs, same merchant connection, correct price, native Polar URL and consent.
+- On API 2026-04 the link creation input still requires `payment_processor:
+  "stripe"`. This is a legacy field, not an override. On 2027-01 omit it
+  for `products`. Assert the processor on the resulting **session**.
+- Check USD on Stripe. Disable A only in a disposable setup: new BRL sessions
+  use Stripe, old A sessions cannot initiate payment but can reconcile with
+  A, and B still uses B. Never swap credentials on an existing checkout.
+- Test both a wrong secret (403 at ingress) and a **valid** B notification
+  referencing A's pending renewal (200 at ingress, ignored by the worker).
+  Assert no lookup, no settlement, and no release of A's lock. The authorized
+  worker must still be able to debit exactly once using A's credential.
+- Python's open-enum decoder can accept `asaas` when the SDK's declared
+  literal still says `stripe`. Check generated types separately, including
+  TypeScript `PaymentProcessor` and the public checkout consent field.
+  Follow `sdk/generator/AGENTS.md`; compare generated artifacts for unrelated
+  changes before release. Run SDK tests with `redis-server` 8.2 on PATH
+  (as in CI). Outpost starts isolated Unix sockets; Redis 6.2 caused Lua
+  argument errors even though the card tests passed.
+
+These tests simulate provider accounts. For actual acceptance, repeat with
+two independently verified sandbox accounts and compare each account's
+payment list, including absence of the other merchant's reference. A second
+Polar organization pointing to the first account is not a valid substitute.
+
 ## Card recovery
 
 First run the offline regression from `server/`:
@@ -34,8 +72,8 @@ by a separate saved-card choice. The Asaas responses and webhook are simulated.
 For a local sandbox run, record the prior flags and use an isolated test buyer.
 Check the connection against `/myAccount/status`, confirm no other eligible
 cycles are due and set `POLAR_ASAAS_SANDBOX_AUTO_RENEWALS=true` on API and worker.
-Verify the effective setting in both processes after reloading. Use `dev docker
-ports` for the web origin and database; do not assume host defaults.
+Verify the effective setting in both processes after reloading. Use
+`dev docker ports` for the web origin and database; do not assume host defaults.
 
 1. Create a checkout for one fixed monthly BRL product with a test benefit,
    `currency: "brl"`, `allow_trial: true`, `trial_interval: "day"` and

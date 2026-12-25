@@ -617,6 +617,68 @@ class TestRenewal:
         create.assert_called_once()
         pay.assert_called_once()
 
+    async def test_other_merchant_cannot_settle_pending_renewal(
+        self,
+        client: httpx2.AsyncClient,
+        session: AsyncSession,
+        organization_second: Organization,
+        renewal_order: Order,
+        automatic_attempt: Payment,
+        mocker: MockerFixture,
+        http_mocks: dict[tuple[str, str], Mock],
+    ) -> None:
+        account = uuid4()
+        secret = SecretStr("second-merchant-test-webhook-secret")
+        http_mocks["GET", f"{SANDBOX_API_BASE_URL}/myAccount/status"] = Mock(
+            return_value=httpx2.Response(200, json={"id": str(account)})
+        )
+        await asaas_connection.update(
+            session,
+            organization_second,
+            PaymentProviderUpdate(
+                processor=PaymentProcessor.asaas,
+                api_key=SecretStr("$aact_hmlg_second"),
+                webhook_secret=secret,
+            ),
+        )
+        url = f"{SANDBOX_API_BASE_URL}/payments"
+        await renewal(automatic_attempt.id)
+        pending = http_mocks["POST", url].return_value.json()
+        lookup = http_mocks["GET", url]
+        lookup.reset_mock()
+        enqueue = mocker.patch("polar.external_event.service.enqueue_job")
+        response = await client.post(
+            "/v1/integrations/asaas/webhook",
+            headers={"asaas-access-token": secret.get_secret_value()},
+            json={
+                "id": "evt_other_merchant",
+                "event": "PAYMENT_CONFIRMED",
+                "account": {"id": str(account)},
+                "payment": {**pending, "status": "CONFIRMED"},
+            },
+        )
+        assert response.status_code == 200
+        enqueue.assert_called_once()
+        await payment_webhook(enqueue.call_args.args[1])
+        lookup.assert_not_called()
+        attempt = await PaymentRepository.from_session(
+            session
+        ).get_pending_asaas_renewal(renewal_order.id)
+        assert attempt is not None
+        assert attempt.id == automatic_attempt.id
+        order = await OrderRepository.from_session(session).get_by_id(renewal_order.id)
+        assert order is not None
+        assert order.payment_lock_acquired_at is not None
+        assert not order.paid
+
+        lookup.return_value = httpx2.Response(
+            200, json={"totalCount": 1, "data": [pending]}
+        )
+        await renewal(automatic_attempt.id)
+        debit = http_mocks["POST", f"{url}/pay_cycle/payWithCreditCard"]
+        debit.assert_called_once()
+        assert debit.call_args.args[0].headers["access_token"] == "$aact_hmlg_test"
+
     @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
     @pytest.mark.api_version(V2027_01)
     @pytest.mark.parametrize("scenario", ["saved", "replacement", "token_collision"])
