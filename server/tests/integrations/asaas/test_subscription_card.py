@@ -619,7 +619,7 @@ class TestRenewal:
 
     @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
     @pytest.mark.api_version(V2027_01)
-    @pytest.mark.parametrize("replacement", [None, "mastercard"])
+    @pytest.mark.parametrize("scenario", ["saved", "replacement", "token_collision"])
     async def test_declined_renewal_recovery(
         self,
         client: httpx2.AsyncClient,
@@ -628,7 +628,7 @@ class TestRenewal:
         recurring_checkout: Checkout,
         automatic_attempt: Payment,
         tokenize: Mock,
-        replacement: str | None,
+        scenario: str,
         mocker: MockerFixture,
         http_mocks: dict[tuple[str, str], Mock],
     ) -> None:
@@ -658,19 +658,29 @@ class TestRenewal:
         pay.assert_called_once()
         assert json.loads(pay.call_args.args[0].content) == {"creditCardToken": TOKEN}
 
+        replacement = "mastercard" if scenario != "saved" else None
+        expected_token = "replacement-secret" if scenario == "replacement" else TOKEN
         card = {"creditCardBrand": "MASTERCARD", "creditCardNumber": "8275"}
         tokenize.return_value = httpx2.Response(
-            200, json={**card, "creditCardToken": "replacement-secret"}
+            200, json={**card, "creditCardToken": expected_token}
         )
         queued = mocker.patch("polar.integrations.asaas.subscription_card.enqueue_job")
         path = f"/v1/customer-portal/orders/{order.id}/pay-asaas"
         response = await client.post(path, json={"replacement": replacement})
+        payments = PaymentRepository.from_session(session)
+        if scenario == "token_collision":
+            assert response.status_code == 403
+            assert "could not be distinguished" in response.text
+            queued.assert_not_called()
+            assert await payments.get_pending_asaas_renewal(order.id) is None
+            pay.assert_called_once()
+            replacement = None
+            response = await client.post(path, json={})
         assert response.status_code == 202
-        assert "replacement-secret" not in response.text
+        assert expected_token not in response.text
         assert (
             await client.post(path, json={"replacement": replacement})
         ).status_code == 409
-        payments = PaymentRepository.from_session(session)
         retry = await payments.get_pending_asaas_renewal(order.id)
         assert retry is not None
         queued.assert_called_once_with("asaas.renewal", retry.id)
@@ -679,7 +689,6 @@ class TestRenewal:
         assert retry.processor_metadata["charge_reference"] == str(automatic_attempt.id)
         pay.return_value = httpx2.Response(200)
         await renewal(retry.id)
-        expected_token = "replacement-secret" if replacement else TOKEN
         assert json.loads(pay.call_args.args[0].content) == {
             "creditCardToken": expected_token
         }
@@ -730,7 +739,7 @@ class TestRenewal:
         assert active is not None
         assert active.status == SubscriptionStatus.active
         assert active.past_due_at is None
-        if not replacement:
+        if scenario == "saved":
             tokenize.assert_called_once()
             return
 

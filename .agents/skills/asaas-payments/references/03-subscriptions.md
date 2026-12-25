@@ -84,13 +84,16 @@ successful customer retry produce two local attempts against one charge and
 one invoice. The webhook references the first attempt. The next Polar cycle
 uses the replacement token without tokenizing again.
 
-For a sandbox rehearsal, use a new card-required trial with the
-[declined Visa fixture](https://docs.asaas.com/docs/testando-pagamento-com-cart%C3%A3o-de-cr%C3%A9dito).
-If tokenization fails, stop: a setup failure is not a declined renewal. End
-the trial only after verifying zero due, consent and the saved method. Retry
-through the portal with the approved Mastercard only after a definitive refusal
-and a verified `PENDING` charge. Check the original reference, invoice, restored
-access and card used on the following cycle. Cancel and restore the local flag.
+**Hybrid rehearsal (2026-12-25):** The declined Visa failed at tokenization,
+before any subscription. A valid Visa started the trial. Only the first
+`payWithCreditCard` response was simulated (no outbound debit). The actual
+pending charge, portal retry, subsequent automatic charge and Asaas reads
+were real sandbox operations. The sandbox returned the saved Visa token for
+the Mastercard fixture, so Polar rejected replacement with 403. An explicit
+saved-card retry paid the original charge. Asaas reported Visa on both paid
+cycles. The same grant was restored, then revoked on immediate cancellation.
+Neither a real off-session refusal nor a successful switch to Mastercard has
+been verified. See the [replay procedure](09-sandbox-validation.md#card-recovery).
 
 ## Local manual renewal rehearsal
 
