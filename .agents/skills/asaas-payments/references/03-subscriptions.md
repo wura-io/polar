@@ -76,6 +76,22 @@ numbers, one active grant and no balance use. Immediate cancellation revoked the
 grant. This did not test inbound webhook delivery, refusal, portal recovery or
 production authorization.
 
+### Declined renewal and card replacement
+
+`TestRenewal.test_declined_renewal_recovery` exercises the authenticated portal
+endpoint with simulated Asaas responses. A rejected automatic debit and a
+successful customer retry produce two local attempts against one charge and
+one invoice. The webhook references the first attempt. The next Polar cycle
+uses the replacement token without tokenizing again.
+
+For a sandbox rehearsal, use a new card-required trial with the
+[declined Visa fixture](https://docs.asaas.com/docs/testando-pagamento-com-cart%C3%A3o-de-cr%C3%A9dito).
+If tokenization fails, stop: a setup failure is not a declined renewal. End
+the trial only after verifying zero due, consent and the saved method. Retry
+through the portal with the approved Mastercard only after a definitive refusal
+and a verified `PENDING` charge. Check the original reference, invoice, restored
+access and card used on the following cycle. Cancel and restore the local flag.
+
 ## Local manual renewal rehearsal
 
 Deploy the token schema, renewal worker and portal before the initial payment
