@@ -12,8 +12,10 @@ Check `Checkout.supports_asaas_card`, provider and method before charging.
 Only the test selector crosses the browser boundary in the sandbox flow.
 Use the buyer IP as `remoteIp`, not a backend IP. Verify `CREDIT_CARD`, amount,
 customer, checkout reference and payment ID. Authorization or risk review is not
-capture. A synchronous refusal without an accepted payment is different from
-an unknown result: only the former permits immediate buyer retry.
+capture. A tokenization refusal can leave the checkout open. For one-time
+and initial subscription charges, `asaas.initial_payment` consumes the dispatch
+permission before the POST. A declined charge fails that checkout; start a new
+one. On an unknown outcome, reconcile the original reference instead of retrying.
 
 The official tokenization reference lists both environments without prior
 enablement. Verify key permissions and PCI scope independently. A token belongs
