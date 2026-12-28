@@ -17,12 +17,15 @@ from polar.models.external_event import ExternalEventSource
 from polar.models.mercadopago import PROFILE
 from polar.models.order import OrderStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
+from polar.models.refund import RefundStatus
 from polar.order.repository import OrderRepository
 from polar.order.service import order as order_service
 from polar.payment_method.repository import PaymentMethodRepository
 from polar.postgres import AsyncSession
+from polar.refund.repository import RefundRepository
 from polar.worker import SQLAlchemyMiddleware, TaskPriority, actor, enqueue_job
 
+from .adjustments import reconcile_adjustments
 from .billing import payable, subscription_origin
 from .client import MercadoPagoError, PaymentTypeNotAuthorized, UncertainPayment
 from .repository import ChargeRepository, ConnectionRepository
@@ -61,7 +64,25 @@ async def dispatch(reference: UUID) -> None:
 
 @actor(actor_name="mercadopago.reconcile", priority=TaskPriority.MEDIUM)
 async def reconcile(reference: UUID) -> None:
-    await process(SQLAlchemyMiddleware.get(), UUID(str(reference)))
+    await process(
+        SQLAlchemyMiddleware.get(), UUID(str(reference)), reconcile_settled=True
+    )
+
+
+@actor(
+    actor_name="mercadopago.refund", priority=TaskPriority.MEDIUM, time_limit=120_000
+)
+async def process_refund(refund_id: UUID) -> None:
+    session = SQLAlchemyMiddleware.get()
+    refund = await RefundRepository.from_session(session).get_by_id(
+        UUID(str(refund_id))
+    )
+    if (
+        refund
+        and refund.processor == PaymentProcessor.mercadopago
+        and refund.status == RefundStatus.pending
+    ):
+        await process(session, refund.payment_id, refund_id=refund.id)
 
 
 async def process(
@@ -72,13 +93,11 @@ async def process(
     token: SecretStr | None = None,
     connection_id: UUID | None = None,
     remote_id: str | None = None,
+    refund_id: UUID | None = None,
+    reconcile_settled: bool = False,
 ) -> None:
     charge = await ChargeRepository.from_session(session).locked(reference)
-    if (
-        not charge
-        or not charge.claimed_at
-        or charge.payment.status != PaymentStatus.pending
-    ):
+    if not charge or not charge.claimed_at:
         return
     if connection_id is not None and (
         connection_id != charge.connection_id
@@ -86,6 +105,13 @@ async def process(
     ):
         return
     payment, connection = charge.payment, charge.connection
+    adjustment = payment.is_succeeded and (
+        connection_id is not None or refund_id is not None or reconcile_settled
+    )
+    if not adjustment and (
+        payment.status != PaymentStatus.pending or refund_id is not None
+    ):
+        return
     if (
         payment.processor != PaymentProcessor.mercadopago
         or payment.method != "card"
@@ -96,6 +122,29 @@ async def process(
     ):
         raise PolarTaskError("Invalid Mercado Pago attempt")
 
+    client = await client_for(connection)
+    recurring = None
+    if charge.consented_at:
+        if not charge.remote_customer_id:
+            raise PolarTaskError("Missing Mercado Pago customer")
+        recurring = RecurringCard(
+            customer=Customer(id=charge.remote_customer_id, account=client.account),
+            profile_id=await charge.profile.decrypt(id=charge.binding)
+            if charge.profile
+            else None,
+        )
+    attempt = Attempt(
+        id=reference,
+        account=client.account,
+        created_at=charge.claimed_at,
+        amount=payment.amount,
+        currency="brl",
+        payment_method_id=payment.method_metadata["brand"],
+        recurring=recurring,
+    )
+    if adjustment:
+        await reconcile_adjustments(session, charge, client, attempt, refund_id)
+        return
     checkout: Checkout | None = None
     order: Order | None = None
     eligible = can_dispatch(connection)
@@ -168,27 +217,8 @@ async def process(
     else:
         raise PolarTaskError("Missing Mercado Pago order or checkout")
 
-    client = await client_for(connection)
-    recurring = None
-    if charge.consented_at:
-        if not charge.remote_customer_id:
-            raise PolarTaskError("Missing Mercado Pago customer")
-        recurring = RecurringCard(
-            customer=Customer(id=charge.remote_customer_id, account=client.account),
-            profile_id=await charge.profile.decrypt(id=charge.binding)
-            if charge.profile
-            else None,
-        )
+    if recurring:
         eligible = eligible and automatic_payments(connection)
-    attempt = Attempt(
-        id=reference,
-        account=client.account,
-        created_at=charge.claimed_at,
-        amount=payment.amount,
-        currency="brl",
-        payment_method_id=payment.method_metadata["brand"],
-        recurring=recurring,
-    )
     if send and not eligible:
         await fail(session, charge, checkout, order, "unavailable")
         return
@@ -274,6 +304,7 @@ async def process(
             )
         )
     payment.status = PaymentStatus.succeeded
+    payment.confirmed_at = result.last_updated_date or utc_now()
     await session.flush()
     if checkout:
         await checkout_service.handle_success(session, checkout, payment, method)
@@ -343,6 +374,17 @@ async def webhook(event_id: UUID) -> None:
                 raise PolarTaskError("Missing Mercado Pago webhook account")
             client = await client_for(connection)
             order = await client.read_order(resource)
+            if (
+                event.data.get("action") == "order.charged_back"
+                and not order.transactions.chargebacks
+            ):
+                raise Retry()
+            if (
+                event.data.get("action")
+                in {"order.refunded", "order.partially_refunded"}
+                and not order.transactions.refunds
+            ):
+                raise Retry()
             try:
                 reference = UUID(order.external_reference)
             except ValueError:

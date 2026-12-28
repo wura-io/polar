@@ -9,8 +9,10 @@ from polar.kit.repository import (
     RepositorySoftDeletionMixin,
 )
 from polar.models import (
+    Checkout,
     MercadoPagoCharge,
     MercadoPagoConnection,
+    Order,
     Payment,
     PaymentMethod,
 )
@@ -71,6 +73,29 @@ class ChargeRepository(
             .options(joinedload(self.model.connection), joinedload(self.model.payment))
             .with_for_update(of=self.model)
             .execution_options(populate_existing=True)
+        )
+
+    async def for_refund(
+        self, order: Order, payment: Payment
+    ) -> MercadoPagoCharge | None:
+        checkout_id = order.checkout_id or (
+            order.subscription.checkout_id if order.subscription else None
+        )
+        return await self.get_one_or_none(
+            self.get_base_statement()
+            .join(
+                Checkout, Checkout.mercadopago_connection_id == self.model.connection_id
+            )
+            .where(
+                self.model.id == payment.id,
+                self.model.customer_id == order.customer_id,
+                self.model.remote_order_id.is_not(None),
+                Checkout.id == checkout_id,
+                Checkout.customer_id == order.customer_id,
+                Checkout.organization_id == order.organization_id,
+                Checkout.payment_processor == payment.processor,
+            )
+            .options(joinedload(self.model.connection))
         )
 
     async def for_checkout(self, checkout_id: UUID) -> MercadoPagoCharge | None:

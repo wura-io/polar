@@ -100,7 +100,7 @@ export const iterListRefunds = (client: ClientBase) => {
 };
 export const createRefunds = (client: ClientBase) => {
   /**
-   * Request a full refund of a payment on its original Asaas connection.
+   * Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.
    *
    * **Scopes**: `refunds:write`
    *
@@ -111,7 +111,7 @@ export const createRefunds = (client: ClientBase) => {
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
    * @throws {RefundedAlready} Order is already fully refunded.
-   * @throws {RefundPendingCreation} A refund request is already pending.
+   * @throws {RefundPendingCreation} A request is pending or the key was used for a different refund.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (body: RefundCreate, requestOptions?: RequestOptions): Promise<Refund> => {

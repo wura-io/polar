@@ -4084,7 +4084,7 @@ export interface paths {
     put?: never
     /**
      * Create Refund
-     * @description Request a full refund of a payment on its original Asaas connection.
+     * @description Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.
      *
      *     **Scopes**: `refunds:write`
      */
@@ -36079,6 +36079,11 @@ export interface components {
        */
       order_id: string
       /**
+       * Idempotency Key
+       * @description Reuse this UUID on retries of the same refund for this order. Use a new UUID for each additional refund.
+       */
+      idempotency_key?: string | null
+      /**
        * Reason
        * @description Reason for the refund.
        * @enum {string}
@@ -58003,7 +58008,7 @@ export interface operations {
           'application/json': components['schemas']['RefundedAlready']
         }
       }
-      /** @description A refund request is already pending. */
+      /** @description A request is pending or the key was used for a different refund. */
       409: {
         headers: {
           [name: string]: unknown

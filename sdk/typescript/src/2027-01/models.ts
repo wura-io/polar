@@ -21766,6 +21766,10 @@ You can store up to **50 key-value pairs**.
    */
   order_id: string;
   /**
+   * Reuse this UUID on retries of the same refund for this order. Use a new UUID for each additional refund.
+   */
+  idempotency_key?: string | null;
+  /**
    * Reason for the refund.
    */
   reason: Reason;

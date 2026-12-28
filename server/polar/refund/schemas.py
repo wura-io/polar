@@ -12,7 +12,7 @@ from polar.kit.metadata import (
     MetadataOutputMixin,
 )
 from polar.kit.schemas import IDSchema, MultipleQueryFilter, Schema, TimestampedSchema
-from polar.kit.versioning import QuerySchema
+from polar.kit.versioning import QuerySchema, Version
 from polar.models.refund import (
     ManualRefundReason,
     RefundReason,
@@ -22,6 +22,7 @@ from polar.openapi import destructive_when_equals
 from polar.order.schemas import OrderID
 from polar.organization.schemas import OrganizationID
 from polar.subscription.schemas import SubscriptionID
+from polar.version import V2027_01
 
 RefundID = Annotated[UUID4, Path(description="The refund ID.")]
 
@@ -51,6 +52,10 @@ class Refund(MetadataOutputMixin, IDSchema, TimestampedSchema):
 
 class RefundCreate(MetadataInputMixin, Schema):
     order_id: UUID4
+    idempotency_key: Annotated[UUID4 | None, Version(starting_from=V2027_01)] = Field(
+        None,
+        description="Reuse this UUID on retries of the same refund for this order. Use a new UUID for each additional refund.",
+    )
     reason: ManualRefundReason = Field(description="Reason for the refund.")
     amount: int = Field(description="Amount to refund in cents. Minimum is 1.", gt=0)
     comment: str | None = Field(

@@ -4158,6 +4158,9 @@ You can store up to **50 key-value pairs**."""
 
     order_id: str
 
+    idempotency_key: typing.NotRequired[str | None]
+    """Reuse this UUID on retries of the same refund for this order. Use a new UUID for each additional refund."""
+
     reason: Reason
     """Reason for the refund."""
 

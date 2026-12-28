@@ -1,13 +1,15 @@
 import hmac
 import json
+from datetime import timedelta
 from time import time
 from typing import Any
 from unittest.mock import Mock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx2
 import pytest
 import time_machine
+from dramatiq import Retry
 from polar_currency import PresentmentCurrency
 from pytest_mock import MockerFixture
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -21,8 +23,9 @@ from polar.checkout.schemas import (
 from polar.checkout.service import NotOpenCheckout
 from polar.checkout.service import checkout as checkout_service
 from polar.config import Environment, settings
+from polar.dispute.repository import DisputeRepository
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
-from polar.exceptions import NotPermitted, PolarError
+from polar.exceptions import NotPermitted, PolarError, PolarTaskError
 from polar.integrations.asaas.service import asaas_connection
 from polar.integrations.mercadopago.billing import queue_renewal
 from polar.integrations.mercadopago.repository import (
@@ -36,11 +39,28 @@ from polar.integrations.mercadopago.service import (
     can_dispatch,
     mercadopago,
 )
-from polar.integrations.mercadopago.tasks import dispatch, process, webhook
+from polar.integrations.mercadopago.tasks import (
+    dispatch,
+    process,
+    process_refund,
+    reconcile,
+    webhook,
+)
 from polar.invoice.generator import Invoice
-from polar.models import MercadoPagoConnection, Organization, User, UserOrganization
+from polar.kit.utils import utc_now
+from polar.models import (
+    Customer,
+    MercadoPagoCharge,
+    MercadoPagoConnection,
+    Organization,
+    User,
+    UserOrganization,
+)
 from polar.models.checkout import CheckoutStatus
+from polar.models.dispute import DisputeStatus
+from polar.models.order import OrderStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
+from polar.models.refund import RefundStatus
 from polar.models.subscription import SubscriptionStatus
 from polar.order.repository import OrderRepository
 from polar.order.service import order as order_service
@@ -49,12 +69,18 @@ from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
 from polar.receipt.generator import Receipt
 from polar.redis import Redis
+from polar.refund.repository import RefundRepository
 from polar.subscription.repository import SubscriptionRepository
 from polar.subscription.tasks import subscription_cycle
 from polar.version import V2027_01
 from polar.worker import RedisMiddleware, SQLAlchemyMiddleware
 from tests.fixtures.database import SaveFixture
-from tests.fixtures.random_objects import create_product
+from tests.fixtures.random_objects import (
+    create_checkout,
+    create_order,
+    create_payment,
+    create_product,
+)
 
 BASE = "https://api.mercadopago.com"
 SECRET = "mock-webhook-secret"
@@ -95,6 +121,381 @@ def test_production_permissions_are_separate(monkeypatch: pytest.MonkeyPatch) ->
 @pytest.mark.auth
 @pytest.mark.api_version(V2027_01)
 class TestBilling:
+    @pytest.fixture
+    async def captured(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        customer: Customer,
+        organization: Organization,
+        user_organization: UserOrganization,
+        mocker: MockerFixture,
+        http_mocks: dict[tuple[str, str], Mock],
+        order: dict[str, Any],
+    ) -> MercadoPagoCharge:
+        await mercadopago.connect(
+            session, organization, MercadoPagoSettings.model_validate(SETTINGS)
+        )
+        connection = await ConnectionRepository.from_session(session).active(
+            organization.id
+        )
+        assert connection
+        product = await create_product(
+            save_fixture,
+            organization=organization,
+            prices=[(1001, "brl")],
+            recurring_interval=None,
+        )
+        checkout = await create_checkout(
+            save_fixture,
+            products=[product],
+            currency="brl",
+            customer=customer,
+            status=CheckoutStatus.succeeded,
+            payment_processor=PaymentProcessor.mercadopago,
+        )
+        checkout.mercadopago_connection_id = connection.id
+        purchase = await create_order(
+            save_fixture,
+            customer=customer,
+            product=product,
+            checkout=checkout,
+            currency="brl",
+            subtotal_amount=1001,
+        )
+        payment = await create_payment(
+            save_fixture,
+            organization,
+            amount=1001,
+            currency="brl",
+            processor=PaymentProcessor.mercadopago,
+            checkout=checkout,
+            order=purchase,
+            processor_id=f"mercadopago:{connection.id}:PAY123",
+            method_metadata={"brand": "visa"},
+        )
+        payment.confirmed_at = utc_now()
+        charge = MercadoPagoCharge(
+            payment=payment,
+            connection=connection,
+            customer_id=customer.id,
+            remote_order_id="ORD123",
+            claimed_at=utc_now(),
+        )
+        await save_fixture(charge)
+        order["external_reference"] = str(payment.id)
+        http_mocks["GET", BASE + "/v1/orders/ORD123"] = Mock(
+            side_effect=lambda _: httpx2.Response(200, json=order)
+        )
+        mocker.patch.object(
+            SQLAlchemyMiddleware,
+            "get_async_session",
+            side_effect=async_sessionmaker(
+                bind=await session.connection(),
+                join_transaction_mode="create_savepoint",
+                expire_on_commit=False,
+            ),
+        )
+        return charge
+
+    async def test_partial_then_remaining_refund(
+        self,
+        captured: MercadoPagoCharge,
+        session: AsyncSession,
+        client: httpx2.AsyncClient,
+        order: dict[str, Any],
+        http_mocks: dict[tuple[str, str], Mock],
+        mocker: MockerFixture,
+    ) -> None:
+        order_id = captured.payment.order_id
+        assert order_id
+        request = {
+            "order_id": str(order_id),
+            "amount": 201,
+            "reason": "customer_request",
+            "idempotency_key": str(uuid4()),
+        }
+        enqueue = mocker.patch("polar.refund.service.enqueue_job")
+        post = http_mocks["POST", BASE + "/v1/orders/ORD123/refund"] = Mock(
+            side_effect=httpx2.ReadTimeout("lost response")
+        )
+        response = await client.post("/v1/refunds/", json=request)
+        assert response.status_code == 201, response.text
+        refund_id = UUID(response.json()["id"])
+        enqueue.assert_called_once_with("mercadopago.refund", refund_id)
+        assert (
+            await client.post(
+                "/v1/refunds/", json={**request, "idempotency_key": str(uuid4())}
+            )
+        ).status_code == 409
+        await process_refund(refund_id)
+        with pytest.raises(Retry):
+            await process_refund(refund_id)
+        post.assert_called_once()
+        assert post.call_args.args[0].headers["x-idempotency-key"] == str(refund_id)
+        assert json.loads(post.call_args.args[0].content) == {
+            "transactions": [{"id": "PAY123", "amount": "2.01"}]
+        }
+        first = {
+            "id": "REF1",
+            "amount": "2.01",
+            "transaction_id": "PAY123",
+            "status": "processed",
+        }
+        order["transactions"]["refunds"] = [first]
+        order["status_detail"] = "partially_refunded"
+        transaction = order["transactions"]["payments"][0]
+        transaction.update(status_detail="partially_refunded", refunded_amount="2.01")
+        await process_refund(refund_id)
+        await process_refund(refund_id)
+        replay = await client.post("/v1/refunds/", json=request)
+        assert replay.json()["id"] == str(refund_id)
+        assert replay.json()["status"] == "succeeded"
+        assert (
+            await client.post("/v1/refunds/", json={**request, "amount": 800})
+        ).status_code == 409
+        purchase = await OrderRepository.from_session(session).get_by_id(order_id)
+        assert purchase
+        assert purchase.status == OrderStatus.partially_refunded
+        assert purchase.refundable_amount == 800
+        request.update(amount=800, idempotency_key=str(uuid4()), revoke_benefits=True)
+        remainder = await client.post("/v1/refunds/", json=request)
+        assert remainder.status_code == 201, remainder.text
+        second = {**first, "id": "REF2", "amount": "8.00"}
+        post.side_effect = None
+        post.return_value = httpx2.Response(
+            201, json={"id": "ORD123", "transactions": {"refunds": [first, second]}}
+        )
+        revoke = mocker.patch(
+            "polar.refund.service.benefit_grant_service.enqueue_benefits_grants"
+        )
+        await process_refund(UUID(remainder.json()["id"]))
+        order.update(status="refunded", status_detail="refunded")
+        transaction.update(
+            status="refunded", status_detail="refunded", refunded_amount="10.01"
+        )
+        order["transactions"]["refunds"].append(second)
+        await process(
+            session,
+            captured.id,
+            connection_id=captured.connection_id,
+            remote_id="ORD123",
+        )
+        purchase = await OrderRepository.from_session(session).get_by_id(order_id)
+        assert purchase
+        assert purchase.refunded
+        assert purchase.refunded_amount == 1001
+        assert post.call_count == 2
+        revoke.assert_awaited_once()
+        refunds = await RefundRepository.from_session(session).get_all_by_order(
+            order_id
+        )
+        assert len(refunds) == 2
+        assert all(
+            r.status == RefundStatus.succeeded and r.effective_at for r in refunds
+        )
+        assert {r.processor_id.split(":")[-1] for r in refunds} == {"REF1", "REF2"}
+        now = utc_now()
+        report = await client.get(
+            "/v1/metrics/net-sales",
+            params={
+                "organization_id": str(captured.payment.organization_id),
+                "connection_id": str(captured.connection_id),
+                "start": (now - timedelta(days=1)).isoformat(),
+                "end": (now + timedelta(days=1)).isoformat(),
+            },
+        )
+        assert report.status_code == 200, report.text
+        (sale,) = report.json()["items"]
+        assert sale["refunds"] == sale["confirmed_sales"] == 1001
+        assert sale["net_sales"] == 0
+
+    async def test_external_refund_before_dispatch(
+        self,
+        captured: MercadoPagoCharge,
+        session: AsyncSession,
+        client: httpx2.AsyncClient,
+        order: dict[str, Any],
+        mocker: MockerFixture,
+    ) -> None:
+        order_id = captured.payment.order_id
+        assert order_id
+        mocker.patch("polar.refund.service.enqueue_job")
+        response = await client.post(
+            "/v1/refunds/",
+            json={
+                "order_id": str(order_id),
+                "amount": 1001,
+                "reason": "customer_request",
+            },
+        )
+        assert response.status_code == 201, response.text
+        order.update(status="refunded", status_detail="refunded")
+        order["transactions"]["refunds"] = [
+            {
+                "id": "REF1",
+                "amount": "10.01",
+                "transaction_id": "PAY123",
+                "status": "processed",
+            }
+        ]
+        revoke = mocker.patch(
+            "polar.refund.service.benefit_grant_service.enqueue_benefits_grants"
+        )
+        await process_refund(UUID(response.json()["id"]))
+        await process(
+            session,
+            captured.id,
+            connection_id=captured.connection_id,
+            remote_id="ORD123",
+        )
+        refunds = await RefundRepository.from_session(session).get_all_by_order(
+            order_id
+        )
+        assert {r.processor_reason: r.status for r in refunds} == {
+            "requested": RefundStatus.failed,
+            "external": RefundStatus.succeeded,
+        }
+        revoke.assert_awaited_once()
+
+    @pytest.mark.parametrize("won", [True, False])
+    async def test_chargeback(
+        self,
+        captured: MercadoPagoCharge,
+        session: AsyncSession,
+        client: httpx2.AsyncClient,
+        order: dict[str, Any],
+        http_mocks: dict[tuple[str, str], Mock],
+        mocker: MockerFixture,
+        won: bool,
+    ) -> None:
+        payment_id, connection_id, order_id = (
+            captured.id,
+            captured.connection_id,
+            captured.payment.order_id,
+        )
+        assert order_id
+        order.update(status="charged_back", status_detail="in_process")
+        entry = {"transaction_id": "PAY123", "case_id": "789", "amount": "10.01"}
+        order["transactions"]["chargebacks"] = [entry]
+        now = utc_now()
+        deadline = now + timedelta(days=2)
+        case = {
+            "id": "789",
+            "payments": [123456],
+            "live_mode": False,
+            "currency": "BRL",
+            "amount": "10.01",
+            "documentation_status": "pending",
+            "date_documentation_deadline": deadline.isoformat(),
+            "coverage_applied": None,
+            "reason": "unauthorized",
+            "date_last_updated": now.isoformat(),
+        }
+        detail = http_mocks["GET", BASE + "/v1/chargebacks/789"] = Mock(
+            side_effect=lambda _: httpx2.Response(200, json=case)
+        )
+        enqueue = mocker.patch("polar.external_event.service.enqueue_job")
+        revoke = mocker.patch(
+            "polar.dispute.service.benefit_grant_service.enqueue_benefits_grants"
+        )
+        event = {
+            "type": "order",
+            "action": "order.charged_back",
+            "application_id": "456",
+            "user_id": "123",
+            "live_mode": False,
+            "data": {"id": "ORD123", "version": 3},
+        }
+        ts = int(time())
+        signature = hmac.digest(
+            SECRET.encode(), f"id:ord123;request-id:abc;ts:{ts};".encode(), "sha256"
+        ).hex()
+        for _ in range(2):
+            response = await client.post(
+                "/v1/integrations/mercadopago/webhook/123?data.id=ORD123",
+                json=event,
+                headers={
+                    "x-signature": f"ts={ts},v1={signature}",
+                    "x-request-id": "abc",
+                },
+            )
+            assert response.status_code == 200
+        enqueue.assert_called_once()
+        await webhook(enqueue.call_args.args[1])
+        await webhook(enqueue.call_args.args[1])
+        detail.assert_called_once()
+        assert detail.call_args.args[0].headers["x-caller-id"] == "123"
+        repo = DisputeRepository.from_session(session)
+        (opened,) = await repo.get_all_by_order(order_id)
+        assert opened.status == DisputeStatus.needs_response
+        assert opened.merchant_evidence_due_by == deadline
+        assert opened.payment_processor_id == f"{payment_id}:789"
+        denied = await client.post(
+            "/v1/refunds/",
+            json={
+                "amount": 1001,
+                "order_id": str(order_id),
+                "reason": "customer_request",
+            },
+        )
+        assert denied.status_code == 403
+        case["documentation_status"] = "review_pending"
+        await process(
+            session, payment_id, connection_id=connection_id, remote_id="ORD123"
+        )
+        (review,) = await repo.get_all_by_order(order_id)
+        assert review.status == DisputeStatus.under_review
+        revoke.assert_not_awaited()
+        case["coverage_applied"] = won
+        for _ in range(2):
+            await process(
+                session, payment_id, connection_id=connection_id, remote_id="ORD123"
+            )
+        (closed,) = await repo.get_all_by_order(order_id)
+        assert closed.status == (DisputeStatus.won if won else DisputeStatus.lost)
+        assert closed.lost_at == (None if won else now)
+        assert revoke.await_count == (0 if won else 1)
+        assert not await RefundRepository.from_session(session).get_all_by_order(
+            order_id
+        )
+        case.update(
+            coverage_applied=not won,
+            date_last_updated=(now - timedelta(days=1)).isoformat(),
+        )
+        await process(
+            session, payment_id, connection_id=connection_id, remote_id="ORD123"
+        )
+        (unchanged,) = await repo.get_all_by_order(order_id)
+        assert unchanged.status == (DisputeStatus.won if won else DisputeStatus.lost)
+        if not won:
+            recovery = now + timedelta(days=1)
+            case["date_last_updated"] = recovery.isoformat()
+            await process(
+                session, payment_id, connection_id=connection_id, remote_id="ORD123"
+            )
+            (recovered,) = await repo.get_all_by_order(order_id)
+            assert recovered.status == DisputeStatus.won
+            assert recovered.recovered_at == recovery
+            revoke.assert_awaited_once()
+
+    async def test_reject_foreign_chargeback(
+        self,
+        captured: MercadoPagoCharge,
+        session: AsyncSession,
+        order: dict[str, Any],
+    ) -> None:
+        order["transactions"]["chargebacks"] = [
+            {"transaction_id": "PAY456", "case_id": "789"}
+        ]
+        with pytest.raises(PolarTaskError, match="chargeback payment mismatch"):
+            await process(
+                session,
+                captured.id,
+                connection_id=captured.connection_id,
+                remote_id="ORD123",
+            )
+
     @pytest.mark.parametrize(
         "extra",
         [{"confirmation_token_id": "mixed"}, {"mercadopago_auto_renew": "unsafe"}],
@@ -534,3 +935,36 @@ class TestBilling:
                 == "merchant"
             )
             assert "token" not in str(payload)
+            if scenario in {"month", "year"}:
+                won = scenario == "year"
+                order["transactions"]["chargebacks"] = [
+                    {"case_id": "456", "transaction_id": "PAY456"}
+                ]
+                http_mocks["GET", BASE + "/v1/orders/ORD456"] = Mock(
+                    side_effect=lambda _: httpx2.Response(200, json=order)
+                )
+                http_mocks["GET", BASE + "/v1/chargebacks/456"] = Mock(
+                    side_effect=lambda _: httpx2.Response(
+                        200,
+                        json={
+                            "id": "456",
+                            "currency": "BRL",
+                            "amount": "10.01",
+                            "live_mode": False,
+                            "documentation_status": "valid" if won else "invalid",
+                            "coverage_applied": won,
+                            "date_last_updated": utc_now().isoformat(),
+                        },
+                    )
+                )
+                await reconcile(renewal.id)
+                updated = await SubscriptionRepository.from_session(session).get_by_id(
+                    sub.id
+                )
+                assert updated
+                await session.refresh(updated, ["status", "cancel_at_period_end"])
+                if won:
+                    assert updated.cancel_at_period_end
+                    assert updated.status == SubscriptionStatus.active
+                else:
+                    assert updated.status == SubscriptionStatus.canceled

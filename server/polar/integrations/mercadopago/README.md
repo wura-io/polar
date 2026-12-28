@@ -8,10 +8,12 @@ executes a single Orders payment. No gateway schedule, wallet, split or payout.
 
 ## Rollout and configuration
 
-1. Apply Alembic revision `730893f942e0` before deploying the application.
+1. Apply Alembic revisions `730893f942e0` and `a70489e1a3bc` before deploying the application.
+   Start with the fork's initial schema. A database from before the removal
+   of MoR isn't compatible, even if it has the same connection revision.
    The checkout FK is nullable and `NOT VALID` to avoid scanning existing
    checkouts. It enforces new writes. Validate it separately after rollout.
-2. Deploy workers with `mercadopago.dispatch`, `mercadopago.reconcile` and
+2. Deploy workers with `mercadopago.dispatch`, `mercadopago.reconcile`, `mercadopago.refund` and
    `mercadopago.webhook`, then deploy the API and web app. Don't enable a
    seller while older workers can still consume payment messages.
 3. In sandbox, open the organization's payment provider settings and enter a Brazilian test
@@ -21,15 +23,15 @@ executes a single Orders payment. No gateway schedule, wallet, split or payout.
    Saving selects Mercado Pago for new BRL sessions. To change providers,
    disable the current BRL connection first. Rotation preserves the original
    seller and application. A seller cannot be reused by another organization.
-4. Configure Orders and payment profile notifications at
+4. Configure Orders, chargebacks and payment profile notifications at
    `https://<api-host>/v1/integrations/mercadopago/webhook/<seller_id>`.
    Enter the signing secret in the same settings form. Omitting it preserves
    the previous secret. Without a secret the endpoint rejects deliveries;
    the worker can still reconcile via authenticated reads.
 5. For subscriptions, [request automatic payment approval](#request-automatic-payment-approval)
    before enabling the seller in Polar. One-time payments don't require this
-   permission. No trial setup, plan changes, card replacement, refunds or
-   dispute handling are enabled for this processor.
+   permission. Trial setup, plan changes and card replacement aren't enabled
+   for this processor.
 
 ### Production gates
 
@@ -132,6 +134,51 @@ After `UncertainPayment`, a crash or an inconclusive read, **only call
 escalate missing, multiple or conflicting results. A new call to `charge`
 is a dispatch, not a recovery operation. The stateless adapter cannot enforce
 durable exclusion across workers. Do not assume an idempotency retention time.
+
+## Refunds
+
+Use the order's refund action or `POST /v1/refunds/`. Enter a positive amount
+in BRL centavos in the API. You can refund part of the purchase, the entire
+purchase or the remaining amount. On API version `2027-01`, send a new UUIDv4
+as `idempotency_key` for each refund. Reuse it with the same order and body
+on retries. A different body with the same key returns HTTP 409. Without a
+key, a new request after completion is a new refund.
+
+HTTP 201 acknowledges the request, not settlement. Check the refund status.
+Polar locks the order, allows one pending refund per payment and sends the
+refund UUID as `X-Idempotency-Key` to the original seller's
+[Orders endpoint](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api/refund-order/post).
+The worker persists its claim before sending the request. After a timeout
+or crash, replay `mercadopago.refund` with the local refund UUID. A claimed
+request only reads the order. Do not clear the claim or submit a second refund.
+
+Orders doesn't return the idempotency key in its refund history. If the POST
+response was lost, Polar matches a single new processed refund for that
+transaction and amount. Avoid simultaneous manual refunds in Mercado Pago.
+If there is no match or multiple matches, verify the history with the seller
+before taking action. Polar also imports completed external refunds by ID.
+Refunding a subscription invoice does not cancel the subscription.
+
+## Chargebacks
+
+An authenticated [order notification](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-management/chargebacks/notifications)
+triggers a fresh read of the seller's order. Polar matches the payment and
+uses the order's `case_id` to [read the case](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-management/chargebacks/management)
+with the seller's `X-Caller-Id`. To reconcile a missed notification, enqueue
+`mercadopago.reconcile` with the local payment UUID. This does not issue a refund.
+
+- `coverage_applied: null` means unresolved. `documentation_status: pending`
+  maps to `needs_response`; otherwise the dispute is `under_review`.
+  Respond directly in Mercado Pago by the provider deadline. Polar doesn't
+  submit evidence or accept a dispute for the seller.
+- `coverage_applied: false` means lost. Polar records the loss, revokes
+  one-time access or ends the subscription immediately.
+- `coverage_applied: true` means won. One-time access remains. An active
+  subscription ends after its paid period. A later recovery of a loss
+  updates net sales but doesn't reactivate previously revoked access.
+
+Only a won dispute allows new refunds. A chargeback isn't a second refund.
+Polar records sales and adjustments, not provider settlement or payouts.
 
 ## Recurring credit cards
 
@@ -239,10 +286,16 @@ no retry window. A first merchant-initiated recurring order using that profile
 also returned 403 `action_not_allowed`. Searches by the two external references
 found no orders. No automatic debit or subsequent renewal was verified.
 
-On a separate standalone sandbox purchase, Orders accepted a partial refund
-and a refund of the remainder. An authenticated read confirmed both refunds
-were processed. Chargeback search for a test payment returned zero cases.
-These were provider API checks, not Polar refund or dispute handling.
+Two captured sandbox orders were linked to an isolated PostgreSQL test database
+with the fork schema. The Polar refunds API and worker ran against the real
+gateway with local job dispatch. Orders confirmed BRL 2.01 plus BRL 8.00 on
+one purchase and a single BRL 10.01 refund on the other. Authenticated reads
+confirmed the amounts, and retries returned the same local refunds. This
+didn't test the refund UI or delivery of a refund webhook.
+
+The seller's sandbox chargeback search returned no cases. Signed notifications,
+evidence deadlines, decisions, recovery and subscription effects were tested
+with simulated provider responses only. No real chargeback was verified.
 
 The native Polar checkout was also exercised through the dashboard, browser,
 API, worker and PostgreSQL with that test seller. Two purchases were credited,

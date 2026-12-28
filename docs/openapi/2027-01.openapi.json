@@ -19850,7 +19850,7 @@
           "cli"
         ],
         "summary": "Create Refund",
-        "description": "Request a full refund of a payment on its original Asaas connection.\n\n**Scopes**: `refunds:write`",
+        "description": "Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.\n\n**Scopes**: `refunds:write`",
         "operationId": "refunds:create",
         "security": [
           {
@@ -19901,7 +19901,7 @@
             }
           },
           "409": {
-            "description": "A refund request is already pending.",
+            "description": "A request is pending or the key was used for a different refund.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19923,7 +19923,7 @@
         },
         "x-tool-name": "refunds_create",
         "x-tool-title": "Create Refund",
-        "x-tool-description": "Request a full refund of a payment on its original Asaas connection.",
+        "x-tool-description": "Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.",
         "x-polar-allowed-subjects": [
           "Organization",
           "Platform",
@@ -75193,6 +75193,19 @@
             "type": "string",
             "format": "uuid4",
             "title": "Order Id"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid4"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key",
+            "description": "Reuse this UUID on retries of the same refund for this order. Use a new UUID for each additional refund."
           },
           "reason": {
             "type": "string",

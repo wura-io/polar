@@ -62,7 +62,7 @@ from .components import (
     payments_datatable,
     refunds_datatable,
 )
-from .forms import FullRefundForm
+from .forms import FullRefundForm, RefundForm
 
 router = BackofficeRouter()
 logger = structlog.get_logger()
@@ -723,12 +723,15 @@ async def refund(
     if payment is None or payment.processor not in {
         PaymentProcessor.asaas,
         PaymentProcessor.abacatepay,
+        PaymentProcessor.mercadopago,
     }:
         await add_toast(
             request, "No direct payment connection for this refund.", "error"
         )
         return
-    if order.refundable_amount != order.total_amount:
+    partial = payment.processor == PaymentProcessor.mercadopago
+    refund_form = RefundForm if partial else FullRefundForm
+    if not partial and order.refundable_amount != order.total_amount:
         await add_toast(
             request, "Only full refunds are available for direct payments.", "error"
         )
@@ -738,7 +741,7 @@ async def refund(
     if request.method == "POST":
         try:
             assert form_data is not None
-            form = FullRefundForm.model_validate_form(form_data)
+            form = refund_form.model_validate_form(form_data)
             amount = int(form.amount * get_currency_decimal_factor(order.currency))
             if amount <= 0 or amount > max_refundable:
                 raise ValueError(
@@ -752,6 +755,7 @@ async def refund(
                     reason=RefundReason(form.reason),
                     comment=form.comment,
                     revoke_benefits=form.revoke_benefits,
+                    idempotency_key=form.idempotency_key,
                 )
             await add_toast(request, "Refund created successfully.", "success")
             return HXRedirectResponse(
@@ -771,15 +775,22 @@ async def refund(
 
     with modal("Refund order", open=True):
         with tag.div(classes="flex flex-col gap-4"):
-            with tag.p():
-                text("Only full refunds are available for direct payments.")
-            with FullRefundForm.render(
+            if not partial:
+                with tag.p():
+                    text("Only full refunds are available for direct payments.")
+            with refund_form.render(
                 data=data,
                 hx_post=str(request.url_for("orders:refund", id=id)),
                 hx_target="#modal",
                 classes="flex flex-col",
                 validation_error=validation_error,
             ):
+                with tag.input(
+                    type="hidden",
+                    name="idempotency_key",
+                    value=str(data.get("idempotency_key") or uuid.uuid4()),
+                ):
+                    pass
                 with tag.div(classes="modal-action"):
                     with tag.form(method="dialog"):
                         with button(ghost=True):

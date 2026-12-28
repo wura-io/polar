@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from decimal import Decimal
 from uuid import UUID
 
 import httpx2
@@ -12,6 +13,8 @@ from .schemas import (
     Account,
     Attempt,
     CardToken,
+    Chargeback,
+    ChargebackTransaction,
     Credentials,
     Customer,
     CustomerConflict,
@@ -21,6 +24,8 @@ from .schemas import (
     OrderSearch,
     PaymentProfile,
     RecurringCard,
+    RefundResponse,
+    RefundTransaction,
     Seller,
 )
 
@@ -97,6 +102,8 @@ class MercadoPagoClient:
         }
         if key is not None:
             headers["X-Idempotency-Key"] = str(key)
+        if schema is Chargeback:
+            headers["X-Caller-Id"] = self.account.seller_id
         try:
             async with httpx2.AsyncClient(
                 base_url="https://api.mercadopago.com",
@@ -288,6 +295,39 @@ class MercadoPagoClient:
             order_id = result.data[0].id
         order = await self.read_order(order_id)
         return self._verify_order(attempt, order)
+
+    async def read_chargeback(self, entry: ChargebackTransaction) -> Chargeback:
+        case = await self._request(Chargeback, f"/v1/chargebacks/{entry.case_id}")
+        if (
+            case.id != entry.case_id
+            or case.live_mode != self.account.live_mode
+            or entry.amount is not None
+            and case.amount != entry.amount
+        ):
+            raise MercadoPagoError("Inconsistent Mercado Pago chargeback.", 502)
+        return case
+
+    async def refund(
+        self, order: Order, refund_id: UUID, amount: int
+    ) -> RefundTransaction:
+        payment = order.transactions.payments[0]
+        value = Decimal(amount).scaleb(-2)
+        previous = {r.id for r in order.transactions.refunds}
+        result = await self._request(
+            RefundResponse,
+            f"/v1/orders/{order.id}/refund",
+            key=refund_id,
+            body={"transactions": [{"id": payment.id, "amount": str(value)}]},
+        )
+        new = [r for r in result.transactions.refunds if r.id not in previous]
+        if (
+            result.id != order.id
+            or len(new) != 1
+            or new[0].transaction_id != payment.id
+            or new[0].amount != value
+        ):
+            raise UncertainPayment(order.id)
+        return new[0]
 
     async def read_order(self, order_id: str) -> Order:
         if not re.fullmatch(r"ORD[A-Z0-9]+", order_id):

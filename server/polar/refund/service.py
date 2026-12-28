@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -24,6 +25,12 @@ from polar.integrations.abacatepay.repository import (
 from polar.integrations.asaas.repository import AsaasConnectionRepository
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
+)
+from polar.integrations.mercadopago.repository import (
+    ChargeRepository as MercadoPagoChargeRepository,
+)
+from polar.integrations.mercadopago.service import (
+    can_dispatch as can_dispatch_mercadopago,
 )
 from polar.integrations.stripe.utils import get_expandable_id
 from polar.kit.db.postgres import AsyncSession
@@ -197,6 +204,7 @@ class RefundService:
                 comment=create_schema.comment,
                 revoke_benefits=create_schema.revoke_benefits,
                 metadata=create_schema.metadata,
+                idempotency_key=create_schema.idempotency_key,
             )
         except RefundAmountTooHigh as e:
             raise PolarRequestValidationError(
@@ -220,7 +228,24 @@ class RefundService:
         comment: str | None = None,
         revoke_benefits: bool = False,
         metadata: dict[str, Any] | None = None,
+        idempotency_key: UUID | None = None,
     ) -> Refund:
+        repository = RefundRepository.from_session(session)
+        order = await OrderRepository.from_session(session).lock_for_refund(order.id)
+        if idempotency_key is not None:
+            previous = await repository.get_by_key(order.id, idempotency_key)
+            if previous is not None:
+                if (
+                    previous.amount != amount
+                    or previous.reason != reason
+                    or previous.comment != comment
+                    or previous.revoke_benefits != revoke_benefits
+                    or previous.user_metadata != (metadata or {})
+                ):
+                    raise RefundError(
+                        "Refund key already used with different parameters.", 409
+                    )
+                return previous
         if order.refunds_blocked or not order.organization.can_refund:
             raise RefundsBlocked(order)
 
@@ -235,12 +260,12 @@ class RefundService:
         payment = await payment_repository.get_succeeded_by_order(order.id)
         if payment is None:
             raise RefundUnknownPayment(order.id, payment_type="order")
-        repository = RefundRepository.from_session(session)
-        if payment.processor in {PaymentProcessor.asaas, PaymentProcessor.abacatepay}:
-            await OrderRepository.from_session(session).refresh_for_payment_update(
-                order
-            )
-            if order.refunds_blocked or not order.paid:
+        if payment.processor in {
+            PaymentProcessor.asaas,
+            PaymentProcessor.abacatepay,
+            PaymentProcessor.mercadopago,
+        }:
+            if not order.paid:
                 raise RefundsBlocked(order)
             if payment.processor == PaymentProcessor.asaas:
                 connection = await AsaasConnectionRepository.from_session(
@@ -253,6 +278,19 @@ class RefundService:
                     connection is None
                     or checkout is None
                     or checkout.asaas_connection_id != connection.id
+                ):
+                    raise RefundsBlocked(order)
+            elif payment.processor == PaymentProcessor.mercadopago:
+                charge = await MercadoPagoChargeRepository.from_session(
+                    session
+                ).for_refund(order, payment)
+                if (
+                    not charge
+                    or not can_dispatch_mercadopago(charge.connection)
+                    or charge.connection.organization_id != order.organization_id
+                    or payment.organization_id != order.organization_id
+                    or payment.currency != order.currency
+                    or payment.amount != order.net_amount
                 ):
                     raise RefundsBlocked(order)
             else:
@@ -274,7 +312,9 @@ class RefundService:
                 raise RefundDisputedPayment(order)
             if not 0 < amount <= order.refundable_amount:
                 raise RefundAmountTooHigh(order)
-            if amount != order.refundable_amount or amount != payment.amount:
+            if payment.processor != PaymentProcessor.mercadopago and (
+                amount != order.refundable_amount or amount != payment.amount
+            ):
                 provider = (
                     "Asaas"
                     if payment.processor == PaymentProcessor.asaas
@@ -290,6 +330,7 @@ class RefundService:
 
         refund = Refund(
             id=uuid.uuid4(),
+            idempotency_key=idempotency_key,
             status=RefundStatus.pending,
             reason=reason,
             comment=comment,
@@ -312,6 +353,8 @@ class RefundService:
         await self._on_created(session, refund)
         if payment.processor == PaymentProcessor.asaas:
             enqueue_job("asaas.refund", refund.id)
+        elif payment.processor == PaymentProcessor.mercadopago:
+            enqueue_job("mercadopago.refund", refund.id)
         else:
             enqueue_job("abacatepay.refund", refund.id)
 
@@ -339,7 +382,14 @@ class RefundService:
         await self._on_updated(session, refund)
 
     async def reconcile_external(
-        self, session: AsyncSession, order: Order, payment: Payment, refunded_total: int
+        self,
+        session: AsyncSession,
+        order: Order,
+        payment: Payment,
+        refunded_total: int,
+        *,
+        processor_id: str | None = None,
+        effective_at: datetime | None = None,
     ) -> None:
         # Asaas has no stable refund ID. Apply only the increase in the sum of
         # completed refunds while the caller holds the order lock.
@@ -361,7 +411,9 @@ class RefundService:
                 subscription=order.subscription,
                 dispute=None,
                 processor=payment.processor,
-                processor_id=f"{payment.processor}:{payment.id}:{refunded_total}",
+                processor_id=processor_id
+                or f"{payment.processor}:{payment.id}:{refunded_total}",
+                effective_at=effective_at,
                 processor_reason="external",
                 revoke_benefits=order.subscription_id is None
                 and delta == order.refundable_amount,

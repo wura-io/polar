@@ -16,7 +16,7 @@ from .schemas import NetSalesParams
 # Aggregate one row per effective movement, never a refund x dispute join.
 _PAYMENT_FACTS = """
 WITH sales AS (
-    SELECT p.id, p.organization_id, o.id AS order_id, s.started_at, o.subscription_id, p.currency, p.processor, coalesce(a.id, b.id) AS connection_id,
+    SELECT p.id, p.organization_id, o.id AS order_id, s.started_at, o.subscription_id, p.currency, p.processor, coalesce(a.id, b.id, mp.id) AS connection_id,
            o.discount_amount AS discount,
            p.amount, p.confirmed_at,
            CASE WHEN p.processor_metadata->>'fee_amount' ~ '^[0-9]{1,18}$'
@@ -30,6 +30,9 @@ WITH sales AS (
              OR (p.processor = 'abacatepay' AND (b.id IS NULL OR p.currency <> 'brl'
                  OR b.id IS DISTINCT FROM c.abacatepay_connection_id
                  OR p.processor_id NOT LIKE 'abacatepay:' || b.id::text || ':%'))
+             OR (p.processor = 'mercadopago' AND (mp.id IS NULL OR p.currency <> 'brl'
+                 OR mp.id IS DISTINCT FROM c.mercadopago_connection_id
+                 OR p.processor_id NOT LIKE 'mercadopago:' || mp.id::text || ':%'))
              OR count(*) OVER (PARTITION BY p.order_id) <> 1 AS invalid
     FROM payments p
     LEFT JOIN orders o ON o.id = p.order_id AND o.organization_id = p.organization_id AND o.deleted_at IS NULL
@@ -40,12 +43,15 @@ WITH sales AS (
         AND a.organization_id = p.organization_id
     LEFT JOIN abacatepay_attempts attempt ON p.processor = 'abacatepay' AND attempt.id = p.id
     LEFT JOIN abacatepay_connections b ON b.id = attempt.connection_id AND b.organization_id = p.organization_id
+    LEFT JOIN mercadopago_charges mc ON p.processor = 'mercadopago' AND mc.id = p.id
+    LEFT JOIN mercadopago_connections mp ON mp.id = mc.connection_id AND mp.organization_id = p.organization_id
     WHERE p.organization_id = ANY(CAST(:orgs AS uuid[])) AND p.deleted_at IS NULL AND p.status = 'succeeded'
         AND (a.id IS NULL OR a.environment = :environment)
         AND (b.id IS NULL OR b.dev_mode = (:environment = 'sandbox'))
+        AND (mp.id IS NULL OR mp.live_mode = (:environment = 'production'))
         AND (CAST(:products AS uuid[]) IS NULL OR o.product_id = ANY(CAST(:products AS uuid[])))
         AND (CAST(:customers AS uuid[]) IS NULL OR o.customer_id = ANY(CAST(:customers AS uuid[])))
-        AND (CAST(:connection AS uuid) IS NULL OR coalesce(a.id, b.id) = :connection)
+        AND (CAST(:connection AS uuid) IS NULL OR coalesce(a.id, b.id, mp.id) = :connection)
 ), refunds_by_payment AS (
     SELECT p.id, CASE WHEN r.organization_id = p.organization_id THEN r.id END AS refund_id,
            r.amount, r.status, r.effective_at, r.reversed_at,

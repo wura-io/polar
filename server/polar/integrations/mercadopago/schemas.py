@@ -175,12 +175,47 @@ class Payment(BaseModel):
     status_detail: str
     amount: Decimal
     paid_amount: Decimal | None = None
+    refunded_amount: Decimal | None = None
     payment_method: PaymentMethod | None = None
     automatic_payments: AutomaticPayments | None = None
 
 
-class Transactions(BaseModel):
+class RefundTransaction(BaseModel):
+    id: ResourceID
+    transaction_id: ResourceID
+    amount: Decimal = Field(gt=0, decimal_places=2)
+    status: str
+
+
+class RefundTransactions(BaseModel):
+    refunds: tuple[RefundTransaction, ...] = ()
+
+
+class RefundResponse(OrderReference):
+    transactions: RefundTransactions
+
+
+class ChargebackTransaction(BaseModel):
+    case_id: MerchantID
+    transaction_id: ResourceID
+    amount: Decimal | None = Field(None, gt=0, decimal_places=2)
+
+
+class Chargeback(BaseModel):
+    id: MerchantID
+    live_mode: StrictBool
+    currency: Literal["BRL"]
+    amount: Decimal = Field(gt=0, decimal_places=2)
+    coverage_applied: StrictBool | None
+    documentation_status: str
+    date_documentation_deadline: AwareDatetime | None = None
+    date_last_updated: AwareDatetime
+    reason: str | None = None
+
+
+class Transactions(RefundTransactions):
     payments: tuple[Payment]
+    chargebacks: tuple[ChargebackTransaction, ...] = ()
 
 
 class State(StrEnum):
@@ -195,6 +230,7 @@ class State(StrEnum):
 
 
 class Order(OrderReference):
+    last_updated_date: AwareDatetime | None = None
     type: str
     user_id: MerchantID
     integration_data: IntegrationData

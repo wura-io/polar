@@ -28,6 +28,14 @@ class RefundRepository(
 ):
     model = Refund
 
+    async def get_by_key(self, order_id: UUID, key: UUID) -> Refund | None:
+        return await self.get_one_or_none(
+            self.get_base_statement()
+            .where(Refund.order_id == order_id, Refund.idempotency_key == key)
+            .options(joinedload(Refund.dispute))
+            .execution_options(populate_existing=True)
+        )
+
     async def get_pending_request(self, payment: Payment) -> Refund | None:
         statement = (
             self.get_base_statement()
@@ -92,6 +100,7 @@ class RefundRepository(
                 Refund.status == RefundStatus.succeeded,
             )
             .order_by(Refund.created_at.asc())
+            .execution_options(populate_existing=True)
         )
         return await self.get_all(statement)
 

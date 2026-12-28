@@ -36,9 +36,10 @@ export const OrderRefundsSection = ({
   }
 
   const canRefund =
-    (paymentProcessor === 'asaas' || paymentProcessor === 'abacatepay') &&
-    order.refunded_amount === 0 &&
-    order.net_amount > 0
+    order.refundable_amount > 0 &&
+    (paymentProcessor === 'mercadopago' ||
+      ((paymentProcessor === 'asaas' || paymentProcessor === 'abacatepay') &&
+        order.refunded_amount === 0))
 
   return (
     <OrderSection
@@ -100,7 +101,13 @@ export const OrderRefundsSection = ({
       <InlineModal
         isShown={isRefundModalShown}
         hide={hideRefundModal}
-        modalContent={<RefundModal order={order} hide={hideRefundModal} />}
+        modalContent={
+          <RefundModal
+            order={order}
+            partial={paymentProcessor === 'mercadopago'}
+            hide={hideRefundModal}
+          />
+        }
       />
     </OrderSection>
   )

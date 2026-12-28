@@ -74,5 +74,10 @@ async def mercadopago_webhook(
         ExternalEventSource.mercadopago,
         "mercadopago.webhook",
         f"{connection.id}:{event.type}:{resource}:{version}",
-        {"connection_id": str(connection.id), "type": event.type, "resource": resource},
+        {
+            "connection_id": str(connection.id),
+            "type": event.type,
+            "resource": resource,
+            "action": event.action,
+        },
     )
