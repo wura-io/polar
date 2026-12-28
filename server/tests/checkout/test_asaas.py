@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import httpx2
 import pytest
+import time_machine
 from dramatiq import Retry
 from polar_currency import PresentmentCurrency
 from pydantic import SecretStr, TypeAdapter, ValidationError
@@ -22,28 +23,32 @@ from polar.checkout.schemas import (
 from polar.checkout.service import NotOpenCheckout, PaymentError
 from polar.checkout.service import checkout as checkout_service
 from polar.checkout.tasks import checkout_success, verify_asaas_card
-from polar.config import settings
+from polar.config import Environment, settings
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.exceptions import NotPermitted
 from polar.external_event.service import external_event as external_event_service
 from polar.integrations.asaas.client import SANDBOX_API_BASE_URL, AsaasClientError
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
-from polar.integrations.asaas.tasks import initial_payment, payment_webhook
+from polar.integrations.asaas.tasks import initial_payment, payment_webhook, renewal
 from polar.kit.trial import TrialInterval
 from polar.models import Checkout, Organization, User, UserOrganization
 from polar.models.checkout import CheckoutStatus
 from polar.models.external_event import ExternalEventSource
-from polar.models.order import OrderStatus
+from polar.models.order import OrderBillingReasonInternal, OrderStatus
+from polar.models.payment import PaymentTrigger
 from polar.models.subscription import SubscriptionStatus
 from polar.models.webhook_endpoint import WebhookEventType
 from polar.order.repository import OrderRepository
 from polar.order.service import order as order_service
+from polar.order.tasks import create_subscription_order
 from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
+from polar.redis import Redis
 from polar.subscription.repository import SubscriptionRepository
+from polar.subscription.tasks import subscription_cycle
 from polar.version import V2027_01
-from polar.worker import SQLAlchemyMiddleware
+from polar.worker import RedisMiddleware, SQLAlchemyMiddleware
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import create_checkout_link, create_product
 
@@ -108,6 +113,21 @@ class TestAsaasCheckout:
                 {"asaas_test_card": "visa", token: "spt_test"}
             )
 
+    @pytest.mark.parametrize(
+        "field", ["creditCard", "credit_card_token", "asaas_test_card"]
+    )
+    async def test_reject_card_data_without_echo(
+        self, client: httpx2.AsyncClient, field: str
+    ) -> None:
+        body = {"asaas_test_card": "visa", field: "sensitive-fake-input"}
+        response = await client.post(
+            "/v1/checkouts/client/not-a-session/confirm",
+            json=body,
+            headers={"Polar-Version": "2027-01"},
+        )
+        assert response.status_code == 400
+        assert "sensitive-fake-input" not in response.text
+
     async def test_link_resolves_provider_once_per_checkout(
         self,
         session: AsyncSession,
@@ -169,19 +189,23 @@ class TestAsaasCheckout:
                 processor=PaymentProcessor.asaas, api_key=SecretStr("$aact_hmlg_test")
             ),
         )
+        trial = scenario in {"trial", "automatic_trial"}
+        automatic = scenario.startswith("automatic")
         manual = scenario.startswith("manual") or scenario == "trial"
-        if manual:
+        if automatic:
+            mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
+        elif manual:
             mocker.patch.object(settings, "ASAAS_LOCAL_MANUAL_RENEWALS", True)
         product = await create_product(
             save_fixture,
             organization=organization,
             recurring_interval=SubscriptionRecurringInterval.year
-            if scenario == "trial"
+            if trial
             else SubscriptionRecurringInterval.month
-            if manual or scenario == "recurring"
+            if manual or automatic or scenario == "recurring"
             else None,
-            trial_interval=TrialInterval.day if scenario == "trial" else None,
-            trial_interval_count=7 if scenario == "trial" else None,
+            trial_interval=TrialInterval.day if trial else None,
+            trial_interval_count=7 if trial else None,
             prices=[(2990, "brl")],
             is_tax_applicable=False,
         )
@@ -241,7 +265,134 @@ class TestAsaasCheckout:
     @pytest.mark.auth
     @pytest.mark.parametrize(
         "scenario",
-        ["manual", "trial", "manual_timeout", "manual_expired", "manual_declined"],
+        [
+            "automatic_challenge",
+            "automatic_refused",
+            "automatic_abandoned",
+            "automatic_unsafe",
+            "automatic_ipv6",
+        ],
+    )
+    async def test_card_challenge(
+        self,
+        scenario: str,
+        session: AsyncSession,
+        mocker: MockerFixture,
+        auth_subject: AuthSubject[User],
+        card_checkout: tuple[Checkout, CheckoutConfirmAsaas, dict[str, object]],
+        client: httpx2.AsyncClient,
+        http_mocks: dict[tuple[str, str], Mock],
+    ) -> None:
+        checkout, confirm, charge = card_checkout
+        confirm.asaas_auto_renew = True
+        base = SANDBOX_API_BASE_URL
+        tokenize = http_mocks["POST", f"{base}/creditCard/tokenizeCreditCard"] = Mock(
+            return_value=httpx2.Response(
+                200,
+                json={
+                    "creditCardNumber": "2220",
+                    "creditCardBrand": "VISA",
+                    "creditCardToken": "sandbox-only",
+                },
+            )
+        )
+        if scenario == "automatic_ipv6":
+            with pytest.raises(PaymentError, match="IPv4"):
+                await checkout_service.confirm(
+                    session, auth_subject, checkout, confirm, ip_address="2001:db8::1"
+                )
+            tokenize.assert_not_called()
+            return
+        url = (
+            "https://issuer.invalid/challenge?token=private"
+            if scenario != "automatic_unsafe"
+            else "javascript:alert(1)"
+        )
+        pending = {
+            **charge,
+            "status": "PENDING",
+            "threeDSecureChallengeUrl": url,
+            "creditCard": None,
+        }
+        lookup = http_mocks["GET", f"{base}/payments"] = Mock(
+            return_value=httpx2.Response(200, json={"totalCount": 0, "data": []})
+        )
+        post = http_mocks["POST", f"{base}/payments"] = Mock(
+            return_value=httpx2.Response(200, json=pending)
+        )
+        await checkout_service.confirm(
+            session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
+        )
+        await session.flush()
+        await initial_payment(checkout.id)
+        checkout = await checkout_service.get_by_client_secret(
+            session, checkout.client_secret
+        )
+        path = f"/v1/checkouts/client/{checkout.client_secret}"
+        action = f"{path}/card-challenge"
+        assert url not in str(checkout.payment_processor_metadata)
+        assert checkout.status == CheckoutStatus.confirmed
+        if scenario == "automatic_unsafe":
+            assert (await client.get(action)).status_code == 404
+            return
+        response = await client.get(path)
+        assert response.json()["payment_processor_metadata"] == {
+            "intent_next_action_type": "card_challenge"
+        }
+        redirect = await client.get(action, follow_redirects=False)
+        assert redirect.status_code == 303
+        assert redirect.headers["location"] == url
+        assert redirect.headers["referrer-policy"] == "no-referrer"
+        assert redirect.headers["cache-control"] == "no-store"
+        assert (await client.get(action)).status_code == 404
+        orders = OrderRepository.from_session(session)
+        assert await orders.get_earliest_by_checkout_id(checkout.id) is None
+        success = scenario == "automatic_challenge"
+        mocker.patch("polar.external_event.service.enqueue_job")
+        lookup.return_value = httpx2.Response(
+            200, json={"totalCount": 1, "data": [charge if success else pending]}
+        )
+        event = await external_event_service.enqueue(
+            session,
+            ExternalEventSource.asaas,
+            "asaas.webhook.payment",
+            str(uuid4()),
+            {
+                "checkout_id": str(checkout.id),
+                "connection_id": str(checkout.asaas_connection_id),
+                "payment_id": charge["id"],
+                "event": {
+                    "automatic_challenge": "PAYMENT_CONFIRMED",
+                    "automatic_refused": "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+                    "automatic_abandoned": "PAYMENT_CREDIT_CARD_THREE_D_SECURE_CHALLENGE_FAILED",
+                }[scenario],
+            },
+        )
+        await payment_webhook(event.id)
+        await payment_webhook(event.id)
+        result = await checkout_service.get_by_client_secret(
+            session, checkout.client_secret
+        )
+        assert result.status == (
+            CheckoutStatus.succeeded if success else CheckoutStatus.failed
+        )
+        assert (
+            await orders.get_earliest_by_checkout_id(checkout.id) is not None
+        ) == success
+        post.assert_called_once()
+
+    @pytest.mark.auth
+    @pytest.mark.parametrize(
+        "scenario",
+        [
+            "manual",
+            "trial",
+            "manual_timeout",
+            "manual_expired",
+            "manual_declined",
+            "automatic",
+            "automatic_trial",
+        ],
     )
     async def test_local_subscription(
         self,
@@ -251,8 +402,25 @@ class TestAsaasCheckout:
         auth_subject: AuthSubject[User],
         card_checkout: tuple[Checkout, CheckoutConfirmAsaas, dict[str, object]],
         http_mocks: dict[tuple[str, str], Mock],
+        redis: Redis,
     ) -> None:
         checkout, confirm, charge = card_checkout
+        automatic = scenario.startswith("automatic")
+        trial = scenario in {"trial", "automatic_trial"}
+        if automatic:
+            production = mocker.patch.object(settings, "ENV", Environment.production)
+            assert not checkout.supports_asaas_card
+            mocker.stop(production)
+        assert (
+            CheckoutPublic.model_validate(checkout).asaas_auto_renew_required
+            is automatic
+        )
+        if automatic:
+            with pytest.raises(PaymentError, match="renewal terms"):
+                await checkout_service.confirm(
+                    session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
+                )
+            confirm.asaas_auto_renew = True
         orders = OrderRepository.from_session(session)
         url = SANDBOX_API_BASE_URL
         missing = {"totalCount": 0, "data": []}
@@ -264,7 +432,7 @@ class TestAsaasCheckout:
         post = http_mocks["POST", f"{url}/payments"] = Mock(
             return_value=httpx2.Response(200, json=charge)
         )
-        with pytest.raises(PaymentError, match="Missing buyer IP"):
+        with pytest.raises(PaymentError, match="IPv4"):
             await checkout_service.confirm(session, auth_subject, checkout, confirm)
         tokenize = http_mocks["POST", f"{url}/creditCard/tokenizeCreditCard"] = Mock(
             return_value=httpx2.Response(
@@ -297,7 +465,7 @@ class TestAsaasCheckout:
                 expire_on_commit=False,
             ),
         )
-        if scenario == "trial":
+        if trial:
             job = next(
                 call
                 for call in queued.call_args_list
@@ -350,16 +518,108 @@ class TestAsaasCheckout:
         ).get_by_checkout_id(checkout.id)
         assert subscription is not None
         assert subscription.status == (
-            SubscriptionStatus.trialing
-            if scenario == "trial"
-            else SubscriptionStatus.active
+            SubscriptionStatus.trialing if trial else SubscriptionStatus.active
         )
         assert subscription.payment_method_id
         (first,) = await orders.get_all_by_subscription(subscription.id)
         assert first.checkout_id == checkout.id
         assert first.paid
         assert first.invoice_number
-        assert first.total_amount == (0 if scenario == "trial" else 2990)
+        assert first.total_amount == (0 if trial else 2990)
+        if not automatic:
+            return
+        mocker.patch.object(RedisMiddleware, "get", return_value=redis)
+        cycle_jobs = mocker.patch("polar.subscription.service.enqueue_job")
+        scheduled = mocker.patch(
+            "polar.integrations.asaas.subscription_card.enqueue_job"
+        )
+        period_end = subscription.current_period_end
+        assert period_end is not None
+        with time_machine.travel(period_end, tick=False):
+            await subscription_cycle(subscription.id)
+            await subscription_cycle(subscription.id)
+            (invoice_job,) = [
+                call
+                for call in cycle_jobs.call_args_list
+                if call.args[0] == "order.create_subscription_order"
+            ]
+            assert invoice_job.args[2] == (
+                OrderBillingReasonInternal.subscription_cycle_after_trial
+                if trial
+                else OrderBillingReasonInternal.subscription_cycle
+            )
+            await create_subscription_order(
+                *invoice_job.args[1:], **invoice_job.kwargs, force=True
+            )
+            await create_subscription_order(
+                *invoice_job.args[1:], **invoice_job.kwargs, force=True
+            )
+        (invoice,) = [
+            item
+            for item in await orders.get_all_by_subscription(subscription.id)
+            if item.id != first.id
+        ]
+        assert invoice.invoice_number != first.invoice_number
+        assert invoice.next_payment_attempt_at is None
+        payments = PaymentRepository.from_session(session)
+        attempt = await payments.get_pending_asaas_renewal(invoice.id)
+        assert attempt is not None
+        scheduled.assert_called_once_with("asaas.renewal", attempt.id)
+        assert attempt.trigger == PaymentTrigger.subscription_cycle
+        assert attempt.amount == 2990
+        assert invoice.payment_lock_acquired_at is not None
+        assert invoice.customer_id == checkout.customer_id
+        http_mocks["GET", f"{url}/customers"] = Mock(
+            return_value=httpx2.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "id": "cus_test",
+                            "externalReference": f"polar:{invoice.organization_id}:{invoice.customer_id}",
+                        }
+                    ]
+                },
+            )
+        )
+        pending = {
+            **charge,
+            "id": "pay_next",
+            "externalReference": str(attempt.id),
+            "status": "PENDING",
+            "creditCard": None,
+        }
+        lookup = http_mocks["GET", f"{url}/payments"] = Mock(
+            return_value=httpx2.Response(200, json=missing)
+        )
+        create = http_mocks["POST", f"{url}/payments"] = Mock(
+            return_value=httpx2.Response(200, json=pending)
+        )
+        settled = {**charge, "id": "pay_next", "externalReference": str(attempt.id)}
+        pay = http_mocks["POST", f"{url}/payments/pay_next/payWithCreditCard"] = Mock(
+            return_value=httpx2.Response(200, json=settled)
+        )
+        await renewal(attempt.id)
+        lookup.return_value = httpx2.Response(
+            200, json={"totalCount": 1, "data": [pending]}
+        )
+        await renewal(attempt.id)
+        assert json.loads(pay.call_args.args[0].content) == {
+            "creditCardToken": "fictitious-card"
+        }
+        lookup.return_value = httpx2.Response(
+            200, json={"totalCount": 1, "data": [settled]}
+        )
+        await renewal(attempt.id)
+        await renewal(attempt.id)
+        await session.refresh(invoice)
+        await session.refresh(subscription)
+        assert invoice.paid
+        assert subscription.status == SubscriptionStatus.active
+        assert subscription.current_period_start == period_end
+        assert len(await payments.get_all_by_order(invoice.id)) == 1
+        create.assert_called_once()
+        pay.assert_called_once()
 
     @pytest.mark.auth
     @pytest.mark.parametrize(
@@ -402,7 +662,9 @@ class TestAsaasCheckout:
             assert checkout.status == CheckoutStatus.open
             return
         if scenario == "recurring":
-            with pytest.raises(PaymentError, match="one-time BRL price"):
+            with pytest.raises(
+                PaymentError, match="does not support Asaas card payments"
+            ):
                 await checkout_service.confirm(
                     session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
                 )

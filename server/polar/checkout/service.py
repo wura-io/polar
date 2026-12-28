@@ -60,7 +60,12 @@ from polar.exceptions import (
     ResourceNotFound,
     ValidationError,
 )
-from polar.integrations.asaas.card import AsaasCardDeclined, AsaasSandboxCards
+from polar.integrations.asaas.card import (
+    AsaasCardDeclined,
+    AsaasSandboxCards,
+    valid_buyer_ip,
+)
+from polar.integrations.asaas.challenge import record_challenge
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
 )
@@ -1135,10 +1140,10 @@ class CheckoutService:
         if (
             isinstance(checkout_confirm, CheckoutConfirmAsaas)
             and checkout.payment_processor == PaymentProcessor.asaas
-            and checkout.should_save_payment_method
-            and not ip_address
+            and (checkout.should_save_payment_method or checkout.is_payment_required)
+            and not valid_buyer_ip(ip_address)
         ):
-            raise PaymentError(checkout, None, "Missing buyer IP address.")
+            raise PaymentError(checkout, None, "A buyer IPv4 address is required.")
         if ip_address is not None:
             checkout.customer_signals = {
                 **(checkout.customer_signals or {}),
@@ -1616,7 +1621,14 @@ class CheckoutService:
         if checkout.payment_method_type not in (None, "card"):
             raise NotPermitted("This checkout only accepts card payments.")
         if not checkout.supports_asaas_card:
-            raise PaymentError(checkout, None, "Asaas requires a one-time BRL price.")
+            raise PaymentError(
+                checkout, None, "This checkout does not support Asaas card payments."
+            )
+        auto_renew = confirmation.asaas_auto_renew is True
+        if auto_renew != checkout.asaas_auto_renew_required:
+            raise PaymentError(
+                checkout, None, "Review the Asaas renewal terms and confirm again."
+            )
         async with self._create_or_update_customer(session, auth_subject, checkout) as (
             customer,
             generate_session,
@@ -1660,6 +1672,11 @@ class CheckoutService:
                 except AsaasCardDeclined as exc:
                     raise PaymentError(checkout, None, exc.message) from None
                 checkout.payment_method_type = "card"
+                if auto_renew:
+                    checkout.payment_processor_metadata = {
+                        **checkout.payment_processor_metadata,
+                        "asaas_auto_renew": "true",
+                    }
                 if checkout.is_payment_required:
                     checkout.payment_processor_metadata = {
                         **checkout.payment_processor_metadata,
@@ -1683,7 +1700,7 @@ class CheckoutService:
             try:
                 async with cards.client:
                     customer_id = await cards.customer(customer.id)
-                    payment_id = await cards.charge(
+                    charge = await cards.charge(
                         checkout_id=checkout.id,
                         customer_id=customer_id,
                         amount=checkout.total_amount,
@@ -1696,13 +1713,14 @@ class CheckoutService:
                 raise PaymentNotReady() from None
             checkout.payment_method_type = "card"
             checkout.payment_processor_metadata = {"asaas_customer_id": customer_id}
-            if payment_id is not None:
-                checkout.payment_processor_metadata["asaas_payment_id"] = payment_id
+            if charge is not None:
+                checkout.payment_processor_metadata["asaas_payment_id"] = charge.id
+                await record_challenge(checkout, charge)
             enqueue_job(
                 "checkout.verify_asaas_card",
                 checkout_id=checkout.id,
                 customer_id=customer_id,
-                payment_id=payment_id,
+                payment_id=charge.id if charge else None,
             )
             return generate_session
 
@@ -1951,6 +1969,7 @@ class CheckoutService:
                 "intent_status",
                 "intent_client_secret",
                 "intent_next_action_type",
+                "asaas_challenge",
             }
         }
         session.add(checkout)
@@ -2008,7 +2027,12 @@ class CheckoutService:
         return await self.handle_failure(session, checkout)
 
     async def get_by_client_secret(
-        self, session: AsyncSession, client_secret: str, *, for_update: bool = False
+        self,
+        session: AsyncSession,
+        client_secret: str,
+        *,
+        for_update: bool = False,
+        nowait: bool = True,
     ) -> Checkout:
         repository = CheckoutRepository.from_session(session)
         if for_update:
@@ -2017,7 +2041,7 @@ class CheckoutService:
                     client_secret,
                     options=repository.get_eager_options(),
                     for_update=True,
-                    nowait=True,
+                    nowait=nowait,
                 )
             except DBAPIError as e:
                 if is_lock_not_available_error(e):
@@ -3032,6 +3056,7 @@ class CheckoutService:
 
         exclude = {
             "asaas_test_card",
+            "asaas_auto_renew",
             "product_id",
             "product_price_id",
             "amount",

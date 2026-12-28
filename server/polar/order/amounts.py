@@ -134,6 +134,7 @@ async def compute_order_amounts(
     tax_behavior_option: TaxBehaviorOption,
     tax_exempted: bool,
     allow_silent_failure: bool = True,
+    defer_excess_proration: bool = False,
 ) -> OrderAmounts:
     subtotal_amount = sum(item.amount for item in items)
 
@@ -144,6 +145,19 @@ async def compute_order_amounts(
         # shouldn't apply to those.
         discountable_amount = sum(item.amount for item in items if item.discountable)
         discount_amount = discount.get_discount_amount(discountable_amount, currency)
+
+    # Direct settlement has no wallet. Apply only the credit this invoice
+    # consumes, before tax. The billing entry retains the unused portion.
+    if defer_excess_proration and subtotal_amount < discount_amount:
+        for item in items:
+            if not item.proration or item.amount >= 0:
+                continue
+            deferred = min(-item.amount, discount_amount - subtotal_amount)
+            item.amount += deferred
+            item.net_amount = item.amount
+            subtotal_amount += deferred
+            if subtotal_amount == discount_amount:
+                break
 
     (
         tax_processor,

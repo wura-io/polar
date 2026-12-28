@@ -4942,7 +4942,7 @@ class CustomerSeat:
     """Status of the seat"""
 
     customer_id: str | None
-    """The customer ID. When member_model_enabled is true, this is the billing customer (purchaser). When false, this is the seat member customer."""
+    """The billing customer ID (purchaser)."""
 
     member_id: str | None
     """The member ID of the seat occupant"""
@@ -4951,7 +4951,7 @@ class CustomerSeat:
     """The member associated with this seat"""
 
     email: str | None
-    """Email of the seat member (set when member_model_enabled is true)"""
+    """Email of the seat member"""
 
     customer_email: str | None
     """The assigned customer email"""
