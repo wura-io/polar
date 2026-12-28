@@ -1,7 +1,7 @@
 import re
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 
 from polar_currency import PresentmentCurrency
@@ -14,7 +14,6 @@ from pydantic import (
     PlainSerializer,
     StringConstraints,
     computed_field,
-    field_validator,
     model_validator,
 )
 from pydantic.json_schema import SkipJsonSchema
@@ -22,7 +21,7 @@ from pydantic.networks import HttpUrl
 
 from polar.auth.permission import ROLE_PERMISSIONS, OrganizationPermission
 from polar.config import settings
-from polar.enums import ProrationBehaviorSetting, TaxBehaviorOption
+from polar.enums import ProrationBehaviorSetting
 from polar.kit.address import CountryAlpha2, CountryAlpha2Input
 from polar.kit.email import EmailStrDNS
 from polar.kit.schemas import (
@@ -50,8 +49,6 @@ from polar.models.organization import (
     OrganizationSubscriptionSettings,
     resolve_default_customer_email_settings,
 )
-from polar.models.organization_review import OrganizationReview
-from polar.models.support_case import ReviewAppealSupportCase
 from polar.models.user_organization import (
     OrganizationNotificationSettings,
     OrganizationRole,
@@ -200,20 +197,11 @@ class OrganizationCapabilities(Schema):
     subscription_renewals: bool = Field(
         description="Whether the organization can process subscription renewals."
     )
-    payouts: bool = Field(
-        description="Whether the organization can withdraw its balance."
-    )
     refunds: bool = Field(description="Whether the organization can issue refunds.")
     api_access: bool = Field(description="Whether the organization can access the API.")
     dashboard_access: bool = Field(
         description="Whether the organization can access the dashboard."
     )
-
-    @field_validator("payouts")
-    @classmethod
-    def disable_legacy_payouts(cls, value: bool) -> bool:
-        # Existing organizations may still have a stored grant.
-        return False
 
 
 def _coerce_overview_metrics(value: Any) -> Any:
@@ -321,13 +309,6 @@ class OrganizationFeatureSettings(Schema):
             ),
         ),
     ] = False
-    merchant_migration_enabled: bool = Field(
-        False,
-        description=(
-            "If this organization can migrate its billing from another "
-            "provider (e.g. Stripe) to Polar."
-        ),
-    )
     config_as_code_enabled: Annotated[
         bool,
         Version(starting_from=V2027_01),
@@ -414,36 +395,6 @@ class OrganizationDetailsInput(Schema):
     switching_from: (
         Literal["paddle", "lemon_squeezy", "gumroad", "stripe", "other"] | None
     ) = Field(None, description="Which platform the organization is migrating from.")
-
-
-class OrganizationDetails(OrganizationDetailsInput):
-    about: Annotated[str | None, Version(up_to=V2026_10)] = Field(
-        None,
-        deprecated=True,
-        description="Brief information about you and your business.",
-    )
-    intended_use: Annotated[str | None, Version(up_to=V2026_10)] = Field(
-        None,
-        deprecated=True,
-        description="How the organization will integrate and use Polar.",
-    )
-    customer_acquisition: Annotated[list[str], Version(up_to=V2026_10)] = Field(
-        default_factory=list,
-        deprecated=True,
-        description="Main customer acquisition channels.",
-    )
-    future_annual_revenue: Annotated[int | None, Version(up_to=V2026_10)] = Field(
-        None,
-        ge=0,
-        deprecated=True,
-        description="Estimated revenue in the next 12 months",
-    )
-    previous_annual_revenue: Annotated[int | None, Version(up_to=V2026_10)] = Field(
-        None,
-        ge=0,
-        deprecated=True,
-        description="Revenue from last year if applicable.",
-    )
 
 
 class OrganizationSocialPlatforms(StrEnum):
@@ -593,45 +544,6 @@ class OrganizationBase(IDSchema, TimestampedSchema):
         )
     )
 
-    pledge_minimum_amount: Annotated[SkipJsonSchema[int], Version(up_to=V2026_10)] = (
-        Field(0, deprecated=True)
-    )
-    pledge_badge_show_amount: Annotated[
-        SkipJsonSchema[bool], Version(up_to=V2026_10)
-    ] = Field(False, deprecated=True)
-    default_upfront_split_to_contributors: Annotated[
-        SkipJsonSchema[int | None], Version(up_to=V2026_10)
-    ] = Field(None, deprecated=True)
-
-
-class LegacyOrganizationStatus(StrEnum):
-    """
-    Legacy organization status values kept for backward compatibility in schemas
-    using OrganizationPublicBase.
-    """
-
-    CREATED = "created"
-    UNDER_REVIEW = "under_review"
-    DENIED = "denied"
-    ACTIVE = "active"
-
-    @classmethod
-    def from_status(cls, status: OrganizationStatus) -> "LegacyOrganizationStatus":
-        mapping = {
-            OrganizationStatus.CREATED: LegacyOrganizationStatus.CREATED,
-            OrganizationStatus.REVIEW: LegacyOrganizationStatus.UNDER_REVIEW,
-            OrganizationStatus.SNOOZED: LegacyOrganizationStatus.UNDER_REVIEW,
-            OrganizationStatus.DENIED: LegacyOrganizationStatus.DENIED,
-            OrganizationStatus.ACTIVE: LegacyOrganizationStatus.ACTIVE,
-            OrganizationStatus.BLOCKED: LegacyOrganizationStatus.DENIED,
-            OrganizationStatus.OFFBOARDING: LegacyOrganizationStatus.ACTIVE,
-            OrganizationStatus.OFFBOARDED: LegacyOrganizationStatus.DENIED,
-        }
-        try:
-            return mapping[status]
-        except KeyError as e:
-            raise ValueError("Unknown OrganizationStatus") from e
-
 
 class OrganizationPublicBase(OrganizationBase):
     # Attributes that we used to have publicly, but now want to hide from
@@ -641,11 +553,6 @@ class OrganizationPublicBase(OrganizationBase):
     website: Annotated[SkipJsonSchema[str | None], Version(up_to=V2026_10)]
     socials: Annotated[
         SkipJsonSchema[list[OrganizationSocialLink]], Version(up_to=V2026_10)
-    ]
-    status: Annotated[
-        SkipJsonSchema[LegacyOrganizationStatus],
-        Version(up_to=V2026_10),
-        BeforeValidator(LegacyOrganizationStatus.from_status),
     ]
     details_submitted_at: Annotated[
         SkipJsonSchema[datetime | None], Version(up_to=V2026_10)
@@ -671,13 +578,7 @@ class Organization(OrganizationBase):
     )
     status: OrganizationStatus = Field(description="Current organization status")
     details_submitted_at: datetime | None = Field(
-        description="When the business details were submitted for review.",
-    )
-    onboarding_resubmission_requested_at: datetime | None = Field(
-        description=(
-            "When Polar requested that the organization review and resubmit "
-            "its onboarding information, if applicable."
-        ),
+        description="When the business details were submitted.",
     )
     sso_enforced: bool = Field(
         description=(
@@ -691,9 +592,6 @@ class Organization(OrganizationBase):
             "Used as fallback in checkout and customer portal, "
             "if the customer's local currency is not available."
         )
-    )
-    default_tax_behavior: TaxBehaviorOption = Field(
-        description="Default tax behavior applied on products."
     )
     feature_settings: OrganizationFeatureSettings | None = Field(
         description="Organization feature settings",
@@ -725,8 +623,6 @@ class Organization(OrganizationBase):
     external_id: Annotated[str | None, Version(starting_from=V2027_01)] = Field(
         description="ID of the organization in its platform's system."
     )
-    account_id: UUID4 | None = Field(description="ID of the transactions account.")
-    payout_account_id: UUID4 | None = Field(description="ID of the payout account.")
 
     capabilities: OrganizationCapabilities = Field(
         description="Capabilities currently granted to the organization.",
@@ -809,15 +705,6 @@ class OrganizationEmbedHostsAdd(Schema):
     hosts: EmbedHostsInput
 
 
-class OrganizationKYC(Organization):
-    """Organization with compliance/KYC details. Only returned from the dedicated KYC endpoint."""
-
-    details: OrganizationDetails | None = Field(
-        None,
-        description="Organization compliance details. Only visible to organization members.",
-    )
-
-
 class OrganizationIndividualLegalEntitySchema(Schema):
     type: Literal["individual"]
 
@@ -872,7 +759,7 @@ class OrganizationCreate(Schema):
     )
     details: OrganizationDetailsInput | None = Field(
         None,
-        description="Additional, private, business details Polar needs about active organizations for compliance (KYC).",
+        description="Private business details provided by the organization.",
     )
     country: CountryAlpha2Input | None = Field(
         None, description="Two-letter country code (ISO 3166-1 alpha-2)."
@@ -884,10 +771,6 @@ class OrganizationCreate(Schema):
     default_presentment_currency: PresentmentCurrency = Field(
         PresentmentCurrency.usd,
         description="Default presentment currency for the organization",
-    )
-    default_tax_behavior: TaxBehaviorOption = Field(
-        default=TaxBehaviorOption.location,
-        description="Default tax behavior applied on products.",
     )
 
 
@@ -908,7 +791,7 @@ class OrganizationUpdate(Schema):
     )
     details: Omissible[OrganizationDetailsInput] = Field(
         MISSING,
-        description="Additional, private, business details Polar needs about active organizations for compliance (KYC).",
+        description="Private business details provided by the organization.",
     )
     country: CountryAlpha2Input | None = Field(
         None, description="Two-letter country code (ISO 3166-1 alpha-2)."
@@ -922,9 +805,6 @@ class OrganizationUpdate(Schema):
     default_presentment_currency: Omissible[PresentmentCurrency] = Field(
         MISSING, description="Default presentment currency for the organization"
     )
-    default_tax_behavior: Omissible[TaxBehaviorOption] = Field(
-        MISSING, description="Default tax behavior applied on products."
-    )
     sso_enforced: Omissible[bool] = Field(
         MISSING,
         description=(
@@ -935,32 +815,6 @@ class OrganizationUpdate(Schema):
     )
 
 
-class OrganizationReviewSubmissionDetails(Schema):
-    product_description: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=30)
-    ]
-
-
-def _empty_review_submission_details_to_dict(value: Any) -> Any:
-    if value is None:
-        return {}
-    return value
-
-
-class OrganizationReviewSubmission(Schema):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-    website: Annotated[str, StringConstraints(min_length=1)]
-    email: EmailStrDNS
-    details: Annotated[
-        OrganizationReviewSubmissionDetails,
-        BeforeValidator(_empty_review_submission_details_to_dict),
-    ]
-
-
-class OrganizationReviewSubmissionBody(Schema):
-    body: OrganizationReviewSubmission
-
-
 class OrganizationPaymentStatus(Schema):
     payment_ready: bool = Field(
         description="Whether the organization is ready to accept payments"
@@ -968,192 +822,6 @@ class OrganizationPaymentStatus(Schema):
     organization_status: OrganizationStatus = Field(
         description="Current organization status"
     )
-    onboarding_resubmission_requested_at: datetime | None = Field(
-        description=(
-            "When Polar requested that the organization review and resubmit "
-            "its onboarding information, if applicable. Null for organizations "
-            "that have never been reset for review."
-        ),
-    )
-
-
-class OrganizationAppealRequest(Schema):
-    reason: Annotated[
-        str,
-        StringConstraints(min_length=50, max_length=5000),
-        Field(
-            description="Detailed explanation of why this organization should be approved. Minimum 50 characters."
-        ),
-    ]
-
-
-class OrganizationAppealResponse(Schema):
-    success: bool = Field(description="Whether the appeal was successfully submitted")
-    message: str = Field(description="Success or error message")
-    appeal_submitted_at: datetime = Field(description="When the appeal was submitted")
-
-
-class OrganizationReviewStatus(Schema):
-    verdict: Literal["PASS", "FAIL", "UNCERTAIN"] | None = Field(
-        default=None, description="AI validation verdict"
-    )
-    reason: str | None = Field(default=None, description="Reason for the verdict")
-    appeal_submitted_at: datetime | None = Field(
-        default=None, description="When appeal was submitted"
-    )
-    appeal_reason: str | None = Field(default=None, description="Reason for the appeal")
-    appeal_decision: OrganizationReview.AppealDecision | None = Field(
-        default=None, description="Decision on the appeal (approved/rejected)"
-    )
-    appeal_reviewed_at: datetime | None = Field(
-        default=None, description="When appeal was reviewed"
-    )
-    appeal_case_id: UUID4 | None = Field(
-        default=None,
-        description="ID of the human-review support case, if one was opened",
-    )
-
-    @classmethod
-    def from_review(
-        cls, review: OrganizationReview, case: ReviewAppealSupportCase | None
-    ) -> Self:
-        return cls(
-            verdict=review.verdict,  # type: ignore[arg-type]
-            reason=review.reason,
-            appeal_submitted_at=review.appeal_submitted_at,
-            appeal_reason=review.appeal_reason,
-            appeal_decision=review.appeal_decision,
-            appeal_reviewed_at=review.appeal_reviewed_at,
-            appeal_case_id=case.id if case is not None else None,
-        )
-
-
-class OrganizationReviewCheckKey(StrEnum):
-    """Stable identifiers for each check. Adding a new key is a coordinated FE+BE change."""
-
-    IDENTITY_EMAIL = "identity.email"
-    IDENTITY_STRIPE_VERIFICATION = "identity.stripe_identity_verification"
-    PRODUCT_DESCRIPTION = "product_description"
-    PRODUCT_URL = "product_url"
-    PAYOUT_ACCOUNT = "payout_account"
-    PRODUCT_CONFIGURATION = "product_configuration"
-    SETUP_READINESS = "setup_readiness"
-
-
-class OrganizationReviewCheckStatus(StrEnum):
-    PASSED = "passed"
-    WARNING = "warning"  # attention flag; does NOT block submission
-    FAILED = "failed"
-    PENDING = "pending"
-
-
-class OrganizationReviewCheckReason(StrEnum):
-    """Reasons explaining a check's status. Scoped reasons are namespaced
-    with the prefix of the check key they apply to."""
-
-    # Universal
-    NOT_STARTED = "not_started"
-    NOT_AUTHORIZED = "not_authorized"
-    IN_PROGRESS = "in_progress"
-    EXTERNAL_PENDING = "external_pending"
-
-    # Identity
-    IDENTITY_REJECTED = "identity.rejected"
-    IDENTITY_PERSONAL_EMAIL = "identity.personal_email"
-    IDENTITY_DOMAIN_MISMATCH = "identity.domain_mismatch"
-    IDENTITY_EMAIL_UNVERIFIED = "identity.email_unverified"
-
-    # Product URL
-    PRODUCT_URL_UNREACHABLE = "product_url.unreachable"
-
-    # Payout account
-    PAYOUT_ACCOUNT_REQUIREMENTS_DUE = "payout_account.requirements_due"
-    PAYOUT_ACCOUNT_PAYOUTS_DISABLED = "payout_account.payouts_disabled"
-
-    # Setup readiness
-    SETUP_READINESS_WEBHOOK_MISSING = "setup_readiness.webhook_missing"
-    SETUP_READINESS_CHECKOUT_LINK_NOT_FULFILLABLE = (
-        "setup_readiness.checkout_link_not_fulfillable"
-    )
-
-
-class OrganizationReviewSubCheckKey(StrEnum):
-    """Stable identifiers for nested sub-checks inside a parent check."""
-
-    SETUP_READINESS_CHECKOUT_LINK = "setup_readiness.checkout_link"
-    SETUP_READINESS_ACCESS_TOKEN = "setup_readiness.access_token"
-    SETUP_READINESS_WEBHOOK = "setup_readiness.webhook"
-
-
-class OrganizationReviewSubCheck(Schema):
-    """A nested sub-item that contributes to a parent check's rolled-up status.
-
-    Sub-checks expose the per-component breakdown for aggregate checks (e.g.
-    `setup_readiness`) so the frontend doesn't have to re-derive which path
-    is configured. The parent's `status` is the source of truth for gating;
-    reasons explaining a sub-item live on the sub-check itself.
-    """
-
-    key: OrganizationReviewSubCheckKey
-    status: OrganizationReviewCheckStatus
-    reasons: list[OrganizationReviewCheckReason] = Field(
-        default_factory=list,
-        description="Reasons for the sub-check's current status. Empty when `passed`.",
-    )
-    value: str | None = Field(
-        default=None,
-        description="Optional contextual value associated with the sub-check.",
-    )
-
-
-class OrganizationReviewCheck(Schema):
-    """A single item in the self-review checklist."""
-
-    key: OrganizationReviewCheckKey
-    status: OrganizationReviewCheckStatus
-    reasons: list[OrganizationReviewCheckReason] = Field(
-        default_factory=list,
-        description="Reasons for the current status. Empty when `passed`.",
-    )
-    value: str | None = Field(
-        default=None,
-        description=(
-            "Optional contextual value associated with the check, e.g. the "
-            "product URL for the `product_url` check."
-        ),
-    )
-    sub_checks: list[OrganizationReviewSubCheck] = Field(
-        default_factory=list,
-        description=(
-            "Per-component breakdown, populated only for aggregate checks "
-            "(currently `setup_readiness`). The parent `status` is the "
-            "source of truth for gating."
-        ),
-    )
-
-
-class OrganizationReviewAppeal(Schema):
-    submitted_at: datetime
-    reviewed_at: datetime | None = None
-    decision: OrganizationReview.AppealDecision | None = None
-
-
-OrganizationReviewVerdict = Literal["pass", "fail"]
-
-
-class OrganizationReviewState(Schema):
-    """Merchant self-review checklist. Frozen once `submitted_at` is set."""
-
-    can_submit: bool = Field(
-        description=(
-            "True when `submitted_at` is null AND no preliminary check is "
-            "`failed` or `pending`. Warnings do not block submission."
-        )
-    )
-    submitted_at: datetime | None = None
-    verdict: OrganizationReviewVerdict | None = None
-    appeal: OrganizationReviewAppeal | None = None
-    preliminary_steps: list[OrganizationReviewCheck] = Field(default_factory=list)
 
 
 class OrganizationDeletionBlockedReason(StrEnum):
@@ -1161,7 +829,6 @@ class OrganizationDeletionBlockedReason(StrEnum):
 
     HAS_ORDERS = "has_orders"
     HAS_ACTIVE_SUBSCRIPTIONS = "has_active_subscriptions"
-    STRIPE_ACCOUNT_DELETION_FAILED = "stripe_account_deletion_failed"
 
 
 class OrganizationDeletionResponse(Schema):
@@ -1190,12 +857,6 @@ class OrganizationValidateWebsiteResponse(Schema):
     )
     error: str | None = Field(
         default=None, description="Error message if the URL is not reachable."
-    )
-
-
-class OrganizationPayoutAccountSet(Schema):
-    payout_account_id: UUID4 = Field(
-        description="ID of the payout account to set on the organization."
     )
 
 

@@ -21,7 +21,6 @@ from polar.integrations.asaas.repository import AsaasConnectionRepository
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
 )
-from polar.integrations.stripe.service import stripe as stripe_service
 from polar.integrations.stripe.utils import get_expandable_id
 from polar.kit.db.postgres import AsyncSession
 from polar.kit.pagination import PaginationParams
@@ -37,24 +36,13 @@ from polar.models import (
     User,
 )
 from polar.models.asaas_connection import AsaasEnvironment
-from polar.models.dispute import DisputeAlertProcessor, DisputeStatus
+from polar.models.dispute import DisputeStatus
 from polar.models.order import RefundAmountTooHigh
 from polar.models.refund import Refund, RefundFailureReason, RefundReason, RefundStatus
 from polar.models.webhook_endpoint import WebhookEventType
 from polar.order.repository import OrderRepository
 from polar.order.service import order as order_service
 from polar.payment.repository import PaymentRepository
-from polar.tax.calculation import tax_calculation as tax_calculation_service
-from polar.tax.calculation.base import AlreadyRevertedError
-from polar.transaction.repository import PaymentTransactionRepository
-from polar.transaction.service.refund import (
-    RefundTransactionAlreadyExistsError,
-    RefundTransactionDoesNotExistError,
-)
-from polar.transaction.service.refund import (
-    refund_transaction as refund_transaction_service,
-)
-from polar.wallet.service import wallet as wallet_service
 from polar.webhook.service import webhook as webhook_service
 from polar.worker import enqueue_job
 
@@ -70,17 +58,10 @@ class RefundError(PolarError): ...
 
 class RefundUnknownPayment(ResourceNotFound):
     def __init__(
-        self, id: str | UUID, payment_type: Literal["charge", "order", "pledge"]
+        self, id: str | UUID, payment_type: Literal["charge", "order"]
     ) -> None:
         self.id = id
         message = f"Refund issued for unknown {payment_type}: {id}"
-        super().__init__(message, 404)
-
-
-class RefundPaymentTransactionNotFound(ResourceNotFound):
-    def __init__(self, payment_id: UUID) -> None:
-        self.payment_id = payment_id
-        message = f"Payment transaction not found for payment: {payment_id}"
         super().__init__(message, 404)
 
 
@@ -96,12 +77,6 @@ class RefundDisputedPayment(RefundError):
         self.order = order
         message = f"Refund cannot be issued for order with disputed payment: {order.id}"
         super().__init__(message, 403)
-
-
-class RefundPaymentAlreadyRefundedByStripe(RefundError):
-    def __init__(self) -> None:
-        message = "Stripe already refunded this payment at its own expense."
-        super().__init__(message, 409)
 
 
 class RefundPendingCreation(RefundError):
@@ -121,14 +96,6 @@ class RefundsBlocked(RefundError):
     def __init__(self, order: Order, message: str | None = None) -> None:
         self.order = order
         super().__init__(message or f"Refunds are blocked for order: {order.id}", 403)
-
-
-class MissingRelatedDispute(RefundError):
-    def __init__(self, id: str, related_dispute_id: str) -> None:
-        self.id = id
-        self.related_dispute_id = related_dispute_id
-        message = f"Refund {id} is missing related dispute {related_dispute_id}"
-        super().__init__(message)
 
 
 class RefundService:
@@ -222,9 +189,6 @@ class RefundService:
                 session,
                 order,
                 amount=create_schema.amount,
-                tax_amount=order.calculate_refunded_tax_from_subtotal(
-                    create_schema.amount
-                ),
                 reason=create_schema.reason,
                 comment=create_schema.comment,
                 revoke_benefits=create_schema.revoke_benefits,
@@ -248,7 +212,6 @@ class RefundService:
         order: Order,
         *,
         amount: int,
-        tax_amount: int,
         reason: RefundReason,
         comment: str | None = None,
         revoke_benefits: bool = False,
@@ -257,9 +220,7 @@ class RefundService:
         if order.refunds_blocked or not order.organization.can_refund:
             raise RefundsBlocked(order)
 
-        if order.refunded and (
-            amount != 0 or not 0 < tax_amount <= order.refundable_tax_amount
-        ):
+        if order.refunded:
             raise RefundedAlready(order)
 
         is_subscription = order.subscription_id is not None
@@ -297,28 +258,16 @@ class RefundService:
             )
             if any(d.status != DisputeStatus.won for d in disputes):
                 raise RefundDisputedPayment(order)
-            if (
-                amount < 0
-                or tax_amount < 0
-                or amount + tax_amount <= 0
-                or amount > order.refundable_amount
-                or tax_amount > order.refundable_tax_amount
-            ):
+            if not 0 < amount <= order.refundable_amount:
                 raise RefundAmountTooHigh(order)
-            if (
-                amount != order.refundable_amount
-                or tax_amount != order.refundable_tax_amount
-                or amount + tax_amount != payment.amount
-            ):
+            if amount != order.refundable_amount or amount != payment.amount:
                 raise RefundsBlocked(
                     order, "Only full refunds are available for Asaas payments."
                 )
         else:
-            payment_transaction = await PaymentTransactionRepository.from_session(
-                session
-            ).get_by_payment_id(payment.id)
-            if payment_transaction is None:
-                raise RefundPaymentTransactionNotFound(payment.id)
+            raise RefundsBlocked(
+                order, "Refund this legacy payment with its original provider."
+            )
 
         refund = Refund(
             id=uuid.uuid4(),
@@ -328,62 +277,21 @@ class RefundService:
             revoke_benefits=revoke_benefits,
             user_metadata=metadata or {},
             amount=amount,
-            tax_amount=tax_amount,
             currency=order.currency,
             payment=payment,
             order=order,
             subscription=order.subscription,
             organization=order.organization,
             customer=order.customer,
-            pledge=None,
             dispute=None,
             processor=payment.processor,
         )
 
-        if payment.processor == PaymentProcessor.stripe:
-            stripe_metadata = {
-                "refund_id": str(refund.id),
-                "order_id": str(order.id),
-                "charge_id": payment.processor_id,
-                "refund_amount": str(amount),
-                "refund_tax_amount": str(tax_amount),
-            }
-            try:
-                stripe_refund = await stripe_service.create_refund(
-                    charge_id=payment.processor_id,
-                    amount=refund.total_amount,
-                    reason=RefundReason.to_stripe(reason),
-                    metadata=stripe_metadata,
-                )
-            except stripe_lib.InvalidRequestError as e:
-                if e.code == "charge_already_refunded":
-                    log.warning("refund.attempted_already_refunded", order_id=order.id)
-                    raise RefundedAlready(order)
-                elif e.code == "charge_disputed":
-                    log.warning("refund.attempted_charge_disputed", order_id=order.id)
-                    raise RefundDisputedPayment(order)
-                elif e.code == "charge_not_refundable":
-                    # Very specific case from Stripe where they "shadow" refund the payment.
-                    # We apparently keep the money, and there is no way for us to know from
-                    # the dashboard or the API if this payment has been refunded.
-                    # So just catch the error with a proper error message.
-                    raise RefundPaymentAlreadyRefundedByStripe() from e
-                else:
-                    raise e
-            else:
-                refund.apply_stripe(stripe_refund)
-
-        elif payment.processor == PaymentProcessor.asaas:
-            refund.processor_id = f"Polar {refund.id}"
-            refund.processor_reason = "requested"
-        else:
-            raise NotImplementedError()
-
+        refund.processor_id = f"Polar {refund.id}"
+        refund.processor_reason = "requested"
         refund = await repository.create(refund, flush=True)
-
         await self._on_created(session, refund)
-        if payment.processor == PaymentProcessor.asaas:
-            enqueue_job("asaas.refund", refund.id)
+        enqueue_job("asaas.refund", refund.id)
 
         return refund
 
@@ -402,7 +310,7 @@ class RefundService:
         refund.customer = order.customer
         refund.status = status
         if refund.succeeded:
-            if refund.total_amount > order.remaining_balance:
+            if refund.total_amount > order.refundable_amount:
                 raise RefundAmountTooHigh(order)
             await self._on_succeeded(session, refund)
             await self._revoke_benefits(session, refund)
@@ -413,18 +321,16 @@ class RefundService:
     ) -> None:
         # Asaas has no stable refund ID. Apply only the increase in the sum of
         # completed refunds while the caller holds the order lock.
-        delta = refunded_total - order.refunded_amount - order.refunded_tax_amount
+        delta = refunded_total - order.refunded_amount
         if delta <= 0:
             return
-        if delta > order.remaining_balance:
+        if delta > order.refundable_amount:
             raise RefundAmountTooHigh(order)
-        amount, tax_amount = order.calculate_refunded_tax_from_total(delta)
         refund = await RefundRepository.from_session(session).create(
             Refund(
                 status=RefundStatus.succeeded,
                 reason=RefundReason.other,
-                amount=amount,
-                tax_amount=tax_amount,
+                amount=delta,
                 currency=order.currency,
                 payment=payment,
                 order=order,
@@ -432,12 +338,11 @@ class RefundService:
                 customer=order.customer,
                 subscription=order.subscription,
                 dispute=None,
-                pledge=None,
                 processor=PaymentProcessor.asaas,
                 processor_id=f"asaas:{payment.id}:{refunded_total}",
                 processor_reason="external",
                 revoke_benefits=order.subscription_id is None
-                and delta == order.remaining_balance,
+                and delta == order.refundable_amount,
             ),
             flush=True,
         )
@@ -474,23 +379,6 @@ class RefundService:
         order, payment = await self._get_resources(session, stripe_refund)
 
         refund = Refund.from_stripe(stripe_refund, order, payment)
-
-        # Check if there are disputes to link
-        dispute_repository = DisputeRepository.from_session(session)
-        dispute: Dispute | None = None
-        if stripe_refund.metadata and (
-            alert_id := getattr(stripe_refund.metadata, "cbs_related_alert_id", None)
-        ):
-            dispute = await dispute_repository.get_by_alert_processor_id(
-                DisputeAlertProcessor.chargeback_stop, alert_id
-            )
-            # Dispute is missing, raise error, the task will be retried later
-            if dispute is None:
-                raise MissingRelatedDispute(stripe_refund.id, alert_id)
-
-            refund.dispute = dispute
-            refund.reason = RefundReason.dispute_prevention
-            refund.revoke_benefits = True
 
         refund = await repository.create(refund, flush=True)
 
@@ -565,29 +453,14 @@ class RefundService:
 
         refund.status = status
         await self._on_updated(session, refund)
-        try:
-            await refund_transaction_service.revert(session, refund)
-        except RefundTransactionDoesNotExistError:
-            pass
-
         order = refund.order
         if order is not None:
-            await session.refresh(
-                order, ["refunded_amount", "refunded_tax_amount"], with_for_update=True
-            )
+            await session.refresh(order, ["refunded_amount"], with_for_update=True)
             await order_service.update_refunds(
                 session,
                 order,
                 refunded_amount=-refund.amount,
-                refunded_tax_amount=-refund.tax_amount,
             )
-            if refund.tax_transaction_processor_id:
-                assert order.tax_processor is not None
-                if await tax_calculation_service.reinstate(
-                    order.tax_processor, refund.tax_transaction_processor_id
-                ):
-                    refund.tax_transaction_processor_id = None
-
         return refund
 
     async def create_from_dispute(
@@ -615,7 +488,6 @@ class RefundService:
                 status=RefundStatus.succeeded,
                 reason=RefundReason.dispute_prevention,
                 amount=dispute.amount,
-                tax_amount=dispute.tax_amount,
                 currency=dispute.currency,
                 failure_reason=None,
                 payment=payment,
@@ -623,7 +495,6 @@ class RefundService:
                 subscription=None,
                 customer=order.customer,
                 organization=order.organization,
-                pledge=None,
                 dispute=dispute,
                 processor=dispute.payment_processor,
                 processor_id=dispute.payment_processor_id,
@@ -676,75 +547,13 @@ class RefundService:
         if refund.reason == RefundReason.dispute_prevention:
             enqueue_job("refund.send_chargeback_prevention_notice", refund.id)
 
-        if refund.processor == PaymentProcessor.stripe:
-            try:
-                await refund_transaction_service.create(session, refund=refund)
-            except RefundTransactionAlreadyExistsError:
-                pass
-
         order = refund.order
         if order is not None:
             await order_service.update_refunds(
                 session,
                 order,
                 refunded_amount=refund.amount,
-                refunded_tax_amount=refund.tax_amount,
             )
-
-            # Revert the tax transaction in the tax processor ledger
-            if (
-                order.stripe_invoice_id is None  # Tax managed via Stripe Billing
-                and order.tax_transaction_processor_id
-                and order.tax_amount > 0
-                and refund.tax_transaction_processor_id is None
-            ):
-                assert order.tax_processor is not None
-                assert order.billing_address is not None
-                assert order.product is not None
-                refund_repository = RefundRepository.from_session(session)
-                (
-                    previous_reverted_tax_amount,
-                    previous_reverted_amount,
-                ) = await refund_repository.get_reverted_amounts(
-                    order.id, exclude_refund_id=refund.id
-                )
-                try:
-                    transaction_id = await tax_calculation_service.revert(
-                        order.tax_processor,
-                        order.tax_transaction_processor_id,
-                        reference=str(refund.id),
-                        address=order.billing_address,
-                        tax_code=order.product.tax_code,
-                        currency=order.currency,
-                        total_amount=order.total_amount,
-                        tax_amount=order.tax_amount,
-                        reverted_amount=refund.total_amount,
-                        reverted_tax_amount=refund.tax_amount,
-                        previous_reverted_tax_amount=previous_reverted_tax_amount,
-                        previous_reverted_amount=previous_reverted_amount,
-                    )
-                    refund.tax_transaction_processor_id = transaction_id
-                    session.add(refund)
-                # Case where we retry a failed refund:
-                # the tax is already reverted, so we can ignore the error.
-                except AlreadyRevertedError:
-                    pass
-
-            if refund.processor == PaymentProcessor.stripe:
-                customer_balance = await wallet_service.get_billing_wallet_balance(
-                    session, order.customer, order.currency, for_update=True
-                )
-                if customer_balance > 0:
-                    reduction_amount = min(
-                        customer_balance, refund.amount + refund.tax_amount
-                    )
-                    await wallet_service.create_balance_transaction(
-                        session,
-                        order.customer,
-                        -reduction_amount,
-                        order.currency,
-                        order=order,
-                    )
 
             await event_service.create_event(
                 session,

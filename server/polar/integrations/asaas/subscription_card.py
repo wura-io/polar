@@ -241,7 +241,7 @@ class SubscriptionCardService:
                     or payment.organization_id != checkout.organization_id
                     or payment.amount != checkout.total_amount
                     or payment.currency != checkout.currency
-                    or payment.processor_id
+                    or payment.asaas_payment_id
                     != checkout.payment_processor_metadata.get("asaas_payment_id")
                 )
             )

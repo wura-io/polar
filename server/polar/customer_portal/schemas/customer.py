@@ -7,7 +7,6 @@ from polar.kit.address import Address, AddressInput
 from polar.kit.http import get_safe_return_url
 from polar.kit.schemas import (
     ClassName,
-    EmptyStrToNoneValidator,
     IDSchema,
     MergeJSONSchema,
     Schema,
@@ -21,7 +20,6 @@ from polar.payment_method.schemas import (
     PaymentMethodGeneric,
     PaymentMethodKrCard,
 )
-from polar.tax.tax_id import TaxID
 
 
 class CustomerPortalOAuthAccount(Schema):
@@ -35,7 +33,6 @@ class CustomerPortalCustomer(IDSchema, TimestampedSchema):
     name: str | None
     billing_name: str | None
     billing_address: Address | None
-    tax_id: TaxID | None
     oauth_accounts: dict[str, CustomerPortalOAuthAccount]
     default_payment_method_id: UUID4 | None = None
     type: CustomerType | None = None
@@ -52,7 +49,6 @@ class CustomerPortalEmbedPolicy(Schema):
 class CustomerPortalCustomerUpdate(Schema):
     billing_name: Omissible[CustomerBillingNameInput] = MISSING
     billing_address: Omissible[AddressInput] = MISSING
-    tax_id: Annotated[Omissible[str | None], EmptyStrToNoneValidator] = MISSING
     default_payment_method_id: Omissible[UUID4] = MISSING
 
 

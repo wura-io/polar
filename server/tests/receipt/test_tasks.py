@@ -6,7 +6,6 @@ from pytest_mock import MockerFixture
 from polar.kit.address import Address, CountryAlpha2
 from polar.kit.db.postgres import AsyncSession
 from polar.locker import TimeoutLockError
-from polar.models import Account
 from polar.receipt.service import receipt as receipt_service
 from polar.receipt.tasks import ReceiptOrderDoesNotExist, receipt_render
 from tests.fixtures.database import SaveFixture
@@ -42,10 +41,9 @@ class TestReceiptRender:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
         mocker: MockerFixture,
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=organization,
@@ -80,10 +78,9 @@ class TestReceiptRender:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
         mocker: MockerFixture,
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=organization,

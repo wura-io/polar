@@ -63,7 +63,6 @@ DEFAULT_WEB_PORT = 3000
 DEFAULT_DB_PORT = 5432
 DEFAULT_REDIS_PORT = 6379
 DEFAULT_MINIO_PORT = 9000
-DEFAULT_TINYBIRD_PORT = 7181
 
 
 def local_redis_db() -> int:
@@ -273,35 +272,6 @@ def run_command(
         return None
 
 
-def link_polar_self(keep_valid: bool = False) -> bool:
-    """Point the API's own Polar integration at the seeded Polar organization.
-
-    Returns whether new values reached the env files. With `keep_valid`, a token the database
-    still accepts is left alone, since a new one breaks a running API until it restarts.
-    """
-    command = ["uv", "run", "python", "-m", "scripts.seeds_load", "polar-self-env"]
-    if keep_valid:
-        command.append("--keep-valid")
-    result = run_command(command, cwd=SERVER_DIR, capture=True)
-    if not result or result.returncode != 0:
-        return False
-
-    values = dict(
-        line.strip().split("=", 1)
-        for line in result.stdout.splitlines()
-        if line.startswith("POLAR_") and "=" in line
-    )
-    if not values:
-        return False
-    update_secrets(values)
-    rebuilt = run_command([str(ROOT_DIR / "dev" / "setup-environment")], capture=True)
-    if not rebuilt or rebuilt.returncode != 0:
-        console.print(
-            "  [yellow]Saved a new Polar self-integration token, but the env files could not be rebuilt.[/yellow]"
-        )
-        console.print("  [yellow]Run dev/setup-environment by hand to see why.[/yellow]")
-        return False
-    return True
 
 
 def check_command_exists(cmd: str) -> bool:

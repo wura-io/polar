@@ -24,7 +24,6 @@ from polar.kit.db.postgres import (
 from polar.kit.trial import TrialInterval
 from polar.kit.utils import utc_now
 from polar.models import (
-    Account,
     Checkout,
     Customer,
     Organization,
@@ -44,7 +43,6 @@ from polar.payment_method.repository import PaymentMethodRepository
 from polar.subscription.repository import SubscriptionRepository
 from tests.fixtures.database import SaveFixture, get_database_url, save_fixture_factory
 from tests.fixtures.random_objects import (
-    create_account,
     create_checkout,
     create_customer,
     create_order,
@@ -77,8 +75,7 @@ class TestHandleFailure:
         async with sessionmaker() as setup:
             save = save_fixture_factory(setup)
             user = await create_user(save)
-            account = await create_account(save, user)
-            organization = await create_organization(save, account)
+            organization = await create_organization(save)
             product = await create_product(
                 save, organization=organization, recurring_interval=None
             )
@@ -136,7 +133,6 @@ class TestHandleFailure:
                 await cleanup.execute(
                     delete(Organization).where(Organization.id == organization.id)
                 )
-                await cleanup.execute(delete(Account).where(Account.id == account.id))
                 await cleanup.execute(delete(User).where(User.id == user.id))
                 await cleanup.commit()
             await engine.dispose()
@@ -450,46 +446,6 @@ class TestHandleFailureTrigger:
         assert payment is not None
         assert payment.trigger == PaymentTrigger.retry_dunning
 
-    async def test_payment_retry_alert_failure_keeps_dunning_schedule(
-        self,
-        mocker: MockerFixture,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        subscription: Subscription,
-        customer: Customer,
-        product: Product,
-    ) -> None:
-        next_payment_attempt_at = utc_now() + timedelta(days=3)
-        order = await create_order(
-            save_fixture,
-            product=product,
-            customer=customer,
-            subscription=subscription,
-            status=OrderStatus.pending,
-            next_payment_attempt_at=next_payment_attempt_at,
-        )
-        charge = build_stripe_charge(
-            status="failed",
-            metadata={
-                "order_id": str(order.id),
-                "payment_trigger": "retry_payment_alert",
-                "payment_retry_alert_id": "alrt_test",
-            },
-            billing_details={"email": "test@example.com"},
-            payment_method_details={"card": {"last4": "4444"}, "type": "card"},
-        )
-
-        enqueue = mocker.patch(
-            "polar.integrations.payment_retry_alert.service.enqueue_job"
-        )
-
-        await handle_failure(session, charge)
-
-        assert order.next_payment_attempt_at == next_payment_attempt_at
-        enqueue.assert_called_once_with(
-            "payment_retry_alert.report_outcome", alert_id="alrt_test", outcome="FAILED"
-        )
-
     async def test_no_trigger_for_pre_deployment_charge(
         self,
         session: AsyncSession,
@@ -573,7 +529,6 @@ class TestHandleSuccess:
             products=[selected_product],
             customer=customer,
             status=CheckoutStatus.confirmed,
-            tax_amount=0,
         )
         charge = build_stripe_charge(
             amount=checkout.total_amount,
@@ -656,14 +611,13 @@ class TestHandleSuccess:
         async with sessionmaker() as setup:
             save = save_fixture_factory(setup)
             user = await create_user(save)
-            account = await create_account(save, user)
-            organization = await create_organization(save, account)
+            organization = await create_organization(save)
             product = await create_product(
                 save,
                 organization=organization,
                 recurring_interval=SubscriptionRecurringInterval.month,
             )
-            checkout = await create_checkout(save, products=[product], tax_amount=0)
+            checkout = await create_checkout(save, products=[product])
             await setup.commit()
 
         charge = build_stripe_charge(
@@ -727,7 +681,6 @@ class TestHandleSuccess:
                 await cleanup.execute(
                     delete(Organization).where(Organization.id == organization.id)
                 )
-                await cleanup.execute(delete(Account).where(Account.id == account.id))
                 await cleanup.execute(delete(User).where(User.id == user.id))
                 await cleanup.commit()
             await engine.dispose()
@@ -747,7 +700,6 @@ class TestHandleSuccess:
             status=CheckoutStatus.confirmed,
             trial_interval=TrialInterval.day,
             trial_interval_count=7,
-            tax_amount=0,
             payment_processor_metadata={"intent_client_secret": "current"},
         )
         intent = stripe_lib.SetupIntent.construct_from(

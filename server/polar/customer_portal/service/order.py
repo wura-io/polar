@@ -41,7 +41,6 @@ from polar.order.service import order as order_service
 from polar.payment_method.repository import PaymentMethodRepository
 from polar.receipt.service import receipt as receipt_service
 from polar.subscription.repository import SubscriptionRepository
-from polar.tax.calculation.base import InvalidTaxIDError, TaxCalculationLogicalError
 from polar.worker import enqueue_job
 
 from ..repository.order import CustomerOrderRepository
@@ -236,40 +235,13 @@ class CustomerOrderService:
                 is_payable = order.organization.can_accept_payments
             if not is_payable:
                 raise PaymentNotReady()
-        try:
-            order = await order_service.update(
-                session, order, order_pay, strict_tax=True
-            )
-        except InvalidTaxIDError as e:
-            raise PolarRequestValidationError(
-                [
-                    ValidationError(
-                        type="value_error",
-                        loc=("body", "tax_id"),
-                        msg=e.message,
-                        input=None,
-                    )
-                ]
-            ) from e
-        except TaxCalculationLogicalError as e:
-            raise PolarRequestValidationError(
-                [
-                    ValidationError(
-                        type="value_error",
-                        loc=("body", "billing_address"),
-                        msg=e.message,  # pyright: ignore
-                        input=order.billing_address,
-                    )
-                ]
-            ) from e
-
+        order = await order_service.update(session, order, order_pay)
         order = await self._submit_payment(session, order, order_pay)
         await CustomerRepository.from_session(session).update(
             order.customer,
             update_dict={
                 "billing_name": order.billing_name,
                 "billing_address": order.billing_address,
-                "tax_id": order.tax_id,
             },
         )
         return order
@@ -280,18 +252,6 @@ class CustomerOrderService:
         original_status = order.status
         is_payment_required = order.is_payment_required
         needs_intent = is_payment_required or order.is_payment_setup_required
-        if needs_intent and order.billing_address is None:
-            raise PolarRequestValidationError(
-                [
-                    ValidationError(
-                        type="value_error",
-                        loc=("body", "billing_address"),
-                        msg="A billing address is required to calculate tax.",
-                        input=order.billing_address,
-                    )
-                ]
-            )
-
         intent_type: Literal["payment", "setup"] = (
             "payment" if is_payment_required else "setup"
         )

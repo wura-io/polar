@@ -5,7 +5,7 @@ import type { schemas } from '../types'
 
 interface SubscriptionTermsNoticeProps {
   productName: string
-  subscription: schemas['SubscriptionEmail']
+  subscription: schemas['SubscriptionBase']
   regularAmount?: number | null
   portalUrl: string
 }
@@ -26,9 +26,7 @@ export function SubscriptionTermsNotice({
     subscription.recurring_interval_count,
   )
   const formatAmount = (value: number): string =>
-    subscription.tax_behavior === 'exclusive'
-      ? `${formatCurrency(value, currency)} (plus applicable taxes)`
-      : formatCurrency(value, currency)
+    formatCurrency(value, currency)
   const price = regularAmount
     ? `${formatAmount(amount)} while your discount applies and ${formatAmount(regularAmount)} after it ends,`
     : formatAmount(amount)

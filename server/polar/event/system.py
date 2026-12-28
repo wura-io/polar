@@ -58,12 +58,6 @@ class SystemEvent(StrEnum):
     customer_created = "customer.created"
     customer_updated = "customer.updated"
     customer_deleted = "customer.deleted"
-    balance_order = "balance.order"
-    balance_credit_order = "balance.credit_order"
-    balance_refund = "balance.refund"
-    balance_refund_reversal = "balance.refund_reversal"
-    balance_dispute = "balance.dispute"
-    balance_dispute_reversal = "balance.dispute_reversal"
 
 
 SYSTEM_EVENT_LABELS: dict[str, str] = {
@@ -101,12 +95,6 @@ SYSTEM_EVENT_LABELS: dict[str, str] = {
     "customer.deleted": "Customer Deleted",
     "meter.credited": "Meter Credited",
     "meter.reset": "Meter Reset",
-    "balance.order": "Balance Order",
-    "balance.credit_order": "Balance Credit Order",
-    "balance.refund": "Balance Refund",
-    "balance.refund_reversal": "Balance Refund Reversal",
-    "balance.dispute": "Balance Dispute",
-    "balance.dispute_reversal": "Balance Dispute Reversal",
 }
 
 
@@ -200,7 +188,6 @@ class CustomerUpdatedFields(TypedDict):
     billing_name: NotRequired[str | None]
     email: NotRequired[str | None]
     billing_address: NotRequired[AddressDict | None]
-    tax_id: NotRequired[str | None]
     metadata: NotRequired[dict[str, str | int | bool] | None]
 
 
@@ -509,11 +496,8 @@ class OrderPaidMetadata(TypedDict):
     amount: int
     currency: NotRequired[str]
     net_amount: NotRequired[int]
-    tax_amount: NotRequired[int]
-    applied_balance_amount: NotRequired[int]
     discount_amount: NotRequired[int]
     discount_id: NotRequired[str]
-    platform_fee: NotRequired[int]
     subscription_id: NotRequired[str]
     recurring_interval: NotRequired[str]
     recurring_interval_count: NotRequired[int]
@@ -576,115 +560,6 @@ class CheckoutCreatedEvent(Event):
         source: Mapped[Literal[EventSource.system]]
         name: Mapped[Literal[SystemEvent.checkout_created]]
         user_metadata: Mapped[CheckoutCreatedMetadata]  # type: ignore[assignment]
-
-
-class BalanceOrderMetadata(TypedDict):
-    transaction_id: str
-    order_id: str
-    product_id: NotRequired[str]
-    subscription_id: NotRequired[str]
-    amount: int
-    net_amount: NotRequired[int]
-    currency: str
-    presentment_amount: int
-    presentment_currency: str
-    tax_amount: int
-    tax_state: NotRequired[str | None]
-    tax_country: NotRequired[str | None]
-    fee: int
-    exchange_rate: NotRequired[float]
-
-
-class BalanceOrderEvent(Event):
-    if TYPE_CHECKING:
-        source: Mapped[Literal[EventSource.system]]
-        name: Mapped[Literal[SystemEvent.balance_order]]
-        user_metadata: Mapped[BalanceOrderMetadata]  # type: ignore[assignment]
-
-
-class BalanceCreditOrderMetadata(TypedDict):
-    order_id: str
-    product_id: NotRequired[str]
-    subscription_id: NotRequired[str]
-    amount: int
-    currency: str
-    tax_amount: int
-    tax_state: NotRequired[str | None]
-    tax_country: NotRequired[str | None]
-    fee: int
-    exchange_rate: NotRequired[float]
-
-
-class BalanceCreditOrderEvent(Event):
-    if TYPE_CHECKING:
-        source: Mapped[Literal[EventSource.system]]
-        name: Mapped[Literal[SystemEvent.balance_credit_order]]
-        user_metadata: Mapped[BalanceCreditOrderMetadata]  # type: ignore[assignment]
-
-
-class BalanceRefundMetadata(TypedDict):
-    transaction_id: str
-    refund_id: str
-    order_id: NotRequired[str]
-    order_created_at: NotRequired[str]
-    product_id: NotRequired[str]
-    subscription_id: NotRequired[str]
-    amount: int
-    currency: str
-    presentment_amount: int
-    presentment_currency: str
-    refundable_amount: NotRequired[int]
-    tax_amount: int
-    tax_state: NotRequired[str | None]
-    tax_country: NotRequired[str | None]
-    fee: int
-    exchange_rate: NotRequired[float]
-
-
-class BalanceRefundEvent(Event):
-    if TYPE_CHECKING:
-        source: Mapped[Literal[EventSource.system]]
-        name: Mapped[Literal[SystemEvent.balance_refund]]
-        user_metadata: Mapped[BalanceRefundMetadata]  # type: ignore[assignment]
-
-
-class BalanceRefundReversalEvent(Event):
-    if TYPE_CHECKING:
-        source: Mapped[Literal[EventSource.system]]
-        name: Mapped[Literal[SystemEvent.balance_refund_reversal]]
-        user_metadata: Mapped[BalanceRefundMetadata]  # type: ignore[assignment]
-
-
-class BalanceDisputeMetadata(TypedDict):
-    transaction_id: str
-    dispute_id: str
-    order_id: NotRequired[str]
-    order_created_at: NotRequired[str]
-    product_id: NotRequired[str]
-    subscription_id: NotRequired[str]
-    amount: int
-    currency: str
-    presentment_amount: int
-    presentment_currency: str
-    tax_amount: int
-    tax_state: NotRequired[str | None]
-    tax_country: NotRequired[str | None]
-    fee: int
-    exchange_rate: NotRequired[float]
-
-
-class BalanceDisputeEvent(Event):
-    if TYPE_CHECKING:
-        source: Mapped[Literal[EventSource.system]]
-        name: Mapped[Literal[SystemEvent.balance_dispute]]
-        user_metadata: Mapped[BalanceDisputeMetadata]  # type: ignore[assignment]
-
-
-class BalanceDisputeReversalEvent(Event):
-    if TYPE_CHECKING:
-        source: Mapped[Literal[EventSource.system]]
-        name: Mapped[Literal[SystemEvent.balance_dispute_reversal]]
-        user_metadata: Mapped[BalanceDisputeMetadata]  # type: ignore[assignment]
 
 
 @overload
@@ -975,60 +850,6 @@ def build_system_event(
     customer: Customer,
     organization: Organization,
     metadata: OrderUnvoidedMetadata,
-) -> Event: ...
-
-
-@overload
-def build_system_event(
-    name: Literal[SystemEvent.balance_order],
-    customer: Customer,
-    organization: Organization,
-    metadata: BalanceOrderMetadata,
-) -> Event: ...
-
-
-@overload
-def build_system_event(
-    name: Literal[SystemEvent.balance_credit_order],
-    customer: Customer,
-    organization: Organization,
-    metadata: BalanceCreditOrderMetadata,
-) -> Event: ...
-
-
-@overload
-def build_system_event(
-    name: Literal[SystemEvent.balance_refund],
-    customer: Customer,
-    organization: Organization,
-    metadata: BalanceRefundMetadata,
-) -> Event: ...
-
-
-@overload
-def build_system_event(
-    name: Literal[SystemEvent.balance_dispute],
-    customer: Customer,
-    organization: Organization,
-    metadata: BalanceDisputeMetadata,
-) -> Event: ...
-
-
-@overload
-def build_system_event(
-    name: Literal[SystemEvent.balance_dispute_reversal],
-    customer: Customer,
-    organization: Organization,
-    metadata: BalanceDisputeMetadata,
-) -> Event: ...
-
-
-@overload
-def build_system_event(
-    name: Literal[SystemEvent.balance_refund_reversal],
-    customer: Customer,
-    organization: Organization,
-    metadata: BalanceRefundMetadata,
 ) -> Event: ...
 
 

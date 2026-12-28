@@ -62,7 +62,6 @@ from polar.postgres import AsyncReadSession, AsyncSession
 from polar.redis import Redis
 from polar.reducer.service import reducer as reducer_service
 from polar.subscription.repository import SubscriptionRepository
-from polar.tax.tax_id import InvalidTaxID, TaxID, validate_tax_id
 from polar.user_organization.service import (
     user_organization as user_organization_service,
 )
@@ -285,43 +284,12 @@ class CustomerService:
         if errors:
             raise PolarRequestValidationError(errors)
 
-        validated_tax_id = None
-        if customer_create.tax_id is not None:
-            if customer_create.billing_address is None:
-                raise PolarRequestValidationError(
-                    [
-                        {
-                            "type": "missing",
-                            "loc": ("body", "billing_address"),
-                            "msg": "Country is required to validate tax ID.",
-                            "input": None,
-                        }
-                    ]
-                )
-            try:
-                validated_tax_id = validate_tax_id(
-                    customer_create.tax_id,
-                    customer_create.billing_address.country,
-                )
-            except InvalidTaxID as e:
-                raise PolarRequestValidationError(
-                    [
-                        {
-                            "type": "invalid",
-                            "loc": ("body", "tax_id"),
-                            "msg": "Invalid tax ID.",
-                            "input": customer_create.tax_id,
-                        }
-                    ]
-                ) from e
-
         customer_obj = Customer(
             organization=organization,
             **customer_create.model_dump(
-                exclude={"organization_id", "owner", "tax_id"},
+                exclude={"organization_id", "owner"},
                 by_alias=True,
             ),
-            tax_id=validated_tax_id,
         )
         if created_at is not None:
             customer_obj.created_at = created_at
@@ -349,7 +317,6 @@ class CustomerService:
         name: str | None = None,
         billing_address: Address | None = None,
         stripe_customer_id: str | None = None,
-        tax_id: TaxID | None = None,
         send_webhooks: bool = False,
     ) -> Customer:
         """Create a customer for a known organization (internal flows)."""
@@ -372,7 +339,6 @@ class CustomerService:
             name=name,
             billing_address=billing_address,
             stripe_customer_id=stripe_customer_id,
-            tax_id=tax_id,
             organization=organization,
         )
 
@@ -531,78 +497,6 @@ class CustomerService:
         if errors:
             raise PolarRequestValidationError(errors)
 
-        if customer_update.tax_id is not MISSING:
-            if customer_update.tax_id is None:
-                # Explicitly clearing the tax ID.
-                customer.tax_id = None
-            else:
-                # A new tax ID value was provided; validate it against the
-                # (possibly updated) billing address country.
-                billing_address = self._get_billing_address_for_tax_id_validation(
-                    customer, customer_update
-                )
-                if billing_address is None:
-                    raise PolarRequestValidationError(
-                        [
-                            {
-                                "type": "missing",
-                                "loc": ("body", "billing_address"),
-                                "msg": "Country is required to validate tax ID.",
-                                "input": None,
-                            }
-                        ]
-                    )
-                try:
-                    customer.tax_id = validate_tax_id(
-                        customer_update.tax_id, billing_address.country
-                    )
-                except InvalidTaxID as e:
-                    raise PolarRequestValidationError(
-                        [
-                            {
-                                "type": "invalid",
-                                "loc": ("body", "tax_id"),
-                                "msg": "Invalid tax ID.",
-                                "input": customer_update.tax_id,
-                            }
-                        ]
-                    ) from e
-        elif (
-            customer_update.billing_address is not MISSING
-            and customer.tax_id is not None
-        ):
-            # Billing address changed while an existing tax ID is set:
-            # re-validate the existing tax ID against the new country.
-            billing_address = self._get_billing_address_for_tax_id_validation(
-                customer, customer_update
-            )
-            if billing_address is None:
-                raise PolarRequestValidationError(
-                    [
-                        {
-                            "type": "missing",
-                            "loc": ("body", "billing_address"),
-                            "msg": "Country is required to validate tax ID.",
-                            "input": None,
-                        }
-                    ]
-                )
-            try:
-                customer.tax_id = validate_tax_id(
-                    customer.tax_id[0], billing_address.country
-                )
-            except InvalidTaxID as e:
-                raise PolarRequestValidationError(
-                    [
-                        {
-                            "type": "invalid",
-                            "loc": ("body", "tax_id"),
-                            "msg": "Invalid tax ID.",
-                            "input": customer.tax_id[0],
-                        }
-                    ]
-                ) from e
-
         if customer_update.billing_address is not MISSING:
             customer.billing_address = customer_update.billing_address
 
@@ -610,7 +504,7 @@ class CustomerService:
             updated_customer = await repository.update(
                 customer,
                 update_dict=customer_update.model_dump(
-                    exclude={"email", "tax_id", "billing_address"},
+                    exclude={"email", "billing_address"},
                     exclude_unset=True,
                     by_alias=True,
                 ),
@@ -728,8 +622,7 @@ class CustomerService:
 
         This anonymizes personal data while:
         - Preserving the Stripe customer ID for payment history
-        - Preserving external_id and tax_id for legal/tax reasons
-        - Preserving name for businesses (identified by having tax_id)
+        - Preserving external_id
         - Keeping order and subscription records intact (invoices are immutable)
 
         This only scrubs PII; it does not delete the customer. Callers wanting
@@ -752,9 +645,7 @@ class CustomerService:
             )
         update_dict["email_verified"] = False
 
-        # Anonymize name only for individuals (no tax_id = individual)
-        # Businesses (has tax_id) retain name for legal reasons
-        if customer.tax_id is None and customer.name:
+        if customer.name:
             update_dict["name"] = anonymize_for_deletion(
                 customer.name, customer.created_at
             )
@@ -776,24 +667,12 @@ class CustomerService:
         user_metadata["__anonymized_at"] = utc_now().isoformat()
         update_dict["user_metadata"] = user_metadata
 
-        # NOTE: external_id and tax_id are RETAINED for legal reasons
+        # NOTE: external_id is retained for legal reasons
 
         # The repository.update() method automatically enqueues the webhook job
         customer = await repository.update(customer, update_dict=update_dict)
 
         return customer
-
-    def _get_billing_address_for_tax_id_validation(
-        self,
-        customer: Customer,
-        customer_update: CustomerUpdate | CustomerUpdateExternalID,
-    ) -> Address | None:
-        # Resolve the billing address used for tax ID validation: prefer the
-        # value from this update payload (if explicitly provided and non-null),
-        # otherwise fall back to the customer's existing billing address.
-        if customer_update.billing_address is not MISSING:
-            return customer_update.billing_address
-        return customer.billing_address
 
     def _is_anonymized(self, customer: Customer) -> bool:
         if customer.user_metadata.get("__anonymized_at") is not None:
@@ -965,7 +844,6 @@ class CustomerService:
                 "billing_address": customer.billing_address.model_dump()
                 if customer.billing_address
                 else None,
-                "tax_id": list(customer.tax_id) if customer.tax_id else None,
                 "external_id": customer.external_id,
                 "created_at": customer.created_at.isoformat(),
                 "modified_at": customer.modified_at.isoformat()
@@ -1008,7 +886,6 @@ class CustomerService:
                     "subtotal_amount": order.subtotal_amount,
                     "discount_amount": order.discount_amount,
                     "net_amount": order.net_amount,
-                    "tax_amount": order.tax_amount,
                     "total_amount": order.total_amount,
                     "currency": order.currency,
                     "billing_reason": order.billing_reason,

@@ -2,10 +2,11 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from polar.models import Customer, Product
 from polar.models.file import FileServiceTypes
 from polar.models.organization import Organization
 from polar.models.support_case import (
-    ReviewAppealSupportCase,
+    DisputeSupportCase,
     SupportCase,
     SupportCaseAttachment,
     SupportCaseAudience,
@@ -20,19 +21,19 @@ from polar.support_case.repository import SupportCaseMessageRepository
 from polar.support_case.service import support_case as support_case_service
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_organization_review,
+    create_customer,
+    create_dispute_case,
+    create_product,
     create_support_case_attachment_file,
 )
 
 
 @pytest.mark.anyio
-class TestReviewAppealRequiresReview:
+class TestDisputeRequiresDispute:
     async def test_orphan_rejected(
         self, session: AsyncSession, organization: Organization
     ) -> None:
-        # A review_appeal case with no organization_review violates the CHECK
-        # (organization is set so the NOT NULL isn't what trips first).
-        session.add(ReviewAppealSupportCase(organization=organization))
+        session.add(DisputeSupportCase(organization=organization))
         with pytest.raises(IntegrityError):
             await session.flush()
 
@@ -44,12 +45,10 @@ class TestParticipantUniqueness:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        review = await create_organization_review(save_fixture, organization)
-        case = ReviewAppealSupportCase(
-            organization_review=review, organization=organization
-        )
-        await save_fixture(case)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         await save_fixture(
             SupportCaseParticipant(
@@ -76,14 +75,10 @@ class TestAddAttachment:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = ReviewAppealSupportCase(
-            organization_review=await create_organization_review(
-                save_fixture, organization
-            ),
-            organization=organization,
-        )
-        await save_fixture(case)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         message = await support_case_service.post_message(
             session,
             case,
@@ -108,14 +103,10 @@ class TestAddAttachment:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = ReviewAppealSupportCase(
-            organization_review=await create_organization_review(
-                save_fixture, organization
-            ),
-            organization=organization,
-        )
-        await save_fixture(case)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         file = await create_support_case_attachment_file(save_fixture, organization)
 
         attachment = await support_case_service.add_attachment(session, case, file=file)
@@ -130,22 +121,22 @@ class TestAttachmentCaseConsistency:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         organization_second: Organization,
     ) -> None:
-        case_a = ReviewAppealSupportCase(
-            organization_review=await create_organization_review(
-                save_fixture, organization
-            ),
-            organization=organization,
+        case_a = await create_dispute_case(
+            save_fixture, organization, customer, product
         )
-        await save_fixture(case_a)
-        case_b = ReviewAppealSupportCase(
-            organization_review=await create_organization_review(
-                save_fixture, organization_second
+        case_b = await create_dispute_case(
+            save_fixture,
+            organization_second,
+            await create_customer(save_fixture, organization=organization_second),
+            await create_product(
+                save_fixture, organization=organization_second, recurring_interval=None
             ),
-            organization=organization_second,
+            payment_processor_id="other_dispute",
         )
-        await save_fixture(case_b)
 
         message_a = SupportCaseMessage(
             case=case_a,
@@ -188,14 +179,10 @@ class TestAwaitingPlatformExpression:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = ReviewAppealSupportCase(
-            organization_review=await create_organization_review(
-                save_fixture, organization
-            ),
-            organization=organization,
-        )
-        await save_fixture(case)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         # A participant opens the conversation -> platform owes a reply.
         await support_case_service.post_message(
@@ -238,14 +225,10 @@ class TestAwaitingPlatformExpression:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = ReviewAppealSupportCase(
-            organization_review=await create_organization_review(
-                save_fixture, organization
-            ),
-            organization=organization,
-        )
-        await save_fixture(case)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         await support_case_service.post_message(
             session,

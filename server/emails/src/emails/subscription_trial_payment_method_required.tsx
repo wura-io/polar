@@ -1,4 +1,3 @@
-import BillingMigrationNotice from '../components/BillingMigrationNotice'
 import {
   Button,
   FooterCustomer,
@@ -42,7 +41,6 @@ export function SubscriptionTrialPaymentMethodRequired({
   subscription,
   url,
   trial_end_date,
-  previous_billing_provider,
   payment_method_required,
   billing_address_required,
 }: schemas['SubscriptionTrialPaymentMethodRequiredProps']) {
@@ -69,12 +67,6 @@ export function SubscriptionTrialPaymentMethodRequired({
         {charge && ` at ${charge}`}. Otherwise, your subscription will end when
         the trial ends.
       </Text>
-      {previous_billing_provider && (
-        <BillingMigrationNotice
-          organizationName={organization.display_name}
-          previousBillingProvider={previous_billing_provider}
-        />
-      )}
       <Button href={url}>{copy.button}</Button>
       <FooterCustomer organization={organization} email={email} />
     </WrapperOrganization>
@@ -94,10 +86,8 @@ SubscriptionTrialPaymentMethodRequired.PreviewProps = {
     recurring_interval_count: 1,
     current_period_end: '2026-04-15T10:30:00Z',
     trial_end: '2026-03-17T10:30:00Z',
-    tax_behavior: 'exclusive',
   },
   trial_end_date: 'March 17, 2026',
-  previous_billing_provider: 'Stripe',
   payment_method_required: true,
   billing_address_required: false,
   url: 'https://polar.sh/acme-inc/portal',

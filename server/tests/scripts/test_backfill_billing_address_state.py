@@ -137,7 +137,6 @@ class TestBackfillBillingAddressState:
                 currency="usd",
                 reason=CreditNoteReason.customer_request,
                 amount=1000,
-                tax_amount=0,
                 billing_address=address("IN", state),
                 order_id=named_order.id,
             )

@@ -11,7 +11,6 @@ import {
   name,
   record,
   scaled,
-  taxOf,
   tierUnit,
   tiered,
   unitScale,
@@ -50,21 +49,13 @@ const ONE: Record<string, string> = { units: 'unit', tokens: 'token' }
 
 const one = (unit: string) => ONE[unit] ?? unit
 
-const tierTable = (
-  price: Record<string, unknown>,
-  unit: string,
-  tax: string | undefined,
-) => {
+const tierTable = (price: Record<string, unknown>, unit: string) => {
   const lines = tiered(price)
   if (lines === undefined) return []
   const [kind, ...steps] = lines
   const currency = String(price['price_currency']).toUpperCase()
   return [
-    [
-      `${currency} per ${one(unit)}`,
-      kind,
-      ...(tax === undefined ? [] : [tax]),
-    ].join(', '),
+    [`${currency} per ${one(unit)}`, kind].join(', '),
     ...steps.map((step) => `${ui.INDENT}${step}`),
   ]
 }
@@ -79,41 +70,15 @@ const pricing = (product: Record<string, unknown>) => {
     ...prices(product, 'seat_based'),
     ...prices(product, 'unit_based'),
   ]
-  const taxes = [...fixed, ...tiers].map((price) => taxOf(price)[0])
-  const uniform = new Set(taxes).size <= 1
-  const own = (index: number) => (uniform ? undefined : taxes[index])
   const amounts = fixed
-    .map((price, index) => {
-      const amount = money(price['price_amount'], price['price_currency'])
-      const tax = own(index)
-      return tax === undefined ? amount : `${amount} (${tax})`
-    })
+    .map((price) => money(price['price_amount'], price['price_currency']))
     .join(CURRENCIES)
-  const billed = amounts === '' ? `billed ${cycle}` : `${amounts} ${cycle}`
-  const shared = uniform ? taxes[0] : undefined
-  const billing = shared === undefined ? billed : `${billed}, ${shared}`
+  const billing = amounts === '' ? `billed ${cycle}` : `${amounts} ${cycle}`
   return [
     isSet(product['meter_interval'])
       ? `${billing}, metered ${meterCycle(product['meter_interval'], product['meter_interval_count'])}`
       : billing,
-    ...tiers.flatMap((price, index) =>
-      tierTable(price, tierUnit(price) ?? 'unit', own(fixed.length + index)),
-    ),
-  ]
-}
-
-const taxFact = (items: ReadonlyArray<Record<string, unknown>>) => {
-  const taxes = items.map((item) => taxOf(item)[0])
-  if (new Set(taxes).size <= 1) return taxes[0] === undefined ? [] : [taxes[0]]
-  return [
-    items
-      .flatMap((item, index) => {
-        const tax = taxes[index]
-        return tax === undefined
-          ? []
-          : [`${tax} (${String(item['price_currency']).toUpperCase()})`]
-      })
-      .join(', '),
+    ...tiers.flatMap((price) => tierTable(price, tierUnit(price) ?? 'unit')),
   ]
 }
 
@@ -186,8 +151,7 @@ export const productMeters = (
       id,
       facts: [
         ...unitFacts(units, unitOf(id)),
-        ...tiers.flatMap((item) => tierTable(item, unitOf(id), undefined)),
-        ...taxFact(items),
+        ...tiers.flatMap((item) => tierTable(item, unitOf(id))),
       ],
     }
   })

@@ -1,7 +1,6 @@
 import pytest
 
 from polar.auth.models import AuthSubject
-from polar.authz.policies import finance as finance_policy
 from polar.authz.policies import members
 from polar.authz.policies import organization as org_policy
 from polar.kit.utils import utc_now
@@ -20,91 +19,6 @@ async def _set_role(
 ) -> None:
     user_organization.role = role
     await save_fixture(user_organization)
-
-
-@pytest.mark.anyio
-class TestFinanceCanRead:
-    @pytest.mark.auth
-    async def test_admin_allowed(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[User],
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        await _set_role(save_fixture, user_organization, OrganizationRole.admin)
-
-        result = await finance_policy.can_read(session, auth_subject, organization)
-        assert result is True
-
-    @pytest.mark.auth
-    async def test_owner_allowed(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[User],
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        await _set_role(save_fixture, user_organization, OrganizationRole.owner)
-
-        result = await finance_policy.can_read(session, auth_subject, organization)
-        assert result is True
-
-    @pytest.mark.auth
-    async def test_member_denied(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[User],
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        await _set_role(save_fixture, user_organization, OrganizationRole.member)
-
-        result = await finance_policy.can_read(session, auth_subject, organization)
-        assert isinstance(result, str)
-        assert "permission" in result.lower()
-
-    @pytest.mark.auth
-    async def test_finance_allowed(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[User],
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        await _set_role(save_fixture, user_organization, OrganizationRole.finance)
-
-        result = await finance_policy.can_read(session, auth_subject, organization)
-        assert result is True
-
-    @pytest.mark.auth
-    async def test_finance_cannot_manage(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[User],
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        await _set_role(save_fixture, user_organization, OrganizationRole.finance)
-
-        result = await finance_policy.can_manage(session, auth_subject, organization)
-        assert result == "You don't have permission to manage financial data"
-
-    @pytest.mark.auth(AuthSubjectFixture(subject="organization"))
-    async def test_organization_subject_allowed(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Organization],
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        result = await finance_policy.can_read(session, auth_subject, organization)
-        assert result is True
 
 
 @pytest.mark.anyio

@@ -221,7 +221,7 @@ class TestGetAccessibleOrgIds:
         [
             (OrganizationPermission.products_manage, True),
             (OrganizationPermission.members_manage, False),
-            (OrganizationPermission.finance_read, False),
+            (OrganizationPermission.customers_manage, False),
         ],
     )
     async def test_agent_permission(

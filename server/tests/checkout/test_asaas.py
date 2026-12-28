@@ -71,7 +71,6 @@ class TestAsaasCheckout:
             organization=organization,
             recurring_interval=None,
             prices=[(2990, "brl"), (590, "usd")],
-            is_tax_applicable=False,
         )
         http_mocks["GET", f"{SANDBOX_API_BASE_URL}/myAccount/status"] = Mock(
             return_value=httpx2.Response(200, json={"id": str(uuid4())})
@@ -89,7 +88,7 @@ class TestAsaasCheckout:
         assert response.status_code == 201
         url = f"/v1/checkout-links/{response.json()['client_secret']}/redirect"
         for params, processor, amount in (
-            ({}, PaymentProcessor.stripe, 590),
+            ({}, "unconfigured", 590),
             ({"currency": "brl"}, PaymentProcessor.asaas, 2990),
         ):
             redirect = await client.get(url, params=params)
@@ -140,13 +139,12 @@ class TestAsaasCheckout:
             organization=organization,
             recurring_interval=None,
             prices=[(2990, "brl"), (590, "usd")],
-            is_tax_applicable=False,
         )
         organization.default_presentment_currency = PresentmentCurrency.brl
         await save_fixture(organization)
         link = await create_checkout_link(save_fixture, products=[product])
-        stripe = await checkout_service.checkout_link_create(session, link)
-        assert stripe.payment_processor == PaymentProcessor.stripe
+        unconfigured = await checkout_service.checkout_link_create(session, link)
+        assert unconfigured.payment_processor == "unconfigured"
         http_mocks["GET", f"{SANDBOX_API_BASE_URL}/myAccount/status"] = Mock(
             return_value=httpx2.Response(200, json={"id": str(uuid4())})
         )
@@ -160,8 +158,8 @@ class TestAsaasCheckout:
         checkout = await checkout_service.checkout_link_create(session, link)
         assert checkout.payment_processor == PaymentProcessor.asaas
         assert checkout.asaas_connection_id is not None
-        assert stripe.asaas_connection_id is None
-        assert stripe.payment_processor == PaymentProcessor.stripe
+        assert unconfigured.asaas_connection_id is None
+        assert unconfigured.payment_processor == "unconfigured"
         with pytest.raises(NotPermitted, match="new checkout"):
             await checkout_service.update(
                 session, checkout, CheckoutUpdate(currency=PresentmentCurrency.usd)
@@ -207,7 +205,6 @@ class TestAsaasCheckout:
             trial_interval=TrialInterval.day if trial else None,
             trial_interval_count=7 if trial else None,
             prices=[(2990, "brl")],
-            is_tax_applicable=False,
         )
         checkout = await checkout_service.create(
             session,

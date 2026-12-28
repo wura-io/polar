@@ -33,7 +33,7 @@ export function UserProvider({ children }: PropsWithChildren) {
   })
 
   useEffect(() => {
-    if (user) posthog.identify(`user:${user.sub}`)
+    if (user) posthog?.identify(`user:${user.sub}`)
   }, [user])
 
   return (

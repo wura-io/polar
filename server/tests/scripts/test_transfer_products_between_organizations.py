@@ -6,7 +6,6 @@ from sqlalchemy import func, select
 from polar.enums import SubscriptionProrationBehavior, SubscriptionRecurringInterval
 from polar.kit.db.postgres import AsyncSession
 from polar.models import (
-    Account,
     BenefitGrant,
     BillingEntry,
     Checkout,
@@ -50,7 +49,6 @@ from scripts.transfer_products_between_organizations import (
 )
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_benefit,
     create_benefit_grant,
     create_billing_entry,
@@ -83,12 +81,10 @@ class TestProductTransferService:
         save_fixture: SaveFixture,
         session: AsyncSession,
         organization: Organization,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test successful organization validation."""
         source_org = organization
-        target_org = await create_organization(save_fixture, account_second)
+        target_org = await create_organization(save_fixture)
 
         service = ProductTransferService(source_org.id, target_org.id)
 
@@ -102,11 +98,9 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test validation fails when source organization doesn't exist."""
-        target_org = await create_organization(save_fixture, account_second)
+        target_org = await create_organization(save_fixture)
 
         service = ProductTransferService(
             UUID("123e4567-e89b-12d3-a456-426614174000"), target_org.id
@@ -118,10 +112,10 @@ class TestProductTransferService:
             await service.validate_organizations_exist(session)
 
     async def test_validate_organizations_exist_target_not_found(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """Test validation fails when target organization doesn't exist."""
-        source_org = await create_organization(save_fixture, account)
+        source_org = await create_organization(save_fixture)
 
         service = ProductTransferService(
             source_org.id, UUID("123e4567-e89b-12d3-a456-426614174000")
@@ -167,12 +161,8 @@ class TestProductTransferService:
         self, save_fixture: SaveFixture, session: AsyncSession, user: User
     ) -> None:
         """Test validation fails when products belong to different organizations."""
-        org1 = await create_organization(
-            save_fixture, await create_account(save_fixture, user)
-        )
-        org2 = await create_organization(
-            save_fixture, await create_account(save_fixture, user)
-        )
+        org1 = await create_organization(save_fixture)
+        org2 = await create_organization(save_fixture)
 
         product1 = await create_product(
             save_fixture, organization=org1, name="Product 1", recurring_interval=None
@@ -295,12 +285,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that customer splitting creates new customer records."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products
         product = await create_product(
@@ -578,12 +566,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that when splitting customers, if target customer exists with same email, use that instead of creating new."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products
         product = await create_product(
@@ -627,12 +613,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that benefits are transferred to target organization."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create product with benefit
         product = await create_product(
@@ -660,12 +644,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that products are transferred to target organization."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products
         product1 = await create_product(
@@ -696,12 +678,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that customers with only transferring products are transferred directly."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create a product
         product = await create_product(
@@ -743,12 +723,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that when a customer with the same email exists in target org, related objects are wired to the existing customer."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create a product
         product = await create_product(
@@ -960,12 +938,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that discounts used only by transferring products are transferred directly."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create a product
         product = await create_product(
@@ -1167,13 +1143,11 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
         with_redemptions: bool,
     ) -> None:
         """Test that discount analysis correctly categorizes discounts."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products
         product_transfer = await create_product(
@@ -1318,12 +1292,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test successful transfer validation."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products
         product1 = await create_product(
@@ -1356,12 +1328,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test transfer validation when customers with existing emails are handled."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products
         product = await create_product(
@@ -1403,12 +1373,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test transfer validation fails when not all products were transferred."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products
         product1 = await create_product(
@@ -1442,12 +1410,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that checkout links containing transferring products are identified."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products
         product_transfer = await create_product(
@@ -1498,12 +1464,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that checkout links are updated by removing transferring products."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products
         product_transfer = await create_product(
@@ -1542,12 +1506,10 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that checkout links are soft deleted when all products are removed."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create a single product
         product_transfer = await create_product(
@@ -1579,13 +1541,11 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that events are properly analyzed for transfer."""
         # Setup: Create source and target orgs, products, customers, and events
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
         product = await create_product(
             save_fixture, organization=source_org, recurring_interval=None
         )
@@ -1633,13 +1593,11 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that events are properly transferred."""
         # Setup
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
         product = await create_product(
             save_fixture, organization=source_org, recurring_interval=None
         )
@@ -1675,13 +1633,11 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that events for split customers are NOT transferred."""
         # Setup
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
         product = await create_product(
             save_fixture, organization=source_org, recurring_interval=None
         )
@@ -1715,13 +1671,11 @@ class TestProductTransferService:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test that events for merged customers ARE transferred."""
         # Setup
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
         product = await create_product(
             save_fixture, organization=source_org, recurring_interval=None
         )
@@ -1969,7 +1923,6 @@ class TestProductTransferIntegration:
         for attribute in (
             "type",
             "description",
-            "is_tax_applicable",
             "selectable",
             "deletable",
             "visibility",
@@ -2284,12 +2237,10 @@ class TestProductTransferIntegration:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test complete transfer workflow for simple case with no customer splitting."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create a product
         product = await create_product(
@@ -2328,12 +2279,10 @@ class TestProductTransferIntegration:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test complete transfer workflow with customer splitting."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products - one to transfer, one to stay
         product_transfer = await create_product(
@@ -2395,12 +2344,10 @@ class TestProductTransferIntegration:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test complete transfer workflow with checkout links."""
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
 
         # Create products - one to transfer, one to stay
         product_transfer = await create_product(
@@ -2454,13 +2401,11 @@ class TestProductTransferIntegration:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Test complete transfer workflow including event transfer."""
         # Setup
-        source_org = await create_organization(save_fixture, account)
-        target_org = await create_organization(save_fixture, account_second)
+        source_org = await create_organization(save_fixture)
+        target_org = await create_organization(save_fixture)
         product = await create_product(
             save_fixture, organization=source_org, recurring_interval=None
         )

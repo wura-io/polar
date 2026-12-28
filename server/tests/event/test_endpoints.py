@@ -1,4 +1,3 @@
-from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -7,7 +6,6 @@ import pytest
 from httpx2 import AsyncClient
 
 from polar.auth.models import AuthSubject, Platform
-from polar.integrations.tinybird.client import TinybirdClient
 from polar.kit.utils import utc_now
 from polar.kit.versioning import APIVersion
 from polar.meter.filter import Filter, FilterClause, FilterConjunction, FilterOperator
@@ -67,26 +65,23 @@ class TestListEvents:
     @pytest.mark.auth
     async def test_filter(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         client: AsyncClient,
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
         event1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=utc_now() - timedelta(days=1),
             metadata={"tokens": 10},
         )
         event2 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=utc_now() + timedelta(days=1),
             metadata={"tokens": 100},
         )
-
-        await flush_tinybird_events()
 
         filter = Filter(
             conjunction=FilterConjunction.and_,
@@ -111,20 +106,17 @@ class TestListEvents:
     @pytest.mark.auth
     async def test_query_matches_external_id(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         client: AsyncClient,
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
         event = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             external_id="ext_evt_123",
         )
-        await create_event(buffered_save_fixture, organization=organization)
-
-        await flush_tinybird_events()
+        await create_event(save_fixture, organization=organization)
 
         response = await client.get(
             "/v1/events/",
@@ -139,8 +131,7 @@ class TestListEvents:
     @pytest.mark.auth
     async def test_children_sorting(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         client: AsyncClient,
         organization: Organization,
         user_organization: UserOrganization,
@@ -149,21 +140,21 @@ class TestListEvents:
         base_time = utc_now()
 
         root_event1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="root1",
             timestamp=base_time - timedelta(hours=10),
         )
 
         root_event2 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="root2",
             timestamp=base_time - timedelta(hours=5),
         )
 
         child1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="child1",
             parent_id=root_event1.id,
@@ -171,7 +162,7 @@ class TestListEvents:
         )
 
         child2 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="child2",
             parent_id=root_event1.id,
@@ -179,14 +170,12 @@ class TestListEvents:
         )
 
         child3 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="child3",
             parent_id=root_event1.id,
             timestamp=base_time - timedelta(hours=2),
         )
-
-        await flush_tinybird_events()
 
         # Test descending sort (newest first) - no depth returns all events
         response = await client.get(
@@ -274,8 +263,7 @@ class TestListEvents:
     @pytest.mark.auth
     async def test_depth_filtering(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         client: AsyncClient,
         organization: Organization,
         user_organization: UserOrganization,
@@ -284,21 +272,21 @@ class TestListEvents:
         base_time = utc_now()
 
         root_event1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="root1",
             timestamp=base_time - timedelta(hours=10),
         )
 
         root_event2 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="root2",
             timestamp=base_time - timedelta(hours=5),
         )
 
         child1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="child1",
             parent_id=root_event1.id,
@@ -306,7 +294,7 @@ class TestListEvents:
         )
 
         child2 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="child2",
             parent_id=root_event1.id,
@@ -314,14 +302,12 @@ class TestListEvents:
         )
 
         child3 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="child3",
             parent_id=root_event1.id,
             timestamp=base_time - timedelta(hours=2),
         )
-
-        await flush_tinybird_events()
 
         # Test descending sort (newest first) - depth=0 returns only root events
         response = await client.get(
@@ -699,21 +685,20 @@ class TestGetStatisticsByType:
     @pytest.mark.auth
     async def test_counts_matching_events_per_type(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         client: AsyncClient,
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
         upload = await create_event_type(
-            buffered_save_fixture, organization=organization, name="upload"
+            save_fixture, organization=organization, name="upload"
         )
         inference = await create_event_type(
-            buffered_save_fixture, organization=organization, name="inference"
+            save_fixture, organization=organization, name="inference"
         )
         now = utc_now()
         root = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="upload",
             event_type=upload,
@@ -721,7 +706,7 @@ class TestGetStatisticsByType:
         )
         for _ in range(2):
             await create_event(
-                buffered_save_fixture,
+                save_fixture,
                 organization=organization,
                 name="inference",
                 event_type=inference,
@@ -730,14 +715,12 @@ class TestGetStatisticsByType:
                 timestamp=now - timedelta(minutes=9),
             )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="upload",
             event_type=upload,
             timestamp=now - timedelta(days=2),
         )
-
-        await flush_tinybird_events()
 
         response = await client.get(
             "/v1/events/statistics/by-type",
@@ -783,39 +766,34 @@ class TestGetHistogram:
     @pytest.mark.auth
     async def test_minute_buckets(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         client: AsyncClient,
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
         start = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
         root = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=start + timedelta(minutes=2, seconds=10),
         )
+        await create_event(save_fixture, organization=organization, timestamp=start)
         await create_event(
-            buffered_save_fixture, organization=organization, timestamp=start
-        )
-        await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             parent_id=root.id,
             timestamp=start + timedelta(minutes=2, seconds=50),
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=start + timedelta(minutes=29, seconds=30),
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=start + timedelta(minutes=31),
         )
-
-        await flush_tinybird_events()
 
         response = await client.get(
             "/v1/events/statistics/histogram",
@@ -840,8 +818,6 @@ class TestGetHistogram:
     async def test_meter_id(
         self,
         save_fixture: SaveFixture,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
         client: AsyncClient,
         organization: Organization,
         user_organization: UserOrganization,
@@ -861,13 +837,11 @@ class TestGetHistogram:
         start = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
         for name in ("inference", "inference", "upload"):
             await create_event(
-                buffered_save_fixture,
+                save_fixture,
                 organization=organization,
                 name=name,
                 timestamp=start + timedelta(minutes=1),
             )
-
-        await flush_tinybird_events()
 
         response = await client.get(
             "/v1/events/statistics/histogram",
@@ -985,7 +959,6 @@ class TestGetEvent:
     async def test_user_cannot_access_other_organization_event(
         self,
         client: AsyncClient,
-        tinybird_client: TinybirdClient,
         user_organization: UserOrganization,
         event_organization_second: Event,
     ) -> None:

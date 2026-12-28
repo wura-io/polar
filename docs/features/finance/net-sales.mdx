@@ -1,0 +1,32 @@
+---
+title: "Net sales"
+description: "Compare confirmed sales, refunds, chargebacks and provider fees for a reporting period."
+---
+
+Open **Net sales** in your dashboard. Choose a month in UTC and select **Export CSV** to download the same report. Each row covers one currency, provider and connection. The CSV uses integer minor units: `10000` means R$100.00 for BRL.
+
+**Net sales** measures sales performance before provider fees. It isn't a bank balance or a forecast of deposits.
+
+| Component | When it counts |
+| --- | --- |
+| Confirmed sales | The provider confirms the payment, not when it settles. A retry that fails adds nothing. |
+| Refunds | The refund succeeds. A pending request doesn't reduce sales. |
+| Chargeback losses | A dispute becomes a loss. A linked refund counts only once. |
+| Reversals | The provider restores principal previously deducted. |
+| Net provider fees | Provider fees plus dispute fees minus fee refunds, when supported by evidence. |
+
+Subtract refunds and chargeback losses from confirmed sales, then add reversals. Subtract net provider fees from that result to get the amount after fees.
+
+Confirmed sales already include discounts. Don't subtract the discounts row again. Fee coverage counts sales with a known provider fee, including a verified zero. If some fees are missing, the known amount is partial and the result after fees is unavailable.
+
+For example, a R$100 sale confirmed on January 31 adds R$100 to January. A R$30 refund completed on February 1 subtracts R$30 from February. With no other activity, February shows −R$30. You don't owe the platform R$30.
+
+The start is inclusive and the end is exclusive. A late notification can correct an earlier period. Open disputes and pending refunds show current exposure separately.
+
+## Reconcile missing values
+
+Select **Activity CSV** for the order, payment and operation IDs behind each row. Match `operation_id` to the original payment, refund or dispute. A reversal refers to the same adjustment. Sum signed `principal` and `fee` separately for rows with `in_period=True`. Exclude pending and contested amounts. Don't treat an incomplete payment or an undated adjustment as a final result.
+
+An empty amount in the CSV means unavailable, not zero. Check the payment, original provider account, currency and effective dates. Historical tax, credit, multiple successful payments on one order or inconsistent amounts can prevent reconciliation. Don't submit a new charge to repair a report.
+
+For bank deposits, settlement dates and provider statements, use your connected provider's dashboard. See [How money moves](/concepts/money-flow).

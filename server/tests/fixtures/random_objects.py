@@ -1,5 +1,4 @@
 import random
-import secrets
 import string
 import typing
 import uuid
@@ -15,10 +14,7 @@ from polar.auth.scope import CLAIMED_AGENT_SCOPES, UNCLAIMED_AGENT_SCOPES
 from polar.enums import (
     EmailSender,
     PaymentProcessor,
-    PayoutAccountType,
     SubscriptionRecurringInterval,
-    TaxBehavior,
-    TaxProcessor,
 )
 from polar.kit.address import Address
 from polar.kit.crypto import get_token_hash
@@ -28,7 +24,6 @@ from polar.kit.visibility import Visibility
 from polar.meter.aggregation import Aggregation, CountAggregation
 from polar.meter.filter import Filter, FilterClause, FilterConjunction, FilterOperator
 from polar.models import (
-    Account,
     Agent,
     Benefit,
     BillingEntry,
@@ -49,7 +44,6 @@ from polar.models import (
     EventType,
     FederationPolicy,
     File,
-    IssueReward,
     Member,
     Meter,
     MeterReducer,
@@ -58,12 +52,8 @@ from polar.models import (
     OrderItem,
     Organization,
     OrganizationEmail,
-    OrganizationReview,
     Payment,
     PaymentMethod,
-    Payout,
-    PayoutAccount,
-    PayoutAttempt,
     Product,
     ProductBenefit,
     ProductCustomField,
@@ -79,12 +69,9 @@ from polar.models import (
     Refund,
     Subscription,
     SubscriptionProductPrice,
-    Transaction,
     TrialRedemption,
     User,
     UserOrganization,
-    Wallet,
-    WalletTransaction,
     WebhookEndpoint,
 )
 from polar.models.agent import AgentStatus
@@ -127,9 +114,6 @@ from polar.models.notification_recipient import NotificationRecipient
 from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.models.organization import STATUS_CAPABILITIES, OrganizationStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
-from polar.models.payout import PayoutStatus
-from polar.models.payout_attempt import PayoutAttemptStatus
-from polar.models.pledge import Pledge, PledgeState, PledgeType
 from polar.models.product_price import (
     ProductPriceAmountType,
 )
@@ -137,24 +121,19 @@ from polar.models.reducer import ReducerKind
 from polar.models.subscription import SubscriptionStatus
 from polar.models.support_case import (
     DisputeSupportCase,
-    ReviewAppealSupportCase,
     SupportCase,
     SupportCaseMessage,
     SupportCaseMessageAuthorKind,
     SupportCaseMessageType,
 )
-from polar.models.transaction import Processor, TransactionType
 from polar.models.user import OAuthAccount, OAuthPlatform
 from polar.models.user_organization import OrganizationRole
-from polar.models.wallet import WalletType
 from polar.models.webhook_endpoint import WebhookEventType, WebhookFormat
 from polar.notification_recipient.schemas import NotificationRecipientPlatform
 from polar.oauth2.constants import CLAIM_GRANT_TYPE, TOKEN_EXCHANGE_GRANT_TYPE
 from polar.product.price_set import PriceSet
 from polar.product.tiers import SeatTierType, Tiers, TierType
 from polar.reducer.buckets import REDUCER_BUCKET_SIZE
-from polar.tax.calculation import TaxBreakdownItem
-from polar.tax.tax_id import TaxID
 from tests.fixtures.database import SaveFixture
 
 
@@ -166,44 +145,8 @@ def lstr(suffix: str) -> str:
     return "".join(random.choices(string.ascii_uppercase + string.digits, k=6)) + suffix
 
 
-async def create_account(
-    save_fixture: SaveFixture,
-    user: User,
-    *,
-    currency: str = "usd",
-    processor_fees_applicable: bool = True,
-    fee_basis_points: int | None = None,
-    fee_fixed: int | None = None,
-    subscription_fee_basis_points: int | None = None,
-    billing_name: str | None = None,
-    billing_address: Address | None = None,
-) -> Account:
-    account = Account(
-        currency=currency,
-        processor_fees_applicable=processor_fees_applicable,
-        _platform_fee_percent=fee_basis_points,
-        _platform_fee_fixed=fee_fixed,
-        _platform_subscription_fee_percent=subscription_fee_basis_points,
-        billing_name=billing_name,
-        billing_address=billing_address,
-    )
-    await save_fixture(account)
-    return account
-
-
-@pytest.fixture
-async def account(save_fixture: SaveFixture, user: User) -> Account:
-    return await create_account(save_fixture, user)
-
-
-@pytest.fixture
-async def account_second(save_fixture: SaveFixture, user: User) -> Account:
-    return await create_account(save_fixture, user)
-
-
 async def create_organization(
     save_fixture: SaveFixture,
-    account: Account,
     name_prefix: str = "testorg",
     status: OrganizationStatus = OrganizationStatus.ACTIVE,
     **kwargs: Any,
@@ -220,8 +163,6 @@ async def create_organization(
         status=status,
         customer_invoice_prefix=name.upper(),
         avatar_url="https://avatars.githubusercontent.com/u/105373340?s=200&v=4",
-        account=account,
-        payout_account=None,
         **kwargs,
     )
     # Set capabilities directly (not via ``set_status``) to avoid stamping
@@ -245,15 +186,13 @@ async def create_verified_organization_email(
 
 
 @pytest.fixture
-async def organization(save_fixture: SaveFixture, account: Account) -> Organization:
-    return await create_organization(save_fixture, account)
+async def organization(save_fixture: SaveFixture) -> Organization:
+    return await create_organization(save_fixture)
 
 
 @pytest.fixture
-async def organization_second(
-    save_fixture: SaveFixture, account_second: Account
-) -> Organization:
-    return await create_organization(save_fixture, account_second)
+async def organization_second(save_fixture: SaveFixture) -> Organization:
+    return await create_organization(save_fixture)
 
 
 async def create_agent(
@@ -422,36 +361,6 @@ async def user_second(save_fixture: SaveFixture) -> User:
     return await create_user(save_fixture)
 
 
-async def create_pledge(
-    save_fixture: SaveFixture,
-    organization: Organization,
-    *,
-    issue_reference: str = "polarsource/polar/1",
-    pledging_organization: Organization | None = None,
-    pledging_user: User | None = None,
-    state: PledgeState = PledgeState.created,
-    type: PledgeType = PledgeType.pay_upfront,
-    payment_id: str = "STRIPE_PAYMENT_INTENT",
-) -> Pledge:
-    amount = secrets.randbelow(100000) + 1
-    fee = round(amount * 0.05)
-    pledge = Pledge(
-        issue_reference=issue_reference,
-        organization=organization,
-        by_organization=pledging_organization,
-        user=pledging_user,
-        amount=amount,
-        currency="usd",
-        fee=fee,
-        state=state,
-        type=type,
-        payment_id=payment_id,
-        invoice_id="INVOICE_ID" if type == PledgeType.pay_on_completion else None,
-    )
-    await save_fixture(pledge)
-    return pledge
-
-
 @pytest.fixture
 async def user_organization(
     save_fixture: SaveFixture,
@@ -578,7 +487,6 @@ async def create_product(
     trial_interval: TrialInterval | None = None,
     trial_interval_count: int | None = None,
     trial_payment_setup_required: bool = True,
-    is_tax_applicable: bool = True,
     external_id: str | None = None,
     is_current: bool = True,
     catalog: Catalog | None = None,
@@ -592,7 +500,6 @@ async def create_product(
     product = Product(
         name=name,
         description="Description",
-        is_tax_applicable=is_tax_applicable,
         recurring_interval=recurring_interval,
         recurring_interval_count=recurring_interval_count,
         meter_interval=meter_interval,
@@ -680,13 +587,11 @@ async def create_product_price_fixed(
     product: Product,
     amount: int = 1000,
     currency: str = "usd",
-    tax_behavior: TaxBehavior | None = None,
     is_archived: bool = False,
 ) -> ProductPriceFixed:
     price = ProductPriceFixed(
         price_amount=amount,
         price_currency=currency,
-        tax_behavior=tax_behavior,
         product=product,
         is_archived=is_archived,
     )
@@ -702,11 +607,9 @@ async def create_product_price_custom(
     maximum_amount: int | None = None,
     preset_amount: int | None = None,
     currency: str = "usd",
-    tax_behavior: TaxBehavior | None = None,
 ) -> ProductPriceCustom:
     price = ProductPriceCustom(
         price_currency=currency,
-        tax_behavior=tax_behavior,
         minimum_amount=minimum_amount,
         maximum_amount=maximum_amount,
         preset_amount=preset_amount,
@@ -726,7 +629,6 @@ async def create_product_price_free(
         product=product,
         price_amount=0,
         price_currency=currency,
-        tax_behavior=None,
     )
     await save_fixture(price)
     return price
@@ -740,11 +642,9 @@ async def create_product_price_metered_unit(
     unit_amount: Decimal = Decimal(100),
     cap_amount: int | None = None,
     currency: str = "usd",
-    tax_behavior: TaxBehavior | None = None,
 ) -> ProductPriceMeteredUnit:
     price = ProductPriceMeteredUnit(
         price_currency=currency,
-        tax_behavior=tax_behavior,
         unit_amount=unit_amount,
         cap_amount=cap_amount,
         meter=meter,
@@ -763,11 +663,9 @@ async def create_product_price_metered_tiers(
     tiers: Tiers,
     cap_amount: int | None = None,
     currency: str = "usd",
-    tax_behavior: TaxBehavior | None = None,
 ) -> ProductPriceMeteredTiers:
     price = ProductPriceMeteredTiers(
         price_currency=currency,
-        tax_behavior=tax_behavior,
         tiers=tiers,
         cap_amount=cap_amount,
         meter=meter,
@@ -788,7 +686,6 @@ async def create_product_price_seat_unit(
     tiers: list[dict[str, typing.Any]] | None = None,
     seat_tier_type: SeatTierType = SeatTierType.volume,
     currency: str = "usd",
-    tax_behavior: TaxBehavior | None = TaxBehavior.exclusive,
 ) -> ProductPriceSeatUnit:
     """Create a seat-based price.
 
@@ -818,7 +715,6 @@ async def create_product_price_seat_unit(
 
     price = ProductPriceSeatUnit(
         price_currency=currency,
-        tax_behavior=tax_behavior,
         seat_tiers=seat_tiers,
         product=product,
     )
@@ -835,7 +731,6 @@ async def create_product_price_unit_based(
     minimum_units: int | None = None,
     tiers: Tiers | None = None,
     currency: str = "usd",
-    tax_behavior: TaxBehavior | None = TaxBehavior.exclusive,
     unit_label: dict[str, dict[str, str]] | None = None,
 ) -> ProductPriceUnit:
     """Create a unit-based price.
@@ -853,7 +748,6 @@ async def create_product_price_unit_based(
 
     price = ProductPriceUnit(
         price_currency=currency,
-        tax_behavior=tax_behavior,
         tiers=tiers,
         minimum_units=minimum_units,
         unit_label=unit_label,
@@ -1102,7 +996,6 @@ async def create_customer(
     billing_name: str | None = None,
     stripe_customer_id: str | None = "STRIPE_CUSTOMER_ID",
     billing_address: Address | None = None,
-    tax_id: TaxID | None = None,
     user_metadata: dict[str, Any] | None = None,
     created_at: datetime | None = None,
 ) -> Customer:
@@ -1118,7 +1011,6 @@ async def create_customer(
         stripe_customer_id=stripe_customer_id,
         organization=organization,
         billing_address=billing_address,
-        tax_id=tax_id,
         user_metadata=user_metadata,
     )
     await save_fixture(customer)
@@ -1132,13 +1024,9 @@ async def create_order(
     status: OrderStatus = OrderStatus.paid,
     product: Product | None = None,
     subtotal_amount: int = 1000,
-    tax_amount: int = 0,
     discount_amount: int = 0,
     refunded_amount: int = 0,
-    refunded_tax_amount: int = 0,
-    applied_balance_amount: int = 0,
     currency: str = "usd",
-    tax_behavior: TaxBehavior | None = None,
     order_items: list[OrderItem] | None = None,
     subscription: Subscription | None = None,
     billing_reason: OrderBillingReasonInternal = OrderBillingReasonInternal.purchase,
@@ -1152,8 +1040,6 @@ async def create_order(
     discount: Discount | None = None,
     next_payment_attempt_at: datetime | None = None,
     payment_lock_acquired_at: datetime | None = None,
-    tax_processor: TaxProcessor | None = None,
-    tax_transaction_processor_id: str | None = None,
 ) -> Order:
     if order_items is None:
         order_items = [
@@ -1161,7 +1047,6 @@ async def create_order(
                 label="",
                 amount=subtotal_amount,
                 net_amount=subtotal_amount,
-                tax_amount=tax_amount,
                 proration=False,
             )
         ]
@@ -1170,17 +1055,11 @@ async def create_order(
         created_at=created_at or utc_now(),
         status=status,
         subtotal_amount=subtotal_amount,
-        net_amount=subtotal_amount
-        - discount_amount
-        - (tax_amount if tax_behavior == TaxBehavior.inclusive else 0),
-        tax_amount=tax_amount,
+        net_amount=subtotal_amount - discount_amount,
         discount_amount=discount_amount,
         refunded_amount=refunded_amount,
-        refunded_tax_amount=refunded_tax_amount,
-        applied_balance_amount=applied_balance_amount,
         items=order_items,
         currency=currency,
-        tax_behavior=tax_behavior,
         billing_reason=billing_reason,
         billing_name=billing_name,
         billing_address=billing_address,
@@ -1195,8 +1074,6 @@ async def create_order(
         user_metadata=user_metadata or {},
         next_payment_attempt_at=next_payment_attempt_at,
         payment_lock_acquired_at=payment_lock_acquired_at,
-        tax_processor=tax_processor,
-        tax_transaction_processor_id=tax_transaction_processor_id,
     )
     await save_fixture(order)
     return order
@@ -1208,37 +1085,22 @@ async def create_order_and_payment(
     product: Product,
     customer: Customer,
     subtotal_amount: int,
-    tax_amount: int,
-    applied_balance_amount: int = 0,
-    tax_processor: TaxProcessor | None = None,
-    tax_transaction_processor_id: str | None = None,
     billing_address: Address | None = None,
-) -> tuple[Order, Payment, Transaction]:
+) -> tuple[Order, Payment]:
     order = await create_order(
         save_fixture,
         product=product,
         customer=customer,
         subtotal_amount=subtotal_amount,
-        tax_amount=tax_amount,
-        applied_balance_amount=applied_balance_amount,
         billing_address=billing_address,
-        tax_processor=tax_processor,
-        tax_transaction_processor_id=tax_transaction_processor_id,
     )
     payment = await create_payment(
         save_fixture,
         customer.organization,
-        amount=subtotal_amount + tax_amount + applied_balance_amount,
+        amount=subtotal_amount,
         order=order,
     )
-    transaction = await create_payment_transaction(
-        save_fixture,
-        amount=subtotal_amount + applied_balance_amount,
-        tax_amount=tax_amount,
-        order=order,
-        charge_id=payment.processor_id,
-    )
-    return order, payment, transaction
+    return order, payment
 
 
 async def create_order_with_seats(
@@ -1267,7 +1129,6 @@ async def create_benefit(
     *,
     organization: Organization,
     type: BenefitType = BenefitType.custom,
-    is_tax_applicable: bool = True,
     description: str = "Benefit",
     selectable: bool = True,
     deletable: bool = True,
@@ -1281,7 +1142,6 @@ async def create_benefit(
     benefit = Benefit(
         type=type,
         description=description,
-        is_tax_applicable=is_tax_applicable,
         organization=organization,
         selectable=selectable,
         deletable=deletable,
@@ -1317,8 +1177,6 @@ async def create_subscription(
     customer: Customer,
     payment_method: PaymentMethod | None = None,
     status: SubscriptionStatus = SubscriptionStatus.incomplete,
-    tax_behavior: TaxBehavior | None = TaxBehavior.exclusive,
-    tax_exempted: bool = False,
     started_at: datetime | None = None,
     ended_at: datetime | None = None,
     ends_at: datetime | None = None,
@@ -1375,8 +1233,6 @@ async def create_subscription(
         recurring_interval=recurring_interval,
         recurring_interval_count=recurring_interval_count,
         status=status,
-        tax_behavior=tax_behavior,
-        tax_exempted=tax_exempted,
         current_period_start=current_period_start,
         current_period_end=current_period_end,
         anchor_day=anchor_day,
@@ -1424,7 +1280,6 @@ async def create_trialing_subscription(
     trial_interval_count: int = 1,
     prices: Sequence[ProductPrice] | None = None,
     customer: Customer,
-    tax_exempted: bool = False,
     discount: Discount | None = None,
     user_metadata: dict[str, Any] | None = None,
     scheduler_locked_at: datetime | None = None,
@@ -1439,7 +1294,6 @@ async def create_trialing_subscription(
         product=product,
         prices=prices,
         customer=customer,
-        tax_exempted=tax_exempted,
         discount=discount,
         status=SubscriptionStatus.trialing,
         started_at=now,
@@ -1462,8 +1316,6 @@ async def create_active_subscription(
     currency: str = "usd",
     customer: Customer,
     payment_method: PaymentMethod | None = None,
-    tax_exempted: bool = False,
-    tax_behavior: TaxBehavior | None = TaxBehavior.exclusive,
     discount: Discount | None = None,
     started_at: datetime | None = None,
     ended_at: datetime | None = None,
@@ -1479,8 +1331,6 @@ async def create_active_subscription(
         prices=prices,
         currency=currency,
         customer=customer,
-        tax_exempted=tax_exempted,
-        tax_behavior=tax_behavior,
         discount=discount,
         payment_method=payment_method,
         status=SubscriptionStatus.active,
@@ -1728,8 +1578,6 @@ async def create_checkout(
     payment_processor_metadata: dict[str, Any] | None = None,
     analytics_metadata: CheckoutAnalyticsMetadata | None = None,
     amount: int | None = None,
-    tax_amount: int | None = None,
-    tax_behavior: TaxBehavior | None = None,
     currency: str | None = None,
     customer: Customer | None = None,
     subscription: Subscription | None = None,
@@ -1810,8 +1658,6 @@ async def create_checkout(
         payment_processor_metadata=payment_processor_metadata,
         amount=amount,
         net_amount=amount,
-        tax_amount=tax_amount,
-        tax_behavior=tax_behavior,
         currency=currency,
         organization=product.organization,
         product_price=price,
@@ -1834,7 +1680,6 @@ async def create_checkout(
         max_units=max_units,
         require_billing_address=require_billing_address,
         customer_billing_address=customer_billing_address,
-        tax_processor=TaxProcessor.stripe,
     )
     checkout.net_amount = checkout.amount - checkout.discount_amount
     if analytics_metadata is not None:
@@ -2114,7 +1959,6 @@ async def create_refund(
     status: str = "succeeded",
     processor: PaymentProcessor = PaymentProcessor.stripe,
     amount: int = 1000,
-    tax_amount: int = 0,
     currency: str = "usd",
     reason: str = "customer_request",
     processor_id: str = "STRIPE_REFUND_ID",
@@ -2127,7 +1971,6 @@ async def create_refund(
         status=status,
         reason=reason,
         amount=amount,
-        tax_amount=tax_amount,
         currency=currency,
         payment=payment,
         order=order,
@@ -2143,140 +1986,6 @@ async def create_refund(
     )
     await save_fixture(refund)
     return refund
-
-
-async def create_payment_transaction(
-    save_fixture: SaveFixture,
-    *,
-    processor: Processor = Processor.stripe,
-    currency: str = "usd",
-    amount: int = 1000,
-    tax_amount: int = 0,
-    charge_id: str | None = "STRIPE_CHARGE_ID",
-    pledge: Pledge | None = None,
-    order: Order | None = None,
-    issue_reward: IssueReward | None = None,
-    created_at: datetime | None = None,
-    presentment_currency: str = "usd",
-    presentment_amount: int | None = None,
-    exchange_rate: float | None = None,
-) -> Transaction:
-    transaction = Transaction(
-        type=TransactionType.payment,
-        account=None,
-        processor=processor,
-        currency=currency,
-        amount=amount,
-        tax_amount=tax_amount,
-        account_currency=currency,
-        account_amount=amount,
-        charge_id=charge_id,
-        pledge=pledge,
-        order=order,
-        issue_reward=issue_reward,
-        presentment_currency=presentment_currency,
-        presentment_amount=amount if presentment_amount is None else presentment_amount,
-        exchange_rate=exchange_rate,
-        created_at=created_at,
-    )
-    await save_fixture(transaction)
-    return transaction
-
-
-async def create_refund_transaction(
-    save_fixture: SaveFixture,
-    *,
-    processor: Processor = Processor.stripe,
-    amount: int = -1000,
-    charge_id: str = "STRIPE_CHARGE_ID",
-    refund: Refund | None = None,
-    pledge: Pledge | None = None,
-    order: Order | None = None,
-    issue_reward: IssueReward | None = None,
-    created_at: datetime | None = None,
-) -> Transaction:
-    transaction = Transaction(
-        type=TransactionType.refund,
-        account=None,
-        processor=processor,
-        currency="usd",
-        amount=amount,
-        account_currency="usd",
-        account_amount=amount,
-        tax_amount=0,
-        charge_id=charge_id,
-        refund=refund,
-        pledge=pledge,
-        order=order,
-        issue_reward=issue_reward,
-        presentment_currency="usd",
-        presentment_amount=amount,
-        created_at=created_at,
-    )
-    await save_fixture(transaction)
-    return transaction
-
-
-async def create_dispute_transaction(
-    save_fixture: SaveFixture,
-    dispute: Dispute,
-    *,
-    processor: Processor = Processor.stripe,
-    currency: str = "usd",
-    amount: int = 1000,
-    charge_id: str | None = "STRIPE_CHARGE_ID",
-    dispute_id: str | None = "STRIPE_DISPUTE_ID",
-    pledge: Pledge | None = None,
-    order: Order | None = None,
-    issue_reward: IssueReward | None = None,
-) -> Transaction:
-    transaction = Transaction(
-        type=TransactionType.dispute,
-        processor=processor,
-        currency=currency,
-        amount=amount,
-        account_currency=currency,
-        account_amount=amount,
-        tax_amount=0,
-        charge_id=charge_id,
-        dispute=dispute,
-        pledge=pledge,
-        order=order,
-        issue_reward=issue_reward,
-        presentment_currency="usd",
-        presentment_amount=amount,
-    )
-    await save_fixture(transaction)
-    return transaction
-
-
-async def create_balance_transaction(
-    save_fixture: SaveFixture,
-    *,
-    account: Account,
-    currency: str = "usd",
-    amount: int = 1000,
-    payment_transaction: Transaction | None = None,
-    balance_reversal_transaction: Transaction | None = None,
-    payout_transaction: Transaction | None = None,
-    created_at: datetime | None = None,
-) -> Transaction:
-    transaction = Transaction(
-        type=TransactionType.balance,
-        account=account,
-        processor=None,
-        currency=currency,
-        amount=amount,
-        account_currency=currency,
-        account_amount=amount,
-        tax_amount=0,
-        payment_transaction=payment_transaction,
-        balance_reversal_transaction=balance_reversal_transaction,
-        payout_transaction=payout_transaction,
-        created_at=created_at,
-    )
-    await save_fixture(transaction)
-    return transaction
 
 
 METER_ID = uuid.uuid4()
@@ -2440,108 +2149,6 @@ async def create_notification_recipient(
     )
     await save_fixture(notification_recipient)
     return notification_recipient
-
-
-async def create_payout(
-    save_fixture: SaveFixture,
-    *,
-    payout_account: PayoutAccount,
-    account: Account,
-    transaction: Transaction | None = None,
-    amount: int = 1000,
-    fees_amount: int = 0,
-    currency: str = "usd",
-    account_currency: str = "usd",
-    account_amount: int = 1000,
-    created_at: datetime | None = None,
-    invoice_number: str | None = None,
-    status: PayoutStatus = PayoutStatus.succeeded,
-    attempts: list[PayoutAttemptStatus] | None = None,
-) -> Payout:
-    if attempts is None:
-        match status:
-            case PayoutStatus.pending | PayoutStatus.held:
-                attempts = []
-            case PayoutStatus.in_transit:
-                attempts = [PayoutAttemptStatus.in_transit]
-            case PayoutStatus.succeeded:
-                attempts = [PayoutAttemptStatus.succeeded]
-            case PayoutStatus.failed | PayoutStatus.canceled:
-                attempts = [PayoutAttemptStatus.failed]
-
-    payout = Payout(
-        created_at=created_at,
-        account=account,
-        payout_account=payout_account,
-        status=PayoutStatus(attempts[-1]) if attempts else status,
-        processor=payout_account.type,
-        currency=currency,
-        amount=amount,
-        fees_amount=fees_amount,
-        account_currency=account_currency,
-        account_amount=account_amount,
-        transactions=[transaction] if transaction else [],
-        invoice_number=invoice_number or rstr("POLAR-"),
-        attempts=[
-            PayoutAttempt(
-                processor_id=rstr("PAYOUT_ATTEMPT_PROCESSOR_ID"),
-                processor=payout_account.type,
-                status=status,
-                amount=amount,
-                currency=currency,
-                failed_reason=None,
-            )
-            for status in attempts
-        ],
-    )
-    await save_fixture(payout)
-
-    return payout
-
-
-async def create_payout_account(
-    save_fixture: SaveFixture,
-    organization: Organization,
-    user: User,
-    *,
-    type: PayoutAccountType = PayoutAccountType.stripe,
-    stripe_id: str | None = "STRIPE_ID",
-    country: str = "US",
-    currency: str = "usd",
-    is_payouts_enabled: bool = True,
-) -> PayoutAccount:
-    payout_account = PayoutAccount(
-        type=type,
-        admin=user,
-        stripe_id=stripe_id,
-        country=country,
-        currency=currency,
-        is_details_submitted=True,
-        is_charges_enabled=True,
-        is_payouts_enabled=is_payouts_enabled,
-    )
-    await save_fixture(payout_account)
-    organization.payout_account = payout_account
-    await save_fixture(organization)
-    return payout_account
-
-
-@pytest.fixture
-async def stripe_payout_account(
-    save_fixture: SaveFixture,
-    organization: Organization,
-    user: User,
-) -> PayoutAccount:
-    return await create_payout_account(
-        save_fixture,
-        organization,
-        user,
-        type=PayoutAccountType.stripe,
-        stripe_id=rstr("STRIPE_ID"),
-        country="US",
-        currency="usd",
-        is_payouts_enabled=True,
-    )
 
 
 async def create_payment(
@@ -2766,67 +2373,6 @@ async def create_subscription_with_units(
     return subscription
 
 
-async def create_wallet(
-    save_fixture: SaveFixture,
-    *,
-    customer: Customer,
-    type: WalletType,
-    currency: str = "usd",
-) -> Wallet:
-    wallet = Wallet(
-        type=type,
-        customer=customer,
-        currency=currency,
-    )
-    await save_fixture(wallet)
-    return wallet
-
-
-async def create_wallet_transaction(
-    save_fixture: SaveFixture,
-    *,
-    wallet: Wallet,
-    amount: int,
-    tax_amount: int = 0,
-    tax_breakdown: list[TaxBreakdownItem] | None = None,
-    tax_calculation_processor_id: str | None = None,
-) -> WalletTransaction:
-    wallet_transaction = WalletTransaction(
-        wallet=wallet,
-        amount=amount,
-        currency=wallet.currency,
-        tax_amount=tax_amount,
-        tax_processor=TaxProcessor.stripe,
-        tax_calculation_processor_id=tax_calculation_processor_id,
-        tax_breakdown=tax_breakdown,
-    )
-    await save_fixture(wallet_transaction)
-    return wallet_transaction
-
-
-async def create_wallet_billing(
-    save_fixture: SaveFixture,
-    *,
-    customer: Customer,
-    currency: str = "usd",
-    initial_balance: int = 0,
-) -> Wallet:
-    wallet = await create_wallet(
-        save_fixture,
-        type=WalletType.billing,
-        currency=currency,
-        customer=customer,
-    )
-    if initial_balance != 0:
-        await create_wallet_transaction(
-            save_fixture,
-            wallet=wallet,
-            amount=initial_balance,
-        )
-
-    return wallet
-
-
 async def create_trial_redemption(
     save_fixture: SaveFixture,
     *,
@@ -2901,7 +2447,6 @@ async def create_dispute(
     *,
     status: DisputeStatus = DisputeStatus.needs_response,
     amount: int = 1000,
-    tax_amount: int = 0,
     currency: str = "usd",
     payment_processor: PaymentProcessor | None = PaymentProcessor.stripe,
     payment_processor_id: str | None = "STRIPE_DISPUTE_ID",
@@ -2913,7 +2458,6 @@ async def create_dispute(
     dispute = Dispute(
         status=status,
         amount=amount,
-        tax_amount=tax_amount,
         currency=currency,
         payment_processor=payment_processor,
         payment_processor_id=payment_processor_id,
@@ -2928,36 +2472,6 @@ async def create_dispute(
     return dispute
 
 
-async def create_organization_review(
-    save_fixture: SaveFixture,
-    organization: Organization,
-    *,
-    verdict: OrganizationReview.Verdict = OrganizationReview.Verdict.FAIL,
-    risk_score: float = 90.0,
-    violated_sections: list[str] | None = None,
-    reason: str = "denied",
-    model_used: str = "test",
-    appeal_submitted_at: datetime | None = None,
-    appeal_reason: str | None = None,
-    appeal_reviewed_at: datetime | None = None,
-    appeal_decision: OrganizationReview.AppealDecision | None = None,
-) -> OrganizationReview:
-    review = OrganizationReview(
-        organization_id=organization.id,
-        verdict=verdict,
-        risk_score=risk_score,
-        violated_sections=violated_sections if violated_sections is not None else [],
-        reason=reason,
-        model_used=model_used,
-        appeal_submitted_at=appeal_submitted_at,
-        appeal_reason=appeal_reason,
-        appeal_reviewed_at=appeal_reviewed_at,
-        appeal_decision=appeal_decision,
-    )
-    await save_fixture(review)
-    return review
-
-
 async def _open_case(save_fixture: SaveFixture, case: SupportCase) -> None:
     """Emit the ``opened`` lifecycle event every persisted case carries in
     production (a case is never without one)."""
@@ -2969,24 +2483,6 @@ async def _open_case(save_fixture: SaveFixture, case: SupportCase) -> None:
             audience=[],
         )
     )
-
-
-async def create_appeal_case(
-    save_fixture: SaveFixture,
-    organization: Organization,
-    *,
-    review: OrganizationReview | None = None,
-    opened: bool = True,
-) -> ReviewAppealSupportCase:
-    if review is None:
-        review = await create_organization_review(save_fixture, organization)
-    case = ReviewAppealSupportCase(
-        organization_review=review, organization=organization
-    )
-    await save_fixture(case)
-    if opened:
-        await _open_case(save_fixture, case)
-    return case
 
 
 async def create_dispute_case(

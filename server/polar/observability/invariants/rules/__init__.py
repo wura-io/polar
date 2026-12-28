@@ -5,8 +5,6 @@ from .external_events_unhandled import ExternalEventsUnhandledInvariant
 from .no_recent_orders import NoRecentOrdersInvariant
 from .no_recent_subscriptions import NoRecentSubscriptionsInvariant
 from .orders_stuck_after_payment import OrdersStuckAfterPaymentInvariant
-from .payments_missing_transactions import PaymentsMissingTransactionsInvariant
-from .payout_transactions_amount_invariant import PayoutTransactionsAmountInvariant
 from .subscriptions_canceled_deleted_customer import (
     SubscriptionsCanceledDeletedCustomerInvariant,
 )
@@ -21,8 +19,6 @@ INVARIANTS: set[type[Invariant]] = {
     NoRecentOrdersInvariant,
     NoRecentSubscriptionsInvariant,
     OrdersStuckAfterPaymentInvariant,
-    PaymentsMissingTransactionsInvariant,
-    PayoutTransactionsAmountInvariant,
     SubscriptionsCanceledDeletedCustomerInvariant,
     SubscriptionsCurrentPeriodEndInvariant,
     SubscriptionsFuturePeriodStartInvariant,

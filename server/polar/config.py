@@ -28,7 +28,7 @@ from pydantic_ai.providers.gateway import gateway_provider
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
-from polar.enums import EmailSender, TaxProcessor
+from polar.enums import EmailSender
 from polar.kit.address import Address, CountryAlpha2
 
 # A token hash reads `<secret_id>$<digest>`. The digest is 64 characters
@@ -142,8 +142,6 @@ class Settings(BaseSettings):
     # Slack
     SLACK_BOT_TOKEN: str | None = None
     SLACK_CHANNEL: str | None = None
-    MERCHANT_MIGRATION_SLACK_CHANNEL: str = "C0B76J9KR8F"
-    MERCHANT_MIGRATION_IDLE_RETENTION_PERIOD: timedelta = timedelta(days=90)
 
     # SLO Report
     SLO_REPORT_ENABLED: bool = True
@@ -178,9 +176,7 @@ class Settings(BaseSettings):
 
     ALLOWED_HOSTS: set[str] = {"127.0.0.1:3000", "localhost:3000"}
 
-    # User-Agent sent by Polar's outbound HTTP clients (e.g. URL reachability
-    # checks). Excludes the org review website/setup collectors, which use a
-    # browser-like UA to avoid bot detection by CDNs.
+    # User-Agent sent by Polar's outbound HTTP clients.
     POLAR_USER_AGENT: str = "Polar/1.0 (+https://polar.sh)"
 
     # Base URL for the backend. Used by generate_external_url to
@@ -346,17 +342,6 @@ class Settings(BaseSettings):
     # Google
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
-    # Service account (JSON key) used to fetch the organization review AUP from
-    # Google Drive. The document must be shared with the service account email.
-    GOOGLE_SERVICE_ACCOUNT_JSON: str = ""
-
-    # Organization review Acceptable Use Policy source (Google Doc, fetched via
-    # the Drive API and cached in-process).
-    ORGANIZATION_REVIEW_AUP_DOCUMENT_ID: str = (
-        "13dRNFns8e_BD7yJ0uagDp3_1RB1-hGgam93d3p_9piw"
-    )
-    ORGANIZATION_REVIEW_AUP_CACHE_TTL_SECONDS: int = 3600
-
     # Apple
     APPLE_CLIENT_ID: str = ""
     APPLE_TEAM_ID: str = ""
@@ -366,13 +351,6 @@ class Settings(BaseSettings):
     # Pydantic AI Gateway
     PYDANTIC_AI_GATEWAY_API_KEY: str = "DummyKey"
     PYDANTIC_AI_GATEWAY_MODEL: str = "openai:gpt-5.5"
-    PYDANTIC_AI_GATEWAY_ORGANIZATION_REVIEW_MODEL: str = "openai:gpt-6.1-sol"
-
-    # Organization review website scraping. Firecrawl Cloud backs the JS-render
-    # path of the collector: it renders JavaScript, follows redirects, and
-    # egresses from Firecrawl's network rather than ours.
-    FIRECRAWL_API_KEY: str | None = None
-
     # How long an organization stays in `offboarding` before it automatically
     # transitions to the terminal `offboarded` state. Measured from the last paid
     # (not fully refunded) order, i.e. the post-chargeback-risk wind-down window.
@@ -394,18 +372,11 @@ class Settings(BaseSettings):
     STRIPE_PUBLISHABLE_KEY: str = ""
     # Stripe webhook secrets
     STRIPE_WEBHOOK_SECRET: str = ""
-    STRIPE_CONNECT_WEBHOOK_SECRET: str = ""
-    # Account risk signals (preview). Empty disables the endpoint.
-    STRIPE_ACCOUNT_RISK_WEBHOOK_SECRET: str = ""
     STRIPE_STATEMENT_DESCRIPTOR: str = "POLAR"
     # Profile agents mint shared payment tokens for. Empty advertises no handler.
     STRIPE_BUSINESS_PROFILE_ID: str = ""
-    # The Stripe account merchants copy or import their saved cards into. Shown to
-    # the merchant so they can address the transfer to us.
-    MERCHANT_MIGRATION_DESTINATION_STRIPE_ACCOUNT_ID: str = ""
 
     # Numeral
-    NUMERAL_API_KEY: str | None = None
 
     # Sentry
     SENTRY_DSN: str | None = None
@@ -417,15 +388,6 @@ class Settings(BaseSettings):
     # Posthog
     POSTHOG_PROJECT_API_KEY: str = ""
 
-    # Tinybird
-    TINYBIRD_API_URL: str = "http://localhost:7181"
-    TINYBIRD_API_TOKEN: str | None = None
-    TINYBIRD_READ_TOKEN: str | None = None
-    TINYBIRD_CLICKHOUSE_URL: str = "http://localhost:7182"
-    TINYBIRD_CLICKHOUSE_USERNAME: str = "default"
-    TINYBIRD_CLICKHOUSE_TOKEN: str | None = None
-    TINYBIRD_WORKSPACE: str | None = None
-    TINYBIRD_BRANCH: str | None = None
     # Logo.dev (for company logo avatars)
     LOGO_DEV_PUBLISHABLE_KEY: str | None = None
     PERSONAL_EMAIL_DOMAINS: set[str] = {
@@ -468,7 +430,6 @@ class Settings(BaseSettings):
 
     LINEAR_API_KEY: str | None = None
     LINEAR_TEAM_ID: str | None = None
-    LINEAR_PAYOUT_AMOUNT_MISMATCH_TEMPLATE_ID: str | None = None
 
     # Plain
     PLAIN_REQUEST_SIGNING_SECRET: str | None = None
@@ -538,45 +499,6 @@ class Settings(BaseSettings):
     MINIO_USER: str = "polar"
     MINIO_PWD: str = "polarpolar"
 
-    # Chargeback Stop
-    CHARGEBACK_STOP_WEBHOOK_SECRET: str = ""
-    # Real-time endpoint secrets (rtsec_…). Two during a rotation.
-    CHARGEBACK_STOP_RTE_SECRETS: list[str] = []
-    # Refund alerts up to this amount, in USD cents. Mirrors the dashboard rules.
-    CHARGEBACK_STOP_ALERT_REFUND_UP_TO: int = 10_000
-
-    # PaymentRetryAlert (Mastercard retry signals, by ChargebackStop)
-    PAYMENT_RETRY_ALERT_API_KEY: str = ""
-    PAYMENT_RETRY_ALERT_API_BASE_URL: str = "https://api.paymentretryalert.com/v1"
-    PAYMENT_RETRY_ALERT_WEBHOOK_SECRET: str = ""
-
-    # Polar's usage of Polar
-    POLAR_ACCESS_TOKEN: str = ""
-    POLAR_WEBHOOK_SECRET: str = ""
-    POLAR_ORGANIZATION_ID: str = ""
-    # Scale plan product, used by the Startup Program to grant a 100% discount
-    POLAR_SCALE_PRODUCT_ID: str = ""
-    POLAR_API_URL: str = "https://api.polar.sh"
-
-    @property
-    def POLAR_SELF_ENABLED(self) -> bool:
-        return all(
-            [
-                self.POLAR_ACCESS_TOKEN,
-                self.POLAR_ORGANIZATION_ID,
-            ]
-        )
-
-    @property
-    def STARTUP_PROGRAM_ENABLED(self) -> bool:
-        # All three are required: org_id to scope reads, scale_product_id to
-        # attach the discount to, access_token so the SDK calls can auth.
-        return bool(
-            self.POLAR_ORGANIZATION_ID
-            and self.POLAR_SCALE_PRODUCT_ID
-            and self.POLAR_ACCESS_TOKEN
-        )
-
     # Customer portal URL overrides per organization: either a single URL for the
     # whole organization, or a mapping of product ID to URL
     CUSTOMER_PORTAL_URL_OVERRIDES: dict[str, str | dict[str, str]] = {}
@@ -592,7 +514,6 @@ class Settings(BaseSettings):
     # Invoices
     S3_CUSTOMER_INVOICES_BUCKET_NAME: str = "polar-customer-invoices"
     S3_CUSTOMER_RECEIPTS_BUCKET_NAME: str = "polar-customer-receipts"
-    S3_PAYOUT_INVOICES_BUCKET_NAME: str = "polar-payout-invoices"
     INVOICES_NAME: str = "Polar Software, Inc."
     INVOICES_ADDRESS: Address = Address(
         line1="548 Market St",
@@ -603,8 +524,6 @@ class Settings(BaseSettings):
         country=CountryAlpha2("US"),
     )
     INVOICES_ADDITIONAL_INFO: str | None = "[support@polar.sh](mailto:support@polar.sh)"
-    INVOICES_VAT_NUMBERS: dict[str, str] = {}
-    PAYOUT_INVOICES_PREFIX: str = "POLAR-"
 
     # Application behaviours
     ORGANIZATION_DEFAULT_PRODUCTS_LIMIT: int = 1000
@@ -612,65 +531,6 @@ class Settings(BaseSettings):
 
     API_PAGINATION_MAX_LIMIT: int = 100
     API_MAX_REQUEST_BODY_SIZE: int = 10 * 1024 * 1024
-
-    ACCOUNT_PAYOUT_DELAY: timedelta = timedelta(seconds=1)
-    ACCOUNT_DEFAULT_PAYOUT_INTERVAL: timedelta = timedelta(hours=24)
-
-    _DEFAULT_ACCOUNT_PAYOUT_MINIMUM_BALANCE: int = 1000
-    ACCOUNT_PAYOUT_MINIMUM_BALANCE_PER_PAYOUT_CURRENCY: dict[str, int] = {
-        "all": 4000,
-        "amd": 4000,
-        "aoa": 3000,
-        "azn": 4000,
-        "bam": 4000,
-        "bob": 4000,
-        "btn": 4000,
-        "chf": 1500,
-        "clp": 4000,
-        "cop": 5000,
-        "eur": 1300,
-        "gbp": 1500,
-        "ghs": 4000,
-        "gmd": 4000,
-        "gyd": 4000,
-        "khr": 4000,
-        "krw": 4000,
-        "lak": 4000,
-        "mdl": 4000,
-        "mga": 4000,
-        "mkd": 4000,
-        "mnt": 4000,
-        "myr": 4000,
-        "mzn": 4000,
-        "nad": 4000,
-        "pyg": 4000,
-        "rsd": 4000,
-        "thb": 4000,
-        "twd": 4000,
-        "uzs": 4000,
-        # USD, default
-        "usd": _DEFAULT_ACCOUNT_PAYOUT_MINIMUM_BALANCE,
-    }
-
-    # Stripe enforces per-country minimum payout amounts in the recipient's
-    # local currency. For most countries the per-currency minimum above
-    # already exceeds the country minimum after FX conversion, but a few
-    # don't fit that pattern: USD-denominated countries with a higher local
-    # minimum than the default $10, and BSD (not listed per-currency above).
-    # Values are in USD cents and indexed by ISO 3166-1 alpha-2 country
-    # code, rounded up to the next multiple of $5 USD for FX headroom. See:
-    # https://docs.stripe.com/global-payouts/send-money
-    ACCOUNT_PAYOUT_MINIMUM_BALANCE_PER_PAYOUT_COUNTRY: dict[str, int] = {
-        "BS": 3000,  # Bahamas: 25 BSD
-        "SV": 3000,  # El Salvador: 30 USD
-        "PA": 5000,  # Panama: 50 USD
-    }
-    PLATFORM_FEE_BASIS_POINTS: int = 500
-    PLATFORM_FEE_FIXED: int = 50
-    PLATFORM_SUBSCRIPTION_FEE_BASIS_POINTS: int = 0
-    PLATFORM_FEE_BASIS_POINTS_EARLY_ACCESS: int = 400
-    PLATFORM_FEE_FIXED_EARLY_ACCESS: int = 40
-    PLATFORM_SUBSCRIPTION_FEE_BASIS_POINTS_EARLY_ACCESS: int = 50
 
     ORGANIZATION_BLOCKED_WORDS: list[str] = [
         "porn",
@@ -739,7 +599,6 @@ class Settings(BaseSettings):
         "notifications",
         "verify",
         "payments",
-        "payouts",
         "invoice",
         "receipt",
         "receipts",
@@ -768,13 +627,7 @@ class Settings(BaseSettings):
         timedelta(days=7),  # Fourth retry after 21 days (2 + 5 + 7 + 7)
     ]
     CUSTOMER_RETRY_MAX_ATTEMPTS: int = 5
-    PAYMENT_RETRY_ALERT_MAX_ATTEMPTS: int = 3
-    # Share of eligible alerts left to normal dunning, to measure PRA's real lift.
-    PAYMENT_RETRY_ALERT_HOLDOUT_RATE: float = 0.5
     PAYMENT_LOCK_STALE_THRESHOLD: timedelta = timedelta(hours=1)
-
-    TAX_PROCESSORS: list[TaxProcessor] = [TaxProcessor.numeral, TaxProcessor.stripe]
-    TAX_RECORD_PROCESSOR: TaxProcessor = TaxProcessor.numeral
 
     model_config = SettingsConfigDict(
         env_prefix="polar_",
@@ -1026,15 +879,6 @@ class Settings(BaseSettings):
     @property
     def stripe_descriptor_suffix_max_length(self) -> int:
         return 22 - len("* ") - len(self.STRIPE_STATEMENT_DESCRIPTOR)
-
-    def get_minimum_payout(self, currency: str, country: str) -> int:
-        currency_minimum = self.ACCOUNT_PAYOUT_MINIMUM_BALANCE_PER_PAYOUT_CURRENCY.get(
-            currency.lower(), self._DEFAULT_ACCOUNT_PAYOUT_MINIMUM_BALANCE
-        )
-        country_minimum = self.ACCOUNT_PAYOUT_MINIMUM_BALANCE_PER_PAYOUT_COUNTRY.get(
-            country.upper(), 0
-        )
-        return max(currency_minimum, country_minimum)
 
     def get_pydantic_gateway_model(
         self, model: str | None = None

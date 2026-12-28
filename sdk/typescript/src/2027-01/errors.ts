@@ -16,7 +16,6 @@ import type {
   CustomerMeterCreditNotReversible as CustomerMeterCreditNotReversibleModel,
   CustomerNotReady as CustomerNotReadyModel,
   DisputeAutoAcceptNotEnabled as DisputeAutoAcceptNotEnabledModel,
-  DisputeNotOpenError as DisputeNotOpenErrorModel,
   ExpiredCheckoutError as ExpiredCheckoutErrorModel,
   HTTPValidationError as HTTPValidationErrorModel,
   HostedPortalUnavailable as HostedPortalUnavailableModel,
@@ -43,7 +42,7 @@ import type {
   PaymentMethodSetupFailed as PaymentMethodSetupFailedModel,
   PaymentNotReady as PaymentNotReadyModel,
   ProductNotDeletable as ProductNotDeletableModel,
-  RefundPaymentAlreadyRefundedByStripe as RefundPaymentAlreadyRefundedByStripeModel,
+  RefundPendingCreation as RefundPendingCreationModel,
   RefundedAlready as RefundedAlreadyModel,
   ResourceNotFound as ResourceNotFoundModel,
   RotateNotPermitted as RotateNotPermittedModel,
@@ -1043,18 +1042,6 @@ export class AmbiguousExternalBenefitID extends PolarClientError<AmbiguousExtern
   }
 }
 /**
- * Conflict
- */
-export class DisputeNotOpenError extends PolarClientError<DisputeNotOpenErrorModel> {
-  constructor(
-    public readonly statusCode: 409,
-    public readonly error: DisputeNotOpenErrorModel,
-  ) {
-    super(statusCode, error);
-    this.name = "DisputeNotOpenError";
-  }
-}
-/**
  * Order is already fully refunded.
  */
 export class RefundedAlready extends PolarClientError<RefundedAlreadyModel> {
@@ -1067,15 +1054,15 @@ export class RefundedAlready extends PolarClientError<RefundedAlreadyModel> {
   }
 }
 /**
- * Stripe already refunded the payment at its own expense.
+ * A refund request is already pending.
  */
-export class RefundPaymentAlreadyRefundedByStripe extends PolarClientError<RefundPaymentAlreadyRefundedByStripeModel> {
+export class RefundPendingCreation extends PolarClientError<RefundPendingCreationModel> {
   constructor(
     public readonly statusCode: 409,
-    public readonly error: RefundPaymentAlreadyRefundedByStripeModel,
+    public readonly error: RefundPendingCreationModel,
   ) {
     super(statusCode, error);
-    this.name = "RefundPaymentAlreadyRefundedByStripe";
+    this.name = "RefundPendingCreation";
   }
 }
 /**

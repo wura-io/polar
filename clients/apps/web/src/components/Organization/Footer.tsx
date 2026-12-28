@@ -80,19 +80,13 @@ const Footer = () => {
             <FooterLink href="/features/cost-insights">
               Cost Insights
             </FooterLink>
-            <FooterLink href="/features/finance">Finance</FooterLink>
+            <FooterLink href="/features/finance">Net sales</FooterLink>
             <FooterLink href="/features/versioning">Versioning</FooterLink>
-            <FooterLink href="/features/merchant-of-record">
-              Merchant of Record
-            </FooterLink>
           </FooterSection>
 
           <FooterSection title="Resources">
             <FooterLink href="/integrate">Integrate</FooterLink>
             <FooterLink href="/resources/why">Why Polar</FooterLink>
-            <FooterLink href="/resources/merchant-of-record">
-              Merchant of Record
-            </FooterLink>
             <FooterLink href="/resources/pricing">Pricing</FooterLink>
             <FooterLink href="/downloads">Downloads</FooterLink>
           </FooterSection>
@@ -106,7 +100,7 @@ const Footer = () => {
             <FooterLink href="https://polar.sh/assets/brand/polar_brand.zip">
               Brand Assets
             </FooterLink>
-            <FooterLink href="https://polar.sh/legal">Legal</FooterLink>
+            <FooterLink href="/legal">Legal</FooterLink>
             <CookiePreferencesButton />
           </FooterSection>
 

@@ -34,7 +34,7 @@ from polar.discount.schemas import (
     DiscountPercentageBase,
     DiscountRepeatDurationBase,
 )
-from polar.enums import PaymentProcessor, TaxBehavior
+from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest
 from polar.kit.address import Address, AddressInput
 from polar.kit.catalog_reference import CatalogReference
@@ -50,7 +50,6 @@ from polar.kit.metadata import (
 )
 from polar.kit.schemas import (
     EmptyStrToNone,
-    EmptyStrToNoneValidator,
     HttpUrlToStr,
     IDSchema,
     Int32,
@@ -97,7 +96,7 @@ Amount = Annotated[
     int,
     Field(
         description=(
-            "Amount in cents, before discounts and taxes. "
+            "Amount in cents, before discounts. "
             "Only useful for custom prices, it'll be ignored for fixed and free prices. "
         )
     ),
@@ -110,7 +109,7 @@ CustomerEmail = Annotated[
 CustomerIPAddress = Annotated[
     IPvAnyAddress,
     Field(
-        description="IP address of the customer. Used to detect tax location.",
+        description="IP address of the customer.",
     ),
 ]
 CustomerBillingAddressInput = Annotated[
@@ -341,7 +340,6 @@ class CheckoutCreateBase(
     customer_ip_address: CustomerIPAddress | None = None
     customer_billing_name: CustomerBillingNameInput | None = None
     customer_billing_address: CustomerBillingAddressInput | None = None
-    customer_tax_id: Annotated[str | None, EmptyStrToNoneValidator] = None
     customer_metadata: MetadataField = Field(
         default_factory=dict, description=_customer_metadata_description
     )
@@ -519,7 +517,6 @@ class CheckoutUpdateBase(CustomFieldDataInputMixin, Schema):
     customer_email: Omissible[CustomerEmail | None] = MISSING
     customer_billing_name: Omissible[CustomerBillingNameInput | None] = MISSING
     customer_billing_address: Omissible[CustomerBillingAddressInput] = MISSING
-    customer_tax_id: Annotated[Omissible[str | None], EmptyStrToNoneValidator] = MISSING
     locale: Omissible[Locale | None] = MISSING
 
 
@@ -681,7 +678,9 @@ class CheckoutOpened(Schema):
 
 
 class CheckoutBase(CustomFieldDataOutputMixin, TimestampedSchema, IDSchema):
-    payment_processor: PaymentProcessor = Field(description="Payment processor used.")
+    payment_processor: PaymentProcessor | Literal["unconfigured"] = Field(
+        description="The selected processor. Unconfigured sessions cannot collect payments or save cards."
+    )
     status: CheckoutStatus = Field(
         description="""
         Status of the checkout session.
@@ -723,7 +722,7 @@ class CheckoutBase(CustomFieldDataOutputMixin, TimestampedSchema, IDSchema):
             "Used as a security measure to send messages only to the embedding page."
         )
     )
-    amount: int = Field(description="Amount in cents, before discounts and taxes.")
+    amount: int = Field(description="Amount in cents, before discounts.")
     seats: int | None = Field(
         default=None,
         description="Predefined number of seats (works with seat-based pricing only)",
@@ -746,24 +745,8 @@ class CheckoutBase(CustomFieldDataOutputMixin, TimestampedSchema, IDSchema):
         description=("Maximum number of units (works with unit-based pricing only)"),
     )
     discount_amount: int = Field(description="Discount amount in cents.")
-    net_amount: int = Field(
-        description="Amount in cents, after discounts but before taxes."
-    )
-    tax_amount: int | None = Field(
-        description=(
-            "Sales tax amount in cents. "
-            "If `null`, it means there is no enough information yet to calculate it."
-        )
-    )
-    tax_behavior: TaxBehavior | None = Field(
-        description=(
-            "Tax behavior of the checkout. "
-            "`inclusive` means the price includes tax, "
-            "`exclusive` means tax is added on top. "
-            "If `null`, tax is not yet calculated."
-        )
-    )
-    total_amount: int = Field(description="Amount in cents, after discounts and taxes.")
+    net_amount: int = Field(description="Amount in cents, after discounts.")
+    total_amount: int = Field(description="Amount in cents, after discounts.")
     currency: str = Field(description="Currency code of the checkout session.")
 
     allow_trial: bool | None = Field(description=_allow_trial_description)
@@ -834,9 +817,6 @@ class CheckoutBase(CustomFieldDataOutputMixin, TimestampedSchema, IDSchema):
     customer_ip_address: CustomerIPAddress | None
     customer_billing_name: str | None
     customer_billing_address: CustomerBillingAddress | None
-    customer_tax_id: str | None = Field(
-        validation_alias=AliasChoices("customer_tax_id_number", "customer_tax_id")
-    )
     locale: str | None = None
     payment_method_type: str | None = Field(
         description=_payment_method_type_description

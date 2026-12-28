@@ -1,11 +1,7 @@
 import type { ClientBase, RequestOptions } from "../../base";
 import type { ListResourceRefund, Refund, RefundCreate, RefundSortProperty } from "../models";
 
-import {
-  HTTPValidationError,
-  RefundPaymentAlreadyRefundedByStripe,
-  RefundedAlready,
-} from "../errors";
+import { HTTPValidationError, RefundPendingCreation, RefundedAlready } from "../errors";
 
 export const listRefunds = (client: ClientBase) => {
   /**
@@ -104,7 +100,7 @@ export const iterListRefunds = (client: ClientBase) => {
 };
 export const createRefunds = (client: ClientBase) => {
   /**
-   * Create a refund.
+   * Request a full refund of a payment on its original Asaas connection.
    *
    * **Scopes**: `refunds:write`
    *
@@ -115,7 +111,7 @@ export const createRefunds = (client: ClientBase) => {
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
    * @throws {RefundedAlready} Order is already fully refunded.
-   * @throws {RefundPaymentAlreadyRefundedByStripe} Stripe already refunded the payment at its own expense.
+   * @throws {RefundPendingCreation} A refund request is already pending.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (body: RefundCreate, requestOptions?: RequestOptions): Promise<Refund> => {
@@ -125,7 +121,7 @@ export const createRefunds = (client: ClientBase) => {
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Refund>(response, "json", {
       403: RefundedAlready,
-      409: RefundPaymentAlreadyRefundedByStripe,
+      409: RefundPendingCreation,
       422: HTTPValidationError,
     });
   };

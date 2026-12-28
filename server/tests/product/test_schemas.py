@@ -895,7 +895,6 @@ PRICE_BASE_FIELDS: dict[str, Any] = {
     "modified_at": None,
     "source": "catalog",
     "price_currency": "usd",
-    "tax_behavior": None,
     "is_archived": False,
     "product_id": uuid.uuid4(),
     "type": "recurring",

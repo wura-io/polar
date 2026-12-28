@@ -35,7 +35,6 @@ from polar.kit.address import Address, AddressType
 from polar.kit.db.models import RecordModel
 from polar.kit.encryption import EncryptedString
 from polar.kit.metadata import MetadataMixin
-from polar.tax.tax_id import TaxID, TaxIDType
 
 if TYPE_CHECKING:
     from .benefit_grant import BenefitGrant
@@ -264,7 +263,6 @@ class Customer(MetadataMixin, RecordModel):
     billing_address: Mapped[Address | None] = mapped_column(
         AddressType, nullable=True, default=None
     )
-    tax_id: Mapped[TaxID | None] = mapped_column(TaxIDType, nullable=True, default=None)
 
     _oauth_accounts: Mapped[dict[str, dict[str, Any]]] = mapped_column(
         "oauth_accounts", JSONB, nullable=False, default=dict

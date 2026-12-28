@@ -65,7 +65,7 @@ Pass an explicit `proration_behavior` on an update to override `auto` for that c
 ### Charge full amount and reset cycle (`reset`)
 
 <Note>
-  `reset` is in preview. Paid plans have early access to all [preview features](/merchant-of-record/fees#preview-features). In sandbox, opt in to preview features from **Settings → Billing**.
+  `reset` is in preview.
 </Note>
 
 The subscription switches to the new plan now, Polar invoices the **full price of the new plan** and the **billing cycle restarts** today. Nothing is prorated: there's no credit for the unused part of the old period and no partial charge. Future renewals follow the new anchor date.
@@ -168,28 +168,9 @@ A customer pays \$20/month on a 30-day month. After 1 day they downgrade to \$5/
 - Charge for the rest of the period on the \$5 plan: `$5 * 2,505,600 / 2,592,000 = $4.83`
 - **Prorated difference: -\$14.50**, a credit to the customer
 
-With `invoice`, a \$14.50 credit invoice is issued now and added to the customer's balance. With `prorate`, the credit is applied to the next invoice.
+The adjustment reduces the amount due on the invoice, down to zero. The unused amount stays on the subscription billing entry for a later charge. It isn't a deposit or an automatic refund.
 
-## Downgrade credits and the customer balance
-
-A downgrade credit is **never paid back to the card**. It goes to the customer's balance with Polar, which is applied to their next orders until it's used up.
-
-- With `invoice`, the credit is added to the balance now.
-- With `prorate`, the credit is deducted from the next invoice. Anything left over goes to the balance.
-
-### Returning a downgrade credit to the card
-
-To give the money back instead, [refund](/features/refunds) the **order the customer paid before the downgrade**, up to the amount they paid on it.
-
-A refund also reduces any positive balance by up to the refunded amount. So refunding the credit moves it from the balance back to the card, and the customer isn't credited twice. With the downgrade above:
-
-1. The customer downgrades with `invoice`, and \$14.50 goes to their balance.
-2. You refund \$14.50 on the original \$20 order. Enter the amount excluding tax; Polar adds the matching tax.
-3. The customer gets \$14.50 back on their card and their balance returns to zero. Their next renewal is charged the full \$5.
-
-<Warning>
-  **A refund only takes back credit that's still on the balance.** Any other proration credit stays with the customer: a `prorate` credit waiting for or already deducted from the next invoice, or balance already used by a later order. Refunding the original order in those cases pays the customer twice. Before refunding, check the customer's balance and their invoices since the change, and lower the refund by any credit that isn't on the balance.
-</Warning>
+Before issuing a [refund](/features/refunds), check which adjustments have already reduced the customer's invoices. A provider refund is a separate operation on the original payment.
 
 ## Learn more
 

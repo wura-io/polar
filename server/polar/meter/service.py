@@ -16,7 +16,6 @@ from sqlalchemy import (
     cte,
     desc,
     func,
-    or_,
     select,
     text,
 )
@@ -38,14 +37,12 @@ from polar.declarative_config.guard import (
     assert_catalog_editable,
 )
 from polar.event.repository import EventRepository
-from polar.event.tinybird_repository import TinybirdEventRepository
 from polar.exceptions import (
     BadRequest,
     PolarError,
     PolarRequestValidationError,
     ValidationError,
 )
-from polar.kit.concurrency import create_task_group
 from polar.kit.metadata import MetadataQuery, apply_metadata_clause, get_metadata_clause
 from polar.kit.pagination import PaginationParams
 from polar.kit.sorting import Sorting
@@ -59,7 +56,6 @@ from polar.meter.aggregation import (
 )
 from polar.models import (
     Benefit,
-    Customer,
     Event,
     Meter,
     Platform,
@@ -198,15 +194,11 @@ class MeterService:
             session, auth_subject, permission=OrganizationPermission.products_read
         )
         meters = await repository.get_all_readable_by_ids(id, org_ids)
-        tinybird_repository = TinybirdEventRepository()
-        async with create_task_group() as tg:
-            last_events = [
-                (meter, tg.create_task(tinybird_repository.get_meter_last_event(meter)))
-                for meter in meters
-            ]
+        events = EventRepository.from_session(session)
         activity: builtins.list[MeterActivity] = []
-        for meter, task in last_events:
-            event_id, at = task.return_value or (None, None)
+        for meter in meters:
+            last = await events.get_meter_last_event(meter)
+            event_id, at = last or (None, None)
             activity.append(
                 MeterActivity(
                     meter_id=meter.id, last_event_id=event_id, last_event_at=at
@@ -527,27 +519,9 @@ class MeterService:
         repository = MeterRepository.from_session(session)
         meter = await repository.update(meter, update_dict={"archived_at": None})
 
-        tinybird_repository = TinybirdEventRepository()
-        customer_repository = CustomerRepository.from_session(session)
-
-        (
-            customer_ids,
-            external_customer_ids,
-        ) = await tinybird_repository.get_meter_customer_ids(meter)
-
-        # Get all affected customers and touch their meters
-        clauses = []
-        if customer_ids:
-            clauses.append(Customer.id.in_(customer_ids))
-        if external_customer_ids:
-            clauses.append(Customer.external_id.in_(external_customer_ids))
-
-        if clauses:
-            statement = customer_repository.get_base_statement().where(
-                ~Customer.is_deleted, or_(*clauses)
-            )
-            async for customer in customer_repository.stream(statement):
-                enqueue_job("customer_meter.update_customer", customer.id)
+        events = EventRepository.from_session(session)
+        async for customer_id in events.stream_meter_customer_ids(meter):
+            enqueue_job("customer_meter.update_customer", customer_id)
 
         return meter
 

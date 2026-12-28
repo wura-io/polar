@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -157,6 +158,11 @@ async def payment_webhook(event_id: Annotated[UUID, LoggableField]) -> None:
             session, ExternalEventSource.asaas, event_id
         ) as event:
             reference = UUID(event.data["checkout_id"])
+            occurred_at = (
+                datetime.fromisoformat(event.data["occurred_at"])
+                if event.data.get("occurred_at")
+                else None
+            )
             payments = PaymentRepository.from_session(session)
             attempt = await payments.get_by_id(reference)
             if (
@@ -165,8 +171,12 @@ async def payment_webhook(event_id: Annotated[UUID, LoggableField]) -> None:
                 and attempt.checkout_id is None
             ):
                 if attempt.is_failed:
-                    recovery = await payments.get_by_processor_id(
-                        PaymentProcessor.asaas, event.data["payment_id"]
+                    if attempt.order_id is None:
+                        return
+                    recovery = await payments.get_asaas_payment(
+                        UUID(event.data["connection_id"]),
+                        event.data["payment_id"],
+                        order_id=attempt.order_id,
                     )
                     if (
                         recovery is None
@@ -183,6 +193,7 @@ async def payment_webhook(event_id: Annotated[UUID, LoggableField]) -> None:
                     connection_id=UUID(event.data["connection_id"]),
                     provider_id=event.data["payment_id"],
                     event_type=event.data.get("event"),
+                    occurred_at=occurred_at,
                 )
                 return
             await reconcile_card(
@@ -191,6 +202,7 @@ async def payment_webhook(event_id: Annotated[UUID, LoggableField]) -> None:
                 connection_id=UUID(event.data["connection_id"]),
                 payment_id=event.data["payment_id"],
                 event_type=event.data.get("event"),
+                occurred_at=occurred_at,
             )
     except ExternalEventAlreadyHandled:
         return
@@ -242,13 +254,13 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
     cards = AsaasSandboxCards(order.organization_id, key)
     async with cards.client:
         if payment.checkout_id is not None:
-            charge = await verified_charge(cards, checkout, payment.processor_id)
+            charge = await verified_charge(cards, checkout, payment.asaas_payment_id)
         else:
             customer_id = checkout.payment_processor_metadata.get("asaas_customer_id")
             if not customer_id:
                 raise PolarTaskError("Missing Asaas renewal customer")
             charge = await verified_subscription_charge(
-                cards, payment, customer_id, payment.processor_id
+                cards, payment, customer_id, payment.asaas_payment_id
             )
         if submitted:
             await reconcile_adjustments(session, payment, charge)
@@ -266,11 +278,9 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
             or order.refunds_blocked
             or not order.organization.can_refund
             or pending.total_amount != payment.amount
-            or not 0 < pending.total_amount <= order.remaining_balance
+            or not 0 < pending.total_amount <= order.refundable_amount
             or pending.amount > order.refundable_amount
-            or pending.tax_amount > order.refundable_tax_amount
-            or charge.refunded_amount
-            != order.refunded_amount + order.refunded_tax_amount
+            or charge.refunded_amount != order.refunded_amount
             or any(
                 item.status not in {"DONE", "CANCELLED"}
                 or item.description == pending.processor_id

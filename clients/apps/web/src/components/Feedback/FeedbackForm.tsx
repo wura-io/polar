@@ -1,4 +1,3 @@
-import { MemoizedMarkdown } from '@/components/Markdown/MemoizedMarkdown'
 import { schemas } from '@polar-sh/client'
 import { Box } from '@polar-sh/orbit/Box'
 import { Button } from '@polar-sh/orbit'
@@ -16,16 +15,7 @@ import { useForm } from 'react-hook-form'
 
 import type { ValidationStatus } from '@/app/(main)/feedback/question/validation'
 
-import {
-  ACCOUNT_REVIEW_REPLY,
-  MAX_MESSAGE_LENGTH,
-  REJECTION_OFF_TOPIC_TEXT,
-  REJECTION_PRE_APPROVAL_TEXT,
-} from './constants'
-
-type ValidationOutcome =
-  | { kind: 'rejection'; text: string }
-  | { kind: 'info'; markdown: string }
+import { MAX_MESSAGE_LENGTH, REJECTION_OFF_TOPIC_TEXT } from './constants'
 
 interface FormSchema {
   message: string
@@ -48,11 +38,12 @@ export const FeedbackForm = ({
     },
   })
 
-  const { control, handleSubmit, reset } = form
+  const { control, handleSubmit } = form
 
   const [isValidating, setIsValidating] = useState(false)
-  const [validationOutcome, setValidationOutcome] =
-    useState<ValidationOutcome | null>(null)
+  const [validationOutcome, setValidationOutcome] = useState<string | null>(
+    null,
+  )
 
   const validate = async (
     message: string,
@@ -86,30 +77,11 @@ export const FeedbackForm = ({
     const status = await validate(formData.message)
     setIsValidating(false)
 
-    switch (status) {
-      case 'off_topic':
-        setValidationOutcome({
-          kind: 'rejection',
-          text: REJECTION_OFF_TOPIC_TEXT,
-        })
-        return
-      case 'pre_approval':
-        setValidationOutcome({
-          kind: 'rejection',
-          text: REJECTION_PRE_APPROVAL_TEXT,
-        })
-        return
-      case 'account_review':
-        setValidationOutcome({
-          kind: 'info',
-          markdown: ACCOUNT_REVIEW_REPLY,
-        })
-        return
-      default:
-        // Fall through to the assistant on validation outage so the user
-        // isn't blocked by a transient classifier failure.
-        onAskQuestion(formData.message)
+    if (status === 'off_topic') {
+      setValidationOutcome(REJECTION_OFF_TOPIC_TEXT)
+      return
     }
+    onAskQuestion(formData.message)
   }
 
   return (
@@ -138,10 +110,9 @@ export const FeedbackForm = ({
                 <TextArea
                   {...field}
                   placeholder="Tell us what's on your mind..."
-                  readOnly={validationOutcome?.kind === 'info'}
                   onChange={(event) => {
                     field.onChange(event)
-                    if (validationOutcome?.kind === 'rejection') {
+                    if (validationOutcome) {
                       setValidationOutcome(null)
                     }
                   }}
@@ -165,7 +136,7 @@ export const FeedbackForm = ({
           )}
         />
 
-        {validationOutcome?.kind === 'rejection' && (
+        {validationOutcome && (
           <Box
             display="block"
             borderRadius="l"
@@ -173,55 +144,23 @@ export const FeedbackForm = ({
             color="text-warning"
             padding="l"
           >
-            <p className="text-sm">{validationOutcome.text}</p>
+            <p className="text-sm">{validationOutcome}</p>
           </Box>
         )}
 
-        {validationOutcome?.kind === 'info' && (
-          <Box
-            display="block"
-            borderRadius="l"
-            backgroundColor="background-card"
-            color="text-secondary"
-            padding="l"
+        <Box justifyContent="end" gap="s">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onCancel}
+            disabled={isValidating}
           >
-            <div className="prose prose-sm dark:prose-invert">
-              <MemoizedMarkdown content={validationOutcome.markdown} />
-            </div>
-          </Box>
-        )}
-
-        <div className="flex justify-end gap-2">
-          {validationOutcome?.kind === 'info' ? (
-            <Button
-              type="button"
-              onClick={() => {
-                setValidationOutcome(null)
-                reset()
-              }}
-            >
-              I understand
-            </Button>
-          ) : (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onCancel}
-                disabled={isValidating}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                loading={isValidating}
-                disabled={isValidating}
-              >
-                Send
-              </Button>
-            </>
-          )}
-        </div>
+            Cancel
+          </Button>
+          <Button type="submit" loading={isValidating} disabled={isValidating}>
+            Send
+          </Button>
+        </Box>
       </form>
     </Form>
   )

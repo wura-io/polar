@@ -1,6 +1,5 @@
 import builtins
 from collections.abc import Sequence
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
 
@@ -16,7 +15,6 @@ from pydantic import (
     MISSING,
     UUID4,
     AfterValidator,
-    AwareDatetime,
     BaseModel,
     BeforeValidator,
     Discriminator,
@@ -39,7 +37,6 @@ from polar.custom_field.schemas import (
 from polar.enums import (
     MeterInterval,
     SubscriptionRecurringInterval,
-    TaxBehaviorOption,
 )
 from polar.file.schemas import ProductMediaFileRead
 from polar.kit.db.models import Model
@@ -215,13 +212,6 @@ UnitLabel = Annotated[
 class ProductPriceCreateBase(Schema):
     amount_type: ProductPriceAmountType
     price_currency: PriceCurrency = PresentmentCurrency.usd
-    tax_behavior: TaxBehaviorOption | None = Field(
-        default=None,
-        description=(
-            "The tax behavior of the price. "
-            "If not set, it will default to the organization's default tax behavior."
-        ),
-    )
 
     def get_model_class(self) -> builtins.type[Model]:
         raise NotImplementedError()
@@ -567,11 +557,7 @@ def _coerce_legacy_free_price(value: Any) -> Any:
         return {
             "amount_type": ProductPriceAmountType.fixed.value,
             "price_amount": 0,
-            **{
-                key: value[key]
-                for key in ("price_currency", "tax_behavior")
-                if key in value
-            },
+            **{key: value[key] for key in ("price_currency",) if key in value},
         }
     return value
 
@@ -834,12 +820,6 @@ class ProductPriceBase(TimestampedSchema):
     )
     price_currency: str = Field(
         description="The currency in which the customer will be charged."
-    )
-    tax_behavior: TaxBehaviorOption | None = Field(
-        description=(
-            "The tax behavior of the price. "
-            "If null, it defaults to the organization's default tax behavior."
-        )
     )
     is_archived: bool = Field(
         description="Whether the price is archived and no longer available."
@@ -1241,19 +1221,6 @@ BenefitPublicList = Annotated[
 ]
 
 
-class ProductNameCheckRequest(Schema):
-    name: str = Field(min_length=1, max_length=64)
-
-
-class ProductNameCheck(Schema):
-    category: str | None = Field(
-        description="Acceptable Use Policy category the name suggests, if any."
-    )
-    phrase: str | None = Field(
-        description="The exact phrase that matched, when a word-list rule flagged it."
-    )
-
-
 class ProductListParams(QuerySchema):
     id: MultipleQueryFilter[ProductID] | None = Field(
         None, title="ProductID Filter", description="Filter by product ID."
@@ -1303,38 +1270,4 @@ class ProductListParams(QuerySchema):
         None,
         title="CustomFieldSlug Filter",
         description="Filter products with one of these custom fields attached.",
-    )
-
-
-def _flagged_at_to_utc(value: datetime) -> datetime:
-    try:
-        return value.astimezone(UTC)
-    except OverflowError as e:
-        raise ValueError("Timestamp is out of range.") from e
-
-
-class ProductFlaggedNameAttempt(Schema):
-    name: str = Field(
-        min_length=1,
-        max_length=64,
-        description="A name that showed the Acceptable Use Policy warning.",
-    )
-    category: str = Field(
-        max_length=100, description="Category the name check returned for it."
-    )
-    phrase: str | None = Field(
-        default=None,
-        max_length=64,
-        description="The word-list phrase that matched, if any.",
-    )
-    flagged_at: Annotated[AwareDatetime, AfterValidator(_flagged_at_to_utc)] = Field(
-        description="When the name check first flagged this name, from the browser."
-    )
-
-
-class ProductFlaggedNameReport(Schema):
-    attempts: list[ProductFlaggedNameAttempt] = Field(
-        min_length=1,
-        max_length=50,
-        description="Flagged names tried before create, in the order they were typed.",
     )

@@ -101,9 +101,6 @@ class CheckoutLinkCreateBase(TrialConfigurationInputMixin, MetadataInputMixin, S
         Version(starting_from=V2027_01),
         Field(description=_trial_payment_setup_required_description),
     ] = None
-    payment_processor: Literal[PaymentProcessor.stripe] = Field(
-        description="Payment processor to use. Currently only Stripe is supported."
-    )
     label: str | None = Field(
         description="Optional label to distinguish links internally", default=None
     )
@@ -147,13 +144,6 @@ class CheckoutLinkCreateProduct(CheckoutLinkCreateBase):
 class CheckoutLinkCreateProducts(CheckoutLinkCreateBase):
     """Schema to create a new checkout link."""
 
-    payment_processor: Literal[PaymentProcessor.stripe] = Field(
-        default_factory=lambda: PaymentProcessor.stripe,
-        description=(
-            "Legacy field. Omit it to let the organization and checkout currency "
-            "determine the payment processor. It cannot override that selection."
-        ),
-    )
     products: list[UUID4] = Field(
         description="List of products that will be available to select at checkout.",
         min_length=1,
@@ -197,7 +187,9 @@ class CheckoutLinkUpdate(MetadataInputMixin, TrialConfigurationInputMixin):
 class CheckoutLinkBase(
     MetadataOutputMixin, TrialConfigurationOutputMixin, TimestampedSchema, IDSchema
 ):
-    payment_processor: PaymentProcessor = Field(description="Payment processor used.")
+    payment_processor: PaymentProcessor | Literal["unconfigured"] = Field(
+        description="Processor for the default currency when this link was created. Each new checkout resolves its own connection."
+    )
     trial_payment_setup_required: Annotated[
         bool | None,
         Version(starting_from=V2027_01),

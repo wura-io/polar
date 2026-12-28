@@ -2,9 +2,7 @@
 
 import { toast } from '@/components/Toast/use-toast'
 import { useSafeCopy } from '@/hooks/clipboard'
-import { useWallets } from '@/hooks/queries'
 import { formatCountry } from '@/utils/formatters'
-import { formatCurrency } from '@polar-sh/currency'
 import { schemas } from '@polar-sh/client'
 import { Grid, Status, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
@@ -144,22 +142,9 @@ const AddressValue = ({ lines }: { lines: string[] }) => (
 // Titled sections of hairline label/value rows, side by side from md, with long values
 // truncated (copying still takes the full value).
 export const CustomerDetailsSection = ({
-  organization,
   customer,
 }: CustomerDetailsSectionProps) => {
   const addressLines = getAddressLines(customer.billing_address)
-  const { data: billingWallets } = useWallets(organization.id, {
-    customer_id: customer.id,
-    type: 'billing',
-  })
-  const balance =
-    billingWallets && billingWallets.items.length > 0
-      ? billingWallets.items
-          .map((wallet) =>
-            formatCurrency('statistics')(wallet.balance, wallet.currency),
-          )
-          .join(', ')
-      : null
 
   return (
     <Grid
@@ -192,25 +177,7 @@ export const CustomerDetailsSection = ({
         />
       </Section>
       <Section title="Billing">
-        <Row label="Balance" value={balance} />
         <Row label="Name" value={copyable(customer.billing_name)} />
-        <Row
-          label="Tax ID"
-          value={
-            customer.tax_id ? (
-              <Box alignItems="center" justifyContent="end" columnGap="s">
-                <CopyValue value={customer.tax_id[0]} />
-                <Status
-                  color="gray"
-                  size="small"
-                  status={customer.tax_id[1]
-                    .toLocaleUpperCase()
-                    .replace('_', ' ')}
-                />
-              </Box>
-            ) : null
-          }
-        />
         <Row
           label="Address"
           value={

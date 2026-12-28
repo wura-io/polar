@@ -35,7 +35,6 @@ from polar.support_case.tasks import (
 )
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_appeal_case,
     create_dispute_case,
     create_support_case_attachment_file,
 )
@@ -72,9 +71,11 @@ class TestNotifyOrganization:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         message = await _message(
             save_fixture,
             case,
@@ -96,39 +97,6 @@ class TestNotifyOrganization:
         # disconnected Plain thread).
         assert kwargs["from_email_addr"].startswith("noreply@")
         assert kwargs["reply_to_email_addr"] is None
-        assert email[0].props.case_label == "appeal"
-        assert email[0].props.url.endswith(f"/{organization.slug}/finance/account")
-
-    async def test_notifies_dispute_case(
-        self,
-        mocker: MockerFixture,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        customer: Customer,
-        product: Product,
-        user_organization: UserOrganization,
-    ) -> None:
-        # The merchant-facing dispute thread ships, so support replies notify.
-        case = await create_dispute_case(save_fixture, organization, customer, product)
-        message = await _message(
-            save_fixture,
-            case,
-            author_kind=SupportCaseMessageAuthorKind.platform,
-            audience=[SupportCaseAudience.merchant],
-        )
-        enqueue = mocker.patch("polar.support_case.tasks.enqueue_email_template")
-        mocker.patch(
-            "polar.worker._sqlalchemy.SQLAlchemyMiddleware.get",
-            return_value=session,
-        )
-
-        await _notify(message.id)
-
-        enqueue.assert_called_once()
-        email, kwargs = enqueue.call_args
-        assert kwargs["to_email_addr"] == user_organization.user.email
-        # Dispute notifications deep-link to the dispute thread, not finance.
         assert email[0].props.case_label == "dispute"
         assert email[0].props.url.endswith(f"/sales/disputes/{case.dispute_id}")
 
@@ -138,9 +106,11 @@ class TestNotifyOrganization:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         message = await _message(
             save_fixture,
             case,

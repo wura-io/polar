@@ -18,12 +18,9 @@ export interface InvoicePreviewProps {
   currency: string
   items: InvoiceLineItem[]
   subtotalAmount: number
-  taxAmount: number
   totalAmount: number
   discountAmount?: number | null
   netAmount?: number | null
-  appliedBalanceAmount?: number | null
-  dueAmount?: number | null
   refundedAmount?: number | null
 }
 
@@ -55,15 +52,11 @@ export const InvoicePreview = ({
   currency,
   items,
   subtotalAmount,
-  taxAmount,
   totalAmount,
   discountAmount,
   netAmount,
-  appliedBalanceAmount,
-  dueAmount,
   refundedAmount,
 }: InvoicePreviewProps) => {
-  const showBalance = appliedBalanceAmount != null && appliedBalanceAmount !== 0
   const showRefunded = refundedAmount != null && refundedAmount > 0
 
   return (
@@ -126,7 +119,6 @@ export const InvoicePreview = ({
         {netAmount != null && (
           <TotalRow label="Net" value={format(netAmount, currency)} />
         )}
-        <TotalRow label="Tax" value={format(taxAmount, currency)} />
 
         <Box
           flexDirection="column"
@@ -142,18 +134,6 @@ export const InvoicePreview = ({
             value={format(totalAmount, currency)}
             emphasis
           />
-          {showBalance && (
-            <>
-              <TotalRow
-                label="Applied balance"
-                value={format(appliedBalanceAmount, currency)}
-              />
-              <TotalRow
-                label="To be paid"
-                value={format(dueAmount ?? 0, currency)}
-              />
-            </>
-          )}
           {showRefunded && (
             <TotalRow
               label="Refunded"

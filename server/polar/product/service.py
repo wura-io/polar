@@ -47,7 +47,6 @@ from polar.meter.repository import MeterRepository
 from polar.models import (
     Benefit,
     Organization,
-    OrganizationRiskSignal,
     Platform,
     Product,
     ProductBenefit,
@@ -57,15 +56,11 @@ from polar.models import (
     User,
 )
 from polar.models.catalog import CatalogStatus
-from polar.models.organization import OrganizationStatus
 from polar.models.product_custom_field import ProductCustomField
 from polar.models.product_price import ProductPriceSource
 from polar.models.webhook_endpoint import WebhookEventType
 from polar.organization.repository import OrganizationRepository
 from polar.organization.resolver import get_payload_organization
-from polar.organization_review.repository import OrganizationRiskSignalRepository
-from polar.organization_review.risk_signal import risk_signal as risk_signal_service
-from polar.organization_review.schemas import ReviewContext
 from polar.product.guard import (
     is_custom_price,
     is_fixed_price,
@@ -79,11 +74,9 @@ from polar.webhook.service import webhook as webhook_service
 from polar.worker import enqueue_job
 
 from .legacy_schemas import ProductUpdate as LegacyProductUpdate
-from .name_check import FLAGGED_PRODUCT_PHRASES
 from .schemas import (
     ExistingProductPrice,
     ProductCreate,
-    ProductFlaggedNameReport,
     ProductPriceCreate,
     ProductPriceMeteredCreateBase,
     ProductPriceMeteredTiersCreate,
@@ -335,66 +328,6 @@ class ProductService:
             await repository.get_other_published_versions(product, options=options)
         )
 
-    async def report_flagged_name(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[User],
-        product: Product,
-        report: ProductFlaggedNameReport,
-    ) -> None:
-        await assert_resource_permission(
-            session, auth_subject, product, OrganizationPermission.products_manage
-        )
-        errors: list[ValidationError] = [
-            {
-                "type": "value_error",
-                "loc": ("body", "attempts", index, "category"),
-                "msg": "Unknown name check category.",
-                "input": attempt.category,
-            }
-            for index, attempt in enumerate(report.attempts)
-            if attempt.category not in FLAGGED_PRODUCT_PHRASES
-        ]
-        if errors:
-            raise PolarRequestValidationError(errors)
-
-        await ProductRepository.from_session(session).get_by_id(
-            product.id, for_update=True
-        )
-        repository = OrganizationRiskSignalRepository.from_session(session)
-        if await repository.has_flagged_product_name(
-            product.organization_id, product.id
-        ):
-            return
-
-        product_name = product.name.strip().casefold()
-        kept = any(
-            attempt.name.strip().casefold() == product_name
-            for attempt in report.attempts
-        )
-        names = [attempt.name for attempt in report.attempts]
-        if not kept:
-            names.append(product.name)
-        await risk_signal_service.record(
-            session,
-            product.organization,
-            source=OrganizationRiskSignal.Source.POLAR,
-            type=(
-                OrganizationRiskSignal.Type.FLAGGED_PRODUCT_NAME_KEPT
-                if kept
-                else OrganizationRiskSignal.Type.FLAGGED_PRODUCT_NAME_RENAMED
-            ),
-            risk_level=OrganizationRiskSignal.RiskLevel.UNKNOWN,
-            description=" → ".join(names),
-            payload={
-                "attempts": [
-                    attempt.model_dump(mode="json") for attempt in report.attempts
-                ],
-                "product_id": str(product.id),
-                "product_name": product.name,
-            },
-        )
-
     async def create(
         self,
         session: AsyncSession,
@@ -404,8 +337,7 @@ class ProductService:
         notify: bool = True,
         declarative_config: bool = False,
     ) -> Product:
-        """``notify=False`` skips the webhook and the organization re-review, for
-        bulk internal writes such as a catalog import."""
+        """``notify=False`` skips the webhook for bulk writes like catalog imports."""
         repository = ProductRepository.from_session(session)
         organization = await get_payload_organization(
             session, auth_subject, create_schema
@@ -845,7 +777,6 @@ class ProductService:
         await session.refresh(product, {"prices", "all_prices"})
 
         await self.notify_updated(session, product)
-        self._enqueue_organization_review(product)
 
         return product
 
@@ -948,9 +879,6 @@ class ProductService:
             )
             enqueue_job("order.update_product_benefits_grants", product.id)
             enqueue_job("customer_seat.update_product_benefits_grants", product.id)
-            # A pure reorder (no added/deleted benefits) does not change the
-            # risk profile, so it does not warrant a review.
-            self._enqueue_organization_review(product)
 
         if (
             not declarative_config
@@ -1219,18 +1147,6 @@ class ProductService:
                     continue
                 currency_meters.add(metered_price.meter_id)
 
-            # Check that all prices in the same currency have the same tax_behavior
-            tax_behaviors = {p.tax_behavior for p, _ in currency_prices}
-            if len(tax_behaviors) > 1:
-                errors.append(
-                    {
-                        "type": "value_error",
-                        "loc": error_prefix,
-                        "msg": "All prices for the same currency must have the same tax behavior.",
-                        "input": prices_schema,
-                    }
-                )
-
             # Record the structure:
             # (has_fixed, has_seat, has_unit, has_custom, metered_count)
             price_structure_per_currency[currency] = (
@@ -1271,7 +1187,6 @@ class ProductService:
 
     async def notify_created(self, session: AsyncSession, product: Product) -> None:
         await self._send_webhook(session, product, WebhookEventType.product_created)
-        self._enqueue_organization_review(product)
 
     async def notify_updated(self, session: AsyncSession, product: Product) -> None:
         await self._send_webhook(session, product, WebhookEventType.product_updated)
@@ -1286,24 +1201,6 @@ class ProductService:
         )
         assert retired is not None
         await self.notify_updated(session, retired)
-
-    def _enqueue_organization_review(self, product: Product) -> None:
-        """Re-review an active organization when one of its products changes.
-
-        Creating or meaningfully editing a product can change the merchant's
-        risk profile, so we re-run the review agent. It is debounced
-        per-organization and only pulls the org back into review on a bad
-        verdict (see organization_review.tasks). Non-active orgs (e.g. still
-        onboarding) are skipped — there is nothing to pull back into review.
-        The task also skips orgs below the first-review revenue bar, so
-        merchants still experimenting with products don't generate review noise.
-        """
-        if product.organization.status == OrganizationStatus.ACTIVE:
-            enqueue_job(
-                "organization_review.run_agent",
-                organization_id=product.organization_id,
-                context=ReviewContext.PRODUCT_CHANGED,
-            )
 
     async def _send_webhook(
         self,

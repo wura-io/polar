@@ -1579,27 +1579,6 @@ export interface components {
       /** Formatted Recurring Interval */
       readonly formatted_recurring_interval: string
     }
-    /** MerchantMigrationSwitchReadyEmail */
-    MerchantMigrationSwitchReadyEmail: {
-      /**
-       * Template
-       * @default merchant_migration_switch_ready
-       * @constant
-       */
-      template: 'merchant_migration_switch_ready'
-      props: components['schemas']['MerchantMigrationSwitchReadyProps']
-    }
-    /** MerchantMigrationSwitchReadyProps */
-    MerchantMigrationSwitchReadyProps: {
-      /** Email */
-      email: string
-      /** Organization Name */
-      organization_name: string
-      /** Source Platform */
-      source_platform: string
-      /** Migration Url */
-      migration_url: string
-    }
     MetadataOutputType: {
       [key: string]: string | number | boolean
     }
@@ -1790,7 +1769,7 @@ export interface components {
       paid: boolean
       /**
        * Subtotal Amount
-       * @description Amount in cents, before discounts and taxes.
+       * @description Amount in cents, before discounts.
        * @example 10000
        */
       subtotal_amount: number
@@ -1802,30 +1781,16 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Amount in cents, after discounts but before taxes.
+       * @description Amount in cents, after discounts.
        * @example 9000
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Sales tax amount in cents.
-       * @example 720
-       */
-      tax_amount: number
-      /** @description Tax behavior of the order. `inclusive` means the price includes tax, `exclusive` means tax is added on top. `null` if tax was not calculated. */
-      tax_behavior: components['schemas']['TaxBehavior'] | null
-      /**
        * Total Amount
-       * @description Amount in cents, after discounts and taxes.
-       * @example 9720
+       * @description Amount in cents, after discounts.
+       * @example 9000
        */
       total_amount: number
-      /**
-       * Applied Balance Amount
-       * @description Customer's balance amount applied to this invoice. Can increase the total amount paid, if the customer has a negative balance,  or decrease it, if the customer has a positive balance.Amount in cents.
-       * @example 0
-       */
-      applied_balance_amount: number
       /**
        * Due Amount
        * @description Amount in cents that is due for this order.
@@ -1839,12 +1804,6 @@ export interface components {
        */
       refunded_amount: number
       /**
-       * Refunded Tax Amount
-       * @description Sales tax refunded in cents.
-       * @example 0
-       */
-      refunded_tax_amount: number
-      /**
        * Currency
        * @example usd
        */
@@ -1856,8 +1815,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /**
        * Invoice Number
        * @description The invoice number associated with this order. `null` while the order is in `draft` status; assigned at finalize.
@@ -1909,16 +1866,10 @@ export interface components {
       items: components['schemas']['OrderItemSchema'][]
       /**
        * Refundable Amount
-       * @description Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds.
+       * @description Amount in cents remaining after previous refunds.
        * @example 9000
        */
       readonly refundable_amount: number
-      /**
-       * Refundable Tax Amount
-       * @description Sales tax in cents that would be refunded if the full refundable amount is refunded.
-       * @example 720
-       */
-      readonly refundable_tax_amount: number
     }
     /**
      * OrderItemSchema
@@ -1951,16 +1902,10 @@ export interface components {
       label: string
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes.
+       * @description Amount in cents, before discounts.
        * @example 10000
        */
       amount: number
-      /**
-       * Tax Amount
-       * @description Sales tax amount in cents.
-       * @example 720
-       */
-      tax_amount: number
       /**
        * Proration
        * @description Whether this charge is due to a proration.
@@ -2067,11 +2012,6 @@ export interface components {
        */
       details_submitted_at: string | null
       /**
-       * Onboarding Resubmission Requested At
-       * @description When Polar requested that the organization review and resubmit its onboarding information, if applicable.
-       */
-      onboarding_resubmission_requested_at: string | null
-      /**
        * Sso Enforced
        * @description Whether members must access this organization through its SSO connection.
        */
@@ -2081,8 +2021,6 @@ export interface components {
        * @description Default presentment currency. Used as fallback in checkout and customer portal, if the customer's local currency is not available.
        */
       default_presentment_currency: string
-      /** @description Default tax behavior applied on products. */
-      default_tax_behavior: components['schemas']['TaxBehaviorOption']
       /** @description Organization feature settings */
       feature_settings:
         | components['schemas']['OrganizationFeatureSettings']
@@ -2367,16 +2305,6 @@ export interface components {
        * @description ID of the organization in its platform's system.
        */
       external_id: string | null
-      /**
-       * Account Id
-       * @description ID of the transactions account.
-       */
-      account_id: string | null
-      /**
-       * Payout Account Id
-       * @description ID of the payout account.
-       */
-      payout_account_id: string | null
       /** @description Capabilities currently granted to the organization. */
       capabilities: components['schemas']['OrganizationCapabilities']
     }
@@ -2413,11 +2341,6 @@ export interface components {
        * @description Whether the organization can process subscription renewals.
        */
       subscription_renewals: boolean
-      /**
-       * Payouts
-       * @description Whether the organization can withdraw its balance.
-       */
-      payouts: boolean
       /**
        * Refunds
        * @description Whether the organization can issue refunds.
@@ -2586,12 +2509,6 @@ export interface components {
        */
       compass_enabled: boolean
       /**
-       * Merchant Migration Enabled
-       * @description If this organization can migrate its billing from another provider (e.g. Stripe) to Polar.
-       * @default false
-       */
-      merchant_migration_enabled: boolean
-      /**
        * Config As Code Enabled
        * @description If this organization can manage its configuration from a declarative config document.
        * @default false
@@ -2648,8 +2565,6 @@ export interface components {
       email: string
       /** Organization Name */
       organization_name: string
-      /** Account Url */
-      account_url: string
     }
     /**
      * OrganizationRole
@@ -2786,7 +2701,7 @@ export interface components {
      * PaymentProcessor
      * @enum {string}
      */
-    PaymentProcessor: 'stripe'
+    PaymentProcessor: 'stripe' | 'asaas'
     /** PersonalAccessTokenLeakedEmail */
     PersonalAccessTokenLeakedEmail: {
       /**
@@ -2807,115 +2722,6 @@ export interface components {
       notifier: string
       /** Url */
       url: string
-    }
-    /** PolarSelfStartupProgramWelcomeEmail */
-    PolarSelfStartupProgramWelcomeEmail: {
-      /**
-       * Template
-       * @default polar_self_startup_program_welcome
-       * @constant
-       */
-      template: 'polar_self_startup_program_welcome'
-      props: components['schemas']['PolarSelfStartupProgramWelcomeProps']
-    }
-    /** PolarSelfStartupProgramWelcomeProps */
-    PolarSelfStartupProgramWelcomeProps: {
-      /** Email */
-      email: string
-      /** Organization Name */
-      organization_name: string
-      /** Billing Url */
-      billing_url: string
-    }
-    /** PolarSelfSubscriptionCancellationEmail */
-    PolarSelfSubscriptionCancellationEmail: {
-      /**
-       * Template
-       * @default polar_self_subscription_cancellation
-       * @constant
-       */
-      template: 'polar_self_subscription_cancellation'
-      props: components['schemas']['PolarSelfSubscriptionCancellationProps']
-    }
-    /** PolarSelfSubscriptionCancellationProps */
-    PolarSelfSubscriptionCancellationProps: {
-      /** Email */
-      email: string
-      /** Product Name */
-      product_name: string
-      /**
-       * Ends At
-       * @default null
-       */
-      ends_at: string | null
-    }
-    /** PolarSelfSubscriptionConfirmationEmail */
-    PolarSelfSubscriptionConfirmationEmail: {
-      /**
-       * Template
-       * @default polar_self_subscription_confirmation
-       * @constant
-       */
-      template: 'polar_self_subscription_confirmation'
-      props: components['schemas']['PolarSelfSubscriptionConfirmationProps']
-    }
-    /** PolarSelfSubscriptionConfirmationProps */
-    PolarSelfSubscriptionConfirmationProps: {
-      /** Email */
-      email: string
-      /** Product Name */
-      product_name: string
-    }
-    /** PolarSelfSubscriptionCycledEmail */
-    PolarSelfSubscriptionCycledEmail: {
-      /**
-       * Template
-       * @default polar_self_subscription_cycled
-       * @constant
-       */
-      template: 'polar_self_subscription_cycled'
-      props: components['schemas']['PolarSelfSubscriptionCycledProps']
-    }
-    /** PolarSelfSubscriptionCycledProps */
-    PolarSelfSubscriptionCycledProps: {
-      /** Email */
-      email: string
-      /** Product Name */
-      product_name: string
-    }
-    /** PolarSelfSubscriptionPastDueEmail */
-    PolarSelfSubscriptionPastDueEmail: {
-      /**
-       * Template
-       * @default polar_self_subscription_past_due
-       * @constant
-       */
-      template: 'polar_self_subscription_past_due'
-      props: components['schemas']['PolarSelfSubscriptionPastDueProps']
-    }
-    /** PolarSelfSubscriptionPastDueProps */
-    PolarSelfSubscriptionPastDueProps: {
-      /** Email */
-      email: string
-      /** Product Name */
-      product_name: string
-    }
-    /** PolarSelfSubscriptionRevokedEmail */
-    PolarSelfSubscriptionRevokedEmail: {
-      /**
-       * Template
-       * @default polar_self_subscription_revoked
-       * @constant
-       */
-      template: 'polar_self_subscription_revoked'
-      props: components['schemas']['PolarSelfSubscriptionRevokedProps']
-    }
-    /** PolarSelfSubscriptionRevokedProps */
-    PolarSelfSubscriptionRevokedProps: {
-      /** Email */
-      email: string
-      /** Product Name */
-      product_name: string
     }
     /** ProductEmail */
     ProductEmail: {
@@ -3029,116 +2835,8 @@ export interface components {
       /** Claim Url */
       claim_url: string
     }
-    /** SubscriptionCancellationEmail */
-    SubscriptionCancellationEmail: {
-      /**
-       * Template
-       * @default subscription_cancellation
-       * @constant
-       */
-      template: 'subscription_cancellation'
-      props: components['schemas']['SubscriptionCancellationProps']
-    }
-    /** SubscriptionCancellationProps */
-    SubscriptionCancellationProps: {
-      /** Email */
-      email: string
-      organization: components['schemas']['Organization']
-      product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
-      /** Url */
-      url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
-    }
-    /** SubscriptionConfirmationEmail */
-    SubscriptionConfirmationEmail: {
-      /**
-       * Template
-       * @default subscription_confirmation
-       * @constant
-       */
-      template: 'subscription_confirmation'
-      props: components['schemas']['SubscriptionConfirmationProps']
-    }
-    /** SubscriptionConfirmationProps */
-    SubscriptionConfirmationProps: {
-      /** Email */
-      email: string
-      organization: components['schemas']['Organization']
-      product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
-      /** Url */
-      url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
-      order: components['schemas']['OrderEmail']
-      /**
-       * Regular Amount
-       * @default null
-       */
-      regular_amount: number | null
-    }
-    /** SubscriptionCycledAfterTrialEmail */
-    SubscriptionCycledAfterTrialEmail: {
-      /**
-       * Template
-       * @default subscription_cycled_after_trial
-       * @constant
-       */
-      template: 'subscription_cycled_after_trial'
-      props: components['schemas']['SubscriptionCycledAfterTrialProps']
-    }
-    /** SubscriptionCycledAfterTrialProps */
-    SubscriptionCycledAfterTrialProps: {
-      /** Email */
-      email: string
-      organization: components['schemas']['Organization']
-      product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
-      /** Url */
-      url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
-      order: components['schemas']['OrderEmail']
-    }
-    /** SubscriptionCycledEmail */
-    SubscriptionCycledEmail: {
-      /**
-       * Template
-       * @default subscription_cycled
-       * @constant
-       */
-      template: 'subscription_cycled'
-      props: components['schemas']['SubscriptionCycledProps']
-    }
-    /** SubscriptionCycledProps */
-    SubscriptionCycledProps: {
-      /** Email */
-      email: string
-      organization: components['schemas']['Organization']
-      product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
-      /** Url */
-      url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
-      order: components['schemas']['OrderEmail']
-    }
-    /** SubscriptionEmail */
-    SubscriptionEmail: {
+    /** SubscriptionBase */
+    SubscriptionBase: {
       /**
        * Created At
        * Format: date-time
@@ -3301,7 +2999,94 @@ export interface components {
         | null
       /** Customer Cancellation Comment */
       customer_cancellation_comment: string | null
-      tax_behavior: components['schemas']['TaxBehavior'] | null
+    }
+    /** SubscriptionCancellationEmail */
+    SubscriptionCancellationEmail: {
+      /**
+       * Template
+       * @default subscription_cancellation
+       * @constant
+       */
+      template: 'subscription_cancellation'
+      props: components['schemas']['SubscriptionCancellationProps']
+    }
+    /** SubscriptionCancellationProps */
+    SubscriptionCancellationProps: {
+      /** Email */
+      email: string
+      organization: components['schemas']['Organization']
+      product: components['schemas']['ProductEmail']
+      subscription: components['schemas']['SubscriptionBase']
+      /** Url */
+      url: string
+    }
+    /** SubscriptionConfirmationEmail */
+    SubscriptionConfirmationEmail: {
+      /**
+       * Template
+       * @default subscription_confirmation
+       * @constant
+       */
+      template: 'subscription_confirmation'
+      props: components['schemas']['SubscriptionConfirmationProps']
+    }
+    /** SubscriptionConfirmationProps */
+    SubscriptionConfirmationProps: {
+      /** Email */
+      email: string
+      organization: components['schemas']['Organization']
+      product: components['schemas']['ProductEmail']
+      subscription: components['schemas']['SubscriptionBase']
+      /** Url */
+      url: string
+      order: components['schemas']['OrderEmail']
+      /**
+       * Regular Amount
+       * @default null
+       */
+      regular_amount: number | null
+    }
+    /** SubscriptionCycledAfterTrialEmail */
+    SubscriptionCycledAfterTrialEmail: {
+      /**
+       * Template
+       * @default subscription_cycled_after_trial
+       * @constant
+       */
+      template: 'subscription_cycled_after_trial'
+      props: components['schemas']['SubscriptionCycledAfterTrialProps']
+    }
+    /** SubscriptionCycledAfterTrialProps */
+    SubscriptionCycledAfterTrialProps: {
+      /** Email */
+      email: string
+      organization: components['schemas']['Organization']
+      product: components['schemas']['ProductEmail']
+      subscription: components['schemas']['SubscriptionBase']
+      /** Url */
+      url: string
+      order: components['schemas']['OrderEmail']
+    }
+    /** SubscriptionCycledEmail */
+    SubscriptionCycledEmail: {
+      /**
+       * Template
+       * @default subscription_cycled
+       * @constant
+       */
+      template: 'subscription_cycled'
+      props: components['schemas']['SubscriptionCycledProps']
+    }
+    /** SubscriptionCycledProps */
+    SubscriptionCycledProps: {
+      /** Email */
+      email: string
+      organization: components['schemas']['Organization']
+      product: components['schemas']['ProductEmail']
+      subscription: components['schemas']['SubscriptionBase']
+      /** Url */
+      url: string
+      order: components['schemas']['OrderEmail']
     }
     /** SubscriptionFinalInvoiceEmail */
     SubscriptionFinalInvoiceEmail: {
@@ -3319,14 +3104,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
       order: components['schemas']['OrderEmail']
     }
     /** SubscriptionPastDueEmail */
@@ -3345,14 +3125,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
       /**
        * Access Ends At
        * @default null
@@ -3380,14 +3155,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
     }
     /**
      * SubscriptionProrationBehavior
@@ -3414,14 +3184,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
       /** Renewal Date */
       renewal_date: string
     }
@@ -3441,14 +3206,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
     }
     /** SubscriptionRevokedEmail */
     SubscriptionRevokedEmail: {
@@ -3466,14 +3226,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
     }
     /**
      * SubscriptionStatus
@@ -3505,14 +3260,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
       /** Conversion Date */
       conversion_date: string
     }
@@ -3532,14 +3282,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
       /** Trial End Date */
       trial_end_date: string
       /**
@@ -3569,14 +3314,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
     }
     /** SubscriptionUpdatedEmail */
     SubscriptionUpdatedEmail: {
@@ -3594,14 +3334,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
       order: components['schemas']['OrderEmail'] | null
     }
     /** SubscriptionUsageInvoiceEmail */
@@ -3620,14 +3355,9 @@ export interface components {
       email: string
       organization: components['schemas']['Organization']
       product: components['schemas']['ProductEmail']
-      subscription: components['schemas']['SubscriptionEmail']
+      subscription: components['schemas']['SubscriptionBase']
       /** Url */
       url: string
-      /**
-       * Previous Billing Provider
-       * @default null
-       */
-      previous_billing_provider: string | null
       order: components['schemas']['OrderEmail']
     }
     /** SupportCaseOrganizationNewMessageEmail */
@@ -3651,100 +3381,6 @@ export interface components {
       /** Url */
       url: string
     }
-    /**
-     * TaxBehavior
-     * @enum {string}
-     */
-    TaxBehavior: 'inclusive' | 'exclusive'
-    /**
-     * TaxBehaviorOption
-     * @enum {string}
-     */
-    TaxBehaviorOption: 'location' | 'inclusive' | 'exclusive'
-    /**
-     * TaxIDFormat
-     * @description List of supported tax ID formats.
-     *
-     *     Ref: https://docs.stripe.com/billing/customer/tax-ids#supported-tax-id
-     * @enum {string}
-     */
-    TaxIDFormat:
-      | 'ad_nrt'
-      | 'ae_trn'
-      | 'ar_cuit'
-      | 'au_abn'
-      | 'au_arn'
-      | 'bg_uic'
-      | 'bh_vat'
-      | 'bo_tin'
-      | 'br_cnpj'
-      | 'br_cpf'
-      | 'ca_bn'
-      | 'ca_gst_hst'
-      | 'ca_pst_bc'
-      | 'ca_pst_mb'
-      | 'ca_pst_sk'
-      | 'ca_qst'
-      | 'ch_uid'
-      | 'ch_vat'
-      | 'cl_tin'
-      | 'cn_tin'
-      | 'co_nit'
-      | 'cr_tin'
-      | 'de_stn'
-      | 'do_rcn'
-      | 'ec_ruc'
-      | 'eg_tin'
-      | 'es_cif'
-      | 'eu_oss_vat'
-      | 'eu_vat'
-      | 'gb_vat'
-      | 'ge_vat'
-      | 'hk_br'
-      | 'hr_oib'
-      | 'hu_tin'
-      | 'id_npwp'
-      | 'il_vat'
-      | 'in_gst'
-      | 'is_vat'
-      | 'jp_cn'
-      | 'jp_rn'
-      | 'jp_trn'
-      | 'ke_pin'
-      | 'kr_brn'
-      | 'kz_bin'
-      | 'li_uid'
-      | 'mk_vat'
-      | 'mx_rfc'
-      | 'my_frp'
-      | 'my_itn'
-      | 'my_sst'
-      | 'ng_tin'
-      | 'no_vat'
-      | 'no_voec'
-      | 'nz_gst'
-      | 'om_vat'
-      | 'pe_ruc'
-      | 'ph_tin'
-      | 'ro_tin'
-      | 'rs_pib'
-      | 'ru_inn'
-      | 'ru_kpp'
-      | 'sa_vat'
-      | 'sg_gst'
-      | 'sg_uen'
-      | 'si_tin'
-      | 'sv_nit'
-      | 'th_vat'
-      | 'tr_tin'
-      | 'tw_vat'
-      | 'ua_vat'
-      | 'us_ein'
-      | 'uy_ruc'
-      | 've_rif'
-      | 'vn_tin'
-      | 'za_vat'
-      | 'mu_tan'
     /**
      * TrialInterval
      * @enum {string}

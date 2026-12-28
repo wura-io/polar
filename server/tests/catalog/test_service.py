@@ -19,7 +19,6 @@ from polar.catalog.service import (
     CatalogUniqueAggregationUnsupported,
 )
 from polar.catalog.service import catalog as catalog_service
-from polar.enums import TaxBehaviorOption
 from polar.exceptions import NotPermitted
 from polar.kit.utils import utc_now
 from polar.meter.aggregation import UniqueAggregation
@@ -269,7 +268,7 @@ class TestPublishDraft:
     ) -> None:
         send_mock = mocker.patch("polar.catalog.publish.webhook_service.send")
         _, _, draft, _ = catalogs
-        draft.settings = {"default_tax_behavior": "exclusive"}
+        draft.settings = {"prevent_trial_abuse": True}
         organization.default_presentment_currency = PresentmentCurrency.eur
         for model in (draft, organization):
             await save_fixture(model)
@@ -280,12 +279,11 @@ class TestPublishDraft:
 
         assert draft.settings == {
             "default_presentment_currency": "eur",
-            "default_tax_behavior": TaxBehaviorOption.exclusive,
             "allow_multiple_subscriptions": False,
             "proration_behavior": "prorate",
             "benefit_revocation_grace_period": 0,
             "trial_ended_reactivation_period": 14,
-            "prevent_trial_abuse": False,
+            "prevent_trial_abuse": True,
             "customer_portal_usage_show": True,
             "customer_portal_subscription_update_plan": True,
             "customer_portal_subscription_update_seats": True,
@@ -328,7 +326,7 @@ class TestPublishDraft:
     ) -> None:
         send_mock = mocker.patch("polar.catalog.publish.webhook_service.send")
         _, _, draft, _ = catalogs
-        draft.settings = {"default_tax_behavior": "location"}
+        draft.settings = {"prevent_trial_abuse": False}
         await save_fixture(draft)
 
         await catalog_publish_service.publish_draft(
@@ -397,7 +395,7 @@ class TestPublishDraft:
         catalogs: tuple[Catalog, Catalog, Catalog, Catalog],
     ) -> None:
         _, _, draft, _ = catalogs
-        draft.settings = {"default_tax_behavior": "exclusive"}
+        draft.settings = {"prevent_trial_abuse": True}
         await save_fixture(draft)
 
         with pytest.raises(InsufficientScopeError):
@@ -418,7 +416,7 @@ class TestPublishDraft:
         user_organization.role = OrganizationRole.member
         await save_fixture(user_organization)
         _, _, draft, _ = catalogs
-        draft.settings = {"default_tax_behavior": "exclusive"}
+        draft.settings = {"prevent_trial_abuse": True}
         await save_fixture(draft)
 
         with pytest.raises(NotPermitted):

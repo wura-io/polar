@@ -7,7 +7,6 @@ from typing import (
     Any,
     Literal,
     NotRequired,
-    Self,
     TypedDict,
     cast,
     get_args,
@@ -20,9 +19,7 @@ from pydantic import Field
 from pydantic.json_schema import WithJsonSchema
 from sqlalchemy import (
     TIMESTAMP,
-    BigInteger,
     Boolean,
-    CheckConstraint,
     ColumnElement,
     ForeignKey,
     Index,
@@ -31,7 +28,6 @@ from sqlalchemy import (
     Text,
     Uuid,
     and_,
-    or_,
     text,
 )
 from sqlalchemy.dialects.postgresql import CITEXT, JSONB
@@ -44,7 +40,6 @@ from polar.enums import (
     InvoiceNumbering,
     ProrationBehaviorSetting,
     SubscriptionProrationBehavior,
-    TaxBehaviorOption,
 )
 from polar.exceptions import PolarError
 from polar.kit.db.models import RateLimitGroupMixin, RecordModel
@@ -52,24 +47,11 @@ from polar.kit.extensions.sqlalchemy import StringEnum
 from polar.kit.versioning import Version
 from polar.version import V2027_01
 
-from .account import Account
-
 if TYPE_CHECKING:
     from polar.email.sender import EmailFromReply
 
-    from .organization_agent_review import OrganizationAgentReview
-    from .organization_review import OrganizationReview
-    from .organization_review_feedback import OrganizationReviewFeedback
-    from .payout_account import PayoutAccount
     from .platform import Platform
     from .product import Product
-
-
-class PayoutAccountNotReady(PolarError):
-    def __init__(self, organization: "Organization") -> None:
-        self.organization = organization
-        message = "Your payout account is not ready yet. Complete the setup to receive payouts."
-        super().__init__(message, 403)
 
 
 class HostedPortalUnavailable(PolarError):
@@ -286,8 +268,6 @@ OrganizationLegalEntity = (
 
 class OrganizationStatus(StrEnum):
     CREATED = "created"
-    REVIEW = "review"
-    SNOOZED = "snoozed"
     DENIED = "denied"
     ACTIVE = "active"
     BLOCKED = "blocked"
@@ -297,8 +277,6 @@ class OrganizationStatus(StrEnum):
     def get_display_name(self) -> str:
         return {
             OrganizationStatus.CREATED: "Created",
-            OrganizationStatus.REVIEW: "Review",
-            OrganizationStatus.SNOOZED: "Snoozed",
             OrganizationStatus.DENIED: "Denied",
             OrganizationStatus.ACTIVE: "Active",
             OrganizationStatus.BLOCKED: "Blocked",
@@ -306,26 +284,11 @@ class OrganizationStatus(StrEnum):
             OrganizationStatus.OFFBOARDED: "Offboarded",
         }[self]
 
-    @classmethod
-    def review_statuses(cls) -> set[Self]:
-        return {cls.REVIEW, cls.SNOOZED}  # pyright: ignore
-
 
 class OrganizationPaymentUnavailableReason(StrEnum):
     TEST_MODE = "test_mode"
     DENIED = "denied"
     UNAVAILABLE = "unavailable"
-
-
-class SnoozeType(StrEnum):
-    TIME_BASED = "time_based"
-    NEXT_SALE = "next_sale"
-
-    def get_display_name(self) -> str:
-        return {
-            SnoozeType.TIME_BASED: "Auto re-review after X days",
-            SnoozeType.NEXT_SALE: "Re-review on next sale after X days",
-        }[self]
 
 
 class SupportTier(IntEnum):
@@ -355,7 +318,6 @@ class SupportTier(IntEnum):
 class OrganizationCapabilities(TypedDict):
     checkout_payments: bool
     subscription_renewals: bool
-    payouts: bool
     refunds: bool
     api_access: bool
     dashboard_access: bool
@@ -389,31 +351,13 @@ STATUS_CAPABILITIES: dict[OrganizationStatus, OrganizationCapabilities] = {
     OrganizationStatus.CREATED: {
         "checkout_payments": False,
         "subscription_renewals": False,
-        "payouts": False,
         "refunds": False,
-        "api_access": True,
-        "dashboard_access": True,
-    },
-    OrganizationStatus.REVIEW: {
-        "checkout_payments": True,
-        "subscription_renewals": True,
-        "payouts": False,
-        "refunds": True,
-        "api_access": True,
-        "dashboard_access": True,
-    },
-    OrganizationStatus.SNOOZED: {
-        "checkout_payments": True,
-        "subscription_renewals": True,
-        "payouts": False,
-        "refunds": True,
         "api_access": True,
         "dashboard_access": True,
     },
     OrganizationStatus.ACTIVE: {
         "checkout_payments": True,
         "subscription_renewals": True,
-        "payouts": False,
         "refunds": True,
         "api_access": True,
         "dashboard_access": True,
@@ -421,7 +365,6 @@ STATUS_CAPABILITIES: dict[OrganizationStatus, OrganizationCapabilities] = {
     OrganizationStatus.DENIED: {
         "checkout_payments": False,
         "subscription_renewals": False,
-        "payouts": False,
         "refunds": False,
         "api_access": True,
         "dashboard_access": True,
@@ -429,7 +372,6 @@ STATUS_CAPABILITIES: dict[OrganizationStatus, OrganizationCapabilities] = {
     OrganizationStatus.OFFBOARDING: {
         "checkout_payments": True,
         "subscription_renewals": True,
-        "payouts": False,
         "refunds": True,
         "api_access": True,
         "dashboard_access": True,
@@ -437,7 +379,6 @@ STATUS_CAPABILITIES: dict[OrganizationStatus, OrganizationCapabilities] = {
     OrganizationStatus.OFFBOARDED: {
         "checkout_payments": False,
         "subscription_renewals": False,
-        "payouts": False,
         "refunds": False,
         "api_access": True,
         "dashboard_access": True,
@@ -445,7 +386,6 @@ STATUS_CAPABILITIES: dict[OrganizationStatus, OrganizationCapabilities] = {
     OrganizationStatus.BLOCKED: {
         "checkout_payments": False,
         "subscription_renewals": False,
-        "payouts": False,
         "refunds": False,
         "api_access": False,
         "dashboard_access": False,
@@ -501,26 +441,6 @@ CAPABILITY_METADATA: dict[CapabilityName, tuple[str, str]] = {
 ALLOWED_STATUS_TRANSITIONS: dict[OrganizationStatus, frozenset[OrganizationStatus]] = {
     OrganizationStatus.CREATED: frozenset(
         {
-            OrganizationStatus.REVIEW,
-            OrganizationStatus.ACTIVE,
-            OrganizationStatus.DENIED,
-            OrganizationStatus.BLOCKED,
-        }
-    ),
-    OrganizationStatus.REVIEW: frozenset(
-        {
-            OrganizationStatus.CREATED,
-            OrganizationStatus.ACTIVE,
-            OrganizationStatus.SNOOZED,
-            OrganizationStatus.DENIED,
-            OrganizationStatus.OFFBOARDING,
-            OrganizationStatus.BLOCKED,
-        }
-    ),
-    OrganizationStatus.SNOOZED: frozenset(
-        {
-            OrganizationStatus.CREATED,
-            OrganizationStatus.REVIEW,
             OrganizationStatus.ACTIVE,
             OrganizationStatus.DENIED,
             OrganizationStatus.BLOCKED,
@@ -529,7 +449,6 @@ ALLOWED_STATUS_TRANSITIONS: dict[OrganizationStatus, frozenset[OrganizationStatu
     OrganizationStatus.ACTIVE: frozenset(
         {
             OrganizationStatus.CREATED,
-            OrganizationStatus.REVIEW,
             OrganizationStatus.DENIED,
             OrganizationStatus.BLOCKED,
         }
@@ -544,7 +463,6 @@ ALLOWED_STATUS_TRANSITIONS: dict[OrganizationStatus, frozenset[OrganizationStatu
     ),
     OrganizationStatus.OFFBOARDING: frozenset(
         {
-            OrganizationStatus.REVIEW,
             OrganizationStatus.DENIED,
             OrganizationStatus.BLOCKED,
             OrganizationStatus.OFFBOARDED,
@@ -563,12 +481,6 @@ ALLOWED_STATUS_TRANSITIONS: dict[OrganizationStatus, frozenset[OrganizationStatu
         }
     ),
 }
-
-# Default `next_review_threshold` (in cents). Used at organization creation,
-# as the fallback when reactivating from DENIED/BLOCKED, and as the upper
-# bound that qualifies an org as still being in its "first review" cycle
-# (alongside `initially_reviewed_at IS NULL` — either condition is enough).
-FIRST_REVIEW_THRESHOLD_CENTS = 1000
 
 # How long a deleted organization keeps the slugs it reserved.
 SLUG_RESERVATION_AFTER_DELETION = timedelta(days=120)
@@ -593,9 +505,6 @@ class Organization(RateLimitGroupMixin, RecordModel):
             unique=True,
             postgresql_where=text("external_id IS NOT NULL"),
             postgresql_nulls_not_distinct=True,
-        ),
-        CheckConstraint(
-            "next_review_threshold >= 0", name="next_review_threshold_positive"
         ),
         # Serves the backoffice list default (status/priority) ordering: the
         # column directions match `ORDER BY status DESC, status_updated_at ASC
@@ -685,9 +594,6 @@ class Organization(RateLimitGroupMixin, RecordModel):
     details_submitted_at: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True)
     )
-    onboarding_resubmission_requested_at: Mapped[datetime | None] = mapped_column(
-        TIMESTAMP(timezone=True)
-    )
 
     customer_invoice_prefix: Mapped[str] = mapped_column(String, nullable=False)
     customer_invoice_next_number: Mapped[int] = mapped_column(
@@ -699,26 +605,9 @@ class Organization(RateLimitGroupMixin, RecordModel):
         nullable=False,
         default=OrganizationStatus.CREATED,
     )
-    next_review_threshold: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=FIRST_REVIEW_THRESHOLD_CENTS
-    )
     status_updated_at: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True), nullable=True
     )
-    initially_reviewed_at: Mapped[datetime | None] = mapped_column(
-        TIMESTAMP(timezone=True), nullable=True
-    )
-
-    snooze_count: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=0, server_default="0"
-    )
-    snoozed_until: Mapped[datetime | None] = mapped_column(
-        TIMESTAMP(timezone=True), nullable=True, default=None
-    )
-    snooze_type: Mapped[SnoozeType | None] = mapped_column(
-        StringEnum(SnoozeType), nullable=True, default=None
-    )
-
     # Support priority tier — the benefit's metadata ``level``, denormalized
     # from the active Polar support grant (see SupportTier). NULL = free; only
     # paid tiers are persisted, higher level = higher priority.
@@ -726,39 +615,9 @@ class Organization(RateLimitGroupMixin, RecordModel):
         Integer, nullable=True, default=None
     )
 
-    total_balance: Mapped[int | None] = mapped_column(
-        BigInteger, nullable=True, server_default="0"
-    )
-
     internal_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    account_id: Mapped[UUID] = mapped_column(
-        Uuid,
-        ForeignKey("accounts.id", ondelete="restrict"),
-        nullable=False,
-        unique=True,
-    )
-
-    @declared_attr
-    def account(cls) -> Mapped[Account]:
-        return relationship(Account, lazy="raise", back_populates="organizations")
-
-    payout_account_id: Mapped[UUID | None] = mapped_column(
-        Uuid,
-        ForeignKey("payout_accounts.id", ondelete="set null"),
-        default=None,
-        nullable=True,
-        index=True,
-    )
-
-    @declared_attr
-    def payout_account(cls) -> Mapped["PayoutAccount | None"]:
-        return relationship("PayoutAccount", lazy="raise")
-
     onboarded_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
-    ai_onboarding_completed_at: Mapped[datetime | None] = mapped_column(
-        TIMESTAMP(timezone=True), nullable=True, default=None
-    )
 
     capabilities: Mapped[OrganizationCapabilities] = mapped_column(
         JSONB,
@@ -854,17 +713,11 @@ class Organization(RateLimitGroupMixin, RecordModel):
     sso_enforced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     #
-    # Currency and tax settings
+    # Currency settings
     #
     default_presentment_currency: Mapped[PresentmentCurrency] = mapped_column(
         String(3), nullable=False, default="usd"
     )
-    default_tax_behavior: Mapped[TaxBehaviorOption] = mapped_column(
-        StringEnum(TaxBehaviorOption),
-        nullable=False,
-        default=TaxBehaviorOption.location,
-    )
-
     #
     # Fields synced from GitHub
     #
@@ -965,33 +818,6 @@ class Organization(RateLimitGroupMixin, RecordModel):
             self.capabilities, previous_status, status
         )
 
-    @hybrid_property
-    def is_under_review(self) -> bool:
-        return self.status in OrganizationStatus.review_statuses()
-
-    @is_under_review.inplace.expression
-    @classmethod
-    def _is_under_review_expression(cls) -> ColumnElement[bool]:
-        return cls.status.in_(OrganizationStatus.review_statuses())
-
-    @hybrid_property
-    def is_first_review(self) -> bool:
-        return self.status == OrganizationStatus.REVIEW and (
-            self.initially_reviewed_at is None
-            or self.next_review_threshold <= FIRST_REVIEW_THRESHOLD_CENTS
-        )
-
-    @is_first_review.inplace.expression
-    @classmethod
-    def _is_first_review_expression(cls) -> ColumnElement[bool]:
-        return and_(
-            cls.status == OrganizationStatus.REVIEW,
-            or_(
-                cls.initially_reviewed_at.is_(None),
-                cls.next_review_threshold <= FIRST_REVIEW_THRESHOLD_CENTS,
-            ),
-        )
-
     @property
     def display_name(self) -> str:
         return self.name or self.slug or str(self.id)
@@ -1019,10 +845,6 @@ class Organization(RateLimitGroupMixin, RecordModel):
             raise HostedPortalUnavailable()
         assert self.slug is not None
         return build_hosted_portal_url(self.slug)
-
-    @property
-    def account_url(self) -> str:
-        return settings.generate_frontend_url(self.dashboard_path("/finance/account"))
 
     @property
     def allow_multiple_subscriptions(self) -> bool:
@@ -1112,52 +934,11 @@ class Organization(RateLimitGroupMixin, RecordModel):
             viewonly=True,
         )
 
-    @declared_attr
-    def review(cls) -> Mapped["OrganizationReview | None"]:
-        # The single live review. A partial unique index guarantees at most one
-        # row per organization with deleted_at IS NULL, so a soft-deleted prior
-        # review (e.g. a reset grandfathered one) never shadows the live one.
-        return relationship(
-            "OrganizationReview",
-            lazy="raise",
-            uselist=False,
-            viewonly=True,
-            primaryjoin=(
-                "and_("
-                "OrganizationReview.organization_id == Organization.id, "
-                "OrganizationReview.deleted_at.is_(None)"
-                ")"
-            ),
-        )
-
-    @declared_attr
-    def agent_reviews(cls) -> Mapped[list["OrganizationAgentReview"]]:
-        return relationship(
-            "OrganizationAgentReview",
-            lazy="raise",
-            back_populates="organization",
-        )
-
-    @declared_attr
-    def review_feedbacks(
-        cls,
-    ) -> Mapped[list["OrganizationReviewFeedback"]]:
-        return relationship(
-            "OrganizationReviewFeedback",
-            lazy="raise",
-            back_populates="organization",
-        )
-
     def is_blocked(self) -> bool:
         return self.status == OrganizationStatus.BLOCKED
 
     def can_change_plan(self) -> bool:
-        # Active organizations and organizations under silent review (review or
-        # snoozed) may change their plan; all other statuses are blocked.
-        return (
-            self.status == OrganizationStatus.ACTIVE
-            or self.status in OrganizationStatus.review_statuses()
-        )
+        return self.status == OrganizationStatus.ACTIVE
 
     def reserves_slug(self, slug: str) -> bool:
         if (
@@ -1208,18 +989,3 @@ class Organization(RateLimitGroupMixin, RecordModel):
             "reply_to_email_addr": self.email
             or settings.EMAIL_DEFAULT_REPLY_TO_EMAIL_ADDRESS,
         }
-
-    def get_ready_payout_account(self) -> "PayoutAccount":
-        """
-        Return the payout account if it's ready to receive payouts.
-
-        Returns:
-            The payout account if it exists and is ready to receive payouts.
-
-        Raises:
-            PayoutAccountNotReady: If the payout account does not exist or is not ready to receive payouts.
-        """
-
-        if self.payout_account is not None and self.payout_account.is_payout_ready:
-            return self.payout_account
-        raise PayoutAccountNotReady(self)

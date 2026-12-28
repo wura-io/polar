@@ -10,9 +10,6 @@ from polar.customer.repository import CustomerRepository, CustomerStripeIdentity
 from polar.event.system import SystemEvent
 from polar.models import (
     Customer,
-    MerchantMigrationRecord,
-    MerchantMigrationRecordStatus,
-    MerchantMigrationRecordType,
     Organization,
     Product,
 )
@@ -28,7 +25,6 @@ from tests.fixtures.random_objects import (
     create_payment_method,
     create_subscription,
 )
-from tests.merchant_migration._helpers import build_connected_migration
 
 
 @pytest.fixture
@@ -577,26 +573,3 @@ class TestGetBoundStripeIdentity:
             customer.stripe_customer_id if subscribed else None,
             subscribed,
         )
-
-    async def test_imported_by_merchant_migration(
-        self,
-        save_fixture: SaveFixture,
-        repository: CustomerRepository,
-        organization: Organization,
-        customer: Customer,
-    ) -> None:
-        migration = await build_connected_migration(save_fixture, organization)
-        await save_fixture(
-            MerchantMigrationRecord(
-                merchant_migration=migration,
-                organization=organization,
-                type=MerchantMigrationRecordType.customer,
-                status=MerchantMigrationRecordStatus.imported,
-                source_id="cus_source",
-                target_id=customer.id,
-            )
-        )
-
-        assert await repository.get_bound_stripe_identity(
-            customer.id
-        ) == CustomerStripeIdentity(customer.id, customer.stripe_customer_id, False)

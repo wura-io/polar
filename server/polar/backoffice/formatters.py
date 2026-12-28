@@ -3,8 +3,6 @@ from decimal import Decimal
 
 from polar_currency import format_currency
 
-from polar.tax.tax_id import TaxID
-
 
 def datetime(value: dt) -> str:
     return value.strftime("%Y-%m-%d %H:%M:%S")
@@ -14,11 +12,6 @@ def currency(
     value: int | Decimal | float, currency: str, *, decimal_quantization: bool = True
 ) -> str:
     return format_currency(value, currency, decimal_quantization=decimal_quantization)
-
-
-def tax_id(value: TaxID) -> str:
-    number, format = value
-    return f"{format.replace('_', ' ').upper()} {number}"
 
 
 def file_size(size_bytes: int) -> str:

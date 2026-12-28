@@ -38,7 +38,6 @@ from scripts.backfill_usage_reducer_buckets import (
 )
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_billing_entry,
     create_event,
     create_meter,
@@ -115,7 +114,6 @@ class TestBackfillBuckets:
                     label="",
                     amount=1000,
                     net_amount=1000,
-                    tax_amount=0,
                     proration=False,
                     product_price=price,
                     start_timestamp=SUBSCRIPTION_START,
@@ -527,9 +525,7 @@ class TestGetOrganizationIds:
         self, session: AsyncSession, save_fixture: SaveFixture, user: User
     ) -> None:
         organizations = {
-            status: await create_organization(
-                save_fixture, await create_account(save_fixture, user), status=status
-            )
+            status: await create_organization(save_fixture, status=status)
             for status in (
                 OrganizationStatus.ACTIVE,
                 OrganizationStatus.OFFBOARDING,
@@ -538,9 +534,7 @@ class TestGetOrganizationIds:
                 OrganizationStatus.DENIED,
             )
         }
-        deleted = await create_organization(
-            save_fixture, await create_account(save_fixture, user)
-        )
+        deleted = await create_organization(save_fixture)
         deleted.deleted_at = utc_now()
         await save_fixture(deleted)
         for organization in (*organizations.values(), deleted):

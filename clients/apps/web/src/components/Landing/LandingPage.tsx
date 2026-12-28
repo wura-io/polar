@@ -7,12 +7,10 @@ import { Announcement } from './home/Announcement'
 import { Closing } from './home/Closing'
 import { Hero } from './home/Hero'
 import { Section } from './home/kit'
-import { MerchantOfRecord } from './home/MerchantOfRecord'
 import { Product } from './home/Product'
 import { Reveal } from './home/Reveal'
 import { Trusted } from './home/Trusted'
 import { Versioning } from './home/Versioning'
-import { Pricing } from './Pricing'
 import { Testimonials } from './Testimonials'
 
 export default function Page() {
@@ -48,13 +46,7 @@ export default function Page() {
         <Agents />
       </Reveal>
       <Reveal>
-        <MerchantOfRecord />
-      </Reveal>
-      <Reveal>
         <Testimonials />
-      </Reveal>
-      <Reveal>
-        <Pricing />
       </Reveal>
       <Reveal>
         <Closing />

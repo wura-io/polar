@@ -10,13 +10,12 @@ import {
 import CheckoutHeroPrice from './CheckoutHeroPrice'
 
 describe('CheckoutHeroPrice', () => {
-  describe('fixed price, no discount, no tax', () => {
+  describe('fixed price, no discount', () => {
     it('renders total_amount', () => {
       const checkout = createCheckout({
         amount: 999,
         net_amount: 999,
         total_amount: 999,
-        tax_amount: null,
       })
 
       render(<CheckoutHeroPrice checkout={checkout} locale="en" />)
@@ -25,28 +24,12 @@ describe('CheckoutHeroPrice', () => {
     })
   })
 
-  describe('fixed price, no discount, with tax', () => {
-    it('renders total_amount (includes tax)', () => {
-      const checkout = createCheckout({
-        amount: 999,
-        net_amount: 999,
-        tax_amount: 250,
-        total_amount: 1249,
-      })
-
-      render(<CheckoutHeroPrice checkout={checkout} locale="en" />)
-
-      expect(screen.getByText('$12.49')).toBeInTheDocument()
-    })
-  })
-
-  describe('fixed price, with discount, no tax', () => {
+  describe('fixed price, with discount', () => {
     it('renders total_amount (discounted price)', () => {
       const checkout = createCheckout({
         amount: 1999,
         discount_amount: 400,
         net_amount: 1599,
-        tax_amount: null,
         total_amount: 1599,
         discount: {
           id: 'disc_1',
@@ -61,30 +44,6 @@ describe('CheckoutHeroPrice', () => {
       render(<CheckoutHeroPrice checkout={checkout} locale="en" />)
 
       expect(screen.getByText('$15.99')).toBeInTheDocument()
-    })
-  })
-
-  describe('fixed price, with discount and tax', () => {
-    it('renders total_amount (includes tax)', () => {
-      const checkout = createCheckout({
-        amount: 1999,
-        discount_amount: 400,
-        net_amount: 1599,
-        tax_amount: 400,
-        total_amount: 1999,
-        discount: {
-          id: 'disc_1',
-          name: '20% off',
-          type: 'percentage',
-          duration: 'once',
-          code: null,
-          basis_points: 2000,
-        } as ProductCheckoutPublic['discount'],
-      })
-
-      render(<CheckoutHeroPrice checkout={checkout} locale="en" />)
-
-      expect(screen.getByText('$19.99')).toBeInTheDocument()
     })
   })
 
@@ -108,7 +67,6 @@ describe('CheckoutHeroPrice', () => {
       const checkout = createCheckout({
         amount: 3147,
         net_amount: 3147,
-        tax_amount: null,
         total_amount: 3147,
         product_price: createSeatBasedPrice(),
       })

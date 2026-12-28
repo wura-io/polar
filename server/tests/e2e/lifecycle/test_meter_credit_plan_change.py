@@ -106,7 +106,6 @@ class Scenario:
                 (base, "usd"),
                 (self.meter, Decimal(CENTS_PER_UNIT), None, "usd"),
             ],
-            is_tax_applicable=False,
         )
         benefit = await create_benefit(
             self.save_fixture,

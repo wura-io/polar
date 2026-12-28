@@ -222,10 +222,7 @@ const ClientPage: React.FC<ClientPageProps> = ({
             subtotalAmount={order.subtotal_amount}
             discountAmount={order.discount_amount}
             netAmount={order.net_amount}
-            taxAmount={order.tax_amount}
             totalAmount={order.total_amount}
-            appliedBalanceAmount={order.applied_balance_amount}
-            dueAmount={order.due_amount}
             refundedAmount={order.refunded_amount}
           />
         </OrderSection>

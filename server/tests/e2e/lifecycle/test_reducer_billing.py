@@ -109,7 +109,6 @@ class Scenario:
                 (BASE_FEE, "usd"),
                 (self.meter, Decimal(cents_per_unit), None, "usd"),
             ],
-            is_tax_applicable=False,
         )
         metered_price = next(
             price for price in product.prices if getattr(price, "meter_id", None)

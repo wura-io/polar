@@ -158,6 +158,8 @@ polar orders list [flags]
 | `--checkout-id` | `string` | Filter by checkout ID. |
 | `--subscription-id` | `string` | Filter by subscription ID. |
 | `--status` | `choice` | Filter by order status. (choices: draft, pending, paid, refunded, partially_refunded, void) |
+| `--billing-reason` | `choice` | Filter by billing reason. (choices: purchase, subscription_create, subscription_cycle, subscription_update, subscription_meter_cycle) |
+| `--custom-field-slug` | `string` | Only include orders with a value for one of these custom fields. |
 | `--query` | `string` | Filter by customer name, email or external ID, invoice number, or an order, customer, subscription or checkout ID. |
 | `--created-after` | `string` | Only include orders created after this date |
 | `--created-before` | `string` | Only include orders created before this date |
@@ -208,4 +210,4 @@ polar orders update [flags] <id>
 | `--org` | `string` | Organization ID or slug for this invocation only |
 | `--data`, `-d` | `string` | JSON object; explicitly supplied flags override its top-level keys |
 | `--billing-name` | `string` | The name of the customer that should appear on the invoice. |
-| `--billing-address` | `string` | The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders. JSON: &#123;"country": "AD" \| "AE" \| "AF" \| "AG" \| "AI" \| ..., ...&#125; |
+| `--billing-address` | `string` | The address of the customer that should appear on the invoice.  JSON: &#123;"country": "AD" \| "AE" \| "AF" \| "AG" \| "AI" \| ..., ...&#125; |

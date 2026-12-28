@@ -565,15 +565,7 @@ class TestSubscriptionCycle:
             assert updated_subscription.product_id == previous_version.id
             assert not order_enqueued
 
-    @pytest.mark.parametrize(
-        "billing_address",
-        [
-            None,
-            Address(country=CountryAlpha2("US"), state="NY"),
-            Address(country=CountryAlpha2("BR"), state="SP", postal_code="01310-100"),
-        ],
-    )
-    async def test_trial_end_with_incomplete_billing_address(
+    async def test_trial_end_without_billing_address(
         self,
         mocker: MockerFixture,
         session: AsyncSession,
@@ -581,10 +573,9 @@ class TestSubscriptionCycle:
         product: Product,
         customer: Customer,
         payment_method: PaymentMethod,
-        billing_address: Address | None,
     ) -> None:
         mocker.patch("polar.subscription.service.enqueue_job")
-        customer.billing_address = billing_address
+        customer.billing_address = None
         await save_fixture(customer)
         subscription = await create_trialing_subscription(
             save_fixture,

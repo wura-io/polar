@@ -780,27 +780,12 @@ class SubscriptionChargePreview(Schema):
         description="Itemized pending proration adjustments to be billed on the next invoice."
     )
     subtotal_amount: int = Field(
-        description="Subtotal amount in cents (base + metered + prorations, before discount and tax)"
+        description="Subtotal amount in cents (base + metered + prorations, before discount)"
     )
     discount_amount: int = Field(description="Discount amount in cents")
-    net_amount: int = Field(description="Net amount in cents before taxes")
-    tax_amount: int = Field(description="Tax amount in cents")
-    total_amount: int = Field(
-        description="Total amount in cents (net + tax, before applying wallet balance)"
-    )
-    applied_balance_amount: int = Field(
-        description=(
-            "Wallet balance applied to this charge in cents: negative when the "
-            "customer's account credit reduces the amount due, positive when the "
-            "charge clears outstanding debt, zero otherwise."
-        )
-    )
-    due_amount: int = Field(
-        description=(
-            "Amount actually due in cents: total_amount plus the applied wallet "
-            "balance, floored at zero. This is the figure charged today."
-        )
-    )
+    net_amount: int = Field(description="Net amount in cents")
+    total_amount: int = Field(description="Total amount in cents")
+    due_amount: int = Field(description=("Amount due in cents, floored at zero."))
 
 
 class SubscriptionChangePreview(SubscriptionChargePreview):
@@ -876,14 +861,11 @@ class SubscriptionMeterChargePreview(Schema):
 
     metered_amount: int = Field(description="Metered usage amount in cents.")
     subtotal_amount: int = Field(
-        description="Subtotal amount in cents, before discount and tax."
+        description="Subtotal amount in cents, before discount."
     )
     discount_amount: int = Field(description="Discount amount in cents.")
-    net_amount: int = Field(description="Net amount in cents, before taxes.")
-    tax_amount: int = Field(description="Tax amount in cents.")
-    total_amount: int = Field(
-        description="Total amount in cents, before applying the wallet balance."
-    )
+    net_amount: int = Field(description="Net amount in cents.")
+    total_amount: int = Field(description="Total amount in cents.")
 
 
 class SubscriptionCancelPreview(Schema):

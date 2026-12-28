@@ -18,7 +18,7 @@ from polar.worker._enqueue import (
 )
 from polar.worker._runner import run_task, validate_allowlist
 
-CRON_ACTOR = "organization.unsnooze_expired"
+CRON_ACTOR = "organization.offboard_expired"
 SUBSCRIPTION_ACTOR = "subscription.cycle"
 
 

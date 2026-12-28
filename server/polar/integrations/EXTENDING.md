@@ -43,7 +43,7 @@ Mark unknown capabilities as unsupported until you can verify them.
 
 | Decision | Questions to answer |
 | --- | --- |
-| Funds and liability | Who sells to the buyer, receives funds, pays fees, remits taxes, issues refunds and bears chargebacks? Is settlement direct to the merchant or through a platform balance? |
+| Funds and liability | How do you verify that the provider charges and settles directly for the seller? How does it report fees, refunds and chargebacks? |
 | Eligibility | Which environments, countries, currencies, amount limits, price types and billing intervals work? What happens below the minimum? |
 | Collection | Can the native checkout use a hosted field, a single-use token, a saved mandate or an asynchronous payment instruction? What requires the buyer to return? |
 | Finality | Which facts prove authorization, capture, cancellation, expiry and settlement? Can an expired or declined payment succeed later? |
@@ -428,7 +428,7 @@ definitive failure that permits a second attempt. Extend `process_stale_payment_
 in [order/tasks.py](../order/tasks.py) so it reconciles pending work before
 releasing anything. A stale lock is evidence of delay, not proof of nonpayment.
 
-### Plan changes, taxes and balances
+### Plan changes and charge amounts
 
 - **Immediate upgrade:** invoice the change and keep the existing paid plan
   until collection succeeds. Bind the attempt to the pending update and the
@@ -441,15 +441,9 @@ releasing anything. A stale lock is evidence of delay, not proof of nonpayment.
   leaves 310 after the first and 480 due on the second. Test duplicate jobs.
   Define what happens at cancellation. The current direct-settlement path
   retains credit while cancellation is scheduled and expires it on revocation.
-- **Tax:** `TaxProcessor` is separate from `PaymentProcessor`. Use
-  [compute_order_amounts](../order/amounts.py) and the existing tax lifecycle.
-  Check inclusive and exclusive pricing, rounding, recording on payment and
-  reversal on refund. A 1,000 subtotal plus 100 exclusive tax requires a
-  1,100 capture even if fees reduce the merchant's proceeds.
-- **Balances:** `handle_payment` enqueues `order.balance` for Stripe payments.
-  Don't fabricate a Stripe transaction, a platform receivable or a wallet
-  debit for funds collected directly by the merchant. If Polar holds funds,
-  design and test the ledger, fee, reversal and payout paths before launch.
+- **Charge amount:** use [compute_order_amounts](../order/amounts.py). Verify
+  the discounted amount and currency against the provider's confirmation.
+  Record provider fees separately. The merchant receives payment directly.
 
 ## 8. Handle refunds and disputes
 
@@ -460,7 +454,7 @@ same [refund record](../models/refund.py) and order totals.
 1. Start at `RefundService.user_create` and `create`. Authorize the merchant,
    lock the relevant records, resolve the original successful payment and
    verify the original destination. Check prior and pending refunds, active
-   disputes, refundable subtotal and refundable tax.
+   disputes and the remaining refundable amount.
 2. Reject unsupported partial refunds before dispatch. Persist a pending
    refund and protect its POST independently of the charge. A provider's
    acceptance isn't a completed return of funds.
@@ -468,7 +462,7 @@ same [refund record](../models/refund.py) and order totals.
    drops your reference, establish a narrowly tested matching rule or send
    the case to review. Amount alone is ambiguous for two equal partial refunds.
 4. On completion, apply the existing refund lifecycle exactly once. Check
-   tax reversal, remaining refundable amount, merchant events and benefits.
+   the remaining refundable amount, merchant events and benefits.
    Refunding a subscription payment doesn't by itself cancel the subscription.
    Keep cancellation and supported benefit revocation separate.
 5. Map dispute opening, changes, win, loss and reversal through
@@ -539,8 +533,8 @@ sessions: a single transaction can't prove another worker can see a claim.
 | Bad signature, missing or repeated secret, duplicate and reordered events | No unauthorized mutation. Duplicate event IDs deduplicate. Different IDs can't repeat fulfillment. |
 | Webhook before response, delayed reads, no webhook | Polling and events converge. No premature access or permanent unexplained lock. |
 | Definitive decline, challenge abandonment, method replacement | No blind retry. Customer recovery pays the existing invoice and clears only its lock. |
-| Upgrade refusal, downgrade credit, cancellation and cycle race | Correct plan, credit, tax, access and next billing date after replay. |
-| Refund from each side, duplicate request, disputed payment | One adjustment per economic event. Correct refundable amount, tax reversal and access policy. |
+| Upgrade refusal, downgrade credit, cancellation and cycle race | Correct plan, credit, access and next billing date after replay. |
+| Refund from each side, duplicate request, disputed payment | One adjustment per economic event. Correct refundable amount and access policy. |
 | Provider disabled with an in-flight charge | No new debit. Historical reconciliation still reaches the original account. |
 
 ### Two-account rehearsal
@@ -558,7 +552,7 @@ prices. Add a control currency or merchant routed to an existing processor.
 3. Replay an event ID within A and reuse it in B. Rotate A's key, try swapping
    its identity and disable A. Verify B remains usable.
 4. Exercise renewals and refunds where supported. Compare provider history
-   with Polar payments, invoices, grants, tax and wallet changes. Close test
+   with Polar payments, invoices, grants and net sales. Close test
    subscriptions, verify refund outcomes and restore the original settings.
 
 Useful regression examples: [SDK isolation](../../tests/test_sdk.py),
@@ -571,7 +565,7 @@ alongside these existing controls:
 
 ```sh
 just test tests/integrations/stripe tests/integrations/asaas tests/checkout tests/test_sdk.py
-just test tests/order tests/subscription tests/payment_method tests/refund tests/dispute tests/tax
+just test tests/order tests/subscription tests/payment_method tests/refund tests/dispute tests/metrics
 just lint
 just typecheck
 uv run task check_migrations
@@ -580,7 +574,7 @@ uv run task check_migrations
 Run the affected checkout and web tests in both React compiler modes. Record
 separately what used mocks, a local API, real sandbox requests and actual
 provider delivery. A synthetic webhook for a real payment tests the handler,
-not public ingress. A simulated tax response doesn't test a live tax account.
+not public ingress.
 Keep sanitized evidence of counts, state transitions and unresolved cases.
 
 ## 11. Roll out and operate the gateway

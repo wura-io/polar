@@ -3,14 +3,11 @@ from collections.abc import Generator
 from decimal import Decimal
 from typing import Annotated, Any
 
-import pycountry
 import structlog
-from babel.numbers import format_percent
 from fastapi import Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from polar_currency import format_currency, get_currency_decimal_factor
 from pydantic import UUID4, BeforeValidator, ValidationError
-from pydantic_core import PydanticCustomError
 from sqlalchemy import func, or_, select, union
 from sqlalchemy.orm import contains_eager, joinedload
 from tagflow import attr, tag, text
@@ -18,19 +15,14 @@ from tagflow import attr, tag, text
 from polar.backoffice.routing import BackofficeRouter
 from polar.credit_note.repository import CreditNoteRepository
 from polar.credit_note.service import credit_note as credit_note_service
-from polar.customer.schemas.customer import CustomerUpdate
-from polar.customer.service import customer as customer_service
 from polar.dispute.repository import DisputeRepository
 from polar.enums import PaymentProcessor
-from polar.exceptions import PolarRequestValidationError
 from polar.invoice.service import invoice as invoice_service
-from polar.kit.address import AddressInput
 from polar.kit.pagination import PaginationParamsQuery
 from polar.kit.schemas import empty_str_to_none
 from polar.models import Customer, Order, Organization, Product
 from polar.models.dispute import DisputeStatus
 from polar.models.order import OrderBillingReason, OrderStatus
-from polar.models.payment import PaymentTrigger
 from polar.models.refund import RefundReason, RefundStatus
 from polar.order import sorting
 from polar.order.repository import OrderRepository
@@ -45,8 +37,6 @@ from polar.postgres import (
 from polar.refund.repository import RefundRepository
 from polar.refund.service import refund as refund_service
 from polar.support_case.repository import SupportCaseMessageRepository
-from polar.tax.calculation.base import TaxabilityReason, round_tax_breakdown
-from polar.worker import enqueue_job
 
 from .. import formatters
 from ..components import (
@@ -72,12 +62,7 @@ from .components import (
     payments_datatable,
     refunds_datatable,
 )
-from .forms import (
-    TAX_REFUND_REASONS,
-    FullRefundForm,
-    VATRefundForm,
-    build_refund_form_class,
-)
+from .forms import FullRefundForm
 
 router = BackofficeRouter()
 logger = structlog.get_logger()
@@ -171,10 +156,9 @@ def _render_actions(request: Request, order: Order) -> None:
         ):
             text(label)
 
-    if order.paid and not order.refunds_blocked and order.remaining_balance > 0:
+    if order.paid and not order.refunds_blocked and order.refundable_amount > 0:
         modal_button("Refund", "orders:refund", variant="warning")
     if order.status == OrderStatus.pending:
-        modal_button("Retry Payment", "orders:retry_payment")
         modal_button("Void", "orders:void", variant="error")
     elif order.status == OrderStatus.void:
         modal_button("Unvoid", "orders:unvoid")
@@ -200,7 +184,7 @@ def _render_actions(request: Request, order: Order) -> None:
 
 
 def _refunded_total(order: Order) -> int:
-    return order.refunded_amount + order.refunded_tax_amount
+    return order.refunded_amount
 
 
 def _render_invoice(order: Order) -> None:
@@ -276,78 +260,6 @@ def _render_invoice(order: Order) -> None:
                                     }"
                                 )
 
-                    if order.tax_amount > 0:
-                        for tax_item in round_tax_breakdown(
-                            order.tax_breakdown or [],
-                            order.tax_amount,
-                        ):
-                            with tag.tr():
-                                with tag.td(
-                                    classes="text-right",
-                                ):
-                                    label = tax_item["display_name"]
-
-                                    if (
-                                        tax_item["taxability_reason"]
-                                        == TaxabilityReason.reverse_charge
-                                    ):
-                                        label += " (0% Reverse Charge)"
-                                    else:
-                                        if tax_item["country"]:
-                                            country = pycountry.countries.get(
-                                                alpha_2=tax_item["country"]
-                                            )
-                                            if country is not None:
-                                                parts = [country.name]
-
-                                                if tax_item["state"]:
-                                                    state: Any = pycountry.subdivisions.get(
-                                                        code=f"{tax_item['country']}-{tax_item['state']}"
-                                                    )
-                                                    if state is not None:
-                                                        parts = [state.name] + parts
-
-                                                if tax_item["subdivision"] is not None:
-                                                    parts = [
-                                                        tax_item["subdivision"]
-                                                    ] + parts
-
-                                                label += f" — {', '.join(parts)}"
-
-                                        rate = tax_item.get("rate")
-                                        if rate is not None:
-                                            label += f" ({format_percent(rate, decimal_quantization=False)})"
-
-                                    text(label)
-                                with tag.td(classes="text-right"):
-                                    text(
-                                        formatters.currency(
-                                            tax_item.get("amount", 0),
-                                            order.currency,
-                                        )
-                                    )
-
-                        # Show total tax row if multiple items
-                        if order.tax_breakdown and len(order.tax_breakdown) > 1:
-                            with tag.tr():
-                                with tag.td(
-                                    classes="text-right",
-                                ):
-                                    label = "Total tax"
-                                    if order.tax_id:
-                                        formatted_tax_id = formatters.tax_id(
-                                            order.tax_id
-                                        )
-                                        label += f" • {formatted_tax_id}"
-                                    text(label)
-                                with tag.td(classes="text-right"):
-                                    text(
-                                        formatters.currency(
-                                            order.tax_amount,
-                                            order.currency,
-                                        )
-                                    )
-
                     with tag.tr(classes="border-t-2"):
                         with tag.td(
                             classes="text-right font-bold",
@@ -360,18 +272,6 @@ def _render_invoice(order: Order) -> None:
                                     order.currency,
                                 )
                             )
-
-                    if order.applied_balance_amount != 0:
-                        with tag.tr():
-                            with tag.td(classes="text-right"):
-                                text("Applied balance")
-                            with tag.td(classes="text-right"):
-                                text(
-                                    formatters.currency(
-                                        order.applied_balance_amount,
-                                        order.currency,
-                                    )
-                                )
 
                     if order.due_amount != order.total_amount:
                         with tag.tr():
@@ -401,18 +301,6 @@ def _render_invoice(order: Order) -> None:
                                             order.currency,
                                         )
                                     }"
-                                )
-
-                    if order.platform_fee_amount > 0:
-                        with tag.tr():
-                            with tag.td(classes="text-right"):
-                                text("Platform Fee")
-                            with tag.td(classes="text-right"):
-                                text(
-                                    formatters.currency(
-                                        order.platform_fee_amount,
-                                        order.platform_fee_currency or order.currency,
-                                    )
                                 )
 
 
@@ -818,7 +706,7 @@ async def refund(
         await add_toast(request, "Refunds are blocked for this order.", "error")
         return
 
-    if order.remaining_balance <= 0:
+    if order.refundable_amount <= 0:
         await add_toast(request, "This order has already been fully refunded.", "error")
         return
 
@@ -832,69 +720,35 @@ async def refund(
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid refund reason") from None
     payment = await PaymentRepository.from_session(session).get_succeeded_by_order(id)
-    full_only = payment is not None and payment.processor == PaymentProcessor.asaas
-    if full_only and (
-        reason in TAX_REFUND_REASONS or order.remaining_balance != order.total_amount
-    ):
+    if payment is None or payment.processor != PaymentProcessor.asaas:
+        await add_toast(
+            request, "No direct payment connection for this refund.", "error"
+        )
+        return
+    if order.refundable_amount != order.total_amount:
         await add_toast(
             request, "Only full refunds are available for Asaas payments.", "error"
         )
         return
-    form_class = (
-        FullRefundForm if full_only else build_refund_form_class(request, reason)
-    )
-    is_tax_refund = reason in TAX_REFUND_REASONS
-    max_refundable = (
-        order.refundable_tax_amount if is_tax_refund else order.refundable_amount
-    )
+    max_refundable = order.refundable_amount
 
     if request.method == "POST":
         try:
             assert form_data is not None
-            form = form_class.model_validate_form(form_data)
+            form = FullRefundForm.model_validate_form(form_data)
             amount = int(form.amount * get_currency_decimal_factor(order.currency))
             if amount <= 0 or amount > max_refundable:
                 raise ValueError(
                     "Refund amount must be positive and within the remaining balance."
                 )
             async with session.begin_nested():
-                if isinstance(form, VATRefundForm):
-                    billing_address = (
-                        order.customer.billing_address or order.billing_address
-                    )
-                    customer_update = CustomerUpdate(tax_id=form.tax_id)
-                    if billing_address is not None:
-                        customer_update.billing_address = AddressInput.model_validate(
-                            billing_address.model_dump()
-                        )
-                    try:
-                        await customer_service.update(
-                            session, order.customer, customer_update
-                        )
-                    except PolarRequestValidationError as e:
-                        raise ValidationError.from_exception_data(
-                            form_class.__name__,
-                            [
-                                {
-                                    "type": PydanticCustomError(
-                                        error["type"], error["msg"]
-                                    ),
-                                    "loc": ("tax_id",),
-                                    "input": form.tax_id,
-                                }
-                                for error in e.errors()
-                            ],
-                        ) from e
                 await refund_service.create(
                     session,
                     order,
-                    amount=0 if is_tax_refund else amount,
-                    tax_amount=amount
-                    if is_tax_refund
-                    else order.calculate_refunded_tax_from_subtotal(amount),
+                    amount=amount,
                     reason=RefundReason(form.reason),
                     comment=form.comment,
-                    revoke_benefits=False if is_tax_refund else form.revoke_benefits,
+                    revoke_benefits=form.revoke_benefits,
                 )
             await add_toast(request, "Refund created successfully.", "success")
             return HXRedirectResponse(
@@ -906,23 +760,17 @@ async def refund(
             await add_toast(request, f"Failed to create refund: {e}", "error")
             validation_error = None
 
-    max_refundable_display = format_currency(max_refundable, order.currency)
     if request.method == "GET":
         data["reason"] = reason
         data["amount"] = Decimal(max_refundable) / get_currency_decimal_factor(
             order.currency
         )
-        tax_id = order.customer.tax_id or order.tax_id
-        data.setdefault("tax_id", tax_id[0] if tax_id else "")
 
     with modal("Refund order", open=True):
         with tag.div(classes="flex flex-col gap-4"):
             with tag.p():
-                if full_only:
-                    text("Only full refunds are available for Asaas payments.")
-                else:
-                    text(f"Maximum refundable amount: {max_refundable_display}")
-            with form_class.render(
+                text("Only full refunds are available for Asaas payments.")
+            with FullRefundForm.render(
                 data=data,
                 hx_post=str(request.url_for("orders:refund", id=id)),
                 hx_target="#modal",
@@ -1045,74 +893,6 @@ async def unblock_refunds(
     await order_service.set_refunds_blocked(session, order, blocked=False)
     await add_toast(request, "Refunds have been unblocked for this order.", "success")
     return HXRedirectResponse(request, str(request.url_for("orders:get", id=id)), 303)
-
-
-@router.api_route(
-    "/{id}/retry-payment", name="orders:retry_payment", methods=["GET", "POST"]
-)
-async def retry_payment(
-    request: Request,
-    id: UUID4,
-    session: AsyncSession = Depends(get_db_session),
-) -> Any:
-    order_repository = OrderRepository.from_session(session)
-    order = await order_repository.get_by_id(
-        id,
-        options=order_repository.get_eager_options(),
-    )
-
-    if order is None:
-        raise HTTPException(status_code=404)
-
-    if order.status != OrderStatus.pending:
-        await add_toast(request, "Only pending orders can be retried.", "error")
-        return HXRedirectResponse(
-            request, str(request.url_for("orders:get", id=id)), 303
-        )
-
-    subscription_payment_method_id = (
-        order.subscription.payment_method_id if order.subscription else None
-    )
-    payment_method_id = (
-        subscription_payment_method_id or order.customer.default_payment_method_id
-    )
-
-    if payment_method_id is None:
-        await add_toast(request, "No payment method available for this order.", "error")
-        return HXRedirectResponse(
-            request, str(request.url_for("orders:get", id=id)), 303
-        )
-
-    if request.method == "POST":
-        enqueue_job(
-            "order.trigger_payment",
-            order_id=order.id,
-            payment_method_id=payment_method_id,
-            payment_trigger=PaymentTrigger.retry_admin,
-        )
-        await add_toast(request, "Payment retry triggered.", "success")
-        return HXRedirectResponse(
-            request, str(request.url_for("orders:get", id=id)), 303
-        )
-
-    with modal("Retry payment", open=True):
-        with tag.div(classes="flex flex-col gap-4"):
-            with tag.p():
-                text(
-                    "Trigger a payment retry for this order? "
-                    "Make sure the payment method has been added to "
-                    "the Stripe Radar allow list if needed."
-                )
-            with tag.div(classes="modal-action"):
-                with tag.form(method="dialog"):
-                    with button(ghost=True):
-                        text("Cancel")
-                with button(
-                    hx_post=str(request.url_for("orders:retry_payment", id=id)),
-                    hx_target="#modal",
-                    variant="primary",
-                ):
-                    text("Retry Payment")
 
 
 @router.api_route("/{id}/void", name="orders:void", methods=["GET", "POST"])
@@ -1274,9 +1054,9 @@ async def regenerate_invoice(
             with tag.p():
                 text(
                     "This re-renders the invoice PDF from the current billing "
-                    "details, tax data and template. The invoice number is kept; "
+                    "details and template. The invoice number is kept; "
                     "only the PDF file is replaced. Use this to pick up fixes that "
-                    "don't change the order itself (e.g. the seller tax number)."
+                    "don't change the order itself."
                 )
             with tag.div(classes="modal-action"):
                 with tag.form(method="dialog"):

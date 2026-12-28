@@ -52,7 +52,6 @@ const AREAS = [
       'customer_sessions',
       'member_sessions',
       'customer_portal',
-      'wallets',
     ],
   },
   {
@@ -64,8 +63,6 @@ const AREAS = [
       'refunds',
       'payments',
       'disputes',
-      'transactions',
-      'payouts',
     ],
   },
 ]

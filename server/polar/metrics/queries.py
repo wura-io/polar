@@ -18,7 +18,6 @@ from sqlalchemy import (
     or_,
     select,
     text,
-    true,
     union_all,
 )
 from sqlalchemy.dialects.postgresql import TIMESTAMP
@@ -41,13 +40,9 @@ from polar.models import (
     Platform,
     Product,
     Subscription,
-    Transaction,
     User,
 )
 from polar.models.product import ProductBillingType
-from polar.models.transaction import TransactionType
-
-from .fx import closest_recorded_exchange_rate, recorded_exchange_rate
 
 if TYPE_CHECKING:
     from .metrics import SQLMetric
@@ -97,47 +92,6 @@ class QueryCallable(Protocol):
     ) -> CTE: ...
 
 
-def _get_readable_orders_statement(
-    auth_subject: AuthSubject[Platform | User | Organization],
-    *,
-    organization_id: Sequence[uuid.UUID] | None = None,
-    product_id: Sequence[uuid.UUID] | None = None,
-    billing_type: Sequence[ProductBillingType] | None = None,
-    customer_id: Sequence[uuid.UUID] | None = None,
-) -> Select[uuid.UUID]:
-    statement = select(Order.id)
-
-    if is_platform(auth_subject) or is_user(auth_subject):
-        statement = statement.where(
-            Order.organization_id.in_(
-                select_accessible_org_ids(
-                    auth_subject, permission=OrganizationPermission.analytics_read
-                )
-            )
-        )
-    elif is_organization(auth_subject):
-        statement = statement.where(Order.organization_id == auth_subject.subject.id)
-
-    if organization_id is not None:
-        statement = statement.where(Order.organization_id.in_(organization_id))
-
-    if product_id is not None:
-        statement = statement.where(Order.product_id.in_(product_id))
-
-    if billing_type is not None:
-        statement = statement.join(
-            Product, onclause=Order.product_id == Product.id
-        ).where(Product.billing_type.in_(billing_type))
-
-    if customer_id is not None:
-        statement = statement.join(
-            Customer,
-            onclause=Order.customer_id == Customer.id,
-        ).where(Customer.id.in_(customer_id))
-
-    return statement
-
-
 def get_active_subscriptions_cte(
     timestamp_series: CTE,
     interval: TimeInterval,
@@ -154,14 +108,6 @@ def get_active_subscriptions_cte(
     start_timestamp, end_timestamp = bounds
     timestamp_column: ColumnElement[datetime] = timestamp_series.c.timestamp
 
-    readable_orders_statement = _get_readable_orders_statement(
-        auth_subject,
-        organization_id=organization_id,
-        product_id=product_id,
-        billing_type=billing_type,
-        customer_id=customer_id,
-    )
-
     readable_subscriptions_statement = _get_readable_subscriptions_statement(
         auth_subject,
         organization_id=organization_id,
@@ -170,96 +116,31 @@ def get_active_subscriptions_cte(
         customer_id=customer_id,
     )
 
-    fx_day = interval.sql_date_trunc(Order.created_at)
-    fx_currency = func.lower(Transaction.presentment_currency)
-
-    bucketed_fx = cte(
-        select(
-            fx_day.label("timestamp"),
-            fx_currency.label("presentment_currency"),
-            func.avg(recorded_exchange_rate()).label("avg_exchange_rate"),
-        )
-        .select_from(Transaction)
-        .join(Order, Order.id == Transaction.order_id)
-        .where(
-            Transaction.type == TransactionType.payment,
-            Transaction.presentment_currency.is_not(None),
-            Transaction.currency == "usd",
-            Transaction.exchange_rate.is_not(None),
-            Order.created_at >= start_timestamp,
-            Order.created_at <= end_timestamp,
-            Transaction.order_id.in_(readable_orders_statement),
-        )
-        .group_by(fx_day, fx_currency)
-    )
-
-    subscription_currencies = cte(
-        select(func.lower(Subscription.currency).label("currency"))
-        .where(
-            Subscription.id.in_(readable_subscriptions_statement),
-            func.lower(Subscription.currency) != "usd",
-        )
-        .distinct()
-    )
-
-    closest_global_fx_rate = (
-        closest_recorded_exchange_rate(
-            subscription_currencies.c.currency, timestamp_column
-        )
-        .correlate(subscription_currencies, timestamp_series)
-        .scalar_subquery()
-    )
-
-    fx_rates = cte(
-        select(
-            timestamp_column.label("timestamp"),
-            subscription_currencies.c.currency.label("currency"),
-            func.coalesce(
-                bucketed_fx.c.avg_exchange_rate, closest_global_fx_rate, 1
-            ).label("rate"),
-        )
-        .select_from(
-            timestamp_series.join(subscription_currencies, true()).join(
-                bucketed_fx,
-                isouter=True,
-                onclause=and_(
-                    bucketed_fx.c.timestamp == timestamp_column,
-                    bucketed_fx.c.presentment_currency
-                    == subscription_currencies.c.currency,
-                ),
-            )
-        )
-        .distinct()
-    )
-
-    # TODO: Change this to look at the organization settlement currency
-    # when it can be something else than USD
-    converted_amount = case(
-        (
-            func.lower(Subscription.currency) == "usd",
-            Subscription.net_amount,
-        ),
-        else_=func.round(Subscription.net_amount * func.coalesce(fx_rates.c.rate, 1)),
-    )
     monthly_amount = case(
         (
             Subscription.recurring_interval == SubscriptionRecurringInterval.year,
-            func.round(converted_amount / (12 * Subscription.recurring_interval_count)),
+            func.round(
+                Subscription.net_amount / (12 * Subscription.recurring_interval_count)
+            ),
         ),
         (
             Subscription.recurring_interval == SubscriptionRecurringInterval.month,
-            func.round(converted_amount / Subscription.recurring_interval_count),
+            func.round(Subscription.net_amount / Subscription.recurring_interval_count),
         ),
         (
             Subscription.recurring_interval == SubscriptionRecurringInterval.week,
             func.round(
-                converted_amount * 52 / (12 * Subscription.recurring_interval_count)
+                Subscription.net_amount
+                * 52
+                / (12 * Subscription.recurring_interval_count)
             ),
         ),
         (
             Subscription.recurring_interval == SubscriptionRecurringInterval.day,
             func.round(
-                converted_amount * 365 / (12 * Subscription.recurring_interval_count)
+                Subscription.net_amount
+                * 365
+                / (12 * Subscription.recurring_interval_count)
             ),
         ),
     )
@@ -289,13 +170,6 @@ def get_active_subscriptions_cte(
                 >= start_timestamp,
             ),
         ),
-    ).join(
-        fx_rates,
-        isouter=True,
-        onclause=and_(
-            fx_rates.c.timestamp == timestamp_column,
-            fx_rates.c.currency == func.lower(Subscription.currency),
-        ),
     )
 
     active_subscription_buckets = cte(
@@ -308,6 +182,9 @@ def get_active_subscriptions_cte(
                 "ended_or_ends_at"
             ),
             monthly_amount.label("monthly_amount"),
+            and_(Subscription.currency != "usd", Subscription.net_amount != 0).label(
+                "unpriced"
+            ),
         ).select_from(from_clause)
     )
 
@@ -317,9 +194,7 @@ def get_active_subscriptions_cte(
 
     buckets_timestamp = active_subscription_buckets.c.timestamp
     metric_columns = [
-        func.coalesce(
-            metric.get_sql_expression(buckets_timestamp, interval, now), 0
-        ).label(metric.slug)
+        metric.get_sql_expression(buckets_timestamp, interval, now).label(metric.slug)
         for metric in active_subscriptions_metrics
     ]
 

@@ -1,19 +1,13 @@
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from pytest_mock import MockerFixture
 from sqlalchemy import func, select
 
 from polar.enums import (
     SubscriptionProrationBehavior,
     SubscriptionRecurringInterval,
-    TaxBehavior,
-    TaxBehaviorOption,
-    TaxProcessor,
 )
-from polar.kit.address import Address
 from polar.models import (
     BillingEntry,
     Customer,
@@ -31,49 +25,14 @@ from polar.postgres import AsyncSession
 from polar.subscription.service import SubscriptionUpdateContext
 from polar.subscription.service import subscription as subscription_service
 from polar.subscription.update import generate_subscription_update
-from polar.tax.calculation import get_tax_behavior_from_option
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
     create_active_subscription,
     create_billing_entry,
-    create_customer,
     create_discount,
     create_meter,
     create_product,
-    create_wallet_billing,
 )
-
-
-@pytest.fixture
-def tax_mock(mocker: MockerFixture) -> MagicMock:
-    return mocker.patch("polar.order.amounts.tax_calculation_service")
-
-
-def set_tax(tax_mock: MagicMock, amount: int) -> None:
-    async def calculate(
-        reference: str,
-        currency: str,
-        taxable_amount: int,
-        tax_behavior_option: TaxBehaviorOption,
-        tax_code: Any,
-        address: Address,
-        tax_ids: list[Any],
-        tax_exempted: bool,
-    ) -> tuple[dict[str, Any], TaxProcessor]:
-        return (
-            {
-                "processor_id": "TAX_PROCESSOR_ID",
-                "amount": amount,
-                "currency": currency,
-                "tax_behavior": get_tax_behavior_from_option(
-                    tax_behavior_option, address
-                ),
-                "tax_breakdown": [],
-            },
-            TaxProcessor.stripe,
-        )
-
-    tax_mock.calculate = AsyncMock(side_effect=calculate)
 
 
 async def create_meter_cycle_subscription(
@@ -135,34 +94,7 @@ class TestCalculateChargePreview:
         assert preview.subtotal_amount == 1000
         assert preview.discount_amount == 0
         assert preview.net_amount == 1000
-        assert preview.tax_amount == 0
         assert preview.total_amount == 1000
-
-    async def test_wallet_credit_reduces_due_amount(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        product: Product,
-        customer: Customer,
-    ) -> None:
-        await create_wallet_billing(
-            save_fixture, customer=customer, initial_balance=300
-        )
-        subscription = await create_active_subscription(
-            save_fixture, product=product, customer=customer
-        )
-
-        preview = await subscription_service.calculate_charge_preview(
-            session, subscription
-        )
-
-        assert preview.total_amount == 1000
-        assert preview.applied_balance_amount == -300
-        assert preview.due_amount == 700
-        assert preview.due_amount == max(
-            0, preview.total_amount + preview.applied_balance_amount
-        )
-        assert preview.due_amount != preview.total_amount
 
     async def test_cancel_at_period_end_zeroes_base(
         self,
@@ -210,64 +142,6 @@ class TestCalculateChargePreview:
         assert preview.discount_amount == 250
         assert preview.net_amount == 750
         assert preview.total_amount == 750
-
-    async def test_exclusive_tax_added_on_top(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        product: Product,
-        tax_mock: MagicMock,
-    ) -> None:
-        set_tax(tax_mock, 200)
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            billing_address=Address(country="FR"),  # type: ignore[arg-type]
-        )
-        subscription = await create_active_subscription(
-            save_fixture,
-            product=product,
-            customer=customer,
-            tax_behavior=TaxBehavior.exclusive,
-        )
-
-        preview = await subscription_service.calculate_charge_preview(
-            session, subscription
-        )
-
-        assert preview.net_amount == 1000
-        assert preview.tax_amount == 200
-        assert preview.total_amount == 1200
-
-    async def test_inclusive_tax_carved_out_of_net(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        product: Product,
-        tax_mock: MagicMock,
-    ) -> None:
-        set_tax(tax_mock, 200)
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            billing_address=Address(country="FR"),  # type: ignore[arg-type]
-        )
-        subscription = await create_active_subscription(
-            save_fixture,
-            product=product,
-            customer=customer,
-            tax_behavior=TaxBehavior.inclusive,
-        )
-
-        preview = await subscription_service.calculate_charge_preview(
-            session, subscription
-        )
-
-        assert preview.net_amount == 800
-        assert preview.tax_amount == 200
-        assert preview.total_amount == 1000
 
     async def test_metered_amount_included_in_subtotal(
         self,
@@ -549,81 +423,6 @@ class TestCalculateChargePreviewTaxMatchesOrder:
     """Any non-zero amount is taxed — negated for a credit — and an unset tax
     behavior falls back to the organization's default, as `order.amounts` does.
     """
-
-    async def test_negative_net_is_taxed_as_a_credit(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        product: Product,
-        tax_mock: MagicMock,
-    ) -> None:
-        set_tax(tax_mock, 200)
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            billing_address=Address(country="FR"),  # type: ignore[arg-type]
-        )
-        subscription = await create_active_subscription(
-            save_fixture, product=product, customer=customer, cancel_at_period_end=True
-        )
-        price = subscription.product.prices[0]
-        assert isinstance(price, ProductPriceFixed)
-
-        await create_billing_entry(
-            save_fixture,
-            type=BillingEntryType.proration,
-            direction=BillingEntryDirection.credit,
-            customer=customer,
-            product_price=price,
-            subscription=subscription,
-            amount=1125,
-            currency="usd",
-            start_timestamp=datetime(2025, 9, 16, tzinfo=UTC),
-            end_timestamp=datetime(2025, 10, 1, tzinfo=UTC),
-        )
-
-        preview = await subscription_service.calculate_charge_preview(
-            session, subscription
-        )
-
-        assert preview.base_amount == 0
-        assert preview.proration_amount == -1125
-        assert preview.subtotal_amount == -1125
-        assert preview.net_amount == -1125
-        # We owe the customer the tax on the credit too, as the invoice records it.
-        assert preview.tax_amount == -200
-        assert preview.total_amount == -1325
-        tax_mock.calculate.assert_called_once()
-
-    async def test_unset_tax_behavior_falls_back_to_organization_default(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        product: Product,
-        tax_mock: MagicMock,
-    ) -> None:
-        set_tax(tax_mock, 200)
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            billing_address=Address(country="FR"),  # type: ignore[arg-type]
-        )
-        subscription = await create_active_subscription(
-            save_fixture, product=product, customer=customer, tax_behavior=None
-        )
-
-        preview = await subscription_service.calculate_charge_preview(
-            session, subscription
-        )
-
-        # `location` default + a non-tax-exclusive country resolves to inclusive,
-        # so the tax is carved out of the total rather than added on top.
-        assert preview.net_amount == 800
-        assert preview.tax_amount == 200
-        assert preview.total_amount == 1000
-        tax_mock.calculate.assert_called_once()
 
 
 @pytest.mark.anyio

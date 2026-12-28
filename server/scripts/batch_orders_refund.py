@@ -101,12 +101,8 @@ async def batch_orders_refund(
                                 session,
                                 order,
                                 amount=order.refundable_amount,
-                                tax_amount=order.calculate_refunded_tax_from_subtotal(
-                                    order.refundable_amount
-                                ),
                                 reason=RefundReason.other,
                             )
-                            # Commit and flush now since Stripe refund is now processed
                             await job_queue_manager.flush_to_database(broker, session)
                             await session.commit()
                             await job_queue_manager.flush(broker, redis, session)

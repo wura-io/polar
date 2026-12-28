@@ -7,14 +7,16 @@ import { CONFIG } from '@/utils/config'
 import { dataCollection } from '@/utils/sentry'
 import * as Sentry from '@sentry/nextjs'
 
-Sentry.init({
-  dsn: CONFIG.SENTRY_DSN,
-  environment: CONFIG.ENVIRONMENT,
-  dataCollection,
+if (CONFIG.SENTRY_DSN) {
+  Sentry.init({
+    dsn: CONFIG.SENTRY_DSN,
+    environment: CONFIG.ENVIRONMENT,
+    dataCollection,
 
-  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 0.1,
+    // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
+    tracesSampleRate: 0.1,
 
-  // Setting this option to true will print useful information to the console while you're setting up Sentry.
-  debug: false,
-})
+    // Setting this option to true will print useful information to the console while you're setting up Sentry.
+    debug: false,
+  })
+}

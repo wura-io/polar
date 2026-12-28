@@ -9,7 +9,7 @@ from sqlalchemy import Column, ColumnDefault
 from sqlalchemy.orm import class_mapper
 
 from polar.customer.schemas.state import CustomerState
-from polar.enums import PaymentProcessor, SubscriptionRecurringInterval, TaxBehavior
+from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.kit.address import Address
 from polar.kit.utils import utc_now
 from polar.kit.visibility import Visibility
@@ -190,7 +190,6 @@ class TriggerFixtures:
             case WebhookEventType.order_refunded:
                 self.order.status = OrderStatus.refunded
                 self.order.refunded_amount = self.order.net_amount
-                self.order.refunded_tax_amount = self.order.tax_amount
                 return self.order
             case (
                 WebhookEventType.subscription_created
@@ -261,7 +260,6 @@ class TriggerFixtures:
                 created_at=created_at,
                 name="Pro Plan",
                 description="Everything you need to ship.",
-                is_tax_applicable=True,
                 recurring_interval=SubscriptionRecurringInterval.month,
                 recurring_interval_count=1,
                 visibility=Visibility.public,
@@ -328,7 +326,6 @@ class TriggerFixtures:
                 payment_processor_metadata={},
                 amount=self.price.price_amount,
                 net_amount=self.price.price_amount,
-                tax_amount=0,
                 currency="usd",
                 organization=self.organization,
                 organization_id=self.organization.id,
@@ -362,8 +359,6 @@ class TriggerFixtures:
                 recurring_interval=SubscriptionRecurringInterval.month,
                 recurring_interval_count=1,
                 status=SubscriptionStatus.active,
-                tax_behavior=TaxBehavior.exclusive,
-                tax_exempted=False,
                 current_period_start=start,
                 current_period_end=self._next_period(start),
                 anchor_day=start.day,
@@ -397,11 +392,8 @@ class TriggerFixtures:
                 status=OrderStatus.paid,
                 subtotal_amount=amount,
                 net_amount=amount,
-                tax_amount=0,
                 discount_amount=0,
                 refunded_amount=0,
-                refunded_tax_amount=0,
-                applied_balance_amount=0,
                 items=[
                     with_column_defaults(
                         OrderItem(
@@ -410,7 +402,6 @@ class TriggerFixtures:
                             label=self.product.name,
                             amount=amount,
                             net_amount=amount,
-                            tax_amount=0,
                             proration=False,
                             product_price=self.price,
                             product_price_id=self.price.id,
@@ -418,7 +409,6 @@ class TriggerFixtures:
                     )
                 ],
                 currency="usd",
-                tax_behavior=TaxBehavior.exclusive,
                 billing_reason=OrderBillingReasonInternal.subscription_create,
                 billing_name=self.customer.name,
                 billing_address=self.customer.billing_address,
@@ -470,7 +460,6 @@ class TriggerFixtures:
                 status=RefundStatus.succeeded,
                 reason=RefundReason.customer_request,
                 amount=self.order.net_amount,
-                tax_amount=self.order.tax_amount,
                 currency="usd",
                 destination_details={},
                 payment=self.payment,
@@ -498,7 +487,6 @@ class TriggerFixtures:
                 created_at=self.now,
                 status=DisputeStatus.needs_response,
                 amount=self.order.net_amount,
-                tax_amount=self.order.tax_amount,
                 currency="usd",
                 reason="fraudulent",
                 payment_processor=PaymentProcessor.stripe,
@@ -518,7 +506,6 @@ class TriggerFixtures:
                 created_at=self.now - timedelta(days=30),
                 type=BenefitType.custom,
                 description="Access to the fika room",
-                is_tax_applicable=True,
                 organization=self.organization,
                 organization_id=self.organization.id,
                 user_metadata={},

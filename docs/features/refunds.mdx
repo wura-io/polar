@@ -1,155 +1,18 @@
 ---
 title: "Refunds"
-description: "Refund an order in full or in part, choose a reason, decide whether to revoke benefits, and know when a refund is blocked."
+description: "Return a payment through the provider account that collected it."
 ---
 
-A **refund** returns money from a paid order to the customer. You can refund the full amount or part of it, from the dashboard, the CLI, your agent or the API. Each refund is its own object linked to the order.
+A **refund** returns money from your connected account to the customer. Use the original order and check the provider status before making another request.
 
-The code examples use API version `2026-10` and the sandbox.
+## Request a refund
 
-## What you can refund
+Use `POST /v1/refunds/` with your organization token and the order ID. Enter the amount in minor units. For Asaas sandbox cards, request the full original amount only. An order already partially refunded at the provider isn't eligible for another refund through this integration.
 
-You refund the **net amount**, excluding tax. The maximum is the order's net amount minus earlier refunds, taking any customer balance applied to the order into account (`refundable_amount` on the order). Polar refunds the matching tax automatically: all of it on a full refund, a proportional share on a partial one.
+For a subscription, set `revoke_benefits` to `false`. Refunding an installment doesn't cancel a subscription, undo a plan change or stop renewal. Manage the subscription separately.
 
-<Warning>
-  **Payment fees aren't returned.** Card networks and payment processors charge for the transaction whether or not it's refunded later. You can refund the customer the full amount, but the fees stay deducted from your balance. See [Fees](/merchant-of-record/fees).
-</Warning>
+## Check the outcome
 
-## Issue a refund
+A pending request isn't a completed refund. If a request times out, check the original provider account before retrying. A second submission could return the same money twice.
 
-<Tabs>
-  <Tab title="Dashboard">
-    - Open the order under **Sales → Orders**
-    - In the **Refunds** section, click **Refund order**
-    - Set **Amount (excl. tax)**. It defaults to the maximum
-    - Pick a **Reason**
-    - For a one-time purchase, choose whether to **Revoke Benefits**
-    - Click **Refund Order**
-  </Tab>
-  <Tab title="CLI">
-    ```bash
-    polar refunds create --order-id <order_id> --reason customer_request \
-      --amount 1500
-    ```
-
-    See [`polar refunds`](/integrate/cli/reference/refunds).
-  </Tab>
-  <Tab title="Prompt">
-    ```text Prompt
-    Refund $15 of order <order_id> in my Polar sandbox because the customer asked.
-    ```
-
-    Uses the `refunds_create` operation of the [Polar MCP server](/integrate/mcp).
-  </Tab>
-</Tabs>
-
-<CodeGroup>
-```typescript TypeScript
-const refund = await polar.refunds.create({
-  order_id: orderId,
-  reason: "customer_request",
-  amount: 1500,
-  comment: "Customer asked within the trial week",
-});
-```
-
-```python Python
-refund = polar.refunds.create(
-    order_id=order_id,
-    reason="customer_request",
-    amount=1500,
-    comment="Customer asked within the trial week",
-)
-```
-
-```bash cURL
-curl -X POST https://sandbox-api.polar.sh/v1/refunds/ \
-  -H "Authorization: Bearer $POLAR_ACCESS_TOKEN" \
-  -H "Polar-Version: 2026-10" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "order_id": "'"$ORDER_ID"'",
-    "reason": "customer_request",
-    "amount": 1500,
-    "comment": "Customer asked within the trial week"
-  }'
-```
-</CodeGroup>
-
-| Dashboard | API field | Description |
-| --- | --- | --- |
-| | `order_id` | The order to refund |
-| **Amount (excl. tax)** | `amount` | Net amount in cents, excluding tax. At least 1 |
-| **Reason** | `reason` | See [Reasons](#reasons) |
-| | `comment` | An internal note. The customer doesn't see it |
-| **Revoke Benefits** | `revoke_benefits` | Revoke the order's benefits. Defaults to `false` in the API. The dashboard preselects it for one-time purchases |
-| | `metadata` | Your own key-value data |
-
-Refunds on an order are listed in its **Refunds** section, with amount, status and reason.
-
-## Reasons
-
-| Dashboard | API `reason` |
-| --- | --- |
-| **Duplicate** | `duplicate` |
-| **Fraudulent** | `fraudulent` |
-| **Customer Request** | `customer_request` |
-| **Service Disruption** | `service_disruption` |
-| **Satisfaction Guarantee** | `satisfaction_guarantee` |
-| **Other** | `other` |
-
-Refunds Polar issues itself use other reasons, such as `dispute_prevention`. You can't pick those.
-
-## Revoking benefits
-
-**One-time purchases.** Set `revoke_benefits` to remove the customer's access, such as license keys, file downloads or Discord and GitHub access.
-
-**Subscriptions.** A refund can't revoke subscription benefits. The API returns an error if you try. Refunding returns money but doesn't end the subscription. To end access, [cancel or revoke the subscription](/features/subscriptions/manage). Polar revokes the benefits when it ends.
-
-## Customer balance
-
-A refund also reduces any positive balance the customer holds, by up to the refunded amount including tax. This is how you return a subscription [downgrade credit](/features/subscriptions/proration) to the card: downgrade credits go to the customer's balance, so refund the order they paid before the downgrade. That order can still be refunded after the downgrade.
-
-Credit that isn't on the balance, such as a `prorate` credit waiting for the next invoice or balance already used by a later order, isn't taken back. Lower the refund by that amount so you don't pay it twice.
-
-## When a refund is blocked
-
-The API rejects a refund when:
-
-- The order is already fully refunded.
-- The order's payment is [disputed](/features/disputes). Handle the dispute instead.
-- Refunds are blocked on the order or for your organization.
-- You ask to revoke benefits on a subscription order.
-- The payment processor already refunded the payment.
-
-## Refunds issued by Polar
-
-As your [Merchant of Record](/merchant-of-record/introduction), Polar can refund an order on your behalf to prevent a chargeback, even if your policy is "no refunds". Polar receives early warnings from the card networks before a dispute is filed and refunds some lower-value orders to stop it. The related subscription is canceled and the customer's benefits are revoked.
-
-These refunds use the reason `dispute_prevention`. The matching [dispute](/features/disputes) shows as `prevented`. Keeping chargebacks low protects your account. See [Account reviews](/merchant-of-record/account-reviews).
-
-## Webhooks
-
-| Event | When |
-| --- | --- |
-| `refund.created` | A refund is created |
-| `refund.updated` | A refund's status changes, for example to `succeeded` or `failed` |
-| `order.refunded` | An order is refunded, fully or partially |
-
-See [Webhook events](/integrate/webhooks/events).
-
-## From the CLI or your agent
-
-| Task | CLI | MCP operation |
-| --- | --- | --- |
-| Refund an order | `polar refunds create --order-id <id> --reason <reason> --amount <cents>` | `refunds_create` |
-| List refunds | `polar refunds list --order-id <id>` | `refunds_list` |
-
-## Learn more
-
-| Resource | Description |
-| --- | --- |
-| [Orders](/features/orders) | Invoices, receipts and payment attempts |
-| [Disputes](/features/disputes) | Chargebacks and how to respond |
-| [Fees](/merchant-of-record/fees) | What Polar and the processor charge |
-| [Refunds API](/api-reference/current/refunds/create-refund) | Create and list refunds |
+Partial returns made directly at the provider can appear in reconciliation. A completed refund reduces [net sales](/features/finance/net-sales) in the period when it takes effect. Any documented fee refund affects provider costs separately.

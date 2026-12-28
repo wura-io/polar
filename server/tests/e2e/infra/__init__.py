@@ -2,7 +2,7 @@
 
 from tests.e2e.infra.email_capture import CapturedEmail, EmailCapture
 from tests.e2e.infra.scheduler_simulator import SchedulerSimulator
-from tests.e2e.infra.stripe_simulator import StripeSimulator, simulate_webhook
+from tests.e2e.infra.stripe_simulator import StripeSimulator
 from tests.e2e.infra.task_drain import DrainFn, DrainResult, TaskDrain, TaskDrainError
 
 __all__ = [
@@ -14,5 +14,4 @@ __all__ = [
     "StripeSimulator",
     "TaskDrain",
     "TaskDrainError",
-    "simulate_webhook",
 ]

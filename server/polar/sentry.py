@@ -166,6 +166,8 @@ class _TLS13HttpTransport(HttpTransport):
 
 
 def configure_sentry(*, aws_lambda: bool = False) -> None:
+    if not settings.SENTRY_DSN:
+        return
     sentry_sdk.init(
         dsn=settings.SENTRY_DSN,
         transport=_TLS13HttpTransport,

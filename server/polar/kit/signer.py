@@ -181,7 +181,7 @@ def _signers_by_algorithm(
 ) -> dict[str, Signer]:
     published_by_kid = {signer.kid: signer for signer in published}
     signers: dict[str, Signer] = {}
-    # Terraform sends signing-enabled generations newest first.
+    # Signing-enabled generations are ordered newest first.
     for key_id in settings.AWS_JWKS_KMS_SIGNING_KEY_IDS:
         if signer := published_by_kid.get(key_id.rsplit("/", 1)[-1]):
             signers.setdefault(signer.algorithm, signer)

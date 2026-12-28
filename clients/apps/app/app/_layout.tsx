@@ -19,37 +19,41 @@ import { AppState } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
-Sentry.init({
-  dsn: 'https://3119a20edbb1d03021076301c21ea658@o4505046560538624.ingest.us.sentry.io/4510311296073728',
+const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN
+if (dsn && !__DEV__) {
+  Sentry.init({
+    dsn,
 
-  enabled: !__DEV__,
+    // Keeps IP addresses, cookies and user context out of events.
+    // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
+    sendDefaultPii: false,
 
-  // Keeps IP addresses, cookies and user context out of events.
-  // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
-  sendDefaultPii: false,
+    // Enable Logs
+    enableLogs: true,
 
-  // Enable Logs
-  enableLogs: true,
+    // Configure Session Replay
+    replaysSessionSampleRate: 0,
+    replaysOnErrorSampleRate: 0,
 
-  // Configure Session Replay
-  replaysSessionSampleRate: 0,
-  replaysOnErrorSampleRate: 0,
-
-  // Limit breadcrumb size to prevent JSI crashes from oversized payloads
-  maxBreadcrumbs: 50,
-  beforeBreadcrumb(breadcrumb) {
-    if (breadcrumb.data) {
-      const serialized = JSON.stringify(breadcrumb.data)
-      if (serialized.length > 10_000) {
-        breadcrumb.data = { truncated: true, originalLength: serialized.length }
+    // Limit breadcrumb size to prevent JSI crashes from oversized payloads
+    maxBreadcrumbs: 50,
+    beforeBreadcrumb(breadcrumb) {
+      if (breadcrumb.data) {
+        const serialized = JSON.stringify(breadcrumb.data)
+        if (serialized.length > 10_000) {
+          breadcrumb.data = {
+            truncated: true,
+            originalLength: serialized.length,
+          }
+        }
       }
-    }
-    return breadcrumb
-  },
+      return breadcrumb
+    },
 
-  // uncomment the line below to enable Spotlight (https://spotlightjs.com)
-  // spotlight: __DEV__,
-})
+    // uncomment the line below to enable Spotlight (https://spotlightjs.com)
+    // spotlight: __DEV__,
+  })
+}
 
 // Set the animation options. This is optional.
 SplashScreen.setOptions({
@@ -72,7 +76,7 @@ function ScreenTracking() {
   return null
 }
 
-export default Sentry.wrap(function RootLayout() {
+function RootLayout() {
   const [fontsLoaded] = useFonts(fontAssets)
 
   useEffect(() => {
@@ -98,24 +102,31 @@ export default Sentry.wrap(function RootLayout() {
     return null
   }
 
-  return (
-    <PostHogProvider client={posthog} autocapture={{ captureScreens: false }}>
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <SafeAreaProvider>
-          <ThemeProvider theme={theme}>
-            <SessionProvider>
-              <ScreenTracking />
-              <Box
-                flex={1}
-                backgroundColor="background"
-                onLayout={onLayoutRootView}
-              >
-                <Slot />
-              </Box>
-            </SessionProvider>
-          </ThemeProvider>
-        </SafeAreaProvider>
-      </GestureHandlerRootView>
-    </PostHogProvider>
+  const app = (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ThemeProvider theme={theme}>
+          <SessionProvider>
+            <ScreenTracking />
+            <Box
+              flex={1}
+              backgroundColor="background"
+              onLayout={onLayoutRootView}
+            >
+              <Slot />
+            </Box>
+          </SessionProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   )
-})
+  return posthog ? (
+    <PostHogProvider client={posthog} autocapture={{ captureScreens: false }}>
+      {app}
+    </PostHogProvider>
+  ) : (
+    app
+  )
+}
+
+export default dsn && !__DEV__ ? Sentry.wrap(RootLayout) : RootLayout

@@ -13,7 +13,7 @@ failed email-renderer build, the artifact that blocks config import.
 
 Many sessions never need the services, so the hook does not wait for them. It syncs the
 Python environment, puts `dev` and `just` on `PATH` and returns in a few seconds. Backend
-lint and typecheck work right away. Docker, PostgreSQL, Redis, MinIO, Tinybird, the test
+lint and typecheck work right away. Docker, PostgreSQL, Redis, MinIO, the test
 template database and the frontend `pnpm install` start in the background and take about a
 minute. **Before backend tests, frontend commands or starting the app, run:**
 
@@ -35,20 +35,12 @@ which leaves a shim turbo can't exec ("Exec format error" on a cache miss). The 
 that version's native binary under `~/.local/share/polar-pnpm/` and links it into
 `~/.local/bin`, ahead of the image's pnpm on `PATH`.
 
-It also starts Tinybird Local in the background, installs the `tb` CLI and writes the Tinybird
-token to `server/.env`. Without the token, every Tinybird call from the API waits for its
-timeout and dashboard pages take minutes to load. If this step fails, the hook says so in a
-note and the Tinybird tests skip themselves.
-
-Cloud containers have no IPv6, and ClickHouse inside Tinybird Local crash-loops without it. The
-hook adds `.claude/hooks/tinybird-cloud.compose.yml`, which turns IPv6 off for ClickHouse Keeper.
-
 Before the hook, the cloud environment runs its setup script. Its result is snapshotted and
 reused by later sessions when it finishes in about five minutes. `.claude/cloud-setup.sh` is
 the source of truth for that script. The environment does not read the file: after changing
 it, an organization admin pastes it into claude.ai under Admin settings, Cloud environments,
 `polar`, Edit, Setup script. It installs uv, Python, Node, pnpm and `just`, pulls the service
-images (Tinybird included), and fills the uv cache, the pnpm store and the `pkg` cache, so the
+images, and fills the uv cache, the pnpm store and the `pkg` cache, so the
 hook installs without downloading. Keep its versions and image tags in step with the repo.
 
 Deliberately excluded, none of it needed for tests or linters: `dev seed`, `dev start`/tmux,
@@ -88,7 +80,7 @@ Standard lint/test commands live in `server/AGENTS.md` and `clients/AGENTS.md`.
 # Once per VM boot (Docker isn't managed by systemd here):
 sudo dockerd > /tmp/dockerd.log 2>&1 &
 
-dev up --skip-integrations   # deps, infra (incl. Tinybird), migrations, builds
+dev up --skip-integrations   # deps, infra, migrations, builds
 dev seed                     # sample orgs/products + admin@polar.sh (NOT part of `dev up`)
 dev start                    # api + worker + web (+ stripe) in tmux session `polar`
 # Stop with:  dev stop

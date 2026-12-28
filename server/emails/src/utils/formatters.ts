@@ -50,12 +50,12 @@ export const formatShortDate = (value: string): string =>
   })
 
 export const formatInterval = (
-  interval: schemas['SubscriptionEmail']['recurring_interval'],
+  interval: schemas['SubscriptionBase']['recurring_interval'],
   count: number,
 ): string => (count > 1 ? `every ${count} ${interval}s` : `every ${interval}`)
 
 export const formatSubscriptionCharge = (
-  subscription: schemas['SubscriptionEmail'],
+  subscription: schemas['SubscriptionBase'],
 ): string | null => {
   if (subscription.amount === 0) {
     return null
@@ -65,7 +65,5 @@ export const formatSubscriptionCharge = (
     subscription.recurring_interval,
     subscription.recurring_interval_count,
   )
-  return subscription.tax_behavior === 'exclusive'
-    ? `${amount} ${interval} (plus applicable taxes)`
-    : `${amount} ${interval}`
+  return `${amount} ${interval}`
 }

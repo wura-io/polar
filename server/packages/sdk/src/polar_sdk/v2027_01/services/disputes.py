@@ -10,7 +10,6 @@ from polar_sdk.base import (
     parse_response_json,
 )
 from polar_sdk.v2027_01.errors import (
-    DisputeNotOpenError,
     HTTPValidationError,
     ResourceNotFound,
 )
@@ -175,53 +174,6 @@ class DisputesSync(SyncServiceBase):
         }
         return parse_response_json(response, Dispute, method_errors)
 
-    def accept(
-        self,
-        id: str,
-        *,
-        request_timeout: RequestTimeout | None = None,
-        request_access_token: str | None = None,
-    ) -> Dispute:
-        """
-        Accept a dispute, conceding the chargeback.
-
-        Closes the dispute with the processor (settling it as `lost`) and records
-        the merchant's decision on the dispute's support case.
-
-        **Scopes**: `disputes:write`
-
-        Args:
-            id: The dispute ID.
-            request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
-            request_access_token: Access token override for this request.
-
-
-        Raises:
-            ResourceNotFound: Dispute not found.
-            DisputeNotOpenError: Conflict
-            HTTPValidationError: Validation Error
-            PolarNetworkError: Raised when a network error occurs while making the request.
-            PolarRateLimitError: Raised when the rate limit is exceeded.
-            PolarServerError: Raised when the server returns a 5xx error response.
-        """
-        request = self.client.build_request(
-            method="POST",
-            url="/v1/disputes/{id}/accept",
-            path_params={
-                "id": id,
-            },
-            query_params={},
-            request_timeout=request_timeout,
-            request_access_token=request_access_token,
-        )
-        response = self.client.send_request(request)
-        method_errors = {
-            404: ResourceNotFound,
-            409: DisputeNotOpenError,
-            422: HTTPValidationError,
-        }
-        return parse_response_json(response, Dispute, method_errors)
-
 
 class DisputesAsync(AsyncServiceBase):
     async def list(
@@ -371,53 +323,6 @@ class DisputesAsync(AsyncServiceBase):
         response = await self.client.send_request(request)
         method_errors = {
             404: ResourceNotFound,
-            422: HTTPValidationError,
-        }
-        return parse_response_json(response, Dispute, method_errors)
-
-    async def accept(
-        self,
-        id: str,
-        *,
-        request_timeout: RequestTimeout | None = None,
-        request_access_token: str | None = None,
-    ) -> Dispute:
-        """
-        Accept a dispute, conceding the chargeback.
-
-        Closes the dispute with the processor (settling it as `lost`) and records
-        the merchant's decision on the dispute's support case.
-
-        **Scopes**: `disputes:write`
-
-        Args:
-            id: The dispute ID.
-            request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
-            request_access_token: Access token override for this request.
-
-
-        Raises:
-            ResourceNotFound: Dispute not found.
-            DisputeNotOpenError: Conflict
-            HTTPValidationError: Validation Error
-            PolarNetworkError: Raised when a network error occurs while making the request.
-            PolarRateLimitError: Raised when the rate limit is exceeded.
-            PolarServerError: Raised when the server returns a 5xx error response.
-        """
-        request = self.client.build_request(
-            method="POST",
-            url="/v1/disputes/{id}/accept",
-            path_params={
-                "id": id,
-            },
-            query_params={},
-            request_timeout=request_timeout,
-            request_access_token=request_access_token,
-        )
-        response = await self.client.send_request(request)
-        method_errors = {
-            404: ResourceNotFound,
-            409: DisputeNotOpenError,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Dispute, method_errors)

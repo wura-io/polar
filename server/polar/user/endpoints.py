@@ -47,7 +47,6 @@ from polar.user_organization.service import (
 from .schemas import (
     MemberOrganization,
     UserDeletionResponse,
-    UserIdentityVerification,
     UserRead,
     UserScopes,
     UserUpdate,
@@ -191,16 +190,6 @@ async def scopes(
     return UserScopes(scopes=list(auth_subject.scopes))
 
 
-@router.post("/me/identity-verification", response_model=UserIdentityVerification)
-async def create_identity_verification(
-    auth_subject: AuthorizeWebUserWrite,
-    session: AsyncSession = Depends(get_db_session),
-) -> UserIdentityVerification:
-    return await user_service.create_identity_verification(
-        session, user=auth_subject.subject
-    )
-
-
 @router.delete(
     "/me",
     response_model=UserDeletionResponse,
@@ -224,7 +213,6 @@ async def delete_authenticated_user(
     - User's email is anonymized
     - User's avatar and metadata are cleared
     - User's OAuth accounts are deleted (cascade)
-    - User's Account (payout account) is deleted if present
     """
     return await user_service.request_deletion(session, auth_subject.subject)
 

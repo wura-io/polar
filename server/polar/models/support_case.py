@@ -27,12 +27,10 @@ if TYPE_CHECKING:
     from polar.models.dispute import Dispute
     from polar.models.file import File
     from polar.models.organization import Organization
-    from polar.models.organization_review import OrganizationReview
     from polar.models.user import User
 
 
 class SupportCaseType(StrEnum):
-    review_appeal = "review_appeal"
     dispute = "dispute"
     # future: refund_request
 
@@ -86,10 +84,6 @@ class SupportCaseMessageType(StrEnum):
     closed = "closed"
     assigned = "assigned"
     released = "released"
-    # actions (review_appeal)
-    appeal_approved = "appeal_approved"
-    appeal_denied = "appeal_denied"
-    info_requested = "info_requested"
     # actions (dispute)
     dispute_under_review = "dispute_under_review"
     dispute_won = "dispute_won"
@@ -114,11 +108,6 @@ class SupportCase(RecordModel):
 
     __tablename__ = "support_cases"
     __table_args__ = (
-        # A review_appeal case must link to a review — and only that type may.
-        CheckConstraint(
-            "(type = 'review_appeal') = (organization_review_id IS NOT NULL)",
-            name="organization_review_matches_type",
-        ),
         # A dispute case must link to a dispute — and only that type may.
         CheckConstraint(
             "(type = 'dispute') = (dispute_id IS NOT NULL)",
@@ -129,8 +118,6 @@ class SupportCase(RecordModel):
     type: Mapped[SupportCaseType] = mapped_column(
         StringEnum(SupportCaseType, length=32), nullable=False, index=True
     )
-    # Denormalized from the case's domain object (the appeal's review, the
-    # dispute's order) so the owning org is one column read away.
     organization_id: Mapped[UUID] = mapped_column(
         Uuid,
         ForeignKey("organizations.id", ondelete="restrict"),
@@ -171,35 +158,6 @@ class SupportCase(RecordModel):
     @declared_attr
     def backoffice_assigned_user(cls) -> Mapped["BackofficeUser | None"]:
         return relationship("BackofficeUser", lazy="raise")
-
-
-class ReviewAppealSupportCase(SupportCase):
-    """A support case handling an organization review appeal."""
-
-    __mapper_args__ = {
-        "polymorphic_identity": SupportCaseType.review_appeal,
-        "polymorphic_load": "inline",
-    }
-
-    organization_review_id: Mapped[UUID] = mapped_column(
-        Uuid,
-        ForeignKey("organization_reviews.id", ondelete="restrict"),
-        nullable=True,
-        default=None,
-    )
-
-    @declared_attr
-    def organization_review(cls) -> Mapped["OrganizationReview"]:
-        return relationship("OrganizationReview", lazy="raise")
-
-
-# One live review-appeal case per organization review.
-Index(
-    "ix_support_cases_review_appeal_organization_review_id",
-    ReviewAppealSupportCase.organization_review_id,
-    unique=True,
-    postgresql_where=text("organization_review_id IS NOT NULL AND deleted_at IS NULL"),
-)
 
 
 class DisputeSupportCase(SupportCase):

@@ -6,10 +6,8 @@ import structlog
 from polar.checkout.repository import CheckoutRepository
 from polar.checkout.service import NotConfirmedCheckout
 from polar.checkout.service import checkout as checkout_service
+from polar.enums import PaymentProcessor
 from polar.exceptions import PolarError
-from polar.integrations.payment_retry_alert.service import (
-    payment_retry_alert as payment_retry_alert_service,
-)
 from polar.integrations.stripe.service import (
     STRIPE_METADATA_PAYMENT_TRIGGER,
 )
@@ -106,9 +104,12 @@ async def resolve_checkout(
     # the concurrent confirmation would be missing.
     if await repository.get_by_id(checkout_uuid, for_update=True) is None:
         return None
-    return await repository.get_by_id(
+    checkout = await repository.get_by_id(
         checkout_uuid, options=repository.get_eager_options()
     )
+    if checkout is not None and checkout.payment_processor != PaymentProcessor.stripe:
+        raise UnresolvedPaymentError(object.id)
+    return checkout
 
 
 async def resolve_order(
@@ -145,6 +146,8 @@ async def resolve_order(
                 ):
                     return None
             raise OrderDoesNotExist(order_id)
+        if order.payment_processor_metadata.get("processor") == "asaas":
+            raise UnresolvedPaymentError(object.id)
         return order
 
     if checkout is not None:
@@ -188,9 +191,6 @@ async def handle_success(
     if object.OBJECT_NAME == "charge":
         payment = await payment_service.upsert_from_stripe_charge(
             session, object, organization, checkout, order, trigger=trigger
-        )
-        payment_retry_alert_service.enqueue_outcome_report(
-            object.metadata.to_dict() if object.metadata is not None else None, payment
         )
 
     if checkout is not None:
@@ -269,11 +269,6 @@ async def handle_failure(
         intent_id = object.id
     elif object.OBJECT_NAME == "setup_intent":
         intent_id = object.id
-
-    if payment is not None:
-        payment_retry_alert_service.enqueue_outcome_report(
-            object.metadata.to_dict() if object.metadata is not None else None, payment
-        )
 
     if checkout is not None:
         current_intent_id = checkout.payment_processor_metadata.get("intent_id")

@@ -35,7 +35,7 @@ test('a config without meters declares no meters', () => {
 test('defineConfig passes settings through', () => {
   const config = defineConfig({
     settings: {
-      payments: { currency: 'eur', tax: 'inclusive' },
+      payments: { currency: 'eur' },
       subscriptions: {
         allowMultipleSubscriptions: false,
         prorationBehavior: 'prorate',
@@ -47,7 +47,7 @@ test('defineConfig passes settings through', () => {
     meters: ({ meter }) => ({ tokens: meter().count() }),
   })
   expect(config.toJSON().settings).toEqual({
-    payments: { currency: 'eur', tax: 'inclusive' },
+    payments: { currency: 'eur' },
     subscriptions: {
       allow_multiple_subscriptions: false,
       proration_behavior: 'prorate',

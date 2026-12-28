@@ -63,7 +63,7 @@ export const command = Command.make(
       aggregation: jsonFlag('aggregation').pipe(
         Flag.optional,
         Flag.withDescription(
-          'Required. The aggregation to apply on the filtered events to calculate the meter. JSON: {"func": "count"} | {"func": "sum" | "max" | "min" | "avg", "property": string} | {"func": "unique", "property": string}',
+          'Required. The aggregation to apply on the filtered events to calculate the meter. JSON: {"func": "count"} | {"func": "sum" | "max" | "min" | "avg", "property": string} | {"func": "unique", "property": string} | {"func": "last", "property": string}',
         ),
       ),
       organization_id: nullableStringFlag('organization-id').pipe(

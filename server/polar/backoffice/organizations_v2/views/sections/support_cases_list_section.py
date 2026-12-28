@@ -1,5 +1,4 @@
-"""Organization 'Support Cases' tab: the org's support cases (appeals and
-disputes), each linking to the shared case detail page."""
+"""Organization support cases with links to the shared dispute details."""
 
 import contextlib
 from collections.abc import Generator, Sequence

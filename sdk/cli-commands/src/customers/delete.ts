@@ -20,7 +20,7 @@ export const command = Command.make(
       anonymize: Flag.Boolean('anonymize').pipe(
         Flag.optional,
         Flag.withDescription(
-          "If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name (name preserved for businesses with tax_id), clears billing address, and removes OAuth account data.",
+          "If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name, clears billing address, and removes OAuth account data.",
         ),
       ),
     },

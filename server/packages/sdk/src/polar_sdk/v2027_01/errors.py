@@ -53,9 +53,6 @@ from polar_sdk.v2027_01.outputs import (
     DisputeAutoAcceptNotEnabled as DisputeAutoAcceptNotEnabledModel,
 )
 from polar_sdk.v2027_01.outputs import (
-    DisputeNotOpenError as DisputeNotOpenErrorModel,
-)
-from polar_sdk.v2027_01.outputs import (
     ExpiredCheckoutError as ExpiredCheckoutErrorModel,
 )
 from polar_sdk.v2027_01.outputs import (
@@ -137,7 +134,7 @@ from polar_sdk.v2027_01.outputs import (
     RefundedAlready as RefundedAlreadyModel,
 )
 from polar_sdk.v2027_01.outputs import (
-    RefundPaymentAlreadyRefundedByStripe as RefundPaymentAlreadyRefundedByStripeModel,
+    RefundPendingCreation as RefundPendingCreationModel,
 )
 from polar_sdk.v2027_01.outputs import (
     ResourceNotFound as ResourceNotFoundModel,
@@ -989,15 +986,6 @@ class AmbiguousExternalBenefitID(PolarClientError):
         super().__init__(status_code, error)
 
 
-class DisputeNotOpenError(PolarClientError):
-    error_type = DisputeNotOpenErrorModel
-    error: DisputeNotOpenErrorModel
-
-    def __init__(self, status_code: int, error: DisputeNotOpenErrorModel) -> None:
-        self.error = error
-        super().__init__(status_code, error)
-
-
 class RefundedAlready(PolarClientError):
     error_type = RefundedAlreadyModel
     error: RefundedAlreadyModel
@@ -1007,13 +995,11 @@ class RefundedAlready(PolarClientError):
         super().__init__(status_code, error)
 
 
-class RefundPaymentAlreadyRefundedByStripe(PolarClientError):
-    error_type = RefundPaymentAlreadyRefundedByStripeModel
-    error: RefundPaymentAlreadyRefundedByStripeModel
+class RefundPendingCreation(PolarClientError):
+    error_type = RefundPendingCreationModel
+    error: RefundPendingCreationModel
 
-    def __init__(
-        self, status_code: int, error: RefundPaymentAlreadyRefundedByStripeModel
-    ) -> None:
+    def __init__(self, status_code: int, error: RefundPendingCreationModel) -> None:
         self.error = error
         super().__init__(status_code, error)
 

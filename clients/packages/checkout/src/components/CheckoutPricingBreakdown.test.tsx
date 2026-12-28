@@ -31,7 +31,6 @@ function createDiscountedCheckout({
         amount: 999,
         discount_amount: 500,
         net_amount: 499,
-        tax_amount: null,
         total_amount: 499,
         product: {
           ...createCheckout().product,
@@ -52,7 +51,6 @@ function createDiscountedCheckout({
         amount: 999,
         discount_amount: 500,
         net_amount: 499,
-        tax_amount: null,
         total_amount: 499,
         discount,
       })
@@ -83,93 +81,27 @@ describe('CheckoutPricingBreakdown', () => {
     vi.useRealTimers()
   })
 
-  describe('basic product, no tax, no discount', () => {
+  describe('basic product, no discount', () => {
     it('shows subtotal and total as the same amount', () => {
       const checkout = createBaseCheckout({
         amount: 999,
         net_amount: 999,
-        tax_amount: null,
         total_amount: 999,
       })
 
       render(<CheckoutPricingBreakdown checkout={checkout} locale="en" />)
 
       expect(getRowValue('Subtotal')).toBe('$9.99')
-      expect(getRowValue('Taxes')).toBe('—')
       expect(getRowValue('Total')).toBe('$9.99')
     })
   })
 
-  describe('with exclusive taxes, no discount', () => {
-    it('shows subtotal, tax amount, and total correctly', () => {
-      const checkout = createBaseCheckout({
-        amount: 999,
-        net_amount: 999,
-        tax_amount: 250,
-        tax_behavior: 'exclusive',
-        total_amount: 1249,
-      })
-
-      render(<CheckoutPricingBreakdown checkout={checkout} locale="en" />)
-
-      expect(getRowValue('Subtotal')).toBe('$9.99')
-      expect(getRowValue('Taxes')).toBe('$2.50')
-      expect(getRowValue('Total')).toBe('$12.49')
-    })
-  })
-
-  describe('with inclusive taxes', () => {
-    it('shows "Taxes (included)" label', () => {
-      const checkout = createBaseCheckout({
-        amount: 999,
-        net_amount: 799,
-        tax_amount: 200,
-        tax_behavior: 'inclusive',
-        total_amount: 999,
-      })
-
-      render(<CheckoutPricingBreakdown checkout={checkout} locale="en" />)
-
-      expect(getRowValue('Subtotal')).toBe('$9.99')
-      expect(getRowValue('Taxes (included)')).toBe('$2')
-      expect(getRowValue('Total')).toBe('$9.99')
-    })
-
-    it('shows the pre-discount subtotal when a discount is applied', () => {
-      const checkout = createBaseCheckout({
-        amount: 1000,
-        discount_amount: 500,
-        net_amount: 400,
-        tax_amount: 100,
-        tax_behavior: 'inclusive',
-        total_amount: 500,
-        discount: {
-          id: 'disc_1',
-          name: '50% off',
-          type: 'percentage',
-          duration: 'once',
-          code: null,
-          basis_points: 5000,
-        } satisfies schemas['CheckoutPublic']['discount'],
-      })
-
-      render(<CheckoutPricingBreakdown checkout={checkout} locale="en" />)
-
-      expect(getRowValue('Subtotal')).toBe('$10')
-      expect(getRowValue('50% off')).toBe('-$5')
-      expect(getRowValue('Taxable amount')).toBe('$4')
-      expect(getRowValue('Taxes (included)')).toBe('$1')
-      expect(getRowValue('Total')).toBe('$5')
-    })
-  })
-
-  describe('with discount, no tax', () => {
-    it('shows subtotal, discount, taxable amount, and total', () => {
+  describe('with discount', () => {
+    it('shows subtotal, discount, and total', () => {
       const checkout = createBaseCheckout({
         amount: 2000,
         discount_amount: 400,
         net_amount: 1600,
-        tax_amount: null,
         total_amount: 1600,
         discount: {
           id: 'disc_1',
@@ -186,8 +118,6 @@ describe('CheckoutPricingBreakdown', () => {
       expect(getRowValue('Subtotal')).toBe('$20')
       expect(getRowValue('20% off')).toBe('-$4')
       expect(screen.getByText('(-20%)')).toBeInTheDocument()
-      expect(getRowValue('Taxable amount')).toBe('$16')
-      expect(getRowValue('Taxes')).toBe('—')
       expect(getRowValue('Total')).toBe('$16')
     })
 
@@ -196,7 +126,6 @@ describe('CheckoutPricingBreakdown', () => {
         amount: 2000,
         discount_amount: 400,
         net_amount: 1600,
-        tax_amount: null,
         total_amount: 1600,
         discount: {
           id: 'disc_1',
@@ -212,50 +141,6 @@ describe('CheckoutPricingBreakdown', () => {
 
       expect(screen.getByText('-$4')).toHaveAttribute('dir', 'auto')
       expect(screen.getByText('(-20%)')).toHaveAttribute('dir', 'auto')
-    })
-  })
-
-  describe('with discount and taxes', () => {
-    it('shows all breakdown rows correctly', () => {
-      const checkout = createBaseCheckout({
-        amount: 2000,
-        discount_amount: 400,
-        net_amount: 1600,
-        tax_amount: 400,
-        total_amount: 2000,
-        discount: {
-          id: 'disc_1',
-          name: '20% off',
-          type: 'percentage',
-          duration: 'once',
-          code: null,
-          basis_points: 2000,
-        } satisfies schemas['CheckoutPublic']['discount'],
-      })
-
-      render(<CheckoutPricingBreakdown checkout={checkout} locale="en" />)
-
-      expect(getRowValue('Subtotal')).toBe('$20')
-      expect(getRowValue('20% off')).toBe('-$4')
-      expect(screen.getByText('(-20%)')).toBeInTheDocument()
-      expect(getRowValue('Taxable amount')).toBe('$16')
-      expect(getRowValue('Taxes')).toBe('$4')
-      expect(getRowValue('Total')).toBe('$20')
-    })
-  })
-
-  describe('zero tax (calculated)', () => {
-    it('shows $0 for taxes, not em-dash', () => {
-      const checkout = createBaseCheckout({
-        amount: 999,
-        net_amount: 999,
-        tax_amount: 0,
-        total_amount: 999,
-      })
-
-      render(<CheckoutPricingBreakdown checkout={checkout} locale="en" />)
-
-      expect(getRowValue('Taxes')).toBe('$0')
     })
   })
 
@@ -282,7 +167,6 @@ describe('CheckoutPricingBreakdown', () => {
         amount: 999,
         discount_amount: 999,
         net_amount: 0,
-        tax_amount: 0,
         total_amount: 0,
         discount: {
           id: 'disc_1',
@@ -306,7 +190,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 999,
         net_amount: 999,
-        tax_amount: null,
         total_amount: 999,
         product: {
           ...createCheckout().product,
@@ -329,7 +212,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 4999,
         net_amount: 4999,
-        tax_amount: null,
         total_amount: 4999,
         product: {
           ...createCheckout().product,
@@ -353,7 +235,6 @@ describe('CheckoutPricingBreakdown', () => {
         amount: 2000,
         discount_amount: 500,
         net_amount: 1500,
-        tax_amount: null,
         total_amount: 1500,
         discount: {
           id: 'disc_1',
@@ -377,7 +258,6 @@ describe('CheckoutPricingBreakdown', () => {
         amount: 2000,
         discount_amount: 400,
         net_amount: 1600,
-        tax_amount: null,
         total_amount: 1600,
         product: {
           ...createCheckout().product,
@@ -407,7 +287,6 @@ describe('CheckoutPricingBreakdown', () => {
         amount: 2000,
         discount_amount: 400,
         net_amount: 1600,
-        tax_amount: null,
         total_amount: 1600,
         product: {
           ...createCheckout().product,
@@ -438,7 +317,6 @@ describe('CheckoutPricingBreakdown', () => {
         amount: 2000,
         discount_amount: 400,
         net_amount: 1600,
-        tax_amount: null,
         total_amount: 1600,
         product: {
           ...createCheckout().product,
@@ -561,7 +439,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 999,
         net_amount: 999,
-        tax_amount: null,
         total_amount: 999,
         active_trial_interval: 'month',
         active_trial_interval_count: 1,
@@ -585,7 +462,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createBaseCheckout({
         amount: 999,
         net_amount: 999,
-        tax_amount: null,
         total_amount: 999,
         active_trial_interval: 'month',
         active_trial_interval_count: 1,
@@ -733,7 +609,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 999,
         net_amount: 999,
-        tax_amount: null,
         total_amount: 999,
         prices: {
           prod_1: [createCheckout().product_price, meteredPrice],
@@ -771,7 +646,6 @@ describe('CheckoutPricingBreakdown', () => {
         amount: 999,
         discount_amount: 500,
         net_amount: 499,
-        tax_amount: null,
         total_amount: 499,
         discount: {
           id: 'disc_1',
@@ -816,7 +690,6 @@ describe('CheckoutPricingBreakdown', () => {
         amount: 999,
         discount_amount: 500,
         net_amount: 499,
-        tax_amount: null,
         total_amount: 499,
         discount: {
           id: 'disc_1',
@@ -851,7 +724,6 @@ describe('CheckoutPricingBreakdown', () => {
       createCheckout({
         amount: 999,
         net_amount: 999,
-        tax_amount: null,
         total_amount: 999,
         product: {
           ...createCheckout().product,
@@ -903,7 +775,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 5000,
         net_amount: 5000,
-        tax_amount: null,
         total_amount: 5000,
         seats: 10,
         product_price: createSeatBasedPrice({
@@ -929,7 +800,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 14000,
         net_amount: 14000,
-        tax_amount: null,
         total_amount: 14000,
         seats: 15,
         product_price: createSeatBasedPrice({
@@ -960,7 +830,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 5000,
         net_amount: 5000,
-        tax_amount: null,
         total_amount: 5000,
         seats: 5,
         product_price: createSeatBasedPrice({
@@ -990,7 +859,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 3000,
         net_amount: 3000,
-        tax_amount: null,
         total_amount: 3000,
         seats: 8,
         product_price: createSeatBasedPrice({
@@ -1020,7 +888,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 7000,
         net_amount: 7000,
-        tax_amount: null,
         total_amount: 7000,
         seats: 12,
         product_price: createSeatBasedPrice({
@@ -1049,7 +916,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 1000,
         net_amount: 1000,
-        tax_amount: null,
         total_amount: 1000,
         seats: 2,
         product_price: createSeatBasedPrice({
@@ -1076,7 +942,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 0,
         net_amount: 0,
-        tax_amount: null,
         total_amount: 0,
         seats: 4,
         product_price: createSeatBasedPrice({
@@ -1115,7 +980,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 12900,
         net_amount: 12900,
-        tax_amount: null,
         total_amount: 12900,
         seats: 5,
         product_price: seatPrice,
@@ -1136,7 +1000,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createCheckout({
         amount: 5000,
         net_amount: 5000,
-        tax_amount: null,
         total_amount: 5000,
         seats: 5,
         product_price: seatPrice,
@@ -1153,7 +1016,6 @@ describe('CheckoutPricingBreakdown', () => {
       const checkout = createBaseCheckout({
         amount: 999,
         net_amount: 999,
-        tax_amount: null,
         total_amount: 999,
       })
 

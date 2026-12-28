@@ -36,7 +36,6 @@ polar checkout_links create [flags]
 | `--metadata` | `string` | Key-value object allowing you to store additional information. JSON: &#123;"&lt;key&gt;": string \| integer \| number \| boolean&#125; |
 | `--trial-interval` | `choice` | The interval unit for the trial period. (choices: day, week, month, year) |
 | `--trial-interval-count` | `integer` | The number of interval units for the trial period. |
-| `--payment-processor` | `choice` | Required. Payment processor to use. Currently only Stripe is supported. (choices: stripe) |
 | `--label` | `string` | Optional label to distinguish links internally |
 | `--allow-discount-codes` | `boolean` | Whether to allow the customer to apply discount codes. If you apply a discount through `discount_id`, it'll still be applied, but the customer won't be able to change it. |
 | `--require-billing-address` | `boolean` | Whether to require the customer to fill their full billing address, instead of just the country. Customers in the US will always be required to fill their full address, regardless of this setting. |

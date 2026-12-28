@@ -20,7 +20,6 @@ from polar.kit.repository import (
 from polar.models import Dispute, EmailLog, Order, Organization, Payment
 from polar.models.dispute import (
     EVIDENCE_REVIEW_MARGIN,
-    DisputeAlertProcessor,
     DisputeStatus,
 )
 from polar.models.support_case import (
@@ -47,7 +46,6 @@ class DisputeRepository(
         stripe_dispute_id: str,
         status: DisputeStatus,
         amount: int,
-        tax_amount: int,
         currency: str,
         order: Order,
         payment: Payment,
@@ -59,7 +57,6 @@ class DisputeRepository(
                 payment_processor_id=stripe_dispute_id,
                 status=status,
                 amount=amount,
-                tax_amount=tax_amount,
                 currency=currency,
                 order_id=order.id,
                 payment_id=payment.id,
@@ -92,52 +89,18 @@ class DisputeRepository(
         )
         return await self.get_one_or_none(statement)
 
-    async def get_matching_by_dispute_alert(
-        self,
-        processor: PaymentProcessor,
-        processor_payment_id: str,
-        total_amount: int,
-        currency: str,
-        *,
-        options: Options = (),
-        for_update: bool = False,
+    async def get_asaas_dispute(
+        self, payment_id: UUID, scoped_id: str, legacy_id: str
     ) -> Dispute | None:
-        statement = (
-            self.get_base_statement()
-            .join(Dispute.payment)
-            .where(
-                Dispute.amount + Dispute.tax_amount == total_amount,
-                Dispute.currency == currency,
-                Payment.processor == processor,
-                Payment.processor_id == processor_payment_id,
-            )
-            .options(contains_eager(Dispute.payment), *options)
-            .order_by(Dispute.created_at.asc())
-            .limit(1)
-        )
-        if for_update:
-            statement = statement.with_for_update(of=Dispute)
-        return await self.get_one_or_none(statement)
-
-    async def get_by_alert_processor_id(
-        self,
-        processor: DisputeAlertProcessor,
-        processor_id: str,
-        *,
-        options: Options = (),
-        for_update: bool = False,
-    ) -> Dispute | None:
-        statement = (
+        return await self.get_one_or_none(
             self.get_base_statement()
             .where(
-                Dispute.dispute_alert_processor == processor,
-                Dispute.dispute_alert_processor_id == processor_id,
+                Dispute.payment_id == payment_id,
+                Dispute.payment_processor == PaymentProcessor.asaas,
+                Dispute.payment_processor_id.in_([scoped_id, legacy_id]),
             )
-            .options(*options)
+            .options(*self.get_eager_options())
         )
-        if for_update:
-            statement = statement.with_for_update(of=Dispute)
-        return await self.get_one_or_none(statement)
 
     async def get_all_by_order(self, order_id: UUID) -> Sequence[Dispute]:
         statement = (

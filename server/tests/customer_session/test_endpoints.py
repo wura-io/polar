@@ -20,7 +20,6 @@ from polar.version import V2026_10, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_customer,
     create_organization,
 )
@@ -550,8 +549,7 @@ class TestCreate:
 
         # A second org the same user belongs to has a customer with the same
         # external ID, making the external lookup ambiguous.
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         await save_fixture(UserOrganization(user=user, organization=other_org))
         await create_customer(
             save_fixture,

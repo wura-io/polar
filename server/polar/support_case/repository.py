@@ -28,7 +28,6 @@ from polar.kit.repository.base import (
 )
 from polar.models.support_case import (
     DisputeSupportCase,
-    ReviewAppealSupportCase,
     SupportCase,
     SupportCaseAttachment,
     SupportCaseAudience,
@@ -37,6 +36,7 @@ from polar.models.support_case import (
     SupportCaseMessageType,
     SupportCaseParticipant,
     SupportCaseParticipantKind,
+    SupportCaseType,
 )
 
 from .sorting import SupportCaseSortProperty
@@ -66,10 +66,11 @@ class SupportCaseRepository(
     ) -> Select[SupportCase]:
         """Cases the subject may read: those owned by an organization they manage.
 
-        Merchant-facing parity with the appeal gating — only org admins
-        (``organization:manage``), not every member, may reach a case.
+        Only organization admins may read dispute cases.
         """
-        statement = self.get_base_statement()
+        statement = self.get_base_statement().where(
+            SupportCase.type == SupportCaseType.dispute
+        )
         if is_platform(auth_subject) or is_user(auth_subject):
             statement = statement.where(
                 SupportCase.organization_id.in_(
@@ -290,22 +291,6 @@ class SupportCaseAttachmentRepository(
                 SupportCaseAttachment.case_id == case_id,
             )
             .options(joinedload(SupportCaseAttachment.file))
-        )
-        return await self.get_one_or_none(statement)
-
-
-class ReviewAppealSupportCaseRepository(
-    RepositorySoftDeletionIDMixin[ReviewAppealSupportCase, UUID],
-    RepositorySoftDeletionMixin[ReviewAppealSupportCase],
-    RepositoryBase[ReviewAppealSupportCase],
-):
-    model = ReviewAppealSupportCase
-
-    async def get_by_organization_review(
-        self, organization_review_id: UUID
-    ) -> ReviewAppealSupportCase | None:
-        statement = self.get_base_statement().where(
-            ReviewAppealSupportCase.organization_review_id == organization_review_id
         )
         return await self.get_one_or_none(statement)
 

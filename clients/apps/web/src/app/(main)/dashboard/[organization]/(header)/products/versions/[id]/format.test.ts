@@ -81,7 +81,7 @@ it('reads a meter filter and aggregation as one line each', () => {
 })
 
 const settings: Parameters<typeof settingsFields>[0] = {
-  payments: { currency: 'eur', tax: 'location' },
+  payments: { currency: 'eur' },
   subscriptions: {
     allow_multiple_subscriptions: true,
     prevent_trial_abuse: false,
@@ -118,7 +118,6 @@ const settings: Parameters<typeof settingsFields>[0] = {
 it('names settings like their config keys', () => {
   expect(settingsFields(settings)).toEqual({
     default_payment_currency: 'EUR',
-    default_tax_behavior: 'Location based',
     allow_multiple_subscriptions: 'Yes',
     prevent_trial_abuse: 'No',
     proration_behavior: 'Schedule for next cycle',
@@ -212,7 +211,7 @@ it('folds each settings group to a one-line summary', () => {
   expect(
     settingsGroups(settings).map(({ title, summary }) => [title, summary]),
   ).toEqual([
-    ['Payments', 'EUR · Location based'],
+    ['Payments', 'EUR'],
     [
       'Subscriptions',
       'Schedule for next cycle · Benefits revoked after 7 days',

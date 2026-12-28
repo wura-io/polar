@@ -62,7 +62,7 @@ class CustomerOrder(OrderBase):
         description="A summary description of the order.", examples=["Pro Plan"]
     )
     is_payment_required: Annotated[bool, Version(starting_from=V2027_01)] = Field(
-        description="Whether the order has a positive amount due after discounts, taxes, and applied balance."
+        description="Whether the order has a positive amount due after discounts."
     )
     is_payment_setup_required: Annotated[bool, Version(starting_from=V2027_01)] = Field(
         description=(

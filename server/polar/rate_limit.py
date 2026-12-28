@@ -123,17 +123,6 @@ _BASE_RULES: dict[str, Sequence[Rule]] = {
         Rule(group=RateLimitGroup.web, method="POST", hour=10, zone="refunds"),
         Rule(group=RateLimitGroup.restricted, method="POST", hour=10, zone="refunds"),
     ],
-    # Each call is a live Stripe API read, so it's capped well below the `web` group's
-    # catch-all allowance.
-    "^/v1/payout-accounts/[^/]+/sync": [
-        Rule(minute=10, hour=60, zone="payout-account-sync"),
-        Rule(
-            group=RateLimitGroup.web,
-            minute=10,
-            hour=60,
-            zone="payout-account-sync",
-        ),
-    ],
     # Each call is a live DNS lookup on a domain the caller chose, and resolvers
     # cache negative answers, so retrying quickly doesn't help.
     "^/v1/organizations/[^/]+/domains/[^/]+/verify": [

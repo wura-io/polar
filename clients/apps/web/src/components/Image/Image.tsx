@@ -1,18 +1,11 @@
-import { getResizedImage } from '@/utils/getResizedImage'
-
 type ImageProps = Omit<
   React.ImgHTMLAttributes<HTMLImageElement>,
   'src' | 'width'
 > & {
   src: string | null | undefined
-  approximateWidth: number
 }
 
-export const UploadImage = ({
-  src,
-  approximateWidth,
-  ...props
-}: ImageProps) => (
+export const UploadImage = ({ src, ...props }: ImageProps) => (
   // oxlint-disable-next-line @next/next/no-img-element
-  <img src={getResizedImage(src, approximateWidth)} {...props} />
+  <img src={src || undefined} {...props} />
 )

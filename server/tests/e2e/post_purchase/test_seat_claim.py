@@ -19,7 +19,6 @@ from tests.e2e.post_purchase.conftest import E2E_SEAT_AUTH
 from tests.e2e.purchase.conftest import complete_purchase
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_organization,
     create_product,
 )
@@ -30,10 +29,8 @@ SEAT_RECIPIENT_EMAIL = "teammate@example.com"
 @pytest.fixture
 async def seat_org(save_fixture: SaveFixture, user: User) -> Organization:
     """Organization with seat-based pricing enabled, linked to the test user."""
-    account = await create_account(save_fixture, user)
     org = await create_organization(
         save_fixture,
-        account,
     )
     await save_fixture(UserOrganization(user=user, organization=org))
     return org

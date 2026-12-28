@@ -35,8 +35,6 @@ DEFAULT_IGNORED_ACTORS: frozenset[str] = frozenset(
         "order.balance",
         # Uploads invoice PDF to S3
         "order.invoice",
-        # Tinybird analytics ingestion
-        "tinybird.ingest",
         # Uses Retry for concurrency — the task rollback corrupts the
         # test session.  Safe to skip: in tests there are no concurrent payments.
         "order.void_pending_orders_for_subscription",
@@ -48,7 +46,6 @@ QUEUE_NAMES = (
     "medium_priority",
     "low_priority",
     "webhooks",
-    "tinybird",
     "invoices_and_receipts",
 )
 MAX_DRAIN_ITERATIONS = 200

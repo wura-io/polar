@@ -6,7 +6,7 @@ from pytest_mock import MockerFixture
 from polar.kit.address import Address, CountryAlpha2
 from polar.kit.db.postgres import AsyncSession
 from polar.locker import Locker
-from polar.models import Account, Customer, Order
+from polar.models import Customer, Order
 from polar.receipt.service import receipt as receipt_service
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
@@ -29,14 +29,13 @@ _US_ADDRESS = Address(
 async def _allocated_order(
     save_fixture: SaveFixture,
     session: AsyncSession,
-    account: Account,
     *,
     customer_email: str,
     customer_name: str | None = "Customer",
     billing_name: str | None,
     billing_address: Address | None,
 ) -> Order:
-    organization = await create_organization(save_fixture, account)
+    organization = await create_organization(save_fixture)
     customer = await create_customer(
         save_fixture,
         organization=organization,
@@ -68,9 +67,8 @@ class TestAllocate:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture, organization=organization, email="rcpt@example.com"
         )
@@ -85,9 +83,8 @@ class TestAllocate:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture, organization=organization, email="rcpt2@example.com"
         )
@@ -107,9 +104,8 @@ class TestAllocate:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture, organization=organization, email="rcpt3@example.com"
         )
@@ -135,10 +131,9 @@ class TestDoRender:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         mocker: MockerFixture,
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture, organization=organization, email="render@example.com"
         )
@@ -181,10 +176,9 @@ class TestDoRender:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         mocker: MockerFixture,
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture, organization=organization, email="ref@example.com"
         )
@@ -222,13 +216,11 @@ class TestDoRender:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         mocker: MockerFixture,
     ) -> None:
         order = await _allocated_order(
             save_fixture,
             session,
-            account,
             customer_email="fallback-name@example.com",
             customer_name="Fallback Customer",
             billing_name=None,
@@ -244,13 +236,11 @@ class TestDoRender:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         mocker: MockerFixture,
     ) -> None:
         order = await _allocated_order(
             save_fixture,
             session,
-            account,
             customer_email="fallback-email@example.com",
             customer_name=None,
             billing_name=None,
@@ -268,13 +258,11 @@ class TestDoRender:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         mocker: MockerFixture,
     ) -> None:
         order = await _allocated_order(
             save_fixture,
             session,
-            account,
             customer_email="no-address@example.com",
             billing_name="Buyer",
             billing_address=None,
@@ -312,11 +300,10 @@ class TestGenerateOrderReceipt:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         locker: Locker,
         mocker: MockerFixture,
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture, organization=organization, email="generate@example.com"
         )
@@ -349,11 +336,10 @@ class TestGenerateOrderReceipt:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         locker: Locker,
         mocker: MockerFixture,
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture, organization=organization, email="event@example.com"
         )

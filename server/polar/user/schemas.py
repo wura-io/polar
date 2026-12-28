@@ -12,14 +12,13 @@ from polar.config import settings
 from polar.kit.address import CountryAlpha2Input
 from polar.kit.schemas import Schema, TimestampedSchema, UUID4ToStr
 from polar.kit.versioning import Omissible
-from polar.models.user import IdentityVerificationStatus, OAuthPlatform
+from polar.models.user import OAuthPlatform
 from polar.organization.schemas import OrganizationWithRole
 
 
 class UserBase(Schema):
     email: EmailStr
     avatar_url: str | None
-    account_id: UUID4 | None
 
 
 class OAuthAccountRead(TimestampedSchema):
@@ -46,8 +45,6 @@ class MemberOrganization(Schema):
 class UserRead(UserBase, TimestampedSchema):
     id: uuid.UUID
     accepted_terms_of_service: bool
-    identity_verified: bool
-    identity_verification_status: IdentityVerificationStatus
     first_name: str | None
     last_name: str | None
     country: str | None
@@ -99,11 +96,6 @@ class UserUpdate(Schema):
     accepted_terms_of_service: Omissible[bool] = MISSING
 
 
-class UserIdentityVerification(Schema):
-    id: str
-    client_secret: str
-
-
 class UserScopes(Schema):
     scopes: list[Scope]
 
@@ -117,7 +109,6 @@ class UserSignupAttribution(Schema):
     intent: (
         Literal[
             "creator",
-            "pledge",
             "purchase",
             "subscription",
             "newsletter_subscription",
@@ -128,7 +119,6 @@ class UserSignupAttribution(Schema):
     # Flywheel sources
     order: UUID4ToStr | None = None
     subscription: UUID4ToStr | None = None
-    pledge: UUID4ToStr | None = None
     # Website source
     path: str | None = None
     host: str | None = None

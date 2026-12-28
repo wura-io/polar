@@ -8,16 +8,12 @@ from rich.text import Text
 from shared import (
     SERVER_DIR,
     console,
-    link_polar_self,
     run_command,
     step_spinner,
     step_status,
 )
 
 
-def _configure_polar_self_integration() -> None:
-    if link_polar_self():
-        console.print("[dim]Configured Polar self-integration in .env[/dim]")
 
 
 def _print_command_output(result: object) -> None:
@@ -126,7 +122,6 @@ def register(app: typer.Typer, prompt_setup: callable) -> None:
                 raise typer.Exit(1)
             step_status(True, "Seed data loaded")
 
-            _configure_polar_self_integration()
             _print_seeded_login_info()
             return
 
@@ -166,8 +161,6 @@ def register(app: typer.Typer, prompt_setup: callable) -> None:
 
         if result and result.returncode == 0:
             step_status(True, "Seed data loaded")
-            if not new_org:
-                _configure_polar_self_integration()
 
             _print_seeded_login_info(new_org)
         else:

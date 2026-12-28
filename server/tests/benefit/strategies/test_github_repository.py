@@ -33,7 +33,6 @@ def _make_benefit(organization: Organization) -> Benefit:
         organization=organization,
         type=BenefitType.github_repository,
         description="GitHub repo benefit",
-        is_tax_applicable=False,
         properties={
             "repository_owner": "test-owner",
             "repository_name": "test-repo",

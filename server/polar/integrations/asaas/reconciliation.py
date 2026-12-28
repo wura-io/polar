@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from dramatiq import Retry
@@ -56,7 +57,7 @@ async def lock_payment_order(session: AsyncSession, payment: Payment) -> Order:
         order is None
         or order.checkout_id != payment.checkout_id
         or order.organization_id != payment.organization_id
-        or order.total_amount != payment.amount
+        or order.net_amount != payment.amount
         or order.currency != payment.currency
         or not order.paid
     ):
@@ -65,8 +66,19 @@ async def lock_payment_order(session: AsyncSession, payment: Payment) -> Order:
 
 
 async def reconcile_adjustments(
-    session: AsyncSession, payment: Payment, charge: AsaasPayment
+    session: AsyncSession,
+    payment: Payment,
+    charge: AsaasPayment,
+    *,
+    event_type: str | None = None,
+    occurred_at: datetime | None = None,
 ) -> None:
+    if (
+        event_type == "PAYMENT_CONFIRMED"
+        and occurred_at
+        and (payment.confirmed_at is None or occurred_at < payment.confirmed_at)
+    ):
+        payment.confirmed_at = occurred_at
     chargeback = charge.chargeback
     refunded = charge.refunded_amount
     if not charge.refunds and chargeback is None:
@@ -92,22 +104,17 @@ async def reconcile_adjustments(
             and refunded
             == payment.amount
             == pending.total_amount
-            == order.remaining_balance
+            == order.refundable_amount
         ):
             matches = charge.refunds
-        if not matches and refunded > order.refunded_amount + order.refunded_tax_amount:
+        if not matches and refunded > order.refunded_amount:
             raise PolarTaskError("Unmatched Asaas refund while a request is pending")
         if matches:
             item = matches[0]
             if len(matches) != 1 or item.value * 100 != pending.total_amount:
                 raise PolarTaskError("Inconsistent Asaas refund")
             if item.status == "DONE":
-                if (
-                    refunded
-                    < order.refunded_amount
-                    + order.refunded_tax_amount
-                    + pending.total_amount
-                ):
+                if refunded < order.refunded_amount + pending.total_amount:
                     raise PolarTaskError("Asaas refund already accounted for")
                 await refund_service.finish_asaas_request(
                     session, order, pending, RefundStatus.succeeded
@@ -118,6 +125,26 @@ async def reconcile_adjustments(
                 )
     if refunded:
         await refund_service.reconcile_asaas(session, order, payment, refunded)
+        if occurred_at and event_type in {
+            "PAYMENT_REFUNDED",
+            "PAYMENT_PARTIALLY_REFUNDED",
+        }:
+            refunds = await RefundRepository.from_session(
+                session
+            ).get_succeeded_by_order(order.id)
+            undated = [
+                r
+                for r in refunds
+                if r.payment_id == payment.id and r.effective_at is None
+            ]
+            if (
+                len(undated) == 1
+                and (event_type == "PAYMENT_REFUNDED") == (refunded == payment.amount)
+                and sum(r.total_amount for r in refunds) == refunded
+                and sum(item.status == "DONE" for item in charge.refunds or ())
+                == len(refunds)
+            ):
+                undated[0].effective_at = occurred_at
     if chargeback is not None:
         status = CHARGEBACK_STATUSES.get(chargeback.status)
         total = int(chargeback.value * 100)
@@ -128,6 +155,13 @@ async def reconcile_adjustments(
             order,
             payment,
             processor_id=chargeback.id,
+            effective_at=occurred_at
+            if (event_type == "PAYMENT_REFUNDED" and status == DisputeStatus.lost)
+            or (
+                event_type in {"PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"}
+                and status == DisputeStatus.won
+            )
+            else None,
             status=status,
             total=total,
             reason=chargeback.reason,
@@ -190,6 +224,7 @@ async def reconcile_card(
     customer_id: str | None = None,
     connection_id: UUID | None = None,
     event_type: str | None = None,
+    occurred_at: datetime | None = None,
 ) -> None:
     repository = CheckoutRepository.from_session(session)
     checkout = await repository.get_by_id(
@@ -202,7 +237,11 @@ async def reconcile_card(
     settled = checkout.status == CheckoutStatus.succeeded
     if checkout.status != CheckoutStatus.confirmed and not (settled and connection_id):
         return
-    if not checkout.has_asaas_card_payment or checkout.customer_id is None:
+    if (
+        not checkout.has_asaas_card_payment
+        or checkout.customer_id is None
+        or checkout.asaas_connection_id is None
+    ):
         return
 
     metadata = checkout.payment_processor_metadata
@@ -219,7 +258,9 @@ async def reconcile_card(
     check_adjustment_visibility(charge, event_type)
     payments = PaymentRepository.from_session(session)
     if settled:
-        payment = await payments.get_by_processor_id(PaymentProcessor.asaas, charge.id)
+        payment = await payments.get_asaas_payment(
+            checkout.asaas_connection_id, charge.id, checkout_id=checkout.id
+        )
         if (
             payment is None
             or payment.checkout_id != checkout.id
@@ -231,7 +272,9 @@ async def reconcile_card(
             raise PolarTaskError("Asaas payment does not belong to this checkout")
         if not charge.deleted and charge.status in {"CONFIRMED", "RECEIVED"}:
             record_settlement(payment, charge)
-        await reconcile_adjustments(session, payment, charge)
+        await reconcile_adjustments(
+            session, payment, charge, event_type=event_type, occurred_at=occurred_at
+        )
         return
 
     if (
@@ -288,7 +331,8 @@ async def reconcile_card(
     payment = await payments.create(
         Payment(
             processor=PaymentProcessor.asaas,
-            processor_id=charge.id,
+            processor_id=Payment.asaas_key(checkout.asaas_connection_id, charge.id),
+            confirmed_at=occurred_at if event_type == "PAYMENT_CONFIRMED" else None,
             status=PaymentStatus.succeeded,
             trigger=PaymentTrigger.purchase,
             amount=checkout.total_amount,
@@ -306,4 +350,6 @@ async def reconcile_card(
     )
     record_settlement(payment, charge)
     await checkout_service.handle_success(session, checkout, payment=payment)
-    await reconcile_adjustments(session, payment, charge)
+    await reconcile_adjustments(
+        session, payment, charge, event_type=event_type, occurred_at=occurred_at
+    )

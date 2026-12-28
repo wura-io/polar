@@ -1,17 +1,15 @@
 from typing import Annotated, Literal, Self
 
 from fastapi import Path
-from pydantic import UUID4, Discriminator, Field, TypeAdapter, model_validator
+from pydantic import UUID4, Discriminator, Field, model_validator
 
 from polar.dispute.evidence import DisputeEvidenceField
 from polar.dispute.schemas import Dispute
 from polar.exceptions import ResourceNotFound
 from polar.kit.schemas import (
-    ClassName,
     IDSchema,
     MultipleQueryFilter,
     Schema,
-    SetSchemaReference,
     TimestampedSchema,
 )
 from polar.kit.versioning import QuerySchema
@@ -43,28 +41,9 @@ class SupportCase(IDSchema, TimestampedSchema):
     type: SupportCaseType
 
 
-class SupportCaseListItemBase(IDSchema, TimestampedSchema): ...
-
-
-class DisputeSupportCaseListItem(SupportCaseListItemBase):
+class SupportCaseListItem(IDSchema, TimestampedSchema):
     type: Literal[SupportCaseType.dispute]
     dispute: Dispute = Field(description="The dispute this case handles.")
-
-
-class ReviewAppealSupportCaseListItem(SupportCaseListItemBase):
-    type: Literal[SupportCaseType.review_appeal]
-
-
-SupportCaseListItem = Annotated[
-    DisputeSupportCaseListItem | ReviewAppealSupportCaseListItem,
-    Discriminator("type"),
-    SetSchemaReference("SupportCaseListItem"),
-    ClassName("SupportCaseListItem"),
-]
-
-SupportCaseListItemAdapter: TypeAdapter[SupportCaseListItem] = TypeAdapter[
-    SupportCaseListItem
-](SupportCaseListItem)
 
 
 class SupportCaseAttachmentFile(Schema):
@@ -111,12 +90,6 @@ class SupportCaseMessageCreateBase(Schema):
         if not self.body and not self.attachment_file_ids:
             raise ValueError("A reply needs a body, an attachment, or both.")
         return self
-
-
-class ReviewAppealSupportCaseMessageCreate(SupportCaseMessageCreateBase):
-    """A reply on a review-appeal case."""
-
-    type: Literal[SupportCaseType.review_appeal]
 
 
 class DisputeEvidenceText(Schema):
@@ -204,17 +177,6 @@ class DisputeSupportCaseMessageCreate(SupportCaseMessageCreateBase):
         if self.win_reason == DisputeWinReason.other and not self.win_reason_other:
             raise ValueError("win_reason `other` requires win_reason_other.")
         return self
-
-
-SupportCaseMessageCreate = Annotated[
-    ReviewAppealSupportCaseMessageCreate | DisputeSupportCaseMessageCreate,
-    Discriminator("type"),
-    SetSchemaReference("SupportCaseMessageCreate"),
-]
-
-
-class HumanReviewRequest(Schema):
-    reason: str = Field(min_length=50, max_length=5000)
 
 
 class SupportCaseListParams(QuerySchema):

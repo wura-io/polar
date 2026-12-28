@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 import arabic_reshaper
-import pycountry
 from babel.dates import format_date as _format_date
 from babel.numbers import format_decimal as _format_decimal
 from babel.numbers import format_percent as _format_percent
@@ -27,14 +26,9 @@ from polar_currency import format_currency
 from pydantic import BaseModel
 
 from polar.config import Environment, settings
-from polar.invoice.seller import get_polar_additional_info
+from polar.invoice.seller import seller_details
 from polar.kit.address import Address
 from polar.kit.utils import utc_now
-from polar.tax.calculation.base import (
-    TaxabilityReason,
-    TaxBreakdownItem,
-    round_tax_breakdown,
-)
 
 if TYPE_CHECKING:
     from polar.models import Order
@@ -92,17 +86,14 @@ class Invoice(BaseModel):
     date: datetime
     seller_name: str
     organization_name: str | None = None
-    seller_address: Address
+    seller_address: Address | None = None
     seller_additional_info: str | None = None
     customer_name: str
     customer_address: Address | None = None
     customer_additional_info: str | None = None
     customer_locale: str | None = None
     subtotal_amount: int
-    applied_balance_amount: int | None = None
     discount_amount: int
-    tax_amount: int
-    tax_breakdown: list[TaxBreakdownItem] = []
     net_amount: int
     currency: str
     items: list[InvoiceItem]
@@ -118,70 +109,6 @@ class Invoice(BaseModel):
             InvoiceHeadingItem(label="Date of issue", value=self.date),
             *(self.extra_heading_items or []),
         ]
-
-    @property
-    def tax_items(self) -> list[InvoiceTotalsItem]:
-        items: list[InvoiceTotalsItem] = []
-        for item in round_tax_breakdown(self.tax_breakdown, self.tax_amount):
-            if item["taxability_reason"] != TaxabilityReason.standard_rated:
-                continue
-
-            label = item["display_name"]
-
-            if item["country"] is not None:
-                country = pycountry.countries.get(alpha_2=item["country"])
-                if country is not None:
-                    parts = [country.name]
-
-                    if item["state"] is not None:
-                        state: Any | None = pycountry.subdivisions.get(
-                            code=f"{item['country']}-{item['state']}"
-                        )
-                        if state is not None:
-                            parts = [state.name] + parts
-
-                    if item["subdivision"] is not None:
-                        parts = [item["subdivision"]] + parts
-
-                    label += f" — {', '.join(parts)}"
-
-            if item["rate"] is not None:
-                label += f" ({format_percent(item['rate'])})"
-
-            items.append(
-                InvoiceTotalsItem(
-                    label=label,
-                    amount=item["amount"],
-                    currency=self.currency,
-                )
-            )
-
-        if len(items) > 1:
-            items.append(
-                InvoiceTotalsItem(
-                    label="Total tax",
-                    amount=self.tax_amount,
-                    currency=self.currency,
-                )
-            )
-
-        return items
-
-    @property
-    def reverse_charge_notice(self) -> str | None:
-        tax_names = sorted(
-            {
-                item["display_name"]
-                for item in self.tax_breakdown
-                if item["taxability_reason"] == TaxabilityReason.reverse_charge
-            }
-        )
-        if not tax_names:
-            return None
-        return (
-            f"Reverse charge: {' / '.join(tax_names)} "
-            "to be accounted for by the recipient."
-        )
 
     @property
     def totals_items(self) -> list[InvoiceTotalsItem]:
@@ -202,43 +129,14 @@ class Invoice(BaseModel):
                 )
             )
 
-        tax_items = self.tax_items
-        if len(tax_items) > 0:
-            items.append(
-                InvoiceTotalsItem(
-                    label="Total excluding tax",
-                    amount=self.net_amount,
-                    currency=self.currency,
-                )
-            )
-            items.extend(tax_items)
-
-        total = self.net_amount + self.tax_amount
         items.append(
             InvoiceTotalsItem(
                 label=self.total_label,
-                amount=total,
+                amount=self.net_amount,
                 currency=self.currency,
                 emphasized=True,
             )
         )
-
-        if self.applied_balance_amount:
-            items.append(
-                InvoiceTotalsItem(
-                    label="Applied balance",
-                    amount=self.applied_balance_amount,
-                    currency=self.currency,
-                )
-            )
-            items.append(
-                InvoiceTotalsItem(
-                    label="To be paid",
-                    amount=total + self.applied_balance_amount,
-                    currency=self.currency,
-                    emphasized=True,
-                )
-            )
 
         items.extend(self.extra_totals_items or [])
         return items
@@ -252,22 +150,14 @@ class Invoice(BaseModel):
         return cls(
             number=order.invoice_number,
             date=order.created_at,
-            seller_name=settings.INVOICES_NAME,
-            organization_name=order.organization.display_name,
-            statement_descriptor=order.statement_descriptor,
-            seller_address=settings.INVOICES_ADDRESS,
-            seller_additional_info=get_polar_additional_info(order.billing_address),
+            seller_name=order.organization.display_name,
+            seller_additional_info=seller_details(order.organization),
             customer_name=order.billing_name,
-            customer_additional_info=escape_markdown(order.tax_id[0])
-            if order.tax_id
-            else None,
+            customer_additional_info=None,
             customer_address=order.billing_address,
             customer_locale=order.customer.locale,
             subtotal_amount=order.subtotal_amount,
-            applied_balance_amount=order.applied_balance_amount,
             discount_amount=order.discount_amount,
-            tax_amount=order.tax_amount,
-            tax_breakdown=order.tax_breakdown or [],
             net_amount=order.net_amount,
             currency=order.currency,
             items=[
@@ -465,7 +355,7 @@ class InvoiceGenerator(FPDF):
     def __init__(
         self,
         data: Invoice,
-        heading_title: str = "Invoice",
+        heading_title: str = "Order summary",
         add_sandbox_warning: bool = settings.ENV == Environment.sandbox,
     ) -> None:
         super().__init__()
@@ -666,7 +556,6 @@ class InvoiceGenerator(FPDF):
         self._render_addresses()
         self._render_items_table()
         self._render_totals_table()
-        self._render_reverse_charge_notice()
         self._render_statement_descriptor()
         self._render_notes()
 
@@ -676,13 +565,6 @@ class InvoiceGenerator(FPDF):
             text=self._shape_text(self.heading_title),
             new_x=XPos.LMARGIN,
             new_y=YPos.NEXT,
-        )
-        logo_width = 12
-        self.image(
-            str(self.logo),
-            x=self.w - self.r_margin - self.c_margin - logo_width,
-            y=self.t_margin,
-            w=logo_width,
         )
         self.set_y(self.get_y() + self.elements_y_margin)
 
@@ -712,10 +594,6 @@ class InvoiceGenerator(FPDF):
     def _render_seller_block(self) -> float:
         self._render_label("From", new_x=XPos.LEFT, new_y=YPos.NEXT)
         seller_name = f"**{escape_markdown(self.data.seller_name)}**"
-        if self.data.organization_name is not None:
-            seller_name = (
-                f"**{escape_markdown(self.data.organization_name)}** via {seller_name}"
-            )
         self.multi_cell(
             80,
             self.cell_height(),
@@ -725,13 +603,14 @@ class InvoiceGenerator(FPDF):
             new_y=YPos.NEXT,
         )
         self.set_font(style="")
-        self.multi_cell(
-            80,
-            self.cell_height(),
-            text=self._shape_text(self.data.seller_address.to_text()),
-            new_x=XPos.LEFT,
-            new_y=YPos.NEXT,
-        )
+        if self.data.seller_address is not None:
+            self.multi_cell(
+                80,
+                self.cell_height(),
+                text=self._shape_text(self.data.seller_address.to_text()),
+                new_x=XPos.LEFT,
+                new_y=YPos.NEXT,
+            )
         if self.data.seller_additional_info:
             self.set_font(style="")
             self.multi_cell(
@@ -832,15 +711,6 @@ class InvoiceGenerator(FPDF):
                     border=border,
                 )
 
-    def _render_reverse_charge_notice(self) -> None:
-        notice = self.data.reverse_charge_notice
-        if notice is None:
-            return
-        self.set_font(style="B")
-        self.set_xy(self.l_margin, self.get_y() + self.elements_y_margin)
-        self.multi_cell(w=0, h=self.cell_height(), text=notice, align=Align.R)
-        self.set_font(style="")
-
     def _render_statement_descriptor(self) -> None:
         if self.data.statement_descriptor is None:
             return
@@ -870,9 +740,9 @@ class InvoiceGenerator(FPDF):
 
     def set_metadata(self) -> None:
         """Set metadata for the PDF document."""
-        self.set_title(f"Invoice {self.data.number}")
+        self.set_title(f"Order summary {self.data.number}")
         self.set_creator("Polar")
-        self.set_author(settings.INVOICES_NAME)
+        self.set_author(self.data.seller_name)
         self.set_creation_date(utc_now())
 
 

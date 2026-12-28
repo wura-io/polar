@@ -13,7 +13,6 @@ from polar.customer_portal.service.customer_session import (
 )
 from polar.kit.utils import utc_now
 from polar.models import (
-    Account,
     Member,
     Organization,
     User,
@@ -22,7 +21,6 @@ from polar.models.member import MemberRole
 from polar.postgres import AsyncSession
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_customer,
     create_organization,
 )
@@ -327,7 +325,6 @@ class TestGetMemberLegacyOrg:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
-        account: Account,
         user: User,
     ) -> None:
         """Test that customer_id from different org raises CustomerDoesNotExist."""
@@ -347,8 +344,7 @@ class TestGetMemberLegacyOrg:
         await save_fixture(member1)
 
         # Create another organization with its own customer
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         other_customer = await create_customer(
             save_fixture, organization=other_org, email="other@example.com"
         )

@@ -4,7 +4,7 @@ import pytest
 from httpx2 import AsyncClient
 
 from polar.auth.scope import Scope
-from polar.enums import SubscriptionRecurringInterval, TaxBehavior
+from polar.enums import SubscriptionRecurringInterval
 from polar.models import (
     Organization,
     UserOrganization,
@@ -391,18 +391,7 @@ class TestSearch:
 class TestSearchOrderAmount:
     @pytest.mark.auth(AuthSubjectFixture(scopes={Scope.orders_read}))
     @pytest.mark.parametrize(
-        ("tax_behavior", "subtotal", "discount", "tax"),
-        [
-            # Inclusive: net = subtotal - discount - tax, total = net + tax = subtotal - discount.
-            # The hand-rolled subtotal - discount + tax would overstate by `tax`.
-            (TaxBehavior.inclusive, 10000, 0, 720),
-            (TaxBehavior.inclusive, 5000, 1000, 360),
-            # Exclusive: net = subtotal - discount, total = net + tax = subtotal - discount + tax.
-            (TaxBehavior.exclusive, 10000, 0, 720),
-            (TaxBehavior.exclusive, 5000, 1000, 360),
-            # No tax: both formulas collapse to subtotal - discount.
-            (TaxBehavior.exclusive, 2000, 500, 0),
-        ],
+        ("subtotal", "discount"), [(10000, 0), (5000, 1000), (2000, 500)]
     )
     async def test_order_amount_equals_total_amount(
         self,
@@ -410,21 +399,19 @@ class TestSearchOrderAmount:
         client: AsyncClient,
         organization: Organization,
         user_organization: UserOrganization,
-        tax_behavior: TaxBehavior,
         subtotal: int,
         discount: int,
-        tax: int,
     ) -> None:
         product = await create_product(
             save_fixture,
             organization=organization,
-            name="Tax Plan",
+            name="Order Plan",
             recurring_interval=SubscriptionRecurringInterval.month,
         )
         customer = await create_customer(
             save_fixture,
             organization=organization,
-            email="taxamount@example.com",
+            email="orderamount@example.com",
         )
         order = await create_order(
             save_fixture,
@@ -432,15 +419,13 @@ class TestSearchOrderAmount:
             customer=customer,
             subtotal_amount=subtotal,
             discount_amount=discount,
-            tax_amount=tax,
-            tax_behavior=tax_behavior,
         )
 
         response = await client.get(
             "/v1/search",
             params={
                 "organization_id": str(organization.id),
-                "query": "taxamount",
+                "query": "orderamount",
             },
         )
         assert response.status_code == 200

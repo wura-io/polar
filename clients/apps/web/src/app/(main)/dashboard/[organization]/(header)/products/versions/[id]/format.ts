@@ -4,7 +4,6 @@ import {
   OPERATOR_DISPLAY_NAMES,
 } from '@/components/Meter/MeterFilterReadOnlyConfiguration'
 import { BENEFIT_REVOCATION_GRACE_PERIOD_LABELS } from '@/components/Settings/BenefitRevocationGracePeriod'
-import { taxBehaviorOptionDisplayNames } from '@/components/Settings/OrganizationPaymentSettings'
 import { PRORATION_BEHAVIOR_LABELS } from '@/components/Settings/ProrationBehavior'
 import { getUnitLabels } from '@/utils/product'
 import { schemas } from '@polar-sh/client'
@@ -23,7 +22,7 @@ type CustomFieldReference = schemas['ConfigProductCustomFieldRead']
 type SelectOption = schemas['CustomFieldSelectOption']
 type Bounds = { ge?: number; le?: number }
 type Settings = {
-  payments: { currency: string; tax: schemas['TaxBehaviorOption'] }
+  payments: { currency: string }
   subscriptions: schemas['ConfigSettingsSubscriptionsRead']
   customer_portal: schemas['ConfigSettingsCustomerPortalRead']
   customer_notifications: schemas['ConfigSettingsCustomerNotificationsRead']
@@ -190,7 +189,6 @@ const settingsSections = ({
 }: Settings) => ({
   payments: {
     default_payment_currency: payments.currency.toUpperCase(),
-    default_tax_behavior: taxBehaviorOptionDisplayNames[payments.tax],
   },
   subscriptions: {
     allow_multiple_subscriptions: yesNo(
@@ -240,7 +238,7 @@ export const settingsGroups = (settings: Settings) => {
   return [
     {
       title: 'Payments',
-      summary: `${payments.default_payment_currency} · ${payments.default_tax_behavior}`,
+      summary: payments.default_payment_currency,
       fields: payments,
     },
     {

@@ -11,7 +11,7 @@ import AsaasCredentialFields from './AsaasCredentialFields'
 import { SettingsSection } from './SettingsGroup'
 
 const endpoint = '/v1/organizations/{id}/payment-providers/'
-type Action = 'test' | 'asaas' | 'stripe'
+type Action = 'test' | 'asaas' | 'disconnect'
 
 export default function PaymentProviders({
   organization,
@@ -47,8 +47,8 @@ export default function PaymentProviders({
           : await api.PUT(endpoint, {
               params,
               body:
-                kind === 'stripe'
-                  ? { processor: 'stripe' }
+                kind === 'disconnect'
+                  ? { processor: null }
                   : { processor: 'asaas', api_key, webhook_secret },
             })
       if (result.error) {
@@ -88,7 +88,7 @@ export default function PaymentProviders({
   return (
     <SettingsSection
       title={`Checkout for ${organization.name}`}
-      description="Choose who processes new BRL checkouts. Other currencies use Stripe. Existing checkouts never switch accounts."
+      description="Payments go directly to your connected account. Checkouts without a supported connection can only complete free purchases."
     >
       <Box
         flexDirection="column"
@@ -101,7 +101,7 @@ export default function PaymentProviders({
       >
         <Box alignItems="center" justifyContent="between" gap="m">
           <Text variant="heading-xs" as="h3">
-            Stripe
+            {active ? 'Connected to Asaas' : 'No payment provider connected'}
           </Text>
           {active ? (
             <Button
@@ -113,10 +113,10 @@ export default function PaymentProviders({
                 setSwitching(true)
               }}
             >
-              Switch to Stripe
+              Disconnect
             </Button>
           ) : (
-            <Text variant="caption">Default</Text>
+            <Text variant="caption">Free purchases only</Text>
           )}
         </Box>
         {switching && (
@@ -126,9 +126,9 @@ export default function PaymentProviders({
             description="Unpaid Asaas checkouts will need a new link. Payments already submitted will still be verified."
             actions={[
               {
-                text: 'Confirm switch',
+                text: 'Disconnect Asaas',
                 loading: action.isPending,
-                onClick: () => action.mutate('stripe'),
+                onClick: () => action.mutate('disconnect'),
               },
               { text: 'Cancel', disabled: action.isPending, onClick: cancel },
             ]}
@@ -236,8 +236,8 @@ export default function PaymentProviders({
             title={
               action.variables === 'test'
                 ? `Connected to Asaas account ending in ${action.data.account_suffix}.`
-                : action.variables === 'stripe'
-                  ? 'Stripe is now the default provider.'
+                : action.variables === 'disconnect'
+                  ? 'Asaas disconnected. Only free purchases are available.'
                   : 'Asaas credentials saved.'
             }
           />

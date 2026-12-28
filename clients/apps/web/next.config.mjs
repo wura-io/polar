@@ -42,12 +42,6 @@ const nextConfig = {
     typescript: { ignoreBuildErrors: true },
   }),
 
-  outputFileTracingIncludes: {
-    '/onboarding/validate-description': [
-      './src/app/(main)/onboarding/validate-description/acceptable-use-policy.mdx',
-    ],
-  },
-
   // This is required to support PostHog trailing slash API requests
   skipTrailingSlashRedirect: true,
 
@@ -207,12 +201,12 @@ const nextConfig = {
       },
       {
         source: '/legal/terms',
-        destination: 'https://polar.sh/legal/master-services-terms',
+        destination: '/legal/master-services-terms',
         permanent: false,
       },
       {
         source: '/legal/privacy',
-        destination: 'https://polar.sh/legal/privacy-policy',
+        destination: '/legal/privacy-policy',
         permanent: false,
       },
       {
@@ -572,14 +566,15 @@ const createConfig = async () => {
 
   let conf = withMDX(nextConfig)
 
-  // Injected content via Sentry wizard below
+  if (!process.env.NEXT_PUBLIC_SENTRY_DSN) return conf
 
   conf = withSentryConfig(conf, {
     // For all available options, see:
     // https://github.com/getsentry/sentry-webpack-plugin#options
 
-    org: 'polar-sh',
-    project: 'dashboard',
+    org: process.env.SENTRY_ORG,
+    project: process.env.SENTRY_PROJECT,
+    telemetry: false,
 
     // Pass the auth token
     authToken: process.env.SENTRY_AUTH_TOKEN,

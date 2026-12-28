@@ -31,12 +31,6 @@ class Scope(StrEnum):
     checkouts_read = "checkouts:read"
     checkouts_write = "checkouts:write"
 
-    transactions_read = "transactions:read"
-    transactions_write = "transactions:write"
-
-    payouts_read = "payouts:read"
-    payouts_write = "payouts:write"
-
     products_read = "products:read"
     products_write = "products:write"
 
@@ -63,9 +57,6 @@ class Scope(StrEnum):
 
     members_read = "members:read"
     members_write = "members:write"
-
-    wallets_read = "wallets:read"
-    wallets_write = "wallets:write"
 
     disputes_read = "disputes:read"
     disputes_write = "disputes:write"
@@ -130,8 +121,6 @@ READ_ONLY_SCOPES: set[Scope] = {
     Scope.discounts_read,
     Scope.checkout_links_read,
     Scope.checkouts_read,
-    Scope.transactions_read,
-    Scope.payouts_read,
     Scope.products_read,
     Scope.benefits_read,
     Scope.catalogs_read,
@@ -141,7 +130,6 @@ READ_ONLY_SCOPES: set[Scope] = {
     Scope.subscriptions_read,
     Scope.customers_read,
     Scope.members_read,
-    Scope.wallets_read,
     Scope.disputes_read,
     Scope.customer_meters_read,
     Scope.customer_seats_read,
@@ -236,10 +224,6 @@ SCOPES_SUPPORTED_DISPLAY_NAMES: dict[Scope, str] = {
     Scope.checkout_links_write: "Create or modify checkout links",
     Scope.checkouts_read: "Read checkout sessions",
     Scope.checkouts_write: "Create or modify checkout sessions",
-    Scope.transactions_read: "Read transactions",
-    Scope.transactions_write: "Create or modify transactions",
-    Scope.payouts_read: "Read payouts",
-    Scope.payouts_write: "Create or modify payouts",
     Scope.products_read: "Read products",
     Scope.products_write: "Create or modify products",
     Scope.benefits_read: "Read benefits",
@@ -260,8 +244,6 @@ SCOPES_SUPPORTED_DISPLAY_NAMES: dict[Scope, str] = {
     Scope.customers_write: "Create or modify customers",
     Scope.members_read: "Read members",
     Scope.members_write: "Create or modify members",
-    Scope.wallets_read: "Read wallets",
-    Scope.wallets_write: "Create or modify wallets",
     Scope.disputes_read: "Read disputes",
     Scope.disputes_write: "Create or modify disputes",
     Scope.customer_meters_read: "Read customer meters",

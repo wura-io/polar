@@ -1067,9 +1067,6 @@ class DeclarativeConfigService:
                     "external_id": change.config.external_id,
                     "is_current": False,
                 }
-                previous = change.existing or change.previous
-                if previous is not None:
-                    update_dict["is_tax_applicable"] = previous.is_tax_applicable
                 await repository.update(benefit, update_dict=update_dict, flush=True)
                 new_benefits[change.config.external_id] = benefit
                 await webhook_service.send(

@@ -33,7 +33,6 @@ from polar.v2027_01.literals import (
     SubscriptionPendingUpdateScope,
     SubscriptionProrationBehavior,
     SubType,
-    TaxBehaviorOption,
     TierType,
     Timeframe,
     TokenEndpointAuthMethod,
@@ -677,7 +676,7 @@ class CheckoutConfirmAsaas(typing.TypedDict):
     """ID of the product to checkout. Must be present in the checkout's product list."""
 
     amount: typing.NotRequired[int]
-    """Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. """
+    """Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. """
 
     seats: typing.NotRequired[int]
     """Number of seats for seat-based pricing."""
@@ -695,8 +694,6 @@ class CheckoutConfirmAsaas(typing.TypedDict):
 
     customer_billing_address: typing.NotRequired[AddressInput]
     """Billing address of the customer."""
-
-    customer_tax_id: typing.NotRequired[str | None]
 
     locale: typing.NotRequired[str | None]
 
@@ -729,7 +726,7 @@ class CheckoutConfirmSharedPaymentToken(typing.TypedDict):
     """ID of the product to checkout. Must be present in the checkout's product list."""
 
     amount: typing.NotRequired[int]
-    """Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. """
+    """Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. """
 
     seats: typing.NotRequired[int]
     """Number of seats for seat-based pricing."""
@@ -747,8 +744,6 @@ class CheckoutConfirmSharedPaymentToken(typing.TypedDict):
 
     customer_billing_address: typing.NotRequired[AddressInput]
     """Billing address of the customer."""
-
-    customer_tax_id: typing.NotRequired[str | None]
 
     locale: typing.NotRequired[str | None]
 
@@ -775,7 +770,7 @@ class CheckoutConfirmStripe(typing.TypedDict):
     """ID of the product to checkout. Must be present in the checkout's product list."""
 
     amount: typing.NotRequired[int]
-    """Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. """
+    """Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. """
 
     seats: typing.NotRequired[int]
     """Number of seats for seat-based pricing."""
@@ -793,8 +788,6 @@ class CheckoutConfirmStripe(typing.TypedDict):
 
     customer_billing_address: typing.NotRequired[AddressInput]
     """Billing address of the customer."""
-
-    customer_tax_id: typing.NotRequired[str | None]
 
     locale: typing.NotRequired[str | None]
 
@@ -835,9 +828,6 @@ You can store up to **50 key-value pairs**."""
 
     trial_payment_setup_required: typing.NotRequired[bool | None]
     """Whether customers must provide a payment method to start a trial. If `false`, customers can start a trial without entering payment details. If `null`, the product's setting is used."""
-
-    payment_processor: typing.NotRequired[typing.Literal["stripe"]]
-    """Legacy field. Omit it to let the organization and checkout currency determine the payment processor. It cannot override that selection."""
 
     label: typing.NotRequired[str | None]
     """Optional label to distinguish links internally"""
@@ -999,8 +989,6 @@ You can store up to **50 key-value pairs**."""
 
     customer_billing_address: typing.NotRequired[AddressInput | None]
 
-    customer_tax_id: typing.NotRequired[str | None]
-
     customer_metadata: typing.NotRequired[dict[str, str | int | float | bool]]
     """Key-value object allowing you to store additional information that'll be copied to the created customer.
 
@@ -1144,8 +1132,6 @@ You can store up to **50 key-value pairs**."""
 
     customer_billing_address: typing.NotRequired[AddressInput | None]
 
-    customer_tax_id: typing.NotRequired[str | None]
-
     customer_metadata: typing.NotRequired[dict[str, str | int | float | bool]]
     """Key-value object allowing you to store additional information that'll be copied to the created customer.
 
@@ -1218,7 +1204,7 @@ class CheckoutUpdate(typing.TypedDict):
     """ID of the product to checkout. Must be present in the checkout's product list."""
 
     amount: typing.NotRequired[int]
-    """Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. """
+    """Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. """
 
     seats: typing.NotRequired[int]
     """Number of seats for seat-based pricing."""
@@ -1236,8 +1222,6 @@ class CheckoutUpdate(typing.TypedDict):
 
     customer_billing_address: typing.NotRequired[AddressInput]
     """Billing address of the customer."""
-
-    customer_tax_id: typing.NotRequired[str | None]
 
     locale: typing.NotRequired[str | None]
 
@@ -1312,7 +1296,7 @@ class CheckoutUpdatePublic(typing.TypedDict):
     """ID of the product to checkout. Must be present in the checkout's product list."""
 
     amount: typing.NotRequired[int]
-    """Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. """
+    """Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. """
 
     seats: typing.NotRequired[int]
     """Number of seats for seat-based pricing."""
@@ -1330,8 +1314,6 @@ class CheckoutUpdatePublic(typing.TypedDict):
 
     customer_billing_address: typing.NotRequired[AddressInput]
     """Billing address of the customer."""
-
-    customer_tax_id: typing.NotRequired[str | None]
 
     locale: typing.NotRequired[str | None]
 
@@ -1785,8 +1767,6 @@ You can store up to **50 key-value pairs**."""
 
     billing_address: typing.NotRequired[AddressInput | None]
 
-    tax_id: typing.NotRequired[str | None]
-
     locale: typing.NotRequired[str | None]
 
     organization_id: typing.NotRequired[str | None]
@@ -1849,10 +1829,7 @@ class CustomerOrderPayConfirmationToken(typing.TypedDict):
     """The name of the customer that should appear on the invoice."""
 
     billing_address: typing.NotRequired[AddressInput]
-    """The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders."""
-
-    tax_id: typing.NotRequired[str | None]
-    """Tax ID for the billing address on a draft order. Set to null to remove it."""
+    """The address of the customer that should appear on the invoice. """
 
     discount_code: typing.NotRequired[str | None]
     """Discount code to apply to the draft order. Set to null to remove it."""
@@ -1870,10 +1847,7 @@ class CustomerOrderPayPaymentMethod(typing.TypedDict):
     """The name of the customer that should appear on the invoice."""
 
     billing_address: typing.NotRequired[AddressInput]
-    """The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders."""
-
-    tax_id: typing.NotRequired[str | None]
-    """Tax ID for the billing address on a draft order. Set to null to remove it."""
+    """The address of the customer that should appear on the invoice. """
 
     discount_code: typing.NotRequired[str | None]
     """Discount code to apply to the draft order. Set to null to remove it."""
@@ -1891,10 +1865,7 @@ class CustomerOrderPaySharedPaymentToken(typing.TypedDict):
     """The name of the customer that should appear on the invoice."""
 
     billing_address: typing.NotRequired[AddressInput]
-    """The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders."""
-
-    tax_id: typing.NotRequired[str | None]
-    """Tax ID for the billing address on a draft order. Set to null to remove it."""
+    """The address of the customer that should appear on the invoice. """
 
     discount_code: typing.NotRequired[str | None]
     """Discount code to apply to the draft order. Set to null to remove it."""
@@ -1910,10 +1881,7 @@ class CustomerOrderPayWithoutCredentials(typing.TypedDict):
     """The name of the customer that should appear on the invoice."""
 
     billing_address: typing.NotRequired[AddressInput]
-    """The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders."""
-
-    tax_id: typing.NotRequired[str | None]
-    """Tax ID for the billing address on a draft order. Set to null to remove it."""
+    """The address of the customer that should appear on the invoice. """
 
     discount_code: typing.NotRequired[str | None]
     """Discount code to apply to the draft order. Set to null to remove it."""
@@ -1926,10 +1894,7 @@ class CustomerOrderUpdate(typing.TypedDict):
     """The name of the customer that should appear on the invoice."""
 
     billing_address: typing.NotRequired[AddressInput]
-    """The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders."""
-
-    tax_id: typing.NotRequired[str | None]
-    """Tax ID for the billing address on a draft order. Set to null to remove it."""
+    """The address of the customer that should appear on the invoice. """
 
     discount_code: typing.NotRequired[str | None]
     """Discount code to apply to the draft order. Set to null to remove it."""
@@ -1957,8 +1922,6 @@ class CustomerPortalCustomerUpdate(typing.TypedDict):
     billing_name: typing.NotRequired[str]
 
     billing_address: typing.NotRequired[AddressInput]
-
-    tax_id: typing.NotRequired[str | None]
 
     default_payment_method_id: typing.NotRequired[str]
 
@@ -2145,8 +2108,6 @@ You can store up to **50 key-value pairs**."""
 
     billing_address: typing.NotRequired[AddressInput | None]
 
-    tax_id: typing.NotRequired[str | None]
-
     locale: typing.NotRequired[str | None]
 
     organization_id: typing.NotRequired[str | None]
@@ -2184,8 +2145,6 @@ You can store up to **50 key-value pairs**."""
 
     billing_address: typing.NotRequired[AddressInput]
 
-    tax_id: typing.NotRequired[str | None]
-
     locale: typing.NotRequired[str | None]
 
     external_id: typing.NotRequired[str]
@@ -2217,8 +2176,6 @@ You can store up to **50 key-value pairs**."""
     billing_name: typing.NotRequired[str | None]
 
     billing_address: typing.NotRequired[AddressInput]
-
-    tax_id: typing.NotRequired[str | None]
 
     locale: typing.NotRequired[str | None]
 
@@ -3072,10 +3029,7 @@ class OrderUpdate(typing.TypedDict):
     """The name of the customer that should appear on the invoice."""
 
     billing_address: typing.NotRequired[AddressInput]
-    """The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders."""
-
-    tax_id: typing.NotRequired[str | None]
-    """Tax ID for the billing address on a draft order. Set to null to remove it."""
+    """The address of the customer that should appear on the invoice. """
 
     discount_code: typing.NotRequired[str | None]
     """Discount code to apply to the draft order. Set to null to remove it."""
@@ -3145,7 +3099,7 @@ class OrganizationCreate(typing.TypedDict):
     """Official website of the organization."""
 
     details: typing.NotRequired[OrganizationDetailsInput | None]
-    """Additional, private, business details Polar needs about active organizations for compliance (KYC)."""
+    """Private business details provided by the organization."""
 
     country: typing.NotRequired[CountryAlpha2Input | None]
     """Two-letter country code (ISO 3166-1 alpha-2)."""
@@ -3166,9 +3120,6 @@ class OrganizationCreate(typing.TypedDict):
 
     default_presentment_currency: typing.NotRequired[PresentmentCurrency]
     """Default presentment currency for the organization"""
-
-    default_tax_behavior: typing.NotRequired[TaxBehaviorOption]
-    """Default tax behavior applied on products."""
 
 
 class OrganizationCustomerEmailSettings(typing.TypedDict):
@@ -3286,7 +3237,7 @@ class OrganizationUpdate(typing.TypedDict):
     """Official website of the organization."""
 
     details: typing.NotRequired[OrganizationDetailsInput]
-    """Additional, private, business details Polar needs about active organizations for compliance (KYC)."""
+    """Private business details provided by the organization."""
 
     country: typing.NotRequired[CountryAlpha2Input | None]
     """Two-letter country code (ISO 3166-1 alpha-2)."""
@@ -3303,9 +3254,6 @@ class OrganizationUpdate(typing.TypedDict):
 
     default_presentment_currency: typing.NotRequired[PresentmentCurrency]
     """Default presentment currency for the organization"""
-
-    default_tax_behavior: typing.NotRequired[TaxBehaviorOption]
-    """Default tax behavior applied on products."""
 
     sso_enforced: typing.NotRequired[bool]
     """Whether members must access this organization through its SSO connection. Turning this on requires an active SSO session for this organization and at least one enabled SSO connection."""
@@ -3519,9 +3467,6 @@ class ProductPriceCustomCreate(typing.TypedDict):
 
     price_currency: typing.NotRequired[PresentmentCurrency]
     """The currency in which the customer will be charged."""
-
-    tax_behavior: typing.NotRequired[TaxBehaviorOption | None]
-    """The tax behavior of the price. If not set, it will default to the organization's default tax behavior."""
 
     minimum_amount: typing.NotRequired[int]
     """The minimum amount the customer can pay. If set to 0, the price is 'free or pay what you want' and $0 is accepted. If set to a value below the minimum price amount for the currency, it will be rejected. Defaults to the minimum price amount for the currency. Minimum per currency:
@@ -3811,9 +3756,6 @@ class ProductPriceFixedCreate(typing.TypedDict):
     price_currency: typing.NotRequired[PresentmentCurrency]
     """The currency in which the customer will be charged."""
 
-    tax_behavior: typing.NotRequired[TaxBehaviorOption | None]
-    """The tax behavior of the price. If not set, it will default to the organization's default tax behavior."""
-
     price_amount: int
     """The price in cents. Set to `0` for a free price.
 Minimum amounts per currency:
@@ -3954,9 +3896,6 @@ class ProductPriceMeteredTiersCreate(typing.TypedDict):
     price_currency: typing.NotRequired[PresentmentCurrency]
     """The currency in which the customer will be charged."""
 
-    tax_behavior: typing.NotRequired[TaxBehaviorOption | None]
-    """The tax behavior of the price. If not set, it will default to the organization's default tax behavior."""
-
     meter_id: str
     """The ID of the meter associated to the price."""
 
@@ -3974,9 +3913,6 @@ class ProductPriceMeteredUnitCreate(typing.TypedDict):
 
     price_currency: typing.NotRequired[PresentmentCurrency]
     """The currency in which the customer will be charged."""
-
-    tax_behavior: typing.NotRequired[TaxBehaviorOption | None]
-    """The tax behavior of the price. If not set, it will default to the organization's default tax behavior."""
 
     meter_id: str
     """The ID of the meter associated to the price."""
@@ -3996,9 +3932,6 @@ class ProductPriceSeatBasedCreate(typing.TypedDict):
     price_currency: typing.NotRequired[PresentmentCurrency]
     """The currency in which the customer will be charged."""
 
-    tax_behavior: typing.NotRequired[TaxBehaviorOption | None]
-    """The tax behavior of the price. If not set, it will default to the organization's default tax behavior."""
-
     tiers: TiersInput
     """Tiered pricing based on the purchased seat quantity."""
 
@@ -4014,9 +3947,6 @@ class ProductPriceUnitBasedCreate(typing.TypedDict):
 
     price_currency: typing.NotRequired[PresentmentCurrency]
     """The currency in which the customer will be charged."""
-
-    tax_behavior: typing.NotRequired[TaxBehaviorOption | None]
-    """The tax behavior of the price. If not set, it will default to the organization's default tax behavior."""
 
     tiers: TiersInput
     """Tiered pricing based on the purchased unit quantity."""

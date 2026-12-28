@@ -1,3 +1,4 @@
+import { API_URL } from '@/auth/oauthConfig'
 import { refreshMiddleware } from '@/auth/refreshMiddleware'
 import { Client, createClient } from '@polar-sh/client'
 import Constants from 'expo-constants'
@@ -27,11 +28,7 @@ const CLIENT_VERSION_HEADERS = {
 const PolarClientContext = createContext<{
   polar: Client
 }>({
-  polar: createClient(
-    process.env.EXPO_PUBLIC_POLAR_SERVER_URL ?? 'https://api.polar.sh',
-    undefined,
-    CLIENT_VERSION_HEADERS,
-  ),
+  polar: createClient(API_URL, undefined, CLIENT_VERSION_HEADERS),
 })
 
 export function usePolarClient() {
@@ -50,11 +47,7 @@ export function PolarClientProvider({ children }: PropsWithChildren) {
   const { session } = useSession()
 
   const polar = useMemo(() => {
-    const client = createClient(
-      process.env.EXPO_PUBLIC_POLAR_SERVER_URL ?? 'https://api.polar.sh',
-      session ?? '',
-      CLIENT_VERSION_HEADERS,
-    )
+    const client = createClient(API_URL, session ?? '', CLIENT_VERSION_HEADERS)
     client.use(refreshMiddleware)
     return client
   }, [session])

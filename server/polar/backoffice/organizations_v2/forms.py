@@ -1,4 +1,3 @@
-from datetime import timedelta
 from typing import Annotated
 
 from annotated_types import Ge
@@ -16,20 +15,6 @@ from polar.backoffice import forms
 from polar.enums import RateLimitGroup
 from polar.kit.schemas import EmptyStrToNone, HttpUrlToStr, Int32, empty_str_to_none
 from polar.organization.schemas import CustomerInvoicePrefix, NameInput, SlugInput
-
-
-class UpdateAccountSettingsForm(forms.BaseForm):
-    """Form for editing account settings including payout_transaction_delay."""
-
-    payout_transaction_delay: Annotated[timedelta, forms.InputField(type="text")] = (
-        Field(
-            title="Payout Transaction Delay",
-            description=(
-                "Expected format is ISO8601 duration format "
-                "(e.g., 'P3D' for 3 days, or 'PT12H' for 12 hours)."
-            ),
-        )
-    )
 
 
 def _skip_unchanged_slug(
@@ -155,20 +140,4 @@ class AddOrganizationInternalNoteForm(forms.BaseForm):
         StringConstraints(strip_whitespace=True, min_length=1, max_length=5000),
         forms.TextAreaField(rows=5),
         Field(title="Note"),
-    ]
-
-
-class AddPaymentMethodDomainForm(forms.BaseForm):
-    domain_name: Annotated[
-        str,
-        StringConstraints(
-            min_length=1,
-            max_length=253,
-            pattern=r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$",
-        ),
-        forms.InputField(type="text", placeholder="example.com"),
-        Field(
-            title="Domain Name",
-            description="Domain to add to Apple Pay / Google Pay allowlist (e.g., example.com)",
-        ),
     ]

@@ -1,6 +1,6 @@
 """Docker-based isolated development environment.
 
-One shared infra stack (db, redis, minio, tinybird, optional prometheus/
+One shared infra stack (db, redis, minio, optional prometheus/
 grafana) is brought up per machine; each worktree gets its own per-instance
 app stack (api, worker, web) using its own postgres DB, Redis DB index, and
 S3 bucket pair. Service-aware commands auto-route by service name to the
@@ -96,8 +96,6 @@ RESERVED_HOST_PORTS = frozenset(
         3001,  # grafana
         5432,  # postgres
         6379,  # redis
-        7181,  # tinybird
-        7182,  # tinybird admin
         9000,  # minio api
         9001,  # minio console
         9090,  # prometheus
@@ -137,7 +135,6 @@ SHARED_SERVICES = frozenset(
         "redis",
         "minio",
         "minio-setup",
-        "tinybird",
         "prometheus",
         "grafana",
         "localstack",
@@ -366,7 +363,7 @@ def _infra_running() -> bool:
 
 def _start_infra(instance: int, monitoring: bool) -> None:
     cmd = _infra_compose_cmd("monitoring" if monitoring else None)
-    services = ["db", "redis", "minio", "tinybird"]
+    services = ["db", "redis", "minio"]
     if monitoring:
         services.extend(["prometheus", "grafana"])
     result = run_command(
@@ -411,7 +408,6 @@ def _check_instance_data_isolation(instance: int) -> None:
             "POLAR_S3_FILES_PUBLIC_BUCKET_NAME",
             "POLAR_S3_CUSTOMER_INVOICES_BUCKET_NAME",
             "POLAR_S3_CUSTOMER_RECEIPTS_BUCKET_NAME",
-            "POLAR_S3_PAYOUT_INVOICES_BUCKET_NAME",
         ),
         bucket_names,
     )
@@ -646,7 +642,7 @@ def register(app: typer.Typer, prompt_setup: callable) -> None:
     ) -> None:
         """Isolated Docker development environment.
 
-        One shared infra stack (postgres/redis/minio/tinybird) lives on the
+        One shared infra stack (postgres/redis/minio) lives on the
         machine; each worktree gets its own api/worker/web on offset ports.
         Service-aware commands (logs, exec, restart, ...) auto-route to the
         right project based on the service name.
@@ -675,7 +671,7 @@ def register(app: typer.Typer, prompt_setup: callable) -> None:
     def _route(service: str | None, instance: int) -> tuple[list[str], dict[str, str]]:
         """Pick the right (compose_cmd, env) for a service.
 
-        - shared services (db, redis, minio, tinybird, prometheus, grafana) →
+        - shared services (db, redis, minio, prometheus, grafana) →
           the root infrastructure project
         - app services (api, worker, web) or no service → this instance's
           `polar-app-N` project
@@ -966,7 +962,7 @@ def register(app: typer.Typer, prompt_setup: callable) -> None:
         if not force:
             if all_:
                 console.print(
-                    "[red bold]This destroys ALL postgres data, MinIO objects, Tinybird events, prometheus/grafana state.[/red bold]"
+                    "[red bold]This destroys ALL postgres data, MinIO objects, prometheus/grafana state.[/red bold]"
                 )
                 console.print(
                     "[red]Host development and every Docker worktree will lose their shared data.[/red]"
@@ -980,7 +976,7 @@ def register(app: typer.Typer, prompt_setup: callable) -> None:
                     f"({db_name(instance)}), redis DB, and S3 buckets.[/yellow]"
                 )
                 console.print(
-                    "[dim]Shared infra (postgres, redis, minio, tinybird) stays running. "
+                    "[dim]Shared infra (postgres, redis, minio) stays running. "
                     "Use --all to wipe that too.[/dim]"
                 )
                 if not typer.confirm("Continue?"):

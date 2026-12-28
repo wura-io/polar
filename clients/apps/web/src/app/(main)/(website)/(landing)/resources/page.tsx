@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: 'Resources',
   description: 'Handy links related to the Polar platform',
   keywords:
-    'monetization, merchant of record, saas, digital products, platform, developer, open source, funding, open source, economy',
+    'monetization, payment orchestration, saas, digital products, platform, developer, open source, funding, open source, economy',
   openGraph: {
     siteName: 'Polar',
     type: 'website',
@@ -47,36 +47,15 @@ const resourceLinks = [
   {
     title: 'Pricing',
     href: '/resources/pricing',
-    description: 'The cheapest & most transparent Merchant of Record',
+    description: 'How your provider charges for payments',
   },
   {
-    title: 'Merchant of Record',
-    href: '/resources/merchant-of-record',
-    description: 'Learn the differences between PSPs and Merchant of Records',
+    title: 'Net sales',
+    href: '/features/finance',
+    description: 'Understand the sales report and provider fees',
   },
 ]
 
-const comparisonLinks = [
-  {
-    title: 'Polar vs. Stripe',
-    href: '/resources/comparison/stripe',
-    description: 'Compare Polar with Stripe',
-    target: '_blank',
-  },
-
-  {
-    title: 'Polar vs. Paddle',
-    href: '/resources/comparison/paddle',
-    description: 'Compare Polar with Paddle',
-    target: '_blank',
-  },
-  {
-    title: 'Polar vs. Lemon Squeezy',
-    href: '/resources/comparison/lemon-squeezy',
-    description: 'Compare Polar with Lemon Squeezy',
-    target: '_blank',
-  },
-]
 export default function Resources() {
   return (
     <div className="mx-auto flex h-full min-h-screen w-full max-w-6xl flex-col gap-y-8 md:gap-y-16">
@@ -87,27 +66,6 @@ export default function Resources() {
         <h3 className="text-2xl">Platform</h3>
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
           {resourceLinks.map((link) => (
-            <Link
-              key={link.title + link.description}
-              className="dark:hover:bg-polar-900 dark:border-polar-700 flex w-full cursor-pointer flex-col gap-6 border border-gray-300 p-6 transition-colors duration-200 hover:bg-gray-100"
-              href={link.href}
-              target={link.target}
-            >
-              <ArrowOutwardOutlined fontSize="inherit" />
-              <div className="flex flex-col gap-2">
-                <h3 className="font-mono text-xl">{link.title}</h3>
-                <p className="dark:text-polar-500 font-sm text-gray-500">
-                  {link.description}
-                </p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-col gap-y-8">
-        <h3 className="text-2xl">Comparisons</h3>
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-          {comparisonLinks.map((link) => (
             <Link
               key={link.title + link.description}
               className="dark:hover:bg-polar-900 dark:border-polar-700 flex w-full cursor-pointer flex-col gap-6 border border-gray-300 p-6 transition-colors duration-200 hover:bg-gray-100"

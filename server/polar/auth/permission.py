@@ -57,18 +57,11 @@ class OrganizationPermission(StrEnum):
     # `analytics:read` / `analytics:manage`.
     events_ingest = "events:ingest"
 
-    # Finance — `finance:read` is granted to the finance, admin and owner roles;
-    # `finance:manage` only to admins and owners.
-    finance_read = "finance:read"
-    finance_manage = "finance:manage"
-
 
 _ADMIN_PERMISSIONS: set[OrganizationPermission] = {
     OrganizationPermission.organization_manage,
     OrganizationPermission.catalog_publish,
     OrganizationPermission.members_manage,
-    OrganizationPermission.finance_read,
-    OrganizationPermission.finance_manage,
 }
 
 _MEMBER_PERMISSIONS: set[OrganizationPermission] = {
@@ -90,7 +83,6 @@ _FINANCE_PERMISSIONS: set[OrganizationPermission] = {
     OrganizationPermission.members_read,
     OrganizationPermission.sales_read,
     OrganizationPermission.sales_manage,
-    OrganizationPermission.finance_read,
     OrganizationPermission.customers_read,
     OrganizationPermission.products_read,
     OrganizationPermission.custom_fields_read,
@@ -138,8 +130,6 @@ PERMISSION_DENIED_MESSAGE: dict[OrganizationPermission, str] = {
     OrganizationPermission.analytics_read: "You don't have permission to view analytics",
     OrganizationPermission.analytics_manage: "You don't have permission to manage analytics",
     OrganizationPermission.events_ingest: "You don't have permission to ingest events",
-    OrganizationPermission.finance_read: "You don't have permission to access financial data",
-    OrganizationPermission.finance_manage: "You don't have permission to manage financial data",
 }
 
 

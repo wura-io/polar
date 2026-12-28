@@ -315,7 +315,7 @@ class TestGetMetricsCache:
         mocker: MockerFixture,
     ) -> None:
         pg_spy = mocker.spy(metrics_service, "_get_metrics_from_pg")
-        tb_spy = mocker.spy(metrics_service, "_get_metrics_from_tinybird")
+        activity_spy = mocker.spy(metrics_service, "_get_activity")
         params = {
             "start_date": "2024-01-01",
             "end_date": "2024-12-31",
@@ -329,7 +329,7 @@ class TestGetMetricsCache:
         assert second.status_code == 200
         assert first.json() == second.json()
         assert pg_spy.call_count == 1
-        assert tb_spy.call_count == 1
+        assert activity_spy.call_count == 1
 
     @pytest.mark.auth(
         AuthSubjectFixture(subject="organization", scopes={Scope.metrics_read})

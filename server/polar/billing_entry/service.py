@@ -84,7 +84,6 @@ class BillingEntryService:
                 label=line_item.label,
                 amount=line_item.amount,
                 net_amount=line_item.amount,
-                tax_amount=0,
                 proration=line_item.proration,
                 start_timestamp=line_item.start_timestamp,
                 end_timestamp=line_item.end_timestamp,
@@ -360,7 +359,6 @@ class BillingEntryService:
                 ),
                 amount=legacy_amount,
                 net_amount=legacy_amount,
-                tax_amount=0,
                 proration=False,
                 product_price=price,
             )
@@ -375,7 +373,6 @@ class BillingEntryService:
                 label=f"{price.meter.name} — {amount_label}",
                 amount=amount,
                 net_amount=amount,
-                tax_amount=0,
                 proration=False,
                 product_price=price,
             )

@@ -74,7 +74,7 @@ export function PolarOrganizationProvider({ children }: PropsWithChildren) {
     if (organization) {
       storage.set('widget_organization_id', organization.id)
       storage.set('widget_organization_name', organization.display_name)
-      posthog.group('organization', organization.id)
+      posthog?.group('organization', organization.id)
     }
   }, [organization])
 

@@ -44,13 +44,13 @@ The SDK requires Python 3.11 or later.
 To install it with `uv`:
 
 ```bash
-uv add ./polar_sdk-1.10.0b1-py3-none-any.whl
+uv add ./polar_sdk-1.10.0-beta.1-py3-none-any.whl
 ```
 
 or, with `pip`:
 
 ```bash
-python -m pip install ./polar_sdk-1.10.0b1-py3-none-any.whl
+python -m pip install ./polar_sdk-1.10.0-beta.1-py3-none-any.whl
 ```
 
 ## Upstream Polar examples

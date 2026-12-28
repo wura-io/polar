@@ -28,7 +28,6 @@ describe('UpcomingUsageCharge', () => {
         subtotal_amount: 1840,
         discount_amount: 460,
         net_amount: 1380,
-        tax_amount: 0,
         total_amount: 1380,
       },
     } as unknown as ReturnType<

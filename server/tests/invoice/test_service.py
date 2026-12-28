@@ -5,7 +5,6 @@ from polar.config import settings
 from polar.invoice.service import invoice as invoice_service
 from polar.kit.address import Address, CountryAlpha2
 from polar.models import Customer, Order, Product
-from polar.tax.tax_id import TaxIDFormat
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import create_order
 
@@ -87,12 +86,5 @@ class TestComputeOrderChecksum:
         before = invoice_service.compute_order_checksum(order_with_billing)
 
         order_with_billing.customer.locale = "fr"
-
-        assert invoice_service.compute_order_checksum(order_with_billing) != before
-
-    async def test_sensitive_to_tax_id(self, order_with_billing: Order) -> None:
-        before = invoice_service.compute_order_checksum(order_with_billing)
-
-        order_with_billing.tax_id = ("FR61954506077", TaxIDFormat.eu_vat)
 
         assert invoice_service.compute_order_checksum(order_with_billing) != before

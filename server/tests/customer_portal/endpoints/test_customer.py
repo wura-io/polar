@@ -7,7 +7,6 @@ from pytest_mock import MockerFixture
 from polar.customer_email_update.service import TOKEN_PREFIX
 from polar.enums import PaymentProcessor
 from polar.integrations.stripe.service import StripeService
-from polar.kit.address import Address, CountryAlpha2
 from polar.kit.crypto import generate_token_hash_pair
 from polar.kit.versioning import APIVersion
 from polar.models import Customer, Organization, PaymentMethod, Product
@@ -15,7 +14,6 @@ from polar.models.customer_email_verification import CustomerEmailVerification
 from polar.models.payment_method import SHARED_PAYMENT_TOKEN_TYPE
 from polar.models.subscription import SubscriptionStatus
 from polar.postgres import AsyncSession
-from polar.tax.tax_id import TaxIDFormat
 from polar.version import V2026_04, V2026_10, V2027_01
 from tests.fixtures.auth import (
     CUSTOMER_AUTH_SUBJECT,
@@ -131,7 +129,6 @@ def stripe_service_mock(mocker: MockerFixture) -> MagicMock:
     mock = MagicMock(spec=StripeService)
     mocker.patch("polar.payment_method.service.stripe_service", new=mock)
     mocker.patch("polar.customer_email_update.service.stripe_service", new=mock)
-    mocker.patch("polar.customer_portal.service.customer.stripe_service", new=mock)
     return mock
 
 
@@ -454,7 +451,6 @@ class TestUpdateDefaultPaymentMethod:
         session: AsyncSession,
         save_fixture: SaveFixture,
         customer: Customer,
-        stripe_service_mock: MagicMock,
     ) -> None:
         payment_method = await create_payment_method(save_fixture, customer)
 
@@ -469,46 +465,6 @@ class TestUpdateDefaultPaymentMethod:
 
         await session.refresh(customer)
         assert customer.default_payment_method_id == payment_method.id
-
-        stripe_service_mock.update_customer.assert_awaited_once()
-        call_kwargs = stripe_service_mock.update_customer.await_args.kwargs
-        assert "invoice_settings" not in call_kwargs
-
-
-@pytest.mark.anyio
-class TestUpdateCustomerTaxId:
-    """E2E HTTP verification of tax_id clearing via the customer portal API."""
-
-    @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
-    @pytest.mark.keep_session_state
-    async def test_clear_tax_id_with_empty_string(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        customer: Customer,
-        stripe_service_mock: MagicMock,
-    ) -> None:
-        """Procedure 5 (G1 + G12): clearing tax_id is not synced to Stripe."""
-        # Set a tax_id + billing_address directly on the authenticated customer.
-        customer.billing_address = Address(country=CountryAlpha2("FR"))
-        customer.tax_id = ("FR61954506077", TaxIDFormat.eu_vat)
-        await save_fixture(customer)
-
-        response = await client.patch(
-            "/v1/customer-portal/customers/me",
-            json={"tax_id": ""},
-        )
-        assert response.status_code == 200, response.text
-        assert response.json()["tax_id"] is None
-
-        stripe_service_mock.update_customer.assert_awaited_once()
-        call_kwargs = stripe_service_mock.update_customer.await_args.kwargs
-        assert "tax_id" not in call_kwargs
-        assert "address" not in call_kwargs
-
-        await session.refresh(customer)
-        assert customer.tax_id is None
 
 
 async def _create_verification(

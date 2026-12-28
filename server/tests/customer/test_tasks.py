@@ -43,10 +43,14 @@ class TestCustomerResolveFirstUserEventAt:
             save_fixture, organization=organization, external_id="EXTERNAL_ID"
         )
         first_user_event_at = customer.created_at - timedelta(days=30)
-        get_first_user_event_at_mock = mocker.patch(
-            "polar.customer.tasks.tinybird_service.get_first_user_event_at",
-            return_value=first_user_event_at,
-        )
+        for offset in (5, 0, 3):
+            await create_event(
+                save_fixture,
+                organization=organization,
+                customer=customer,
+                source=EventSource.user,
+                timestamp=first_user_event_at + timedelta(days=offset),
+            )
         mocker.patch(
             "polar.worker._sqlalchemy.SQLAlchemyMiddleware.transaction",
             side_effect=lambda: _session_maker(session),
@@ -54,11 +58,6 @@ class TestCustomerResolveFirstUserEventAt:
 
         await customer_resolve_first_user_event_at(customer.id)
 
-        get_first_user_event_at_mock.assert_awaited_once_with(
-            organization_id=organization.id,
-            customer_id=customer.id,
-            external_customer_id="EXTERNAL_ID",
-        )
         await session.refresh(customer)
         assert customer.first_user_event_at == first_user_event_at
 
@@ -72,10 +71,6 @@ class TestCustomerResolveFirstUserEventAt:
         customer = await create_customer(
             save_fixture, organization=organization, external_id="EXTERNAL_ID"
         )
-        get_first_user_event_at_mock = mocker.patch(
-            "polar.customer.tasks.tinybird_service.get_first_user_event_at",
-            return_value=None,
-        )
         mocker.patch(
             "polar.worker._sqlalchemy.SQLAlchemyMiddleware.transaction",
             side_effect=lambda: _session_maker(session),
@@ -83,7 +78,6 @@ class TestCustomerResolveFirstUserEventAt:
 
         await customer_resolve_first_user_event_at(customer.id)
 
-        get_first_user_event_at_mock.assert_awaited_once()
         await session.refresh(customer)
         assert customer.first_user_event_at is None
 
@@ -97,9 +91,11 @@ class TestCustomerResolveFirstUserEventAt:
         customer = await create_customer(
             save_fixture, organization=organization, external_id="EXTERNAL_ID"
         )
-        get_first_user_event_at_mock = mocker.patch(
-            "polar.customer.tasks.tinybird_service.get_first_user_event_at",
-            return_value=customer.created_at - timedelta(days=30),
+        await create_event(
+            save_fixture,
+            organization=organization,
+            customer=customer,
+            source=EventSource.user,
         )
         await customer_service.delete(session, customer)
         await session.flush()
@@ -110,18 +106,16 @@ class TestCustomerResolveFirstUserEventAt:
 
         await customer_resolve_first_user_event_at(customer.id)
 
-        get_first_user_event_at_mock.assert_not_awaited()
         await session.refresh(customer)
         assert customer.first_user_event_at is None
 
-    async def test_falls_back_to_postgres(
+    async def test_matches_an_event_by_external_id(
         self,
         mocker: MockerFixture,
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
     ) -> None:
-        """The aggregating views trail ingestion, so an event can be in Postgres only."""
         customer = await create_customer(
             save_fixture, organization=organization, external_id="EXTERNAL_ID"
         )
@@ -132,10 +126,6 @@ class TestCustomerResolveFirstUserEventAt:
             external_customer_id="EXTERNAL_ID",
             source=EventSource.user,
             timestamp=timestamp,
-        )
-        mocker.patch(
-            "polar.customer.tasks.tinybird_service.get_first_user_event_at",
-            return_value=None,
         )
         mocker.patch(
             "polar.worker._sqlalchemy.SQLAlchemyMiddleware.transaction",

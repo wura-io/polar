@@ -11,7 +11,6 @@ import CheckoutSeatSelector from './CheckoutSeatSelector'
 const seatDefaults: Partial<ProductCheckoutPublic> = {
   amount: 3147,
   net_amount: 3147,
-  tax_amount: null,
   total_amount: 3147,
   seats: 3,
   min_seats: null,
@@ -284,7 +283,6 @@ describe('CheckoutSeatSelector', () => {
     const graduatedDefaults: Partial<ProductCheckoutPublic> = {
       amount: 14000,
       net_amount: 14000,
-      tax_amount: null,
       total_amount: 14000,
       seats: 15,
       min_seats: null,

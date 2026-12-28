@@ -45,9 +45,8 @@ async def test_get_users_me_embeds_organizations_with_role(
     assert len(organizations) == 1
     assert organizations[0]["id"] == str(organization.id)
     assert organizations[0]["role"] == OrganizationRole.admin.value
-    # Admin embeds the finance scopes the dashboard gates on.
     permissions = organizations[0]["permissions"]
-    assert OrganizationPermission.finance_read in permissions
+    assert OrganizationPermission.sales_read in permissions
     assert OrganizationPermission.organization_manage in permissions
     assert permissions == sorted(ROLE_PERMISSIONS[OrganizationRole.admin])
 
@@ -67,7 +66,7 @@ async def test_get_users_me_embeds_member_permissions_without_admin_scopes(
 
     assert response.status_code == 200
     permissions = response.json()["organizations"][0]["permissions"]
-    assert OrganizationPermission.finance_read not in permissions
+    assert OrganizationPermission.members_manage not in permissions
     assert OrganizationPermission.organization_manage not in permissions
 
 
@@ -90,7 +89,6 @@ async def test_get_users_me_embeds_finance_permissions(
         OrganizationPermission.members_read,
         OrganizationPermission.sales_read,
         OrganizationPermission.sales_manage,
-        OrganizationPermission.finance_read,
         OrganizationPermission.customers_read,
         OrganizationPermission.products_read,
         OrganizationPermission.custom_fields_read,

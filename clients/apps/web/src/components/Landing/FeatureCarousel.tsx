@@ -12,7 +12,6 @@ import {
   CreditsMark,
   DiscountsMark,
   FinanceMark,
-  MerchantMark,
   SeatsMark,
   SubscriptionsMark,
   TrialsMark,
@@ -34,12 +33,6 @@ const FEATURES: GraphicCardProps[] = [
     desc: 'Renewals, proration, dunning and customer self-service, all handled.',
     href: '/features/subscriptions',
     Graphic: SubscriptionsMark,
-  },
-  {
-    title: 'Merchant of Record',
-    desc: 'Polar is your reseller and handles international sales taxes for you.',
-    href: '/features/merchant-of-record',
-    Graphic: MerchantMark,
   },
   {
     title: 'Seats',
@@ -78,8 +71,8 @@ const FEATURES: GraphicCardProps[] = [
     Graphic: CostMark,
   },
   {
-    title: 'Finance',
-    desc: 'Your balance, a ledger of every transaction, transparent fees and payouts to your bank.',
+    title: 'Net sales',
+    desc: 'Compare sales, refunds, disputes and provider fees for each reporting period.',
     href: '/features/finance',
     Graphic: FinanceMark,
   },
@@ -232,7 +225,7 @@ export const FeatureCarousel = () => {
         <Box justifyContent="between" alignItems="end" columnGap="l">
           <Heading
             title="Everything else you need to sell"
-            subtitle="One platform, from checkout to payout"
+            subtitle="From checkout to renewal"
           />
           <Box columnGap="xs" display={{ base: 'none', md: 'flex' }}>
             <ArrowButton label="Previous features" onClick={() => step(-1)}>

@@ -184,7 +184,6 @@ class CheckoutLinkService(ResourceServiceReader[CheckoutLink]):
             ],
             **checkout_link_create.model_dump(
                 exclude={
-                    "payment_processor",
                     "products",
                     "product_id",
                     "product_price_id",

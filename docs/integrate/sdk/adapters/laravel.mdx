@@ -371,9 +371,7 @@ You can retrieve orders by using the `orders` relationship on the billable model
         <td>{{ $order->ordered_at->toFormattedDateString() }}</td>
         <td>{{ $order->polar_id }}</td>
         <td>{{ $order->amount }}</td>
-        <td>{{ $order->tax_amount }}</td>
         <td>{{ $order->refunded_amount }}</td>
-        <td>{{ $order->refunded_tax_amount }}</td>
         <td>{{ $order->currency }}</td>
         <!-- Add more columns as needed -->
     @endforeach

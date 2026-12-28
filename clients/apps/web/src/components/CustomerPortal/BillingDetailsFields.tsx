@@ -14,11 +14,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@polar-sh/ui/components/ui/form'
-import {
-  getLockedTaxAddressFields,
-  getTaxAddressFields,
-  type TaxAddressField,
-} from '@polar-sh/ui/lib/taxAddressFields'
 import { useEffect } from 'react'
 import { useFormContext, useFormState, useWatch } from 'react-hook-form'
 
@@ -27,7 +22,7 @@ export type CustomerPortalCustomerUpdate =
 
 type BillingDetails = Pick<
   schemas['CustomerPortalCustomer'],
-  'billing_name' | 'billing_address' | 'tax_id'
+  'billing_name' | 'billing_address'
 > & { name?: string | null }
 
 export const getBillingDetailsValues = (
@@ -37,38 +32,11 @@ export const getBillingDetailsValues = (
   billing_address: (details?.billing_address ?? undefined) as
     | schemas['AddressInput']
     | undefined,
-  tax_id: details?.tax_id ? details.tax_id[0] : null,
 })
 
 export const hasCompleteBillingAddress = (
   address: schemas['CustomerPortalCustomer']['billing_address'],
-) =>
-  !!address &&
-  getTaxAddressFields(address.country).every((field) => !!address[field])
-
-const requiredTaxField = (field: TaxAddressField) => ({
-  validate: (
-    value: string | null | undefined,
-    values: CustomerPortalCustomerUpdate,
-  ) => {
-    const taxFields = getTaxAddressFields(values.billing_address?.country)
-    if (!taxFields.includes(field)) {
-      return true
-    }
-    if (!value) {
-      return 'This field is required'
-    }
-    const country = values.billing_address?.country
-    if (
-      field === 'state' &&
-      hasFixedStateOptions(country) &&
-      !isValidFixedState(country, value)
-    ) {
-      return 'This field is required'
-    }
-    return true
-  },
-})
+) => !!address?.country
 
 const isFixedStateCode = (state: string) =>
   COUNTRIES_WITH_FIXED_STATE_OPTIONS.some((country) =>
@@ -77,10 +45,8 @@ const isFixedStateCode = (state: string) =>
 
 export const BillingDetailsFields = ({
   customer,
-  taxDetailsEditable = true,
 }: {
   customer: Pick<schemas['CustomerPortalCustomer'], 'billing_address'>
-  taxDetailsEditable?: boolean
 }) => {
   const { control, setValue, getValues, clearErrors } =
     useFormContext<CustomerPortalCustomerUpdate>()
@@ -104,12 +70,6 @@ export const BillingDetailsFields = ({
     ])
   }, [country, getValues, setValue, clearErrors])
 
-  const lockedTaxFields =
-    taxDetailsEditable || !customer.billing_address
-      ? []
-      : getLockedTaxAddressFields(customer.billing_address)
-  const isLocked = (field: TaxAddressField) => lockedTaxFields.includes(field)
-
   const savedState = customer.billing_address?.state
   const showState =
     hasFixedStateOptions(country) ||
@@ -130,26 +90,6 @@ export const BillingDetailsFields = ({
                 placeholder="Company or legal name for invoices (optional)"
                 {...field}
                 value={field.value || ''}
-                className="bg-white shadow-xs"
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={control}
-        name="tax_id"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Tax ID</FormLabel>
-            <FormControl>
-              <Input
-                type="text"
-                autoComplete="off"
-                {...field}
-                value={field.value || ''}
-                disabled={!taxDetailsEditable}
                 className="bg-white shadow-xs"
               />
             </FormControl>
@@ -203,7 +143,6 @@ export const BillingDetailsFields = ({
             <FormField
               control={control}
               name="billing_address.postal_code"
-              rules={requiredTaxField('postal_code')}
               render={({ field }) => (
                 <div className="flex flex-col gap-y-2">
                   <Input
@@ -213,7 +152,6 @@ export const BillingDetailsFields = ({
                     className="bg-white shadow-xs"
                     {...field}
                     value={field.value || ''}
-                    disabled={isLocked('postal_code')}
                   />
                   <FormMessage />
                 </div>
@@ -224,7 +162,6 @@ export const BillingDetailsFields = ({
             <FormField
               control={control}
               name="billing_address.city"
-              rules={requiredTaxField('city')}
               render={({ field }) => (
                 <div className="flex flex-col gap-y-2">
                   <Input
@@ -234,7 +171,6 @@ export const BillingDetailsFields = ({
                     className="bg-white shadow-xs"
                     {...field}
                     value={field.value || ''}
-                    disabled={isLocked('city')}
                   />
                   <FormMessage />
                 </div>
@@ -247,7 +183,6 @@ export const BillingDetailsFields = ({
             <FormField
               control={control}
               name="billing_address.state"
-              rules={requiredTaxField('state')}
               render={({ field }) => (
                 <div className="flex flex-col gap-y-2">
                   <CountryStatePicker
@@ -256,7 +191,6 @@ export const BillingDetailsFields = ({
                     value={field.value || ''}
                     onChange={field.onChange}
                     placeholder={getStateLabel(country)}
-                    disabled={isLocked('state')}
                   />
                   <FormMessage />
                 </div>
@@ -278,7 +212,6 @@ export const BillingDetailsFields = ({
                   value={field.value || undefined}
                   onChange={field.onChange}
                   allowedCountries={enums.addressInputCountryValues}
-                  disabled={isLocked('country')}
                 />
                 <FormMessage />
               </div>

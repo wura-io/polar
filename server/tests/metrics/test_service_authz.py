@@ -8,7 +8,7 @@ from tests.fixtures.auth import AuthSubjectFixture
 
 
 @pytest.mark.anyio
-class TestResolveTinybirdFiltersAuthz:
+class TestResolveActivityFiltersAuthz:
     @pytest.mark.auth
     async def test_user_passing_foreign_org_is_filtered_out(
         self,
@@ -21,14 +21,13 @@ class TestResolveTinybirdFiltersAuthz:
         assert user_organization.user_id == auth_subject.subject.id
         assert user_organization.organization_id == organization.id
 
-        result = await metrics_service._resolve_tinybird_filters(
+        result = await metrics_service._resolve_activity_filters(
             session,
             auth_subject,
             organization_id=[organization_second.id],
             product_id=None,
             billing_type=None,
             customer_id=None,
-            tb_needed=set(),
         )
 
         assert result.org_ids == []
@@ -42,14 +41,13 @@ class TestResolveTinybirdFiltersAuthz:
         organization: Organization,
         organization_second: Organization,
     ) -> None:
-        result = await metrics_service._resolve_tinybird_filters(
+        result = await metrics_service._resolve_activity_filters(
             session,
             auth_subject,
             organization_id=[organization.id, organization_second.id],
             product_id=None,
             billing_type=None,
             customer_id=None,
-            tb_needed=set(),
         )
 
         assert result.org_ids == [organization.id]
@@ -62,14 +60,13 @@ class TestResolveTinybirdFiltersAuthz:
         user_organization: UserOrganization,
         organization: Organization,
     ) -> None:
-        result = await metrics_service._resolve_tinybird_filters(
+        result = await metrics_service._resolve_activity_filters(
             session,
             auth_subject,
             organization_id=None,
             product_id=None,
             billing_type=None,
             customer_id=None,
-            tb_needed=set(),
         )
 
         assert result.org_ids == [organization.id]
@@ -84,14 +81,13 @@ class TestResolveTinybirdFiltersAuthz:
     ) -> None:
         assert auth_subject.subject.id == organization.id
 
-        result = await metrics_service._resolve_tinybird_filters(
+        result = await metrics_service._resolve_activity_filters(
             session,
             auth_subject,
             organization_id=[organization_second.id],
             product_id=None,
             billing_type=None,
             customer_id=None,
-            tb_needed=set(),
         )
 
         assert result.org_ids == []
@@ -103,14 +99,13 @@ class TestResolveTinybirdFiltersAuthz:
         auth_subject: AuthSubject[Organization],
         organization: Organization,
     ) -> None:
-        result = await metrics_service._resolve_tinybird_filters(
+        result = await metrics_service._resolve_activity_filters(
             session,
             auth_subject,
             organization_id=None,
             product_id=None,
             billing_type=None,
             customer_id=None,
-            tb_needed=set(),
         )
 
         assert result.org_ids == [organization.id]

@@ -215,7 +215,6 @@ class TestSDK:
                 organization=org,
                 recurring_interval=SubscriptionRecurringInterval.month,
                 prices=[(590, "usd"), (amount, "brl")],
-                is_tax_applicable=False,
             )
             merchants.append((product, amount, key))
 
@@ -231,9 +230,7 @@ class TestSDK:
             assert checkout.url == settings.generate_frontend_url(
                 f"/checkout/{checkout.client_secret}"
             )
-            link = await polar.checkout_links.create(
-                products=products, payment_processor="stripe"
-            )
+            link = await polar.checkout_links.create(products=products)
             path = f"/v1/checkout-links/{link.client_secret}/redirect"
             redirect = await client.get(path, params={"currency": "brl"})
             assert redirect.status_code == 307
@@ -251,7 +248,7 @@ class TestSDK:
             assert await asaas_connection.get_checkout_key(session, linked) == key
             pinned.append((direct, key))
             usd = await polar.checkouts.create(products=products, currency="usd")
-            assert usd.payment_processor == "stripe"
+            assert usd.payment_processor == "unconfigured"
             assert usd.total_amount == 590
 
         (first, first_key), (second, second_key) = pinned
@@ -271,7 +268,7 @@ class TestSDK:
         control = await polar.checkouts.create(
             products=[str(first.product_id)], currency="brl"
         )
-        assert control.payment_processor == "stripe"
+        assert control.payment_processor == "unconfigured"
         assert control.total_amount == 2990
 
     async def test_create_checkout_link(
@@ -283,7 +280,6 @@ class TestSDK:
         user_organization: UserOrganization,
     ) -> None:
         response = await polar.checkout_links.create(
-            payment_processor="stripe",
             product_id=str(product.id),
         )
         assert response is not None

@@ -22,18 +22,7 @@ import {
 } from '@polar-sh/ui/components/ui/form'
 import { ThemingPresetProps } from '@polar-sh/ui/hooks/theming'
 import { cn } from '@polar-sh/ui/lib/utils'
-import {
-  Elements,
-  ElementsConsumer,
-  PaymentElement,
-} from '@stripe/react-stripe-js'
-import type {
-  Stripe,
-  StripeElements,
-  StripeElementsOptionsMode,
-  StripePaymentElementChangeEvent,
-} from '@stripe/stripe-js'
-import { loadStripe } from '@stripe/stripe-js/pure'
+import type { Stripe, StripeElements } from '@stripe/stripe-js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   UseFormReturn,
@@ -51,7 +40,6 @@ import {
 } from '../hooks/webmcp'
 import { isDisplayedField, isRequiredField } from '../utils/address'
 import { isTemporaryDiscount } from '../utils/discount'
-import { convertLocaleToStripeElementLocale } from '../utils/locale'
 import {
   isShownToBuyer,
   useCheckoutForm,
@@ -59,18 +47,6 @@ import {
 import CustomFieldInput from './CustomFieldInput'
 import PolarLogo from './PolarLogo'
 import { CheckoutBanner } from './CheckoutBanner'
-import XIcon from './icons/XIcon'
-
-const WALLET_PAYMENT_METHODS = ['apple_pay', 'google_pay', 'link']
-const DEFAULT_PAYMENT_METHOD_ORDER = ['apple_pay', 'google_pay', 'card']
-const KRW_PAYMENT_METHOD_ORDER = [
-  'kr_card',
-  'kakao_pay',
-  'naver_pay',
-  'samsung_pay',
-  'payco',
-  ...DEFAULT_PAYMENT_METHOD_ORDER,
-]
 
 type ContactField = 'customer_email' | 'customer_name'
 
@@ -91,7 +67,6 @@ interface BaseCheckoutFormProps {
   isWalletPayment?: boolean
   isPaymentFormReady?: boolean
   isPaymentFormComplete?: boolean
-  focusPaymentForm?: (options: { clear: boolean }) => boolean
   beforeSubmit?: React.ReactNode
   embed?: boolean
   webMCP?: boolean
@@ -111,7 +86,6 @@ const BaseCheckoutForm = ({
   isWalletPayment,
   isPaymentFormReady = true,
   isPaymentFormComplete = false,
-  focusPaymentForm,
   beforeSubmit,
   embed,
   webMCP = false,
@@ -192,11 +166,6 @@ const BaseCheckoutForm = ({
               country: newCountry,
             },
           }
-          if (checkout.customer_tax_id || value.customer_tax_id) {
-            clearErrors('customer_tax_id')
-            payload.customer_tax_id = null
-            resetField('customer_tax_id', { defaultValue: '' })
-          }
         }
       } else if (name.startsWith('customer_billing_address')) {
         billingAddressChanged.current = true
@@ -226,7 +195,6 @@ const BaseCheckoutForm = ({
       }
     },
     [
-      checkout,
       clearErrors,
       country,
       resetField,
@@ -275,28 +243,6 @@ const BaseCheckoutForm = ({
     const subscription = watch(watcher)
     return () => subscription.unsubscribe()
   }, [watch, watcher])
-
-  const taxId = useWatch({ control, name: 'customer_tax_id' })
-  const addTaxID = useCallback(async () => {
-    if (!taxId) {
-      return
-    }
-    clearErrors('customer_tax_id')
-    try {
-      await update({ customer_tax_id: taxId })
-    } catch {
-      /* API errors handled by provider */
-    }
-  }, [update, taxId, clearErrors])
-  const clearTaxId = useCallback(async () => {
-    clearErrors('customer_tax_id')
-    try {
-      await update({ customer_tax_id: null })
-      resetField('customer_tax_id')
-    } catch {
-      /* API errors handled by provider */
-    }
-  }, [update, clearErrors, resetField])
 
   const onSubmit = async (data: schemas['CheckoutUpdatePublic']) => {
     // Don't send undefined/null data in the custom field object to please the SDK
@@ -358,12 +304,9 @@ const BaseCheckoutForm = ({
     form,
     update,
     submit: submitForAgent,
-    focusPaymentForm,
     isPaymentFormReady,
     isPaymentFormComplete,
   })
-
-  const validTaxID = !!checkout.customer_tax_id
 
   // Make sure to clear the discount code field if the discount is removed by the API
   useEffect(() => {
@@ -787,50 +730,6 @@ const BaseCheckoutForm = ({
                           </FormItem>
                         )}
                       />
-                      <FormField
-                        control={control}
-                        name="customer_tax_id"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormControl>
-                              <div className="relative">
-                                <Input
-                                  type="text"
-                                  autoComplete="off"
-                                  data-testid="tax-id"
-                                  placeholder={`${t('checkout.form.taxId')} (${t('checkout.form.optional')})`}
-                                  {...field}
-                                  value={field.value || ''}
-                                  disabled={validTaxID}
-                                />
-                                <div className="absolute inset-y-0 inset-e-1 z-10 flex items-center gap-1">
-                                  {!validTaxID && taxId && (
-                                    <Button
-                                      type="button"
-                                      variant="secondary"
-                                      size="sm"
-                                      onClick={addTaxID}
-                                    >
-                                      {t('checkout.form.apply')}
-                                    </Button>
-                                  )}
-                                  {validTaxID && (
-                                    <Button
-                                      type="button"
-                                      variant="secondary"
-                                      size="sm"
-                                      onClick={() => clearTaxId()}
-                                    >
-                                      <XIcon className="h-4 w-4" />
-                                    </Button>
-                                  )}
-                                </div>
-                              </div>
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
                     </div>
                   )}
                 </>
@@ -945,197 +844,6 @@ interface CheckoutFormProps {
   loadStripe?: (publishableKey: string) => Promise<Stripe | null>
 }
 
-const StripeCheckoutForm = (props: CheckoutFormProps) => {
-  const {
-    form,
-    checkout,
-    confirm,
-    update,
-    themePreset: themePresetProps,
-    locale,
-    loadStripe: loadStripeOverride,
-  } = props
-  const {
-    payment_processor_metadata: { publishable_key },
-  } = checkout
-  const stripePromise = useMemo(
-    () =>
-      loadStripeOverride
-        ? loadStripeOverride(publishable_key)
-        : loadStripe(publishable_key, {
-            developerTools: { assistant: { enabled: false } },
-          }),
-    [publishable_key, loadStripeOverride],
-  )
-
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<
-    string | undefined
-  >()
-  const isWalletPayment = selectedPaymentMethod
-    ? WALLET_PAYMENT_METHODS.includes(selectedPaymentMethod)
-    : false
-  const t = useTranslations(locale ?? 'en')
-  const [isPaymentElementReady, setIsPaymentElementReady] = useState(false)
-  const [isPaymentElementComplete, setIsPaymentElementComplete] =
-    useState(false)
-  if (!checkout.is_payment_form_required && isPaymentElementReady) {
-    setIsPaymentElementReady(false)
-  }
-  const isPaymentFormReady =
-    !checkout.is_payment_form_required || isPaymentElementReady
-
-  const onPaymentElementReady = useCallback(() => {
-    setIsPaymentElementReady(true)
-  }, [])
-
-  const onPaymentElementLoadError = useCallback(() => {
-    form.setError('root', {
-      message: t('checkout.loading.paymentFormNotLoaded'),
-    })
-  }, [form, t])
-
-  useEffect(() => {
-    if (!checkout.is_payment_form_required) return
-    stripePromise.then((stripe) => {
-      if (!stripe) {
-        onPaymentElementLoadError()
-      }
-    }, onPaymentElementLoadError)
-  }, [
-    stripePromise,
-    checkout.is_payment_form_required,
-    onPaymentElementLoadError,
-  ])
-
-  const onPaymentElementChange = useCallback(
-    async (event: StripePaymentElementChangeEvent) => {
-      setSelectedPaymentMethod(event.value.type)
-      setIsPaymentElementComplete(event.value.type === 'card' && event.complete)
-      if (event.value.type !== checkout.payment_method_type) {
-        try {
-          await update({ payment_method_type: event.value.type })
-        } catch {
-          /* API errors handled by provider */
-        }
-      }
-    },
-    [checkout.payment_method_type, update],
-  )
-
-  const elementsOptions = useMemo<StripeElementsOptionsMode>(() => {
-    if (
-      checkout.is_payment_setup_required &&
-      checkout.is_payment_required &&
-      checkout.total_amount
-    ) {
-      return {
-        mode: 'subscription',
-        setupFutureUsage: 'off_session',
-        paymentMethodCreation: 'manual',
-        amount: checkout.total_amount,
-        currency: checkout.currency,
-      }
-    } else if (checkout.is_payment_required && checkout.total_amount) {
-      return {
-        mode: 'payment',
-        paymentMethodCreation: 'manual',
-        amount: checkout.total_amount,
-        currency: checkout.currency,
-      }
-    }
-
-    return {
-      mode: 'setup',
-      paymentMethodCreation: 'manual',
-      setupFutureUsage: 'off_session',
-      currency: checkout.currency,
-    }
-  }, [checkout])
-
-  return (
-    <Elements
-      stripe={stripePromise}
-      options={{
-        ...elementsOptions,
-        allowedPaymentMethodTypes: checkout.payment_method_types,
-        locale: locale ? convertLocaleToStripeElementLocale(locale) : undefined,
-        customerSessionClientSecret: (
-          checkout.payment_processor_metadata as {
-            customer_session_client_secret?: string
-          }
-        ).customer_session_client_secret,
-        appearance: themePresetProps.stripe,
-      }}
-    >
-      <ElementsConsumer>
-        {({
-          stripe,
-          elements,
-        }: {
-          elements: StripeElements | null
-          stripe: Stripe | null
-        }) => (
-          <BaseCheckoutForm
-            {...props}
-            checkout={checkout}
-            confirm={(data) => confirm(data, stripe, elements)}
-            isWalletPayment={isWalletPayment}
-            isPaymentFormReady={isPaymentFormReady}
-            isPaymentFormComplete={isPaymentElementComplete}
-            focusPaymentForm={({ clear }) => {
-              const paymentElement = elements?.getElement('payment')
-              if (!paymentElement) {
-                return false
-              }
-              if (clear) {
-                paymentElement.clear()
-              }
-              paymentElement.focus()
-              return true
-            }}
-          >
-            {checkout.is_payment_form_required && (
-              <PaymentElement
-                options={{
-                  paymentMethodOrder:
-                    checkout.currency === 'krw'
-                      ? KRW_PAYMENT_METHOD_ORDER
-                      : DEFAULT_PAYMENT_METHOD_ORDER,
-                  layout: 'tabs',
-                  fields: {
-                    billingDetails: {
-                      name: 'never',
-                      email: 'never',
-                      phone: 'never',
-                      address: 'never',
-                    },
-                  },
-                  terms: {
-                    applePay: 'never',
-                    auBecsDebit: 'never',
-                    bancontact: 'never',
-                    card: 'never',
-                    cashapp: 'never',
-                    googlePay: 'never',
-                    ideal: 'never',
-                    paypal: 'never',
-                    sepaDebit: 'never',
-                    sofort: 'never',
-                    usBankAccount: 'never',
-                  },
-                }}
-                onChange={onPaymentElementChange}
-                onReady={onPaymentElementReady}
-                onLoadError={onPaymentElementLoadError}
-              />
-            )}
-          </BaseCheckoutForm>
-        )}
-      </ElementsConsumer>
-    </Elements>
-  )
-}
-
 const DummyCheckoutForm = (props: CheckoutFormProps) => {
   const { checkout, disabled } = props
   return (
@@ -1223,8 +931,23 @@ const CheckoutForm = (props: CheckoutFormProps) => {
     checkout: { payment_processor },
   } = props
 
-  if (payment_processor === 'stripe') {
-    return <StripeCheckoutForm {...props} />
+  const t = useTranslations(props.locale || 'en')
+  if (
+    payment_processor === 'unconfigured' ||
+    payment_processor === 'stripe' ||
+    (payment_processor === 'asaas' && !props.checkout.is_payment_form_required)
+  ) {
+    return (
+      <BaseCheckoutForm
+        {...props}
+        confirm={(data) => props.confirm(data, null, null)}
+        disabled={props.disabled || props.checkout.is_payment_form_required}
+      >
+        {props.checkout.is_payment_form_required && (
+          <CheckoutBanner title={t('checkout.form.paymentUnavailable')} />
+        )}
+      </BaseCheckoutForm>
+    )
   }
   if (payment_processor === 'asaas') {
     return (

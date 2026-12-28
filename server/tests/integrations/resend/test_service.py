@@ -276,8 +276,6 @@ class TestSyncUser:
         ("status", "in_segment"),
         [
             (OrganizationStatus.CREATED, False),
-            (OrganizationStatus.REVIEW, True),
-            (OrganizationStatus.SNOOZED, True),
             (OrganizationStatus.OFFBOARDING, True),
             (OrganizationStatus.DENIED, False),
             (OrganizationStatus.BLOCKED, False),
@@ -499,12 +497,9 @@ class TestOnOrganizationStatusChanged:
     @pytest.mark.parametrize(
         ("previous_status", "status", "enqueued"),
         [
-            (OrganizationStatus.CREATED, OrganizationStatus.REVIEW, True),
+            (OrganizationStatus.CREATED, OrganizationStatus.ACTIVE, True),
             (OrganizationStatus.ACTIVE, OrganizationStatus.DENIED, True),
             (OrganizationStatus.OFFBOARDING, OrganizationStatus.OFFBOARDED, True),
-            (OrganizationStatus.REVIEW, OrganizationStatus.OFFBOARDING, False),
-            (OrganizationStatus.ACTIVE, OrganizationStatus.REVIEW, False),
-            (OrganizationStatus.REVIEW, OrganizationStatus.SNOOZED, False),
             (OrganizationStatus.DENIED, OrganizationStatus.CREATED, False),
         ],
     )

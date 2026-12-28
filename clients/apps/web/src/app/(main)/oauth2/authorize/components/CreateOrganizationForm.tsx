@@ -27,7 +27,7 @@ import SupportedUseCases from './SupportedUseCases'
 
 type FormSchema = Pick<
   schemas['OrganizationCreate'],
-  'name' | 'default_presentment_currency' | 'default_tax_behavior'
+  'name' | 'default_presentment_currency'
 > & {
   slug: string
   terms: boolean
@@ -213,19 +213,7 @@ const CreateOrganizationForm = ({
                     <ul className="dark:text-polar-400 flex flex-col gap-y-1 text-sm text-gray-500">
                       <li>
                         <a
-                          href="https://polar.sh/docs/merchant-of-record/account-reviews"
-                          className="text-blue-600 hover:underline dark:text-blue-400"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Account Reviews Policy
-                        </a>
-                        {' - '}I&apos;ll comply with KYC/AML requirements
-                        including website verification
-                      </li>
-                      <li>
-                        <a
-                          href="https://polar.sh/legal/master-services-terms"
+                          href="/legal/master-services-terms"
                           className="text-blue-600 hover:underline dark:text-blue-400"
                           target="_blank"
                           rel="noopener noreferrer"
@@ -235,7 +223,7 @@ const CreateOrganizationForm = ({
                       </li>
                       <li>
                         <a
-                          href="https://polar.sh/legal/privacy-policy"
+                          href="/legal/privacy-policy"
                           className="text-blue-600 hover:underline dark:text-blue-400"
                           target="_blank"
                           rel="noopener noreferrer"

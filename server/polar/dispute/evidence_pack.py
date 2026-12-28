@@ -54,8 +54,8 @@ class EvidencePackService:
         )
         assert order is not None
         generated = (
-            "Polar is the merchant of record for this purchase. Generated "
-            f"{_at(utc_now())} from its order, payment and access records."
+            f"Generated {_at(utc_now())} from the order, payment and access "
+            "records in Polar."
         )
         lines = [
             "RECORDS FROM POLAR",
@@ -210,7 +210,7 @@ class EvidencePackService:
         )
         return [
             f"{_at(refund.created_at)}  Refunded "
-            f"{format_currency(refund.amount + refund.tax_amount, refund.currency)}"
+            f"{format_currency(refund.amount, refund.currency)}"
             for refund in refunds
         ]
 

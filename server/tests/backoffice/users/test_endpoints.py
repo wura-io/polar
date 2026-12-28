@@ -1,9 +1,7 @@
 from collections.abc import AsyncGenerator
-from types import SimpleNamespace
 
 import httpx2
 import pytest
-from pytest_mock import MockerFixture
 from sqlalchemy import select
 
 from polar.backoffice.app import app as backoffice_app
@@ -19,7 +17,7 @@ from polar.models.organization_sso_connection import (
     OIDCAuthMethod,
     OrganizationSSOConnectionType,
 )
-from polar.models.user import IdentityVerificationStatus, OAuthPlatform
+from polar.models.user import OAuthPlatform
 from polar.postgres import AsyncSession, get_db_session
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import create_oauth_account
@@ -44,9 +42,8 @@ async def backoffice_client(
 
 @pytest.mark.anyio
 class TestGet:
-    async def test_shows_organizations_accounts_and_identity_comparison(
+    async def test_shows_organizations_and_login_methods(
         self,
-        mocker: MockerFixture,
         backoffice_client: httpx2.AsyncClient,
         save_fixture: SaveFixture,
         user: User,
@@ -54,7 +51,6 @@ class TestGet:
         user_organization: UserOrganization,
     ) -> None:
         user.first_name = "Ada"
-        user.identity_verification_id = "vs_backoffice_get"
         await save_fixture(user)
         await create_oauth_account(save_fixture, user, OAuthPlatform.github)
         await create_oauth_account(
@@ -72,49 +68,24 @@ class TestGet:
                 },
             )
         )
-        mocker.patch(
-            "polar.backoffice.users.endpoints.stripe_service.get_verification_session",
-            new_callable=mocker.AsyncMock,
-            return_value=SimpleNamespace(
-                verified_outputs=SimpleNamespace(
-                    first_name="Ada", last_name="Lovelace", address=None, dob=None
-                )
-            ),
-        )
-
         response = await backoffice_client.get(f"/users/{user.id}")
 
         assert response.status_code == 200
         assert str(organization.id) in response.text
-        assert "100% match with Stripe" in response.text
         assert "Owner" in response.text
-        assert "Lovelace" in response.text
         assert "Email code, Github, Organization SSO" in response.text
         assert "foo@bar.com" in response.text
 
 
 @pytest.mark.anyio
 class TestDeleteUser:
-    async def test_delete_user_redacts_identity_verification(
+    async def test_soft_delete_user(
         self,
-        mocker: MockerFixture,
         backoffice_client: httpx2.AsyncClient,
         save_fixture: SaveFixture,
         session: AsyncSession,
         user_second: User,
     ) -> None:
-        """The backoffice delete endpoint redacts an in-flight Stripe Identity
-        session because it reuses soft_delete_user.
-        """
-        user_second.identity_verification_id = "vs_backoffice_delete"
-        user_second.identity_verification_status = IdentityVerificationStatus.pending
-        await save_fixture(user_second)
-
-        redact_mock = mocker.patch(
-            "polar.user.service.stripe_service.redact_verification_session",
-            new_callable=mocker.AsyncMock,
-        )
-
         response = await backoffice_client.post(
             f"/users/{user_second.id}/delete",
             data={"confirm": "true"},
@@ -123,16 +94,10 @@ class TestDeleteUser:
         # The users delete endpoint bare-returns (200) after add_toast; assert
         # the side effects.
         assert response.status_code == 200
-        redact_mock.assert_awaited_once_with("vs_backoffice_delete")
 
         refreshed = (
             (await session.execute(select(User).where(User.id == user_second.id)))
             .unique()
             .scalar_one()
-        )
-        assert refreshed.identity_verification_id is None
-        assert (
-            refreshed.identity_verification_status
-            == IdentityVerificationStatus.unverified
         )
         assert refreshed.deleted_at is not None

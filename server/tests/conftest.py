@@ -64,32 +64,3 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
     pytest_generate_tests_api_version(metafunc)
     generate_auth(metafunc)
-
-
-@pytest.hookimpl(tryfirst=True)
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    tinybird_files = set(
-        (Path(__file__).parent / "tinybird-files.txt").read_text().splitlines()
-    )
-    shared_tinybird_workspace = bool(
-        os.environ.get("POLAR_TEST_TINYBIRD_TOKEN")
-        or os.environ.get("POLAR_TEST_TINYBIRD_TOKEN_FILE")
-    )
-    for item in items:
-        if "tinybird_workspace" in getattr(item, "fixturenames", ()):
-            item.add_marker(pytest.mark.tinybird)
-            group_name = (
-                f"tinybird:{item.nodeid.split('::', 1)[0]}"
-                if shared_tinybird_workspace
-                else "tinybird"
-            )
-            item.add_marker(pytest.mark.xdist_group(name=group_name))
-        if (
-            os.environ.get("POLAR_TEST_XDIST") == "true"
-            and item.get_closest_marker("tinybird")
-            and item.nodeid.split("::", 1)[0] not in tinybird_files
-        ):
-            raise pytest.UsageError(
-                f"Add {item.nodeid.split('::', 1)[0]} to tests/tinybird-files.txt "
-                "so the Tinybird CI job runs it."
-            )

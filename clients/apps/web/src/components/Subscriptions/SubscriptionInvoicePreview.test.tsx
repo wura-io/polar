@@ -26,16 +26,9 @@ vi.mock('@/hooks/queries/subscriptions', () => ({
 }))
 
 vi.mock('@/components/Orders/InvoicePreview', () => ({
-  InvoicePreview: ({
-    appliedBalanceAmount,
-    dueAmount,
-  }: {
-    appliedBalanceAmount?: number | null
-    dueAmount?: number | null
-  }) => (
+  InvoicePreview: ({ totalAmount }: { totalAmount?: number | null }) => (
     <div>
-      <span>Applied balance {appliedBalanceAmount}</span>
-      <span>To be paid {dueAmount}</span>
+      <span>To be paid {totalAmount}</span>
     </div>
   ),
 }))
@@ -65,10 +58,8 @@ const chargePreview: schemas['SubscriptionChargePreview'] = {
   subtotal_amount: 1000,
   discount_amount: 0,
   net_amount: 1000,
-  tax_amount: 0,
   total_amount: 1000,
-  applied_balance_amount: -500,
-  due_amount: 500,
+  due_amount: 1000,
 }
 
 const UpcomingCharge = ({
@@ -92,12 +83,11 @@ describe('SubscriptionInvoicePreview', () => {
     } as unknown as ReturnType<typeof useSubscriptionChargePreview>)
   })
 
-  it('passes the customer credit through to the invoice preview', () => {
+  it('passes the renewal total through to the invoice preview', () => {
     const { container } = render(<UpcomingCharge subscription={subscription} />)
 
     expect(container.textContent).toContain('Upcoming renewal')
-    expect(container.textContent).toContain('Applied balance -500')
-    expect(container.textContent).toContain('To be paid 500')
+    expect(container.textContent).toContain('To be paid 1000')
   })
 
   it('hides the final charge when usage is billed on its own meter cycle', () => {

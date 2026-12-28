@@ -24,6 +24,7 @@ const SANDBOX_ALLOWED_PATHS: (string | RegExp)[] = [
   '/agent',
   '/login',
   '/auth',
+  '/legal',
   '/dashboard',
   '/start',
   '/onboarding',

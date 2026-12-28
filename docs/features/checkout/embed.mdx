@@ -171,20 +171,6 @@ AI agents in the browser can't use the [checkout tools](/features/checkout/webmc
 
 The checkout opens only on hosts listed under **Settings → Embedding**. If the overlay stays blank and the browser console mentions `frame-ancestors`, the page's host isn't on the list. See [Embed hosts](/features/checkout/embed-hosts) for the format and the API field.
 
-## Enable wallets in Embedded Checkout
-
-[Wallets](/features/checkout/payment-methods#cards-and-wallets) such as Apple Pay and Google Pay appear in an embedded checkout only on hosts under a [verified domain](/features/domains). On Polar's hosted checkout, they work with no setup.
-
-To enable them:
-
-- Verify your domain under **Settings → Domains**
-- Open **Settings → Embedding**
-- Add each host that embeds the checkout, such as `shop.example.com`
-
-A wildcard entry like `*.example.com` doesn't enable wallets. Add each subdomain on its own.
-
-Each host in the list shows its wallet status. A host under a verified domain shows **Wallet payments pending** until your organization can accept payments.
-
 ## Learn more
 
 | Resource | Description |

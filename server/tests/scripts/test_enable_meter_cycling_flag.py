@@ -5,7 +5,7 @@ from polar.models import User
 from scripts.enable_meter_cycling_flag import enable_statement
 from scripts.helper import run_batched_update
 from tests.fixtures.database import SaveFixture
-from tests.fixtures.random_objects import create_account, create_organization
+from tests.fixtures.random_objects import create_organization
 
 
 @pytest.mark.anyio
@@ -15,7 +15,6 @@ async def test_enables_flag_and_keeps_other_settings(
     organizations = [
         await create_organization(
             save_fixture,
-            await create_account(save_fixture, user),
             feature_settings=feature_settings,
         )
         for feature_settings in (

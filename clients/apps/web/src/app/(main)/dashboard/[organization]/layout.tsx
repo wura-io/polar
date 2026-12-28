@@ -1,4 +1,3 @@
-import { AccountSetupProvider } from '@/providers/accountSetup'
 import { getOrganizationBySlug } from '@/utils/organization'
 import { getAuthenticatedUser } from '@/utils/user'
 import { Metadata } from 'next'
@@ -51,5 +50,5 @@ export default async function Layout(props: {
     redirect('/dashboard')
   }
 
-  return <AccountSetupProvider>{children}</AccountSetupProvider>
+  return children
 }

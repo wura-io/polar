@@ -1,7 +1,6 @@
 'use client'
 
 import { UploadImage } from '@/components/Image/Image'
-import { getResizedImage } from '@/utils/getResizedImage'
 import {
   CheckoutHeroPrice,
   CheckoutPricingBreakdown,
@@ -62,7 +61,6 @@ export const CheckoutOrderSummary = ({
                 >
                   <UploadImage
                     src={checkout.product.medias[0].public_url}
-                    approximateWidth={40}
                     alt={checkout.product.name}
                     className="h-10 w-10 rounded-lg object-cover"
                   />
@@ -81,9 +79,7 @@ export const CheckoutOrderSummary = ({
                   </DialogDescription>
                 </DialogHeader>
                 <Slideshow
-                  images={checkout.product.medias.map((m) =>
-                    getResizedImage(m.public_url, 672),
-                  )}
+                  images={checkout.product.medias.map((m) => m.public_url)}
                 />
               </DialogContent>
             </Dialog>

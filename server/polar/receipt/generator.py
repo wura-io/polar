@@ -5,7 +5,6 @@ from fpdf.enums import Align, TableBordersLayout, XPos, YPos
 from polar_currency import format_currency
 from pydantic import BaseModel, Field
 
-from polar.config import settings
 from polar.invoice.generator import (
     Invoice,
     InvoiceGenerator,
@@ -15,7 +14,7 @@ from polar.invoice.generator import (
     escape_markdown,
     format_date,
 )
-from polar.invoice.seller import get_polar_additional_info
+from polar.invoice.seller import seller_details
 from polar.kit.utils import utc_now
 
 if TYPE_CHECKING:
@@ -25,7 +24,6 @@ if TYPE_CHECKING:
 class ReceiptRefund(BaseModel):
     date: datetime
     amount: int
-    tax_amount: int
 
 
 class ReceiptPayment(BaseModel):
@@ -72,7 +70,7 @@ class Receipt(Invoice):
 
     @property
     def total_refunded(self) -> int:
-        return sum(r.amount + r.tax_amount for r in self.refunds)
+        return sum(r.amount for r in self.refunds)
 
     @property
     def totals_items(self) -> list[InvoiceTotalsItem]:
@@ -110,8 +108,6 @@ class Receipt(Invoice):
         paid_at = sorted_payments[0].created_at if sorted_payments else None
 
         additional_info_parts: list[str] = []
-        if order.tax_id:
-            additional_info_parts.append(escape_markdown(order.tax_id[0]))
         if order.customer.email and order.customer.email != customer_name:
             additional_info_parts.append(escape_markdown(order.customer.email))
         customer_additional_info = (
@@ -123,20 +119,14 @@ class Receipt(Invoice):
             invoice_number=order.invoice_number,
             date=order.created_at,
             paid_at=paid_at,
-            seller_name=settings.INVOICES_NAME,
-            organization_name=order.organization.display_name,
-            statement_descriptor=order.statement_descriptor,
-            seller_address=settings.INVOICES_ADDRESS,
-            seller_additional_info=get_polar_additional_info(order.billing_address),
+            seller_name=order.organization.display_name,
+            seller_additional_info=seller_details(order.organization),
             customer_name=customer_name,
             customer_additional_info=customer_additional_info,
             customer_address=order.billing_address,
             customer_locale=order.customer.locale,
             subtotal_amount=order.subtotal_amount,
-            applied_balance_amount=order.applied_balance_amount,
             discount_amount=order.discount_amount,
-            tax_amount=order.tax_amount,
-            tax_breakdown=order.tax_breakdown or [],
             net_amount=order.net_amount,
             currency=order.currency,
             items=[
@@ -163,7 +153,6 @@ class Receipt(Invoice):
                 ReceiptRefund(
                     date=refund.created_at,
                     amount=refund.amount,
-                    tax_amount=refund.tax_amount,
                 )
                 for refund in refunds
             ],
@@ -192,14 +181,10 @@ class ReceiptGenerator(InvoiceGenerator):
 
     def _render_body(self) -> None:
         super()._render_body()
-        if self.data.payments or self._has_applied_balance:
+        if self.data.payments:
             self._render_payment_history_section()
         if self.data.refunds:
             self._render_refunds_section()
-
-    @property
-    def _has_applied_balance(self) -> bool:
-        return (self.data.applied_balance_amount or 0) < 0
 
     def _render_section_title(self, title: str) -> None:
         self.set_y(self.get_y() + self.elements_y_margin)
@@ -227,16 +212,6 @@ class ReceiptGenerator(InvoiceGenerator):
             header.cell("Date")
             header.cell("Amount paid")
 
-            if self._has_applied_balance:
-                row = table.row()
-                row.cell(self._shape_text("Existing customer balance"))
-                row.cell(format_date(self.data.date))
-                row.cell(
-                    format_currency(
-                        -(self.data.applied_balance_amount or 0), self.data.currency
-                    )
-                )
-
             for payment in self.data.payments:
                 row = table.row()
                 row.cell(self._shape_text(payment.display_method))
@@ -259,11 +234,7 @@ class ReceiptGenerator(InvoiceGenerator):
             for refund in self.data.refunds:
                 row = table.row()
                 row.cell(format_date(refund.date))
-                row.cell(
-                    format_currency(
-                        -(refund.amount + refund.tax_amount), self.data.currency
-                    )
-                )
+                row.cell(format_currency(-refund.amount, self.data.currency))
 
         self.set_y(self.get_y() + self.elements_y_margin / 2)
         self.set_font(style="B", size=self.base_font_size)
@@ -286,7 +257,7 @@ class ReceiptGenerator(InvoiceGenerator):
     def set_metadata(self) -> None:
         self.set_title(f"Receipt {self.data.number}")
         self.set_creator("Polar")
-        self.set_author(settings.INVOICES_NAME)
+        self.set_author(self.data.seller_name)
         self.set_creation_date(utc_now())
 
 

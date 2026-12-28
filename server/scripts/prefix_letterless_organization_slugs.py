@@ -12,7 +12,6 @@ from sqlalchemy import func, select
 
 from polar import tasks  # noqa: F401
 from polar.config import settings
-from polar.integrations.polar.service import polar_self as polar_self_service
 from polar.kit.db.postgres import create_async_sessionmaker
 from polar.models import Organization
 from polar.organization.repository import OrganizationRepository
@@ -59,9 +58,6 @@ async def prefix_letterless_organization_slugs(
                 if not execute:
                     continue
                 await repository.update(organization, update_dict={"slug": slug})
-                polar_self_service.enqueue_update_customer_slug(
-                    organization_id=organization.id, slug=slug
-                )
             await job_queue_manager.flush_to_database(broker, session)
             await session.commit()
 

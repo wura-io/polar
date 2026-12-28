@@ -1,4 +1,3 @@
-import { AppealCaseUnreadBadge } from '@/components/Organization/HumanReviewCase/AppealCaseUnreadBadge'
 import { PolarHog, usePostHog } from '@/hooks/posthog'
 import { ManagedAsCodeNavIndicator } from './ManagedAsCodeNavIndicator'
 import {
@@ -311,21 +310,8 @@ const accountRoutesList = (): Route[] => [
 
 const orgFinanceSubRoutesList = (org?: schemas['Organization']): SubRoute[] => [
   {
-    title: 'Income',
+    title: 'Net sales',
     link: `/dashboard/${org?.slug}/finance/income`,
-  },
-  {
-    title: 'Payouts',
-    link: `/dashboard/${org?.slug}/finance/payouts`,
-  },
-  {
-    title: 'Taxes',
-    link: `/dashboard/${org?.slug}/finance/taxes`,
-  },
-  {
-    title: 'Account',
-    link: `/dashboard/${org?.slug}/finance/account`,
-    extra: org ? <AppealCaseUnreadBadge organization={org} /> : undefined,
   },
 ]
 
@@ -334,12 +320,11 @@ const organizationRoutesList = (
 ): Route[] => [
   {
     id: 'finance',
-    title: 'Finance',
+    title: 'Sales report',
     link: `/dashboard/${org?.slug}/finance`,
     icon: <AttachMoneyOutlined fontSize="inherit" />,
     if: true,
     subs: orgFinanceSubRoutesList(org),
-    extra: org ? <AppealCaseUnreadBadge organization={org} /> : undefined,
   },
   {
     id: 'settings',

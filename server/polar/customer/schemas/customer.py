@@ -47,7 +47,6 @@ from polar.payment_method.schemas import (
     PaymentMethodGeneric,
     PaymentMethodKrCard,
 )
-from polar.tax.tax_id import TaxID
 from polar.version import V2027_01
 
 CustomerID = Annotated[UUID4, Path(description="The customer ID.")]
@@ -107,7 +106,6 @@ class CustomerCreateBase(MetadataInputMixin, Schema):
         CustomerBillingNameInput | None, Version(starting_from=V2027_01)
     ] = None
     billing_address: AddressInput | None = None
-    tax_id: Annotated[str | None, EmptyStrToNoneValidator] = None
     locale: Locale | None = None
     organization_id: OrganizationID | None = Field(
         default=None,
@@ -181,7 +179,6 @@ class CustomerUpdateBase(MetadataInputMixin, Schema):
         Omissible[CustomerBillingNameInput | None], Version(starting_from=V2027_01)
     ] = MISSING
     billing_address: Omissible[AddressInput] = MISSING
-    tax_id: Annotated[Omissible[str | None], EmptyStrToNoneValidator] = MISSING
     locale: Locale | None = None
 
 
@@ -249,7 +246,6 @@ class CustomerBase(MetadataOutputMixin, TimestampedSchema, IDSchema):
         examples=[_name_example],
     )
     billing_address: Address | None
-    tax_id: TaxID | None
     locale: str | None = None
     organization_id: UUID4 = Field(
         description="The ID of the organization owning the customer.",

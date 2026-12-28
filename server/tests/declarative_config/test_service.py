@@ -6,6 +6,7 @@ from typing import Any, cast, get_args
 from uuid import UUID
 
 import pytest
+from polar_currency import PresentmentCurrency
 from pydantic import ValidationError
 from pytest_mock import MockerFixture
 from sqlalchemy import select
@@ -62,7 +63,6 @@ from polar.enums import (
     MeterInterval,
     SubscriptionProrationBehavior,
     SubscriptionRecurringInterval,
-    TaxBehaviorOption,
 )
 from polar.exceptions import NotPermitted, PolarRequestValidationError
 from polar.kit.trial import TrialInterval
@@ -227,7 +227,6 @@ TEAM_PRODUCT = {
     "prices": [
         {
             "amount_type": "seat_based",
-            "tax_behavior": "exclusive",
             "tiers": {
                 "type": "volume",
                 "tiers": [{"bound": None, "unit_amount": "1000.0"}],
@@ -275,7 +274,6 @@ USAGE_PRODUCT = {
 
 UNIT_BASED_PRICE = {
     "amount_type": "unit_based",
-    "tax_behavior": "exclusive",
     "tiers": {
         "type": "graduated",
         "tiers": [
@@ -2480,65 +2478,6 @@ class TestApply:
         assert [price.price_currency for price in product.prices] == ["eur"]
 
     @pytest.mark.usefixtures("config_as_code_enabled")
-    async def test_settings_tax(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        redis: Redis,
-        auth_subject: AuthSubject[Organization],
-        organization: Organization,
-    ) -> None:
-        await create_product(
-            save_fixture,
-            organization=organization,
-            recurring_interval=None,
-            prices=[(1000, "usd")],
-        )
-
-        result = await apply_and_publish(
-            session,
-            redis,
-            auth_subject,
-            Config.model_validate({"settings": {"payments": {"tax": "exclusive"}}}),
-        )
-
-        assert result.settings is not None
-        assert result.settings.action == ConfigAction.updated
-        assert organization.default_tax_behavior == TaxBehaviorOption.exclusive
-        assert result.catalog is not None
-        live = await CatalogRepository.from_session(session).get_live(organization.id)
-        assert live is not None
-        assert live.settings == {
-            "default_presentment_currency": "usd",
-            "default_tax_behavior": TaxBehaviorOption.exclusive,
-            "allow_multiple_subscriptions": False,
-            "proration_behavior": SubscriptionProrationBehavior.prorate,
-            "benefit_revocation_grace_period": 0,
-            "trial_ended_reactivation_period": 14,
-            "prevent_trial_abuse": False,
-            "customer_portal_usage_show": True,
-            "customer_portal_subscription_update_plan": True,
-            "customer_portal_subscription_update_seats": True,
-            "customer_portal_subscription_update_units": False,
-            "customer_portal_subscription_pause": False,
-            "customer_portal_customer_allow_email_change": False,
-            "customer_email_order_confirmation": True,
-            "customer_email_payment_method_expiration_reminder": True,
-            "customer_email_subscription_cancellation": True,
-            "customer_email_subscription_confirmation": True,
-            "customer_email_subscription_cycled": True,
-            "customer_email_subscription_cycled_after_trial": True,
-            "customer_email_subscription_past_due": True,
-            "customer_email_subscription_paused": True,
-            "customer_email_subscription_resumed": True,
-            "customer_email_subscription_renewal_reminder": True,
-            "customer_email_subscription_revoked": True,
-            "customer_email_subscription_trial_conversion_reminder": True,
-            "customer_email_subscription_uncanceled": True,
-            "customer_email_subscription_updated": True,
-        }
-
-    @pytest.mark.usefixtures("config_as_code_enabled")
     async def test_settings_left_out_reset_to_default(
         self,
         save_fixture: SaveFixture,
@@ -2547,7 +2486,6 @@ class TestApply:
         auth_subject: AuthSubject[Organization],
         organization: Organization,
     ) -> None:
-        organization.default_tax_behavior = TaxBehaviorOption.inclusive
         organization.subscription_settings = {
             **organization.subscription_settings,
             "allow_multiple_subscriptions": True,
@@ -2558,7 +2496,6 @@ class TestApply:
             session, redis, auth_subject, Config.model_validate({"settings": {}})
         )
 
-        assert organization.default_tax_behavior == TaxBehaviorOption.location
         assert organization.allow_multiple_subscriptions is False
 
     @pytest.mark.usefixtures("config_as_code_enabled")
@@ -2718,22 +2655,6 @@ class TestPlan:
         ("prices", "msg"),
         [
             (
-                [
-                    {
-                        "amount_type": "fixed",
-                        "price_amount": 2000,
-                        "tax_behavior": "exclusive",
-                    },
-                    {
-                        "amount_type": "metered_unit",
-                        "meter": "sdk-tool-calls",
-                        "unit_amount": "0.5",
-                        "tax_behavior": "inclusive",
-                    },
-                ],
-                "All prices for the same currency must have the same tax behavior.",
-            ),
-            (
                 [*PRO_PRODUCT["prices"], EUR_PACK_PRICE],
                 "All price currencies must define the same set of price types.",
             ),
@@ -2882,23 +2803,6 @@ class TestPlan:
         ]
 
     @pytest.mark.usefixtures("config_as_code_enabled")
-    async def test_settings_tax_diff(
-        self, session: AsyncSession, auth_subject: AuthSubject[Organization]
-    ) -> None:
-        plan = await declarative_config_service.plan(
-            session,
-            auth_subject,
-            Config.model_validate({"settings": {"payments": {"tax": "inclusive"}}}),
-        )
-
-        assert plan.settings is not None
-        assert [change.model_dump() for change in plan.settings.diff] == [
-            {"field": "payments.tax", "before": "location", "after": "inclusive"}
-        ]
-        assert plan.issues == []
-        assert plan.catalog is not None
-
-    @pytest.mark.usefixtures("config_as_code_enabled")
     async def test_settings_unchanged(
         self, session: AsyncSession, auth_subject: AuthSubject[Organization]
     ) -> None:
@@ -2981,7 +2885,6 @@ class TestPlan:
         auth_subject: AuthSubject[Organization],
         organization: Organization,
     ) -> None:
-        organization.default_tax_behavior = TaxBehaviorOption.inclusive
         organization.subscription_settings = {
             **organization.subscription_settings,
             "allow_multiple_subscriptions": True,
@@ -2996,7 +2899,6 @@ class TestPlan:
 
         assert plan.settings is not None
         assert [change.model_dump() for change in plan.settings.diff] == [
-            {"field": "payments.tax", "before": "inclusive", "after": "location"},
             {
                 "field": "subscriptions.allow_multiple_subscriptions",
                 "before": True,
@@ -4813,7 +4715,6 @@ class TestCatalogVersioning:
             recurring_interval=SubscriptionRecurringInterval.month,
             external_id="pro",
             name="Pro",
-            is_tax_applicable=False,
         )
         config = Config.model_validate({"products": [MONTHLY_PRO_25]})
 
@@ -4829,10 +4730,7 @@ class TestCatalogVersioning:
         [new_product] = await ProductRepository.from_session(
             session
         ).get_all_by_external_ids(organization.id, ["pro"])
-        assert (new_product.catalog_id, new_product.is_tax_applicable) == (
-            live.id,
-            False,
-        )
+        assert new_product.catalog_id == live.id
         await session.refresh(existing)
         assert existing.is_current is False
         assert existing.catalog_id is not None
@@ -5671,7 +5569,6 @@ class TestProductRemoval:
         [old_benefit] = await benefits.get_all_by_external_ids(
             organization.id, ["beta"]
         )
-        old_product.is_tax_applicable = False
         old_benefit.user_metadata = {"tier": "gold"}
         await save_fixture(old_product)
         await save_fixture(old_benefit)
@@ -5692,7 +5589,6 @@ class TestProductRemoval:
         [product] = await products.get_all_by_external_ids(organization.id, ["pro"])
         [benefit] = await benefits.get_all_by_external_ids(organization.id, ["beta"])
         assert (product.id, benefit.id) != (old_product.id, old_benefit.id)
-        assert product.is_tax_applicable is False
         assert benefit.user_metadata == {}
 
 
@@ -5838,30 +5734,26 @@ class TestCatalogSelector:
         organization: Organization,
         config_as_code_enabled: None,
     ) -> None:
-        exclusive = Config.model_validate(
-            {"settings": {"payments": {"tax": "exclusive"}}}
-        )
-        await apply_and_publish(session, redis, auth_subject, exclusive)
+        eur = Config.model_validate({"settings": {"payments": {"currency": "eur"}}})
+        await apply_and_publish(session, redis, auth_subject, eur)
         first = await CatalogRepository.from_session(session).get_live(organization.id)
         assert first is not None
         await apply_and_publish(
             session,
             redis,
             auth_subject,
-            Config.model_validate({"settings": {"payments": {"tax": "inclusive"}}}),
+            Config.model_validate({"settings": {"payments": {"currency": "usd"}}}),
         )
 
         exported = await declarative_config_service.export(
             session, auth_subject, None, first.id
         )
         against_first = await declarative_config_service.plan(
-            session, auth_subject, exclusive, first.id
+            session, auth_subject, eur, first.id
         )
-        against_live = await declarative_config_service.plan(
-            session, auth_subject, exclusive
-        )
+        against_live = await declarative_config_service.plan(session, auth_subject, eur)
 
-        assert exported.config.settings.payments.tax == TaxBehaviorOption.exclusive
+        assert exported.config.settings.payments.currency == "eur"
         assert against_first.settings is None
         assert against_live.settings is not None
         assert against_live.settings.action == ConfigAction.updated
@@ -5950,7 +5842,7 @@ class TestCatalogSelector:
 
 ROUND_TRIP_CONFIG: dict[str, Any] = {
     "settings": {
-        "payments": {"currency": "usd", "tax": "inclusive"},
+        "payments": {"currency": "usd"},
         "subscriptions": {
             "allow_multiple_subscriptions": False,
             "proration_behavior": "next_period",
@@ -6164,13 +6056,13 @@ class TestExport:
         auth_subject: AuthSubject[Organization],
         organization: Organization,
     ) -> None:
-        organization.default_tax_behavior = TaxBehaviorOption.inclusive
+        organization.default_presentment_currency = PresentmentCurrency.eur
         await save_fixture(organization)
 
         exported = await declarative_config_service.export(session, auth_subject, None)
 
-        assert exported.config.settings.payments.tax == TaxBehaviorOption.inclusive
-        assert exported.default_settings.payments.tax == TaxBehaviorOption.location
+        assert exported.config.settings.payments.currency == "eur"
+        assert exported.default_settings.payments.currency == "usd"
 
     @pytest.mark.usefixtures("config_as_code_enabled")
     async def test_round_trips_custom_fields(
@@ -7082,18 +6974,18 @@ class TestCatalogDrafts:
             session,
             redis,
             auth_subject,
-            Config.model_validate({"settings": {"payments": {"tax": "exclusive"}}}),
+            Config.model_validate({"settings": {"payments": {"currency": "eur"}}}),
         )
 
         draft = await CatalogRepository.from_session(session).get_draft(organization.id)
         assert draft is not None
         assert result.catalog is not None
-        assert draft.settings == {"default_tax_behavior": TaxBehaviorOption.exclusive}
-        assert organization.default_tax_behavior == TaxBehaviorOption.location
+        assert draft.settings == {"default_presentment_currency": "eur"}
+        assert organization.default_presentment_currency == "usd"
         exported = await declarative_config_service.export(
             session, auth_subject, None, catalog_id=draft.id
         )
-        assert exported.config.settings.payments.tax == TaxBehaviorOption.exclusive
+        assert exported.config.settings.payments.currency == "eur"
 
     async def test_subscription_settings_go_live_on_publish(
         self,
@@ -7290,14 +7182,14 @@ class TestCatalogDrafts:
             session,
             redis,
             auth_subject,
-            Config.model_validate({"settings": {"payments": {"tax": "exclusive"}}}),
+            Config.model_validate({"settings": {"payments": {"currency": "eur"}}}),
         )
 
         await declarative_config_service.apply(
             session,
             redis,
             auth_subject,
-            Config.model_validate({"settings": {"payments": {"tax": "location"}}}),
+            Config.model_validate({"settings": {"payments": {"currency": "usd"}}}),
         )
 
         assert (
@@ -7312,20 +7204,18 @@ class TestCatalogDrafts:
         auth_subject: AuthSubject[Organization],
         organization: Organization,
     ) -> None:
-        exclusive = Config.model_validate(
-            {"settings": {"payments": {"tax": "exclusive"}}}
-        )
+        eur = Config.model_validate({"settings": {"payments": {"currency": "eur"}}})
         await declarative_config_service.apply(
             session,
             redis,
             auth_subject,
-            exclusive,
+            eur,
         )
         draft = await CatalogRepository.from_session(session).get_draft(organization.id)
         assert draft is not None
 
         plan = await declarative_config_service.plan(
-            session, auth_subject, exclusive, draft.id
+            session, auth_subject, eur, draft.id
         )
 
         assert plan.settings is not None
@@ -7345,7 +7235,10 @@ class TestCatalogDrafts:
             auth_subject,
             Config.model_validate({"products": [MONTHLY_PRO]}),
         )
-        organization.default_tax_behavior = TaxBehaviorOption.inclusive
+        organization.subscription_settings = {
+            **organization.subscription_settings,
+            "prevent_trial_abuse": True,
+        }
         await save_fixture(organization)
 
         await declarative_config_service.apply(

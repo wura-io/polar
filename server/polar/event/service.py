@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 import logfire
 import structlog
 from opentelemetry import trace
-from sqlalchemy import or_, select
+from sqlalchemy import select
 
 from polar.auth.models import (
     AuthSubject,
@@ -24,7 +24,6 @@ from polar.authz.repository import select_accessible_org_ids
 from polar.authz.service import get_accessible_org_ids
 from polar.authz.types import AccessibleOrganizationID
 from polar.customer.repository import CustomerRepository
-from polar.event.tinybird_repository import TinybirdEventRepository
 from polar.event_type.repository import EventTypeRepository
 from polar.event_type.schemas import EventTypeWithStats
 from polar.event_type.service import event_type_service
@@ -33,12 +32,7 @@ from polar.exceptions import (
     PolarRequestValidationError,
     ValidationError,
 )
-from polar.integrations.tinybird.service import (
-    TinybirdTimeseriesStats,
-    chunk_tinybird_events,
-    events_to_tinybird,
-)
-from polar.kit.metadata import MetadataQuery
+from polar.kit.metadata import MetadataQuery, get_nested_metadata_value
 from polar.kit.pagination import PaginationParams
 from polar.kit.sorting import Sorting
 from polar.kit.time_queries import TimeInterval
@@ -62,7 +56,7 @@ from polar.redis import Redis
 from polar.reducer.service import reducer as reducer_service
 from polar.worker import enqueue_events, enqueue_job
 
-from .repository import EventRepository
+from .repository import EventRepository, TimeseriesStats
 from .schemas import (
     CustomerStat,
     EventCreate,
@@ -161,7 +155,7 @@ class EventService:
         (
             query_filters,
             numeric_metadata_property,
-        ) = await self._resolve_tinybird_filters(
+        ) = await self._resolve_filters(
             session,
             auth_subject,
             organization_ids,
@@ -169,35 +163,19 @@ class EventService:
             meter_id=meter_id,
         )
 
-        customer_repository = CustomerRepository.from_session(session)
-        all_customer_ids: list[uuid.UUID] = list(customer_id or [])
-        all_external_ids: list[str] = list(external_customer_id or [])
-        if customer_id is not None:
-            all_external_ids.extend(
-                await customer_repository.get_readable_external_ids_by_ids(
-                    organization_ids, customer_id
-                )
-            )
-        if external_customer_id is not None:
-            all_customer_ids.extend(
-                await customer_repository.get_readable_ids_by_external_ids(
-                    organization_ids, external_customer_id
-                )
-            )
-
-        tinybird_repository = TinybirdEventRepository()
+        repository = EventRepository.from_session(session)
         descending = sorting[0][1] if sorting else True
         offset = (pagination.page - 1) * pagination.limit
 
-        tb_ids, tb_count = await tinybird_repository.get_event_ids_and_count(
+        event_uuids, total_count = await repository.get_event_ids_and_count(
             organization_id=list(organization_ids),
             limit=pagination.limit,
             offset=offset,
             descending=descending,
             start_timestamp=start_timestamp,
             end_timestamp=end_timestamp,
-            customer_id=all_customer_ids,
-            external_customer_id=all_external_ids,
+            customer_id=customer_id or (),
+            external_customer_id=external_customer_id or (),
             name=name,
             source=source,
             event_type_id=event_type_id,
@@ -209,22 +187,60 @@ class EventService:
             parent_id=parent_id,
         )
 
-        if not tb_ids:
-            return [], 0
+        if not event_uuids:
+            return [], 0 if cursor_pagination else total_count
 
-        event_uuids = [uuid.UUID(id_str) for id_str in tb_ids]
-        repository = EventRepository.from_session(session)
         events = await repository.get_by_ids_with_eager(
             event_uuids, list(organization_ids)
         )
 
-        all_aggregates = await tinybird_repository.get_batch_descendant_aggregates(
-            list(organization_ids), [e.id for e in events], aggregate_fields
+        await self._aggregate_events(
+            session, events, list(organization_ids), aggregate_fields
+        )
+
+        if cursor_pagination:
+            has_next_page = 1 if (offset + len(events)) < total_count else 0
+            return events, has_next_page
+
+        return events, total_count
+
+    async def get(
+        self,
+        session: AsyncReadSession,
+        auth_subject: AuthSubject[Platform | User | Organization],
+        id: uuid.UUID,
+        aggregate_fields: Sequence[str] = (),
+    ) -> Event | None:
+        organization_ids = await self._get_organization_ids_for_subject(
+            session, auth_subject, organization_id=None
+        )
+        if not organization_ids:
+            return None
+
+        repository = EventRepository.from_session(session)
+        events = await repository.get_by_ids_with_eager([id], list(organization_ids))
+        if not events:
+            return None
+        await self._aggregate_events(
+            session, events, list(organization_ids), aggregate_fields
+        )
+        return events[0]
+
+    async def _aggregate_events(
+        self,
+        session: AsyncReadSession,
+        events: Sequence[Event],
+        organization_ids: Sequence[uuid.UUID],
+        aggregate_fields: Sequence[str],
+    ) -> None:
+        repository = EventRepository.from_session(session)
+        all_aggregates = await repository.get_batch_descendant_aggregates(
+            organization_ids, [e.id for e in events], aggregate_fields
         )
         empty_sums = {f.replace(".", "_"): 0.0 for f in aggregate_fields}
 
         for event in events:
-            child_count, sums = all_aggregates.get(str(event.id), (0, empty_sums))
+            child_count, sums = all_aggregates.get(event.id, (0, empty_sums))
             event.child_count = child_count  # type: ignore[attr-defined]
             if aggregate_fields:
                 event_metadata = event.user_metadata or {}
@@ -232,18 +248,7 @@ class EventService:
                     key = field_path.replace(".", "_")
                     descendant_value = sums.get(key, 0.0)
                     parts = field_path.split(".")
-                    own_target = event_metadata
-                    for part in parts[:-1]:
-                        own_target = (
-                            own_target.get(part, {})
-                            if isinstance(own_target, dict)
-                            else {}
-                        )
-                    own_value = (
-                        own_target.get(parts[-1], 0)
-                        if isinstance(own_target, dict)
-                        else 0
-                    )
+                    own_value = get_nested_metadata_value(event_metadata, field_path)
                     try:
                         own_value = float(own_value)
                     except TypeError, ValueError:
@@ -263,64 +268,6 @@ class EventService:
                     elif "currency" not in cost_obj:
                         cost_obj["currency"] = "usd"
             session.expunge(event)
-
-        if cursor_pagination:
-            has_next_page = 1 if (offset + len(events)) < tb_count else 0
-            return events, has_next_page
-
-        return events, tb_count
-
-    async def get(
-        self,
-        session: AsyncReadSession,
-        auth_subject: AuthSubject[Platform | User | Organization],
-        id: uuid.UUID,
-        aggregate_fields: Sequence[str] = (),
-    ) -> Event | None:
-        organization_ids = await self._get_organization_ids_for_subject(
-            session, auth_subject, organization_id=None
-        )
-        if not organization_ids:
-            return None
-
-        tinybird_repository = TinybirdEventRepository()
-        if not await tinybird_repository.event_exists(list(organization_ids), id):
-            return None
-
-        repository = EventRepository.from_session(session)
-        event = await repository.get_by_id_with_eager(id)
-        if event is None:
-            return None
-
-        if aggregate_fields:
-            child_count, sums = await tinybird_repository.get_descendant_aggregates(
-                list(organization_ids), id, aggregate_fields
-            )
-            event.child_count = child_count  # type: ignore[attr-defined]
-            metadata = event.user_metadata or {}
-            for field_path in aggregate_fields:
-                key = field_path.replace(".", "_")
-                value = sums.get(key, 0.0)
-                parts = field_path.split(".")
-                target = metadata
-                for part in parts[:-1]:
-                    if part not in target or not isinstance(target[part], dict):
-                        target[part] = {}
-                    target = target[part]
-                target[parts[-1]] = round(value, 12)
-            event.user_metadata = metadata
-
-            if "_cost" in event.user_metadata:
-                cost_obj = event.user_metadata.get("_cost")
-                if cost_obj is None or cost_obj.get("amount") is None:
-                    del event.user_metadata["_cost"]
-                elif "currency" not in cost_obj:
-                    cost_obj["currency"] = "usd"
-        else:
-            event.child_count = 0  # type: ignore[attr-defined]
-
-        session.expunge(event)
-        return event
 
     async def list_statistics_timeseries(
         self,
@@ -363,7 +310,7 @@ class EventService:
         (
             query_filters,
             numeric_metadata_property,
-        ) = await self._resolve_tinybird_filters(
+        ) = await self._resolve_filters(
             session,
             auth_subject,
             organization_ids,
@@ -371,60 +318,32 @@ class EventService:
             meter_id=meter_id,
         )
 
-        customer_repository = CustomerRepository.from_session(session)
-        all_customer_ids: list[uuid.UUID] = list(customer_id or [])
-        all_external_ids: list[str] = list(external_customer_id or [])
-        if customer_id is not None:
-            all_external_ids.extend(
-                await customer_repository.get_readable_external_ids_by_ids(
-                    organization_ids, customer_id
-                )
-            )
-        if external_customer_id is not None:
-            all_customer_ids.extend(
-                await customer_repository.get_readable_ids_by_external_ids(
-                    organization_ids, external_customer_id
-                )
-            )
-
-        tb_query_kwargs: dict[str, Any] = {
-            "organization_id": list(organization_ids),
-            "start_timestamp": start_timestamp,
-            "end_timestamp": end_timestamp,
-            "aggregate_fields": tuple(aggregate_fields),
-            "customer_id": all_customer_ids,
-            "external_customer_id": all_external_ids,
-            "name": name,
-            "source": source,
-            "event_type_id": event_type_id,
-            "filters": query_filters,
-            "metadata": metadata,
-            "query": query,
-            "numeric_metadata_property": numeric_metadata_property,
-        }
-
-        tinybird_repository = TinybirdEventRepository()
-        tb_buckets = await tinybird_repository.get_filtered_timeseries(
-            interval=interval.value,
-            timezone=str(timezone),
-            **tb_query_kwargs,
+        repository = EventRepository.from_session(session)
+        rows = await repository.get_timeseries(
+            organization_id=list(organization_ids),
+            start_timestamp=start_timestamp,
+            end_timestamp=end_timestamp + timedelta(microseconds=1),
+            aggregate_fields=aggregate_fields,
+            customer_id=customer_id or (),
+            external_customer_id=external_customer_id or (),
+            name=name,
+            source=source,
+            event_type_id=event_type_id,
+            filters=query_filters,
+            metadata=metadata,
+            query=query,
+            numeric_metadata_property=numeric_metadata_property,
+            interval=interval,
+            timezone=timezone,
         )
-        tb_totals = await tinybird_repository.get_filtered_totals(**tb_query_kwargs)
-
-        all_names = list({b.name for b in tb_buckets} | {b.name for b in tb_totals})
-        event_type_repository = EventTypeRepository.from_session(session)
-        event_types_by_name = await event_type_repository.get_by_names_and_organization(
-            all_names, list(organization_ids)
+        event_types_by_name = await EventTypeRepository.from_session(
+            session
+        ).get_by_names_and_organization(
+            list({row.name for row in rows}), list(organization_ids)
         )
 
-        def _to_decimal_dict(d: dict[str, float]) -> dict[str, Decimal]:
-            return {k: Decimal(str(round(v, 12))) for k, v in d.items()}
-
-        def _to_uuid(value: str | uuid.UUID) -> uuid.UUID:
-            return value if isinstance(value, uuid.UUID) else uuid.UUID(value)
-
-        def _row_to_stats(row: TinybirdTimeseriesStats) -> EventStatistics:
-            org_id = _to_uuid(row.organization_id)
+        def _row_to_stats(row: TimeseriesStats) -> EventStatistics:
+            org_id = row.organization_id
             et = event_types_by_name.get((org_id, row.name))
             return EventStatistics(
                 name=row.name,
@@ -432,11 +351,11 @@ class EventService:
                 event_type_id=et.id if et else uuid.UUID(int=0),
                 occurrences=row.occurrences,
                 customers=row.customers,
-                totals=_to_decimal_dict(row.totals),
-                averages=_to_decimal_dict(row.averages),
-                p10=_to_decimal_dict(row.p10),
-                p90=_to_decimal_dict(row.p90),
-                p99=_to_decimal_dict(row.p99),
+                totals=row.totals,
+                averages=row.averages,
+                p10=row.p10,
+                p90=row.p90,
+                p99=row.p99,
             )
 
         zero_values: dict[str, Decimal] = {
@@ -449,16 +368,17 @@ class EventService:
                 stats.sort(key=sort_key, reverse=is_desc)
             return stats
 
-        repository = EventRepository.from_session(session)
         timestamps = await repository.get_timestamp_series(
             start_timestamp, end_timestamp, interval, timezone
         )
 
-        type _EventKey = tuple[str, str]  # (organization_id, name)
+        type _EventKey = tuple[uuid.UUID, str]  # (organization_id, name)
 
-        buckets_by_ts: dict[datetime, list[TinybirdTimeseriesStats]] = {}
+        buckets_by_ts: dict[datetime, list[TimeseriesStats]] = {}
         all_event_keys: set[_EventKey] = set()
-        for bucket in tb_buckets:
+        for bucket in rows:
+            if bucket.bucket is None:
+                continue
             buckets_by_ts.setdefault(bucket.bucket, []).append(bucket)
             all_event_keys.add((bucket.organization_id, bucket.name))
 
@@ -476,7 +396,7 @@ class EventService:
                 if event_key in stats_by_key:
                     complete_stats.append(stats_by_key[event_key])
                 else:
-                    org_id = _to_uuid(event_key[0])
+                    org_id = event_key[0]
                     event_name = event_key[1]
                     et = event_types_by_name.get((org_id, event_name))
                     complete_stats.append(
@@ -503,7 +423,7 @@ class EventService:
                 )
             )
 
-        totals = _sort_stats([_row_to_stats(b) for b in tb_totals])
+        totals = _sort_stats([_row_to_stats(b) for b in rows if b.bucket is None])
 
         return ListStatisticsTimeseries(periods=periods, totals=totals)
 
@@ -531,20 +451,16 @@ class EventService:
         (
             query_filters,
             _,
-        ) = await self._resolve_tinybird_filters(
+        ) = await self._resolve_filters(
             session, auth_subject, organization_ids, filter=filter
         )
 
-        all_customer_ids, all_external_ids = await self._expand_customer_ids(
-            session, organization_ids, customer_id, external_customer_id
-        )
-
-        stats = await TinybirdEventRepository().get_filtered_event_type_stats(
+        stats = await EventRepository.from_session(session).get_event_type_stats(
             organization_id=list(organization_ids),
             start_timestamp=start_timestamp,
             end_timestamp=end_timestamp,
-            customer_id=all_customer_ids,
-            external_customer_id=all_external_ids,
+            customer_id=customer_id or (),
+            external_customer_id=external_customer_id or (),
             source=source,
             filters=query_filters,
             metadata=metadata,
@@ -586,24 +502,24 @@ class EventService:
         if organization_ids:
             (
                 query_filters,
-                _,
-            ) = await self._resolve_tinybird_filters(
+                numeric_metadata_property,
+            ) = await self._resolve_filters(
                 session,
                 auth_subject,
                 organization_ids,
                 filter=filter,
                 meter_id=meter_id,
             )
-            all_customer_ids, all_external_ids = await self._expand_customer_ids(
-                session, organization_ids, customer_id, external_customer_id
-            )
-            counts = await TinybirdEventRepository().get_filtered_bucket_counts(
+            counts = await EventRepository.from_session(
+                session
+            ).get_filtered_bucket_counts(
+                numeric_metadata_property=numeric_metadata_property,
                 organization_id=list(organization_ids),
                 start_timestamp=start_timestamp,
                 end_timestamp=end_timestamp,
                 step_seconds=step,
-                customer_id=all_customer_ids,
-                external_customer_id=all_external_ids,
+                customer_id=customer_id or (),
+                external_customer_id=external_customer_id or (),
                 name=name,
                 source=source,
                 filters=query_filters,
@@ -622,30 +538,6 @@ class EventService:
                 )
             )
         return EventHistogram(interval_seconds=step, buckets=buckets)
-
-    async def _expand_customer_ids(
-        self,
-        session: AsyncReadSession,
-        organization_ids: set[AccessibleOrganizationID],
-        customer_id: Sequence[uuid.UUID] | None,
-        external_customer_id: Sequence[str] | None,
-    ) -> tuple[Sequence[uuid.UUID], Sequence[str]]:
-        customer_repository = CustomerRepository.from_session(session)
-        customer_ids: list[uuid.UUID] = [*(customer_id or [])]
-        external_ids: list[str] = [*(external_customer_id or [])]
-        if customer_id is not None:
-            external_ids.extend(
-                await customer_repository.get_readable_external_ids_by_ids(
-                    organization_ids, customer_id
-                )
-            )
-        if external_customer_id is not None:
-            customer_ids.extend(
-                await customer_repository.get_readable_ids_by_external_ids(
-                    organization_ids, external_customer_id
-                )
-            )
-        return customer_ids, external_ids
 
     async def list_property_group_stats(
         self,
@@ -674,31 +566,15 @@ class EventService:
         )
         if not organization_ids:
             return ListPropertyGroupStats(items=[])
-        customer_repository = CustomerRepository.from_session(session)
-        all_customer_ids: list[uuid.UUID] = list(customer_id or [])
-        all_external_ids: list[str] = list(external_customer_id or [])
-        if customer_id is not None:
-            all_external_ids.extend(
-                await customer_repository.get_readable_external_ids_by_ids(
-                    organization_ids, customer_id
-                )
-            )
-        if external_customer_id is not None:
-            all_customer_ids.extend(
-                await customer_repository.get_readable_ids_by_external_ids(
-                    organization_ids, external_customer_id
-                )
-            )
-
-        tinybird_event_repository = TinybirdEventRepository()
-        rows = await tinybird_event_repository.get_property_group_stats(
+        repository = EventRepository.from_session(session)
+        rows = await repository.get_property_group_stats(
             organization_id=list(organization_ids),
             property=property,
             aggregate_fields=tuple(aggregate_fields),
             start_timestamp=start_timestamp,
-            end_timestamp=end_timestamp,
-            customer_id=all_customer_ids,
-            external_customer_id=all_external_ids,
+            end_timestamp=end_timestamp + timedelta(microseconds=1),
+            customer_id=customer_id or (),
+            external_customer_id=external_customer_id or (),
             limit=limit,
         )
 
@@ -707,7 +583,10 @@ class EventService:
                 value=row.value,
                 occurrences=row.occurrences,
                 customers=row.customers,
-                totals={k: Decimal(str(v)) for k, v in row.totals.items()},
+                totals={
+                    f.replace(".", "_"): row[f"total_{i}"]
+                    for i, f in enumerate(aggregate_fields)
+                },
             )
             for row in rows
         ]
@@ -739,84 +618,32 @@ class EventService:
         )
         if not organization_ids:
             return ListCustomerStats(items=[])
-        customer_repository = CustomerRepository.from_session(session)
-        all_customer_ids: list[uuid.UUID] = list(customer_id or [])
-        all_external_ids: list[str] = list(external_customer_id or [])
-        if customer_id is not None:
-            all_external_ids.extend(
-                await customer_repository.get_readable_external_ids_by_ids(
-                    organization_ids, customer_id
-                )
-            )
-        if external_customer_id is not None:
-            all_customer_ids.extend(
-                await customer_repository.get_readable_ids_by_external_ids(
-                    organization_ids, external_customer_id
-                )
-            )
-
-        tinybird_event_repository = TinybirdEventRepository()
-        rows = await tinybird_event_repository.get_customer_stats(
+        repository = EventRepository.from_session(session)
+        rows = await repository.get_customer_stats(
             organization_id=list(organization_ids),
             aggregate_fields=tuple(aggregate_fields),
             start_timestamp=start_timestamp,
-            end_timestamp=end_timestamp,
-            customer_id=all_customer_ids,
-            external_customer_id=all_external_ids,
+            end_timestamp=end_timestamp + timedelta(microseconds=1),
+            customer_id=customer_id or (),
+            external_customer_id=external_customer_id or (),
             limit=limit,
         )
 
-        # Fetch customer details for all rows that have a Polar customer_id,
-        # or an external_customer_id that maps to a readable Polar customer.
-        row_customer_ids = [
-            uuid.UUID(row.customer_id) for row in rows if row.customer_id
-        ]
-        row_external_customer_ids = [
-            row.external_customer_id
-            for row in rows
-            if row.external_customer_id and not row.customer_id
-        ]
-        customers_by_id: dict[uuid.UUID, Customer] = {}
-        customers_by_external_id: dict[str, Customer] = {}
-        if row_customer_ids or row_external_customer_ids:
-            conditions = []
-            if row_customer_ids:
-                conditions.append(Customer.id.in_(row_customer_ids))
-            if row_external_customer_ids:
-                conditions.append(
-                    Customer.external_id.in_(row_external_customer_ids),
-                )
-            customer_stmt = customer_repository.get_statement_by_org_ids(
-                organization_ids
-            ).where(or_(*conditions))
-            found = await customer_repository.get_all(customer_stmt)
-            customers_by_id = {c.id: c for c in found}
-            customers_by_external_id = {
-                c.external_id: c for c in found if c.external_id is not None
-            }
-
-        items = []
-        for row in rows:
-            customer: Customer | None = None
-            if row.customer_id:
-                customer = customers_by_id.get(uuid.UUID(row.customer_id))
-            elif row.external_customer_id:
-                customer = customers_by_external_id.get(row.external_customer_id)
-            items.append(
-                CustomerStat(
-                    customer_id=customer.id
-                    if customer
-                    else (uuid.UUID(row.customer_id) if row.customer_id else None),
-                    external_customer_id=row.external_customer_id,
-                    name=customer.name if customer else None,
-                    email=customer.email if customer else None,
-                    occurrences=row.occurrences,
-                    totals={
-                        k: Decimal(str(round(v, 12))) for k, v in row.totals.items()
-                    },
-                    share=Decimal(str(round(row.share, 6))),
-                )
+        items = [
+            CustomerStat(
+                customer_id=row.customer_id,
+                external_customer_id=row.external_customer_id,
+                name=row.name,
+                email=row.email,
+                occurrences=row.occurrences,
+                share=round(row.share, 6),
+                totals={
+                    f.replace(".", "_"): row[f"total_{i}"]
+                    for i, f in enumerate(aggregate_fields)
+                },
             )
+            for row in rows
+        ]
         return ListCustomerStats(items=items)
 
     async def list_variance_events(
@@ -846,46 +673,37 @@ class EventService:
         )
         if not organization_ids:
             return ListVarianceEvents(items=[])
-        customer_repository = CustomerRepository.from_session(session)
-        all_customer_ids: list[uuid.UUID] = list(customer_id or [])
-        all_external_ids: list[str] = list(external_customer_id or [])
-        if customer_id is not None:
-            all_external_ids.extend(
-                await customer_repository.get_readable_external_ids_by_ids(
-                    organization_ids, customer_id
-                )
-            )
-        if external_customer_id is not None:
-            all_customer_ids.extend(
-                await customer_repository.get_readable_ids_by_external_ids(
-                    organization_ids, external_customer_id
-                )
-            )
-
-        tinybird_event_repository = TinybirdEventRepository()
-        rows = await tinybird_event_repository.get_variance_events(
+        repository = EventRepository.from_session(session)
+        rows = await repository.get_variance_events(
             organization_id=list(organization_ids),
             aggregate_fields=tuple(aggregate_fields),
             start_timestamp=start_timestamp,
-            end_timestamp=end_timestamp,
-            customer_id=all_customer_ids,
-            external_customer_id=all_external_ids,
+            end_timestamp=end_timestamp + timedelta(microseconds=1),
+            customer_id=customer_id or (),
+            external_customer_id=external_customer_id or (),
             name=name,
             limit=limit,
         )
 
         items = [
             VarianceEvent(
-                event_id=uuid.UUID(row.event_id),
+                event_id=row.event_id,
                 name=row.name,
-                customer_id=uuid.UUID(row.customer_id) if row.customer_id else None,
+                customer_id=row.customer_id,
                 external_customer_id=row.external_customer_id,
                 timestamp=row.timestamp,
-                values={k: Decimal(str(round(v, 12))) for k, v in row.values.items()},
-                averages={
-                    k: Decimal(str(round(v, 12))) for k, v in row.averages.items()
+                values={
+                    f.replace(".", "_"): row[f"total_{i}"]
+                    for i, f in enumerate(aggregate_fields)
                 },
-                p99={k: Decimal(str(round(v, 12))) for k, v in row.p99.items()},
+                averages={
+                    f.replace(".", "_"): row[f"avg_{i}"]
+                    for i, f in enumerate(aggregate_fields)
+                },
+                p99={
+                    f.replace(".", "_"): row[f"p99_{i}"]
+                    for i, f in enumerate(aggregate_fields)
+                },
             )
             for row in rows
         ]
@@ -911,48 +729,33 @@ class EventService:
         )
         if not organization_ids:
             return [], 0
-        customer_repository = CustomerRepository.from_session(session)
-        all_customer_ids: list[uuid.UUID] = list(customer_id or [])
-        all_external_ids: list[str] = list(external_customer_id or [])
-        if customer_id is not None:
-            all_external_ids.extend(
-                await customer_repository.get_readable_external_ids_by_ids(
-                    organization_ids, customer_id
-                )
-            )
-        if external_customer_id is not None:
-            all_customer_ids.extend(
-                await customer_repository.get_readable_ids_by_external_ids(
-                    organization_ids, external_customer_id
-                )
-            )
+        events = EventRepository.from_session(session)
 
-        tinybird_repository = TinybirdEventRepository()
-
-        tinybird_sorting: list[tuple[str, bool]] = []
+        ordering: list[tuple[str, bool]] = []
         for criterion, is_desc in sorting:
             if criterion == EventNamesSortProperty.event_name:
-                tinybird_sorting.append(("name", is_desc))
+                ordering.append(("name", is_desc))
             elif criterion == EventNamesSortProperty.first_seen:
-                tinybird_sorting.append(("first_seen", is_desc))
+                ordering.append(("first_seen", is_desc))
             elif criterion == EventNamesSortProperty.last_seen:
-                tinybird_sorting.append(("last_seen", is_desc))
+                ordering.append(("last_seen", is_desc))
             elif criterion == EventNamesSortProperty.occurrences:
-                tinybird_sorting.append(("occurrences", is_desc))
+                ordering.append(("occurrences", is_desc))
 
-        tinybird_stats = await tinybird_repository.get_name_stats(
+        stats = await events.get_event_type_stats(
             organization_id=list(organization_ids),
-            customer_id=all_customer_ids,
-            external_customer_id=all_external_ids,
+            customer_id=customer_id or (),
+            external_customer_id=external_customer_id or (),
             source=source,
-            query=query,
-            sorting=tinybird_sorting,
+            sorting=ordering,
         )
 
-        total_count = len(tinybird_stats)
+        if query:
+            stats = [row for row in stats if query.casefold() in row.name.casefold()]
+        total_count = len(stats)
         start = (pagination.page - 1) * pagination.limit
         end = start + pagination.limit
-        paginated_stats = tinybird_stats[start:end]
+        paginated_stats = [row[1:] for row in stats[start:end]]
 
         event_type_repository = EventTypeRepository.from_session(session)
         event_types_by_name = await event_type_repository.get_by_names_and_organization(
@@ -1007,7 +810,7 @@ class EventService:
         }
         return field_map.get(criterion, lambda s: 0)
 
-    async def _resolve_tinybird_filters(
+    async def _resolve_filters(
         self,
         session: AsyncReadSession,
         auth_subject: AuthSubject[Platform | User | Organization],
@@ -1231,7 +1034,7 @@ class EventService:
             return
 
         # Only process events whose chain is complete (root_id set). Events
-        # still pending a parent stay out of Tinybird/meters until a future
+        # still pending a parent stay out of meters until a future
         # batch resolves their root.
         statement = (
             repository.get_base_statement()
@@ -1242,12 +1045,6 @@ class EventService:
             events = await repository.get_all(statement)
         if not events:
             return
-
-        complete_ids = [event.id for event in events]
-        with logfire.span("build_ancestors"):
-            ancestors_by_event = await self._build_ancestors_batch(
-                session, complete_ids
-            )
 
         customers: set[Customer] = set()
         organization_ids: set[uuid.UUID] = set()
@@ -1291,11 +1088,6 @@ class EventService:
 
         for customer in customers:
             enqueue_job("customer_meter.update_customer", customer.id)
-
-        with logfire.span("build_tinybird_events"):
-            tinybird_events = events_to_tinybird(events, ancestors_by_event)
-        for chunk in chunk_tinybird_events(tinybird_events):
-            enqueue_job("tinybird.ingest", chunk)
 
         for customer_id in customers_with_user_events:
             enqueue_job("customer.resolve_first_user_event_at", customer_id)

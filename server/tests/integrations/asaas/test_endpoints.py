@@ -138,7 +138,7 @@ class TestPaymentProviders:
         checked = await client.post(f"{url}asaas/test", json={"api_key": KEY})
         assert checked.status_code == 200
         assert checked.json()["account_suffix"] == account_id[-6:]
-        assert (await client.get(url)).json()["processor"] == "stripe"
+        assert (await client.get(url)).json()["processor"] is None
         response = await client.put(
             url, json={"processor": "asaas", "api_key": KEY, "webhook_secret": TOKEN}
         )
@@ -166,8 +166,8 @@ class TestPaymentProviders:
         assert KEY not in malformed.text
         assert TOKEN not in malformed.text
         assert (await client.get(url)).json() == response.json()
-        disabled = await client.put(url, json={"processor": "stripe"})
-        assert disabled.json()["processor"] == "stripe"
+        disabled = await client.put(url, json={"processor": None})
+        assert disabled.json()["processor"] is None
         assert (await client.get(url)).json()["account_suffix"] is None
 
     async def test_permissions(
@@ -242,7 +242,7 @@ class TestPaymentProviders:
         )
         assert await asaas_connection.resolve_checkout(
             session, organization.id, "brl"
-        ) == (PaymentProcessor.stripe, None)
+        ) == ("unconfigured", None)
         with pytest.raises(BadRequest):
             await asaas_connection.get_checkout_key(session, checkout)
         key = await asaas_connection.get_checkout_key(session, checkout, reconcile=True)
@@ -256,11 +256,11 @@ class TestPaymentProviders:
             await asaas_connection.resolve_checkout(
                 session, organization_second.id, "usd"
             )
-        )[0] == PaymentProcessor.stripe
+        )[0] == "unconfigured"
         monkeypatch.setattr(settings, "ENV", Environment.production)
         assert (
             await asaas_connection.get_settings(session, organization_second.id)
-        ).processor == PaymentProcessor.stripe
+        ).processor is None
         with pytest.raises(BadRequest):
             await asaas_connection.test(session, organization.id, SecretStr(KEY))
         with pytest.raises(BadRequest):

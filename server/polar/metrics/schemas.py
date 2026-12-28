@@ -1,10 +1,11 @@
 from datetime import date
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Self
 
-from pydantic import MISSING, UUID4, AwareDatetime, Field, create_model
+from pydantic import MISSING, UUID4, AwareDatetime, Field, create_model, model_validator
 from pydantic_extra_types.timezone_name import TimeZoneName
 
 from polar.customer.schemas.customer import CustomerID
+from polar.enums import PaymentProcessor
 from polar.kit.catalog_reference import CatalogReference
 from polar.kit.schemas import IDSchema, MultipleQueryFilter, Schema, TimestampedSchema
 from polar.kit.time_queries import TimeInterval
@@ -15,6 +16,49 @@ from polar.product.schemas import ProductID
 from polar.version import V2027_01
 
 from .metrics import METRICS, MetricType
+
+
+class NetSalesParams(QuerySchema):
+    organization_id: UUID4
+    start: AwareDatetime = Field(description="Inclusive start of the reporting period.")
+    end: AwareDatetime = Field(description="Exclusive end of the reporting period.")
+    product_id: Annotated[UUID4 | None, Version(starting_from=V2027_01)] = None
+    connection_id: Annotated[UUID4 | None, Version(starting_from=V2027_01)] = None
+
+    @model_validator(mode="after")
+    def validate_period(self) -> Self:
+        if self.start >= self.end:
+            raise ValueError("The end must be after the start.")
+        return self
+
+
+class NetSales(Schema):
+    currency: str
+    processor: PaymentProcessor
+    connection_id: UUID4 | None
+    confirmed_sales: int
+    discounts: int
+    sales_count: int
+    sales_with_fee: int
+    known_gateway_fees: int
+    refunds: int
+    chargeback_losses: int
+    reversals: int
+    net_sales: int | None
+    gateway_fees: int | None
+    fee_refunds: int | None
+    dispute_fees: int | None
+    net_gateway_fees: int | None
+    after_fees: int | None
+    open_disputes: int
+    pending_refunds: int
+    incomplete_payments: int
+
+
+class NetSalesReport(Schema):
+    start: AwareDatetime
+    end: AwareDatetime
+    items: list[NetSales]
 
 
 class Metric(Schema):

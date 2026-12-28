@@ -7,7 +7,6 @@ from typing import Literal, assert_never
 import stripe as stripe_lib
 from sqlalchemy.orm import joinedload
 
-from polar.account.repository import AccountRepository
 from polar.auth.models import AuthSubject, Organization, User
 from polar.auth.permission import OrganizationPermission
 from polar.authz.service import get_accessible_org_ids
@@ -17,19 +16,11 @@ from polar.customer_seat.service import seat_service as customer_seat_service
 from polar.dispute.dispute_case import dispute_case as dispute_case_service
 from polar.enums import PaymentProcessor
 from polar.exceptions import PolarError
-from polar.integrations.chargeback_stop.types import (
-    RETRACTED_ALERT_STATUS,
-    ChargebackStopAlert,
-)
-from polar.integrations.stripe.service import stripe as stripe_service
 from polar.integrations.stripe.utils import get_expandable_id
-from polar.kit.math import polar_round
 from polar.kit.pagination import PaginationParams
 from polar.kit.sorting import Sorting
-from polar.kit.utils import utc_now
 from polar.models import Dispute, Order, Payment, Platform
-from polar.models.dispute import DisputeAlertProcessor, DisputeStatus
-from polar.models.support_case import DisputeSupportCase
+from polar.models.dispute import DisputeStatus
 from polar.models.webhook_endpoint import WebhookEventType
 from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncReadSession, AsyncSession
@@ -38,17 +29,6 @@ from polar.refund.service import refund as refund_service
 from polar.subscription.repository import SubscriptionRepository
 from polar.subscription.service import SubscriptionUpdateContext
 from polar.subscription.service import subscription as subscription_service
-from polar.support_case.repository import SupportCaseMessageRepository
-from polar.transaction.repository import PaymentTransactionRepository
-from polar.transaction.service.dispute import (
-    DisputeTransactionAlreadyExistsError,
-)
-from polar.transaction.service.dispute import (
-    dispute_transaction as dispute_transaction_service,
-)
-from polar.transaction.service.transaction import (
-    transaction as transaction_service,
-)
 from polar.webhook.service import webhook as webhook_service
 from polar.worker import enqueue_job
 
@@ -56,7 +36,7 @@ from .repository import DisputeRepository
 from .sorting import DisputeSortProperty
 from .stripe import get_dispute_balance_transaction, is_rapid_resolution_dispute
 
-# Long enough for a late ChargebackStop alert, an RDR resolution or the
+# Long enough for an RDR resolution or the
 # merchant's own reply to take the dispute out of scope.
 DISPUTE_AUTO_ACCEPT_DELAY = timedelta(hours=24)
 
@@ -83,18 +63,6 @@ class DisputePaymentNotFoundError(DisputeError):
             f"and processor_id {processor_id}."
         )
         super().__init__(message)
-
-
-class DisputeAlertTransactionNotLinkedError(DisputeError):
-    def __init__(self, alert_id: str) -> None:
-        self.alert_id = alert_id
-        super().__init__(f"ChargebackStop alert {alert_id} has no linked transaction.")
-
-
-class DisputeNotOpenError(DisputeError):
-    def __init__(self, dispute_id: uuid.UUID) -> None:
-        self.dispute_id = dispute_id
-        super().__init__(f"Dispute {dispute_id} is not awaiting a response.", 409)
 
 
 class DisputeService:
@@ -151,113 +119,6 @@ class DisputeService:
         )
         return await repository.get_one_or_none(statement)
 
-    async def accept(
-        self, session: AsyncSession, dispute: Dispute, *, automatic: bool = False
-    ) -> Dispute:
-        """Concede the chargeback.
-
-        Closes the dispute with the processor — which settles it as ``lost`` —
-        and records the decision on the support thread. The resulting ``lost``
-        state is reconciled through the same path as the Stripe webhook.
-        """
-        if (
-            dispute.payment_processor == PaymentProcessor.asaas
-            or dispute.status != DisputeStatus.needs_response
-        ):
-            raise DisputeNotOpenError(dispute.id)
-
-        assert dispute.payment_processor_id is not None
-
-        case = await dispute_case_service.get_case(session, dispute)
-        if case is not None:
-            await dispute_case_service.accept(session, case, automatic=automatic)
-
-        stripe_dispute = await stripe_service.close_dispute(
-            dispute.payment_processor_id
-        )
-        await self.upsert_from_stripe(session, stripe_dispute)
-
-        repository = DisputeRepository.from_session(session)
-        reloaded = await repository.get_by_id(
-            dispute.id, options=repository.get_eager_options()
-        )
-        assert reloaded is not None
-        return reloaded
-
-    async def _announce_auto_accept(
-        self, session: AsyncSession, dispute: Dispute, case: DisputeSupportCase
-    ) -> None:
-        if not await self.auto_accept_applies(session, dispute):
-            return
-        await dispute_case_service.announce_auto_accept(
-            session, case, deadline=utc_now() + DISPUTE_AUTO_ACCEPT_DELAY
-        )
-
-    async def auto_accept_applies(
-        self, session: AsyncSession, dispute: Dispute
-    ) -> bool:
-        """Judged at case open, to announce it, and again when the sweep runs."""
-        if (
-            dispute.payment_processor == PaymentProcessor.asaas
-            or dispute.status != DisputeStatus.needs_response
-        ):
-            return False
-
-        # ChargebackStop is already working this one, and may yet prevent it.
-        if dispute.dispute_alert_processor_id is not None:
-            return False
-
-        organization = dispute.order.organization
-        if not organization.is_dispute_auto_accept_enabled:
-            return False
-
-        threshold = organization.dispute_auto_accept_below_amount
-        if threshold is None:
-            return False
-
-        settlement_amount = await self._settlement_amount(session, dispute)
-        if settlement_amount is None or settlement_amount >= threshold:
-            return False
-
-        # Replying cancels it, as the announcement promises.
-        case = await dispute_case_service.get_case(session, dispute)
-        if case is not None:
-            message_repository = SupportCaseMessageRepository.from_session(session)
-            if await message_repository.has_merchant_message(case.id):
-                return False
-
-        return await self._balance_covers(session, organization, settlement_amount)
-
-    async def _settlement_amount(
-        self, session: AsyncSession, dispute: Dispute
-    ) -> int | None:
-        """The dispute in settlement currency, at the rate its charge settled at."""
-        payment_transaction_repository = PaymentTransactionRepository.from_session(
-            session
-        )
-        payment_transaction = await payment_transaction_repository.get_by_payment_id(
-            dispute.payment_id
-        )
-        if payment_transaction is None or payment_transaction.exchange_rate is None:
-            return None
-        return polar_round(
-            (dispute.amount + dispute.tax_amount) * payment_transaction.exchange_rate
-        )
-
-    async def _balance_covers(
-        self, session: AsyncSession, organization: Organization, amount: int
-    ) -> bool:
-        """``balance``, not ``available_balance``: the payout hold is about
-        payout timing, not whether the loss nets out."""
-        if organization.account_id is None:
-            return False
-        account_repository = AccountRepository.from_session(session)
-        account = await account_repository.get_by_id(organization.account_id)
-        if account is None:
-            return False
-        summary = await transaction_service.get_summary(session, account)
-        return summary.balance.amount >= amount
-
     async def reconcile_asaas(
         self,
         session: AsyncSession,
@@ -268,23 +129,23 @@ class DisputeService:
         status: DisputeStatus,
         total: int,
         reason: str | None,
+        effective_at: datetime | None = None,
     ) -> None:
         repository = DisputeRepository.from_session(session)
-        dispute = await repository.get_by_payment_processor_dispute_id(
-            PaymentProcessor.asaas, processor_id, options=repository.get_eager_options()
+        scoped_id = f"{payment.id}:{processor_id}"
+        dispute = await repository.get_asaas_dispute(
+            payment.id, scoped_id, processor_id
         )
         event: Literal[
             WebhookEventType.dispute_created, WebhookEventType.dispute_updated
         ]
         if dispute is None:
-            amount, tax_amount = order.calculate_refunded_tax_from_total(total)
             dispute = await repository.create(
                 Dispute(
                     payment_processor=PaymentProcessor.asaas,
-                    payment_processor_id=processor_id,
+                    payment_processor_id=scoped_id,
                     status=status,
-                    amount=amount,
-                    tax_amount=tax_amount,
+                    amount=total,
                     currency=payment.currency,
                     reason=reason,
                     payment=payment,
@@ -293,12 +154,22 @@ class DisputeService:
             )
             event = WebhookEventType.dispute_created
         else:
-            if (
-                dispute.payment_id != payment.id
-                or dispute.amount + dispute.tax_amount != total
-            ):
+            if dispute.payment_id != payment.id or dispute.amount != total:
                 raise DisputeError("Inconsistent Asaas chargeback")
-            if dispute.closed or dispute.status == status:
+            recovered = (
+                dispute.status == DisputeStatus.lost and status == DisputeStatus.won
+            )
+            if dispute.status == status == DisputeStatus.lost and not dispute.lost_at:
+                dispute.lost_at = effective_at
+            if (
+                dispute.status == status == DisputeStatus.won
+                and dispute.lost_at is not None
+                and dispute.recovered_at is None
+                and effective_at is not None
+                and effective_at >= dispute.lost_at
+            ):
+                dispute.recovered_at = effective_at
+            if (dispute.closed and not recovered) or dispute.status == status:
                 return
             if (
                 dispute.status == DisputeStatus.under_review
@@ -306,7 +177,16 @@ class DisputeService:
             ):
                 return
             dispute.status = status
+            if (
+                recovered
+                and dispute.lost_at is not None
+                and effective_at is not None
+                and effective_at >= dispute.lost_at
+            ):
+                dispute.recovered_at = effective_at
             event = WebhookEventType.dispute_updated
+        if status == DisputeStatus.lost:
+            dispute.lost_at = effective_at
         # Asaas can report a completed refund alongside the loss. Refunding an
         # order does not stop its subscription from renewing.
         if status == DisputeStatus.lost and (
@@ -328,32 +208,15 @@ class DisputeService:
             stripe_dispute.id,
             options=repository.get_eager_options(),
         )
-        # Then try to find by matching payment info, in case we got a ChargebackStop alert first
-        from_alert = False
-        if dispute is None:
-            dispute = await repository.get_matching_by_dispute_alert(
-                PaymentProcessor.stripe,
-                charge_id,
-                stripe_dispute.amount,
-                stripe_dispute.currency,
-                options=repository.get_eager_options(),
-            )
-            from_alert = dispute is not None
-
         created = False
         if dispute is None:
             payment, order = await self._get_payment_and_order_from_processor_id(
                 session, PaymentProcessor.stripe, charge_id
             )
-            amount, tax_amount = order.calculate_refunded_tax_from_total(
-                stripe_dispute.amount
-            )
-
             dispute, created = await repository.get_or_create_from_stripe(
                 stripe_dispute_id=stripe_dispute.id,
                 status=new_status,
-                amount=amount,
-                tax_amount=tax_amount,
+                amount=stripe_dispute.amount,
                 currency=stripe_dispute.currency,
                 order=order,
                 payment=payment,
@@ -391,14 +254,14 @@ class DisputeService:
         ):
             dispute.status = new_status
         # ⚠️ If the dispute is handled via Verifi RDR network, Stripe will see
-        # it as a "lost" dispute, even if we issued a refund through ChargebackStop.
+        # it as a "lost" dispute.
         # Detect this case, keep the dispute as "prevented", and create a refund.
         elif new_status in {DisputeStatus.lost, DisputeStatus.prevented} and (
             dispute.status == DisputeStatus.prevented
             or is_rapid_resolution_dispute(stripe_dispute)
         ):
             dispute.status = DisputeStatus.prevented
-            if from_alert or not was_closed:  # Make sure we didn't already handle it
+            if not was_closed:
                 balance_transaction = get_dispute_balance_transaction(stripe_dispute)
                 assert balance_transaction is not None
                 await session.flush()
@@ -408,17 +271,8 @@ class DisputeService:
                 await self._revoke(session, dispute)
         elif not was_closed:
             dispute.status = new_status
-            # If won or lost, record the transactions
-            if dispute.resolved:
-                try:
-                    await dispute_transaction_service.create_dispute(
-                        session, dispute=dispute
-                    )
-                    await self._revoke(session, dispute)
-                except DisputeTransactionAlreadyExistsError:
-                    # A concurrent writer already recorded the transactions and
-                    # revoked; the idempotent updates below still apply.
-                    pass
+            if dispute.status in {DisputeStatus.lost, DisputeStatus.won}:
+                await self._revoke(session, dispute)
 
         dispute = await repository.update(dispute)
         await self._sync_support_case(session, dispute, previous_status=previous_status)
@@ -473,7 +327,6 @@ class DisputeService:
                 case = await dispute_case_service.open_case(
                     session, dispute, organization=dispute.order.organization
                 )
-                await self._announce_auto_accept(session, dispute, case)
             elif not await dispute_case_service.is_open(session, case):
                 # Dispute reopened after we'd closed the case (e.g. a prevented
                 # dispute that Stripe escalated back to needs_response).
@@ -499,84 +352,6 @@ class DisputeService:
                 pass
             case _:
                 assert_never(dispute.status)
-
-    async def upsert_from_chargeback_stop(
-        self, session: AsyncSession, alert: ChargebackStopAlert
-    ) -> Dispute:
-        repository = DisputeRepository.from_session(session)
-
-        # ChargebackStop uses PaymentIntent ID, but we use Charge ID
-        payment_intent_id = alert["integration_transaction_id"]
-        if payment_intent_id is None:
-            raise DisputeAlertTransactionNotLinkedError(alert["id"])
-        payment_intent = await stripe_service.get_payment_intent(payment_intent_id)
-        latest_charge = payment_intent.latest_charge
-        assert latest_charge is not None
-        charge_id = get_expandable_id(latest_charge)
-
-        # First try to find by alert processor ID. Locked so concurrent alert
-        # deliveries can't both see a non-prevented dispute and revoke twice.
-        dispute = await repository.get_by_alert_processor_id(
-            DisputeAlertProcessor.chargeback_stop,
-            alert["id"],
-            options=repository.get_eager_options(),
-            for_update=True,
-        )
-        # Then try to find by matching payment info, in case Stripe already pinged us about the dispute
-        if dispute is None:
-            dispute = await repository.get_matching_by_dispute_alert(
-                PaymentProcessor.stripe,
-                charge_id,
-                alert["transaction_amount_in_cents"],
-                alert["transaction_currency_code"].lower(),
-                options=repository.get_eager_options(),
-                for_update=True,
-            )
-
-        created = dispute is None
-        if dispute is None:
-            payment, order = await self._get_payment_and_order_from_processor_id(
-                session, PaymentProcessor.stripe, charge_id
-            )
-            amount, tax_amount = order.calculate_refunded_tax_from_total(
-                alert["transaction_amount_in_cents"]
-            )
-            dispute = await repository.create(
-                Dispute(
-                    amount=amount,
-                    tax_amount=tax_amount,
-                    currency=alert["transaction_currency_code"].lower(),
-                    payment_processor=PaymentProcessor.stripe,
-                    payment_processor_id=None,  # We don't know the dispute ID yet
-                    order=order,
-                    payment=payment,
-                    status=DisputeStatus.early_warning,
-                )
-            )
-
-        previous_status = dispute.status
-        dispute.dispute_alert_processor = DisputeAlertProcessor.chargeback_stop
-        dispute.dispute_alert_processor_id = alert["id"]
-
-        # We refunded the transaction before the dispute could be escalated:
-        # the customer got their money back, so their access goes too.
-        if (
-            alert.get("status") != RETRACTED_ALERT_STATUS
-            and alert["transaction_refund_outcome"] == "REFUNDED"
-            and dispute.status != DisputeStatus.prevented
-        ):
-            dispute.status = DisputeStatus.prevented
-            await self._revoke(session, dispute)
-            case = await dispute_case_service.get_case(session, dispute)
-            if case is not None and await dispute_case_service.is_open(session, case):
-                await dispute_case_service.prevent(session, case)
-
-        dispute = await repository.update(dispute)
-        if created:
-            await self._send_webhook(session, dispute, WebhookEventType.dispute_created)
-        elif dispute.status != previous_status:
-            await self._send_webhook(session, dispute, WebhookEventType.dispute_updated)
-        return dispute
 
     async def _get_payment_and_order_from_processor_id(
         self, session: AsyncSession, processor: PaymentProcessor, processor_id: str

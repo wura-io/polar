@@ -17,7 +17,7 @@ from sqlalchemy import (
     true,
     update,
 )
-from sqlalchemy.orm import joinedload, with_polymorphic
+from sqlalchemy.orm import with_polymorphic
 
 from polar.authz.types import AccessibleOrganizationID
 from polar.kit.repository import (
@@ -34,7 +34,6 @@ from polar.models import (
     Organization,
     OrganizationDomain,
     OrganizationSSOConnection,
-    PayoutAccount,
     Subscription,
     User,
     UserOrganization,
@@ -50,17 +49,11 @@ from polar.models.organization import (
     CAPABILITY_NAMES,
     STATUS_CAPABILITIES,
     OrganizationStatus,
-    SnoozeType,
 )
-from polar.models.organization_review import OrganizationReview
 from polar.models.subscription import SubscriptionStatus
 from polar.models.user_organization import OrganizationRole
 
 from .sorting import OrganizationSortProperty
-
-# Maximum orgs the unsnooze cron processes per run. Bounds worst-case
-# transaction size when many time-based snoozes expire in the same window.
-UNSNOOZE_EXPIRED_BATCH_SIZE = 500
 
 # Maximum orgs the auto-offboard cron processes per run.
 OFFBOARD_EXPIRED_BATCH_SIZE = 500
@@ -84,7 +77,7 @@ def _transition_capabilities_expression(
         return true() if value else false()
 
     new_defaults = STATUS_CAPABILITIES[status]
-    entries: list[ColumnElement[typing.Any]] = [literal("payouts", String), false()]
+    entries: list[ColumnElement[typing.Any]] = []
     for name in CAPABILITY_NAMES:
         current = Organization.capabilities[name].as_boolean()
         is_previous_default = or_(
@@ -159,36 +152,6 @@ class OrganizationRepository(
 
         if for_update:
             statement = statement.with_for_update(of=self.model, nowait=nowait)
-
-        return await self.get_one_or_none(statement)
-
-    async def get_by_account(self, account_id: UUID) -> Organization | None:
-        """Get the organization that owns the given account."""
-        statement = self.get_base_statement().where(
-            Organization.account_id == account_id,
-            Organization.status != OrganizationStatus.BLOCKED,
-        )
-        return await self.get_one_or_none(statement)
-
-    async def get_by_id_with_payout_account(
-        self,
-        id: UUID,
-        *,
-        include_deleted: bool = False,
-        include_blocked: bool = True,
-    ) -> Organization | None:
-        statement = (
-            self.get_base_statement(include_deleted=include_deleted)
-            .options(
-                joinedload(Organization.payout_account).subqueryload(
-                    PayoutAccount.admin
-                )
-            )
-            .where(self.model.id == id)
-        )
-
-        if not include_blocked:
-            statement = statement.where(self.model.status != OrganizationStatus.BLOCKED)
 
         return await self.get_one_or_none(statement)
 
@@ -290,36 +253,6 @@ class OrganizationRepository(
         )
         return await self.get_all(statement)
 
-    async def get_all_by_account(
-        self, account: UUID, *, options: Options = ()
-    ) -> Sequence[Organization]:
-        statement = (
-            self.get_base_statement()
-            .where(
-                Organization.account_id == account,
-                Organization.status != OrganizationStatus.BLOCKED,
-            )
-            .options(*options)
-        )
-        return await self.get_all(statement)
-
-    async def get_expired_time_based_snoozes(
-        self, now: datetime, *, limit: int = UNSNOOZE_EXPIRED_BATCH_SIZE
-    ) -> Sequence[Organization]:
-        """Snoozed orgs whose TIME_BASED deadline has passed."""
-        statement = (
-            self.get_base_statement()
-            .where(
-                Organization.status == OrganizationStatus.SNOOZED,
-                Organization.snooze_type == SnoozeType.TIME_BASED,
-                Organization.snoozed_until.is_not(None),
-                Organization.snoozed_until <= now,
-            )
-            .order_by(Organization.snoozed_until.asc())
-            .limit(limit)
-        )
-        return await self.get_all(statement)
-
     async def get_offboarding_past_period(
         self, cutoff: datetime, *, limit: int = OFFBOARD_EXPIRED_BATCH_SIZE
     ) -> Sequence[Organization]:
@@ -403,8 +336,6 @@ class OrganizationRepository(
                 return self.model.slug
             case OrganizationSortProperty.organization_name:
                 return self.model.name
-            case OrganizationSortProperty.next_review_threshold:
-                return self.model.next_review_threshold
             case OrganizationSortProperty.days_in_status:
                 # Calculate days since status was last updated
                 return (
@@ -510,61 +441,6 @@ class OrganizationRepository(
         result = await self.session.execute(statement)
         return result.scalar() or 0
 
-    async def confirm_review_atomic(
-        self,
-        organization_id: UUID,
-        *,
-        next_review_threshold: int | None,
-        min_threshold: int,
-        now: datetime,
-    ) -> Organization | None:
-        """Atomically transition a REVIEW or SNOOZED organization to ACTIVE.
-
-        Returns the updated ``Organization`` (also merged into the session's
-        identity map via ``populate_existing``), or ``None`` if the row was
-        no longer in a confirmable state — typically because another worker
-        already won the race and flipped the org back to ACTIVE.
-
-        When ``next_review_threshold`` is ``None``, the threshold is doubled
-        server-side from the current row (floored at ``min_threshold``) so
-        that N concurrent confirms doubling at once cannot collapse onto a
-        shared stale snapshot.
-
-        Capabilities move to the ACTIVE defaults, except manual overrides,
-        as in `Organization.set_status`.
-        """
-        threshold_expr = (
-            func.greatest(Organization.next_review_threshold * 2, min_threshold)
-            if next_review_threshold is None
-            else next_review_threshold
-        )
-
-        stmt = (
-            update(Organization)
-            .where(
-                Organization.id == organization_id,
-                Organization.status.in_(
-                    [OrganizationStatus.REVIEW, OrganizationStatus.SNOOZED]
-                ),
-            )
-            .values(
-                status=OrganizationStatus.ACTIVE,
-                status_updated_at=now,
-                capabilities=_transition_capabilities_expression(
-                    [OrganizationStatus.REVIEW, OrganizationStatus.SNOOZED],
-                    OrganizationStatus.ACTIVE,
-                ),
-                next_review_threshold=threshold_expr,
-                initially_reviewed_at=func.coalesce(
-                    Organization.initially_reviewed_at, now
-                ),
-            )
-            .returning(Organization)
-            .execution_options(populate_existing=True)
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
-
     async def increment_customer_invoice_next_number(
         self, organization_id: UUID
     ) -> int:
@@ -584,27 +460,6 @@ class OrganizationRepository(
         result = await self.session.execute(stmt)
         next_number = result.scalar_one()
         return next_number - 1
-
-    async def remove_payout_account(
-        self, organization_id: UUID, payout_account_id: UUID
-    ) -> None:
-        stmt = (
-            update(Organization)
-            .where(
-                Organization.id == organization_id,
-                Organization.payout_account_id == payout_account_id,
-            )
-            .values(payout_account_id=None)
-        )
-        await self.session.execute(stmt)
-
-    async def get_all_by_payout_account(
-        self, payout_account: UUID
-    ) -> Sequence[Organization]:
-        statement = self.get_base_statement().where(
-            Organization.payout_account_id == payout_account,
-        )
-        return await self.get_all(statement)
 
     async def get_all_by_owner_user(self, user_id: UUID) -> Sequence[Organization]:
         statement = (
@@ -635,16 +490,3 @@ class OrganizationRepository(
         )
         result = await self.session.execute(statement)
         return set(result.scalars().all())
-
-
-class OrganizationReviewRepository(RepositoryBase[OrganizationReview]):
-    model = OrganizationReview
-
-    async def get_by_organization(
-        self, organization_id: UUID
-    ) -> OrganizationReview | None:
-        statement = self.get_base_statement().where(
-            OrganizationReview.organization_id == organization_id,
-            ~OrganizationReview.is_deleted,
-        )
-        return await self.get_one_or_none(statement)

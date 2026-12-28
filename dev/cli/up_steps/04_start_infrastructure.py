@@ -1,4 +1,4 @@
-"""Start Docker infrastructure (PostgreSQL, Redis, Minio, Tinybird)."""
+"""Start Docker infrastructure (PostgreSQL, Redis, Minio)."""
 
 from shared import (
     ROOT_DIR,
@@ -12,7 +12,7 @@ from shared import (
 NAME = "Starting infrastructure"
 
 # One-shot jobs like minio-setup exit on purpose and are not in this list.
-LONG_RUNNING_SERVICES = ("db", "redis", "minio", "tinybird")
+LONG_RUNNING_SERVICES = ("db", "redis", "minio")
 
 
 def get_running_services() -> set[str]:
@@ -46,7 +46,7 @@ def run(ctx: Context) -> bool:
     if not ctx.clean:
         compose_cmd.append("--no-recreate")
 
-    service_name = "PostgreSQL, Redis, Minio, Tinybird"
+    service_name = "PostgreSQL, Redis, Minio"
 
     with step_spinner(f"Starting {service_name}..."):
         result = run_command(

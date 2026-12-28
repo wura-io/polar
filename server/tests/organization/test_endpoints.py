@@ -12,7 +12,6 @@ from polar.auth.models import AuthSubject
 from polar.auth.scope import Scope
 from polar.auth.service import auth as auth_service
 from polar.config import settings
-from polar.integrations.polar.service import PolarSelfService
 from polar.kit.utils import utc_now
 from polar.kit.versioning import APIVersion
 from polar.models import (
@@ -26,7 +25,6 @@ from polar.models import (
     Product,
     User,
 )
-from polar.models.account import Account
 from polar.models.organization import (
     Organization,
     OrganizationSocials,
@@ -42,8 +40,6 @@ from polar.models.user_organization import OrganizationRole, UserOrganization
 from polar.organization.repository import OrganizationRepository
 from polar.organization.schemas import DISPUTE_AUTO_ACCEPT_MAX_AMOUNT
 from polar.organization_invitation.repository import OrganizationInvitationRepository
-from polar.organization_review.schemas import ReviewContext
-from polar.payout_account.service import PayoutAccountServiceError
 from polar.postgres import AsyncSession
 from polar.user_organization.service import (
     user_organization as user_organization_service,
@@ -52,15 +48,9 @@ from polar.version import V2026_10, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
-    create_appeal_case,
     create_customer,
     create_order,
-    create_organization_review,
-    create_payout_account,
     create_subscription,
-    create_user,
-    create_verified_organization_email,
 )
 
 # The organization fixture is created now, which is past the cutoff from
@@ -720,7 +710,12 @@ class TestEnablePreviewAccess:
 
         assert response.status_code == 200
         feature_settings = response.json()["feature_settings"]
-        for flag in PolarSelfService.PREVIEW_ACCESS_FEATURE_FLAGS:
+        for flag in (
+            "reset_proration_behavior_enabled",
+            "off_session_charges_enabled",
+            "slack_benefit_enabled",
+            "preview_access_enabled",
+        ):
             assert feature_settings[flag] is True
         # Existing flags are preserved.
         assert feature_settings["issue_funding_enabled"] is True
@@ -730,7 +725,7 @@ class TestEnablePreviewAccess:
 class TestUpdateOrganization:
     @pytest.mark.api_version(V2026_10, V2027_01)
     @pytest.mark.auth
-    async def test_retired_details_are_removed_in_january(
+    async def test_retired_details_are_not_recorded(
         self,
         api_version: APIVersion,
         client: AsyncClient,
@@ -763,18 +758,10 @@ class TestUpdateOrganization:
         assert (
             updated_organization.details.get("product_description") == "Updated product"
         )
-        if api_version == V2026_10:
-            assert updated_organization.details.get("about") == "Retired input"
-            assert updated_organization.details.get("previous_annual_revenue") == 2000
-        else:
-            assert "about" not in updated_organization.details
-            assert "previous_annual_revenue" not in updated_organization.details
-
+        assert "about" not in updated_organization.details
+        assert "previous_annual_revenue" not in updated_organization.details
         response = await client.get(f"/v1/organizations/{updated_organization.id}/kyc")
-        assert response.status_code == 200
-        details = response.json()["details"]
-        assert ("about" in details) is (api_version == V2026_10)
-        assert ("previous_annual_revenue" in details) is (api_version == V2026_10)
+        assert response.status_code == 404
 
     @pytest.mark.api_version(V2026_10, V2027_01)
     @pytest.mark.auth
@@ -998,56 +985,6 @@ class TestUpdateOrganization:
         assert response.status_code == 422
 
     @pytest.mark.auth
-    async def test_negative_revenue_validation(
-        self,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        # Test negative future_annual_revenue
-        response = await client.patch(
-            f"/v1/organizations/{organization.id}",
-            json={
-                "details": {
-                    "about": "Test company",
-                    "product_description": "SaaS product",
-                    "future_annual_revenue": -1000,
-                    "switching": False,
-                    "previous_annual_revenue": 25000,
-                }
-            },
-        )
-
-        assert response.status_code == 422
-        error_detail = response.json()["detail"]
-        assert any("future_annual_revenue" in str(error) for error in error_detail)
-
-    @pytest.mark.auth
-    async def test_negative_previous_revenue_validation(
-        self,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        # Test negative previous_annual_revenue
-        response = await client.patch(
-            f"/v1/organizations/{organization.id}",
-            json={
-                "details": {
-                    "about": "Test company",
-                    "product_description": "SaaS product",
-                    "future_annual_revenue": 50000,
-                    "switching": False,
-                    "previous_annual_revenue": -5000,
-                }
-            },
-        )
-
-        assert response.status_code == 422
-        error_detail = response.json()["detail"]
-        assert any("previous_annual_revenue" in str(error) for error in error_detail)
-
-    @pytest.mark.auth
     async def test_non_updatable_feature_flags_ignored(
         self,
         client: AsyncClient,
@@ -1240,110 +1177,6 @@ class TestUpdateOrganization:
         assert response.status_code == 200
         settings = response.json()["customer_portal_settings"]
         assert settings["customer"]["allow_email_change"] is True
-
-    @pytest.mark.auth
-    async def test_submit_for_review_requires_relevant_fields(
-        self,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        update_response = await client.patch(
-            f"/v1/organizations/{organization.id}",
-            json={
-                "details": {
-                    "product_description": "Too short",
-                    "selling_categories": ["Software / SaaS"],
-                    "pricing_models": ["Subscription"],
-                    "switching": False,
-                }
-            },
-        )
-        assert update_response.status_code == 200
-
-        response = await client.post(
-            f"/v1/organizations/{organization.id}/submit-review"
-        )
-
-        assert response.status_code == 422
-        error_locations = {tuple(error["loc"]) for error in response.json()["detail"]}
-        assert ("body", "website") in error_locations
-        assert ("body", "email") in error_locations
-        assert ("body", "details", "product_description") in error_locations
-
-    @pytest.mark.auth
-    async def test_submit_for_review_requires_details(
-        self,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        update_response = await client.patch(
-            f"/v1/organizations/{organization.id}",
-            json={
-                "website": "https://example.com",
-                "email": "support@example.com",
-            },
-        )
-        assert update_response.status_code == 200
-
-        response = await client.post(
-            f"/v1/organizations/{organization.id}/submit-review"
-        )
-
-        assert response.status_code == 422
-        error_locations = {tuple(error["loc"]) for error in response.json()["detail"]}
-        assert ("body", "details", "product_description") in error_locations
-
-    @pytest.mark.auth
-    async def test_submit_for_review_valid(
-        self,
-        client: AsyncClient,
-        mocker: MockerFixture,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        enqueue_job_mock = mocker.patch("polar.organization.service.enqueue_job")
-
-        organization.status = OrganizationStatus.CREATED
-        await save_fixture(organization)
-        await create_verified_organization_email(
-            save_fixture, organization, "support@example.com"
-        )
-
-        update_response = await client.patch(
-            f"/v1/organizations/{organization.id}",
-            json={
-                "website": "https://example.com",
-                "email": "support@example.com",
-                "details": {
-                    "product_description": "Subscription SaaS for software teams and agencies.",
-                    "selling_categories": ["Software / SaaS"],
-                    "pricing_models": ["Subscription"],
-                    "switching": False,
-                },
-            },
-        )
-        assert update_response.status_code == 200
-
-        response = await client.post(
-            f"/v1/organizations/{organization.id}/submit-review"
-        )
-
-        assert response.status_code == 200
-        assert response.json()["details_submitted_at"] is not None
-        enqueue_job_mock.assert_any_call(
-            "organization_review.run_agent",
-            organization_id=organization.id,
-            context=ReviewContext.SUBMISSION,
-        )
-
-    @pytest.mark.auth
-    async def test_submit_for_review_not_existing(self, client: AsyncClient) -> None:
-        response = await client.post(f"/v1/organizations/{uuid.uuid4()}/submit-review")
-
-        assert response.status_code == 404
 
 
 @pytest.mark.anyio
@@ -1907,7 +1740,7 @@ class TestGetEmbedStatus:
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
-        organization.status = OrganizationStatus.REVIEW
+        organization.status = OrganizationStatus.CREATED
         organization.embed_hosts = ["shop.acme.com", "*.acme.com", "other.com"]
         await save_fixture(organization)
         await save_fixture(
@@ -2094,10 +1927,10 @@ class TestGetPaymentStatus:
         json = response.json()
         assert "payment_ready" in json
         assert "organization_status" in json
-        assert "onboarding_resubmission_requested_at" in json
+        assert "onboarding_resubmission_requested_at" not in json
 
     @pytest.mark.auth
-    async def test_valid_grandfathered_organization(
+    async def test_organization_age_does_not_grant_payment_access(
         self,
         client: AsyncClient,
         save_fixture: SaveFixture,
@@ -2114,171 +1947,7 @@ class TestGetPaymentStatus:
         assert response.status_code == 200
 
         json = response.json()
-        # Should be payment ready even without completing steps
-        assert json["payment_ready"] is True
-
-    async def test_resubmission_null_for_initial_onboarding(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-    ) -> None:
-        """A freshly created organization that was never reset has a null
-        resubmission timestamp — the dashboard should show the initial
-        onboarding checklist, not the resubmission banner."""
-        organization.status = OrganizationStatus.CREATED
-        organization.onboarding_resubmission_requested_at = None
-        await save_fixture(organization)
-
-        response = await client.get(
-            f"/v1/organizations/{organization.id}/payment-status"
-        )
-        assert response.status_code == 200
-        json = response.json()
-        assert json["organization_status"] == "created"
-        assert json["onboarding_resubmission_requested_at"] is None
-
-    async def test_resubmission_set_after_backoffice_reset(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-    ) -> None:
-        """After backoffice resets an organization for review, the fresh
-        payment-status response must surface the resubmission timestamp so
-        the dashboard can show ResubmissionBanner instead of the initial
-        onboarding checklist — even while the cached organization prop is
-        stale."""
-        reset_at = datetime(2026, 7, 28, 12, 0, tzinfo=UTC)
-        organization.status = OrganizationStatus.CREATED
-        organization.onboarding_resubmission_requested_at = reset_at
-        await save_fixture(organization)
-
-        response = await client.get(
-            f"/v1/organizations/{organization.id}/payment-status"
-        )
-        assert response.status_code == 200
-        json = response.json()
-        assert json["organization_status"] == "created"
-        assert json["onboarding_resubmission_requested_at"] is not None
-        assert json["onboarding_resubmission_requested_at"].startswith(
-            "2026-07-28T12:00:00"
-        )
-
-
-@pytest.mark.anyio
-class TestSetPayoutAccount:
-    async def test_anonymous(
-        self, client: AsyncClient, organization: Organization
-    ) -> None:
-        response = await client.patch(
-            f"/v1/organizations/{organization.id}/payout-account",
-            json={"payout_account_id": str(uuid.uuid4())},
-        )
-        assert response.status_code == 401
-
-    @pytest.mark.auth
-    async def test_non_member_returns_404(
-        self,
-        client: AsyncClient,
-        organization: Organization,
-    ) -> None:
-        response = await client.patch(
-            f"/v1/organizations/{organization.id}/payout-account",
-            json={"payout_account_id": str(uuid.uuid4())},
-        )
-        assert response.status_code == 404
-
-    @pytest.mark.auth
-    async def test_non_admin_member_returns_403(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-        user: User,
-    ) -> None:
-        """A regular org member (not admin) cannot set the payout account."""
-        user_organization.role = OrganizationRole.member
-        await save_fixture(user_organization)
-
-        payout_account = await create_payout_account(save_fixture, organization, user)
-        organization.payout_account = None
-        await save_fixture(organization)
-
-        response = await client.patch(
-            f"/v1/organizations/{organization.id}/payout-account",
-            json={"payout_account_id": str(payout_account.id)},
-        )
-        assert response.status_code == 403
-
-    @pytest.mark.auth
-    async def test_admin_can_set_own_payout_account(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-        user: User,
-    ) -> None:
-        """An org admin can set the payout account to one they own."""
-        organization.account = await create_account(save_fixture, user=user)
-        await save_fixture(organization)
-
-        payout_account = await create_payout_account(save_fixture, organization, user)
-        organization.payout_account = None
-        await save_fixture(organization)
-
-        response = await client.patch(
-            f"/v1/organizations/{organization.id}/payout-account",
-            json={"payout_account_id": str(payout_account.id)},
-        )
-        assert response.status_code == 200
-        assert response.json()["id"] == str(organization.id)
-
-    @pytest.mark.auth
-    async def test_admin_cannot_set_other_users_payout_account(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-        user: User,
-    ) -> None:
-        """An org admin cannot assign a payout account they don't own."""
-        organization.account = await create_account(save_fixture, user=user)
-        await save_fixture(organization)
-
-        other_user = await create_user(save_fixture)
-        payout_account = await create_payout_account(
-            save_fixture, organization, other_user
-        )
-        organization.payout_account = None
-        await save_fixture(organization)
-
-        response = await client.patch(
-            f"/v1/organizations/{organization.id}/payout-account",
-            json={"payout_account_id": str(payout_account.id)},
-        )
-        assert response.status_code == 422
-
-    @pytest.mark.auth
-    async def test_unknown_payout_account_returns_422(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-        user: User,
-    ) -> None:
-        organization.account = await create_account(save_fixture, user=user)
-        await save_fixture(organization)
-
-        response = await client.patch(
-            f"/v1/organizations/{organization.id}/payout-account",
-            json={"payout_account_id": str(uuid.uuid4())},
-        )
-        assert response.status_code == 422
+        assert json["payment_ready"] is False
 
 
 @pytest.mark.anyio
@@ -2547,71 +2216,6 @@ class TestDeleteOrganization:
         mock_enqueue.assert_called_once()
 
     @pytest.mark.auth
-    async def test_valid_with_payout_account_deletion(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        account: Account,
-        stripe_payout_account: Account,
-        user_organization: UserOrganization,
-        user: User,
-        mocker: MockerFixture,
-    ) -> None:
-        # Mock payout account deletion to succeed (returns None on success)
-        payout_account_delete_mock = mocker.patch(
-            "polar.organization.service.payout_account_service.unlink_and_maybe_delete",
-            return_value=None,
-        )
-        mock_enqueue = mocker.patch("polar.organization.service.enqueue_job")
-
-        response = await client.delete(f"/v1/organizations/{organization.id}")
-
-        assert response.status_code == 200
-        json = response.json()
-        assert json["deleted"] is True
-        assert json["requires_support"] is False
-        assert json["blocked_reasons"] == []
-
-        # Payout account should have been deleted
-        payout_account_delete_mock.assert_called_once()
-        # No background task should be enqueued (immediate deletion)
-        mock_enqueue.assert_not_called()
-
-    @pytest.mark.auth
-    async def test_payout_account_deletion_failure(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        account: Account,
-        stripe_payout_account: Account,
-        user_organization: UserOrganization,
-        user: User,
-        mocker: MockerFixture,
-    ) -> None:
-        # Mock payout account deletion to fail with an exception
-        # Mock payout account deletion to succeed (returns None on success)
-        payout_account_delete_mock = mocker.patch(
-            "polar.organization.service.payout_account_service.unlink_and_maybe_delete",
-            side_effect=PayoutAccountServiceError("Stripe account deletion failed"),
-        )
-        mock_enqueue = mocker.patch("polar.organization.service.enqueue_job")
-
-        response = await client.delete(f"/v1/organizations/{organization.id}")
-
-        assert response.status_code == 200
-        json = response.json()
-        assert json["deleted"] is False
-        assert json["requires_support"] is True
-        assert "stripe_account_deletion_failed" in json["blocked_reasons"]
-
-        # Payout account deletion should have been attempted
-        payout_account_delete_mock.assert_called_once()
-        # Background task should be enqueued for support ticket
-        mock_enqueue.assert_called_once()
-
-    @pytest.mark.auth
     async def test_not_admin_with_account(
         self,
         client: AsyncClient,
@@ -2630,72 +2234,6 @@ class TestDeleteOrganization:
         assert response.status_code == 403
         json = response.json()
         assert json["detail"] == "You don't have permission to manage the organization"
-
-
-@pytest.mark.anyio
-class TestGetReview:
-    async def test_anonymous(
-        self, client: AsyncClient, organization: Organization
-    ) -> None:
-        response = await client.get(f"/v1/organizations/{organization.id}/review")
-
-        assert response.status_code == 401
-
-    @pytest.mark.auth
-    async def test_not_member(
-        self, client: AsyncClient, organization: Organization
-    ) -> None:
-        response = await client.get(f"/v1/organizations/{organization.id}/review")
-
-        assert response.status_code == 404
-
-    @pytest.mark.auth(
-        AuthSubjectFixture(subject="user"),
-        AuthSubjectFixture(subject="organization"),
-    )
-    async def test_valid(
-        self,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        """Returns the checklist shape: a flat list of leaf checks."""
-        response = await client.get(f"/v1/organizations/{organization.id}/review")
-
-        assert response.status_code == 200
-        json = response.json()
-
-        assert [step["key"] for step in json["preliminary_steps"]] == [
-            "product_configuration",
-            "setup_readiness",
-            "identity.stripe_identity_verification",
-            "payout_account",
-            "product_description",
-            "product_url",
-            "identity.email",
-        ]
-
-    @pytest.mark.auth
-    async def test_empty_org_blocks_submission(
-        self,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        """A freshly created org with no details has every check pending."""
-        response = await client.get(f"/v1/organizations/{organization.id}/review")
-
-        assert response.status_code == 200
-        json = response.json()
-        assert json["can_submit"] is False
-        assert json["submitted_at"] is None
-        assert json["verdict"] is None
-        assert json["appeal"] is None
-        assert all(step["status"] == "pending" for step in json["preliminary_steps"])
-        # Aggregate checks carry reasons on sub_checks, not the parent.
-        for step in json["preliminary_steps"]:
-            targets = step["sub_checks"] or [step]
-            assert all("not_started" in node["reasons"] for node in targets)
 
 
 @pytest.mark.anyio
@@ -2742,9 +2280,11 @@ class TestCheckSlugAvailability:
         assert response.json()["preview"] == {
             "customer_portal_url": f"{settings.FRONTEND_BASE_URL.rstrip('/')}"
             "/a-very-long-organization-slug/portal",
-            "statement_descriptor": "POLAR* A-VERY-LONG-ORG",
+            "statement_descriptor": "a-very-long-organization-slug"[
+                : settings.stripe_descriptor_suffix_max_length
+            ],
             "invoice_prefix": "A-VERY-LONG-ORGANIZATION-SLUG",
-            "invoice_sender_name": f"Acme Inc via {settings.INVOICES_NAME}",
+            "invoice_sender_name": "Acme Inc",
             "email_sender_name": f"Acme Inc (via {settings.EMAIL_FROM_NAME})",
             "email_sender_address": "a-very-long-organization-slug"
             f"@{settings.EMAIL_FROM_DOMAIN}",
@@ -2771,44 +2311,6 @@ class TestCheckSlugAvailability:
 
         assert response.status_code == 200
         assert response.json()["available"] is available
-
-
-@pytest.mark.anyio
-class TestGetReviewStatus:
-    @pytest.mark.auth
-    async def test_appeal_case_id_present_when_case_exists(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        review = await create_organization_review(save_fixture, organization)
-        case = await create_appeal_case(save_fixture, organization, review=review)
-
-        response = await client.get(
-            f"/v1/organizations/{organization.id}/review-status"
-        )
-
-        assert response.status_code == 200
-        assert response.json()["appeal_case_id"] == str(case.id)
-
-    @pytest.mark.auth
-    async def test_appeal_case_id_null_without_case(
-        self,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        await create_organization_review(save_fixture, organization)
-
-        response = await client.get(
-            f"/v1/organizations/{organization.id}/review-status"
-        )
-
-        assert response.status_code == 200
-        assert response.json()["appeal_case_id"] is None
 
 
 @pytest.mark.anyio
@@ -3020,4 +2522,4 @@ class TestAgentClosedRoutes:
             json={},
         )
 
-        assert response.status_code == 401
+        assert response.status_code == (401 if path == "/members/invite" else 404)

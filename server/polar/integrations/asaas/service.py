@@ -1,5 +1,8 @@
+from datetime import UTC
 from hmac import compare_digest
+from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from pydantic import SecretStr
 from sqlalchemy.exc import IntegrityError
@@ -22,6 +25,7 @@ from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.checkout import CheckoutStatus
 from polar.models.external_event import ExternalEventSource
 from polar.models.order import OrderBillingReasonInternal
+from polar.models.organization import OrganizationStatus
 from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncReadSession, AsyncSession
 
@@ -40,7 +44,7 @@ class ConnectionConflict(PolarError):
     def __init__(self) -> None:
         super().__init__(
             "This account cannot be linked. Use a separate Asaas account per "
-            "organization and switch to Stripe before changing accounts.",
+            "organization and disconnect before changing accounts.",
             409,
         )
 
@@ -54,7 +58,7 @@ class AsaasConnectionService:
 
     def describe(self, account_id: UUID | None) -> PaymentProviderSettings:
         return PaymentProviderSettings(
-            processor=PaymentProcessor.asaas if account_id else PaymentProcessor.stripe,
+            processor=PaymentProcessor.asaas if account_id else None,
             environment=self.environment,
             account_suffix=str(account_id)[-6:] if account_id else None,
         )
@@ -112,7 +116,7 @@ class AsaasConnectionService:
                 raise BadRequest("Enter an Asaas API key.")
             account_id = await verify_account(key, self.environment)
         elif key is not None or secret is not None:
-            raise BadRequest("Do not send Asaas credentials when selecting Stripe.")
+            raise BadRequest("Do not send credentials when disconnecting Asaas.")
 
         locked = await OrganizationRepository.from_session(session).get_by_id(
             organization.id, for_update=True
@@ -145,6 +149,12 @@ class AsaasConnectionService:
             await connection.set_webhook_secret(secret.get_secret_value())
         await connection.set_api_key(key.get_secret_value())
         connection.enabled = True
+        if (
+            locked.status == OrganizationStatus.CREATED
+            and locked.slug
+            and not locked.is_deleted
+        ):
+            locked.set_status(OrganizationStatus.ACTIVE)
         try:
             await repo.create(connection, flush=True)
         except IntegrityError:
@@ -176,6 +186,9 @@ class AsaasConnectionService:
             # An organization may also collect payments outside Polar.
             return
 
+        occurred_at = notification.dateCreated
+        if occurred_at is not None and occurred_at.tzinfo is None:
+            occurred_at = occurred_at.replace(tzinfo=ZoneInfo("America/Sao_Paulo"))
         await external_event_service.enqueue(
             session,
             ExternalEventSource.asaas,
@@ -186,19 +199,24 @@ class AsaasConnectionService:
                 "connection_id": str(connection.id),
                 "checkout_id": str(checkout_id),
                 "payment_id": payment.id,
+                **(
+                    {"occurred_at": occurred_at.astimezone(UTC).isoformat()}
+                    if occurred_at
+                    else {}
+                ),
             },
         )
 
     async def resolve_checkout(
         self, session: AsyncReadSession, organization_id: UUID, currency: str
-    ) -> tuple[PaymentProcessor, UUID | None]:
+    ) -> tuple[PaymentProcessor | Literal["unconfigured"], UUID | None]:
         if currency != "brl":
-            return PaymentProcessor.stripe, None
+            return "unconfigured", None
         connection = await AsaasConnectionRepository.from_session(session).get_active(
             organization_id, self.environment
         )
         if connection is None:
-            return PaymentProcessor.stripe, None
+            return "unconfigured", None
         if self.environment != AsaasEnvironment.sandbox:
             raise BadRequest("Asaas card processing is only available in sandbox.")
         return PaymentProcessor.asaas, connection.id

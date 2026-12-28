@@ -35,7 +35,6 @@ from polar.support_case.repository import (
     DisputeSupportCaseRepository,
     SupportCaseAttachmentRepository,
     SupportCaseMessageRepository,
-    SupportCaseRepository,
 )
 from polar.support_case.service import support_case as support_case_service
 from polar.worker import enqueue_job
@@ -69,7 +68,6 @@ router = BackofficeRouter()
 
 ALL_CASE_TYPES = "all"
 _CASE_LISTS = {
-    SupportCaseType.review_appeal.value: ("Appeals", "support_cases:appeals"),
     SupportCaseType.dispute.value: ("Disputes", "support_cases:disputes"),
 }
 _ALL_CASES = ("Cases", "support_cases:list")
@@ -184,9 +182,7 @@ def _render_filters(
         ("dispute_status", dispute_status, _DISPUTE_STATUS_OPTIONS),
         ("due", due, due_options),
     )
-    selects = (
-        *(dispute_selects if case_type != SupportCaseType.review_appeal else ()),
-    )
+    selects = dispute_selects
     with tag.form(
         method="GET",
         action=case_list_url(request, case_type),
@@ -258,7 +254,7 @@ def _case_summary(case: SupportCase, dispute: Dispute | None) -> str:
         return label
     parts = [
         label,
-        formatters.currency(dispute.amount + dispute.tax_amount, dispute.currency),
+        formatters.currency(dispute.amount, dispute.currency),
     ]
     if dispute.reason is not None:
         parts.append(dispute.reason.replace("_", " ").capitalize())
@@ -378,7 +374,7 @@ def render_cases_table(
                             if dispute is not None:
                                 text(
                                     formatters.currency(
-                                        dispute.amount + dispute.tax_amount,
+                                        dispute.amount,
                                         dispute.currency,
                                     )
                                 )
@@ -415,7 +411,7 @@ async def _load_case_and_organization(
     session: AsyncSession, case_id: uuid.UUID
 ) -> tuple[SupportCase, Organization]:
     """Load a case and its organization (incl. soft-deleted/blocked), or raise 404."""
-    case = await SupportCaseRepository.from_session(session).get_by_id(
+    case = await DisputeSupportCaseRepository.from_session(session).get_by_id(
         case_id, options=(joinedload(SupportCase.organization),)
     )
     if case is None:
@@ -433,7 +429,7 @@ async def take_case(
     user_session: BackofficeUserSession = Depends(get_admin),
 ) -> HXRedirectResponse:
     """Assign a case to the acting staff member (advisory; any case type)."""
-    case = await SupportCaseRepository.from_session(session).get_by_id(case_id)
+    case = await DisputeSupportCaseRepository.from_session(session).get_by_id(case_id)
     if case is None:
         raise HTTPException(status_code=404, detail="Support case not found")
     await support_case_service.assign(session, case, assignee=user_session.user)
@@ -449,7 +445,7 @@ async def release_case(
     user_session: BackofficeUserSession = Depends(get_admin),
 ) -> HXRedirectResponse:
     """Clear a case's assignee."""
-    case = await SupportCaseRepository.from_session(session).get_by_id(case_id)
+    case = await DisputeSupportCaseRepository.from_session(session).get_by_id(case_id)
     if case is None:
         raise HTTPException(status_code=404, detail="Support case not found")
     await support_case_service.unassign(session, case, actor=user_session.user)
@@ -467,7 +463,7 @@ async def reply_case(
     """Post a staff reply (or internal note) to any case, then notify the
     organization if it's merchant-visible. Internal notes are allowed on closed
     cases too, so staff can keep following up after a decision."""
-    case = await SupportCaseRepository.from_session(session).get_by_id(case_id)
+    case = await DisputeSupportCaseRepository.from_session(session).get_by_id(case_id)
     if case is None:
         raise HTTPException(status_code=404, detail="Support case not found")
 
@@ -684,24 +680,6 @@ async def _render_case_list(
                 pass
 
 
-@router.get("/appeals", name="support_cases:appeals")
-async def list_appeals(
-    request: Request,
-    filters: Annotated[CaseListFilters, Query()],
-    pagination: PaginationParamsQuery,
-    session: AsyncSession = Depends(get_db_read_session),
-    user_session: BackofficeUserSession = Depends(get_admin),
-) -> None:
-    await _render_case_list(
-        request,
-        SupportCaseType.review_appeal.value,
-        filters,
-        pagination,
-        session,
-        user_session,
-    )
-
-
 @router.get("/disputes", name="support_cases:disputes")
 async def list_disputes(
     request: Request,
@@ -729,19 +707,13 @@ async def list_cases(
     session: AsyncSession = Depends(get_db_read_session),
     user_session: BackofficeUserSession = Depends(get_admin),
 ) -> RedirectResponse | None:
-    """Every case type with ``type=all``; otherwise the list of one type,
-    appeals by default."""
     if type == ALL_CASE_TYPES:
         await _render_case_list(
             request, ALL_CASE_TYPES, filters, pagination, session, user_session
         )
         return None
     query = {key: value for key, value in request.query_params.items() if key != "type"}
-    case_type = (
-        SupportCaseType.dispute.value
-        if type == SupportCaseType.dispute
-        else SupportCaseType.review_appeal.value
-    )
+    case_type = SupportCaseType.dispute.value
     return RedirectResponse(case_list_url(request, case_type, **query))
 
 

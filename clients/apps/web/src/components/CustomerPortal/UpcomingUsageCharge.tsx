@@ -32,7 +32,6 @@ export const UpcomingUsageCharge = ({
     return null
   }
 
-  const hasTaxes = preview && preview.tax_amount > 0
   const hasDiscount = preview && preview.discount_amount > 0
 
   const format = (amount: number) =>
@@ -78,7 +77,7 @@ export const UpcomingUsageCharge = ({
       <PortalDivider />
 
       <PortalRows>
-        {(hasTaxes || hasDiscount) && (
+        {hasDiscount && (
           <PortalRow label="Subtotal" value={format(preview.subtotal_amount)} />
         )}
         {hasDiscount && (
@@ -86,9 +85,6 @@ export const UpcomingUsageCharge = ({
             label="Discount"
             value={format(-1 * preview.discount_amount)}
           />
-        )}
-        {hasTaxes && (
-          <PortalRow label="Taxes" value={format(preview.tax_amount)} />
         )}
         <PortalRow
           emphasis

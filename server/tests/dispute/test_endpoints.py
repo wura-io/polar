@@ -3,9 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from httpx2 import AsyncClient
-from pytest_mock import MockerFixture
 
-from polar.auth.permission import ROLE_PERMISSIONS, OrganizationPermission
 from polar.kit.utils import utc_now
 from polar.models import Customer, Dispute, Organization, Product, UserOrganization
 from polar.version import V2026_10, V2027_01
@@ -16,7 +14,6 @@ from tests.fixtures.random_objects import (
     create_order,
     create_payment,
 )
-from tests.fixtures.stripe import build_stripe_dispute
 
 
 @pytest.fixture
@@ -238,79 +235,3 @@ class TestGetDispute:
 
         assert response.status_code == 200
         assert "evidence_requirements" not in response.json()
-
-
-@pytest.mark.anyio
-class TestAcceptDispute:
-    async def test_anonymous(self, client: AsyncClient) -> None:
-        response = await client.post(f"/v1/disputes/{uuid.uuid4()}/accept")
-
-        assert response.status_code == 401
-
-    @pytest.mark.auth
-    async def test_other_organization_dispute_not_found(
-        self,
-        client: AsyncClient,
-        dispute_organization_second: Dispute,
-        user_organization: UserOrganization,
-    ) -> None:
-        response = await client.post(
-            f"/v1/disputes/{dispute_organization_second.id}/accept"
-        )
-
-        assert response.status_code == 404
-
-    @pytest.mark.auth
-    async def test_requires_sales_manage(
-        self,
-        client: AsyncClient,
-        dispute: Dispute,
-        mocker: MockerFixture,
-        user_organization: UserOrganization,
-    ) -> None:
-        mocker.patch.dict(
-            ROLE_PERMISSIONS,
-            {
-                user_organization.role: ROLE_PERMISSIONS[user_organization.role]
-                - {OrganizationPermission.sales_manage}
-            },
-        )
-        close_mock = mocker.patch("polar.dispute.service.stripe_service.close_dispute")
-        url = f"/v1/disputes/{dispute.id}"
-
-        assert (await client.get(url)).status_code == 200
-        assert (await client.post(f"{url}/accept")).status_code == 403
-        close_mock.assert_not_awaited()
-
-    @pytest.mark.auth
-    async def test_accept(
-        self,
-        client: AsyncClient,
-        mocker: MockerFixture,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        customer: Customer,
-        product: Product,
-        user_organization: UserOrganization,
-    ) -> None:
-        case = await create_dispute_case(save_fixture, organization, customer, product)
-        # Stub the processor call and the loss side-effects; let the rest run.
-        mocker.patch("polar.dispute.service.dispute_transaction_service.create_dispute")
-        mocker.patch(
-            "polar.dispute.service.benefit_grant_service.enqueue_benefits_grants"
-        )
-        close_mock = mocker.patch("polar.dispute.service.stripe_service.close_dispute")
-        close_mock.return_value = build_stripe_dispute(
-            status="lost", balance_transactions=[]
-        )
-
-        response = await client.post(f"/v1/disputes/{case.dispute_id}/accept")
-
-        assert response.status_code == 200
-        json = response.json()
-        assert json["id"] == str(case.dispute_id)
-        assert json["status"] == "lost"
-        # The `case_id` column-property must serialize (regression: it was expired
-        # by the status UPDATE and lazily loaded mid-serialization).
-        assert json["case_id"] == str(case.id)
-        close_mock.assert_awaited_once()

@@ -2224,7 +2224,6 @@
           "public"
         ],
         "summary": "List Seats",
-        "description": "**Scopes**: `customer_portal:read` `customer_portal:write`",
         "operationId": "customer_portal:seats:list_seats",
         "security": [
           {
@@ -2311,10 +2310,6 @@
             }
           }
         },
-        "x-polar-allowed-subjects": [
-          "Customer",
-          "Member"
-        ],
         "x-codeSamples": [
           {
             "lang": "python",
@@ -5521,11 +5516,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name (name preserved for businesses with tax_id), clears billing address, and removes OAuth account data.",
+              "description": "If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name, clears billing address, and removes OAuth account data.",
               "default": false,
               "title": "Anonymize"
             },
-            "description": "If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name (name preserved for businesses with tax_id), clears billing address, and removes OAuth account data."
+            "description": "If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name, clears billing address, and removes OAuth account data."
           }
         ],
         "responses": {
@@ -13791,11 +13786,11 @@
         "x-codeSamples": [
           {
             "lang": "python",
-            "source": "from polar.v2026_10 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.oauth2.clients.oauth2.create_client(\n    redirect_uris=['https://example.com'],\n    token_endpoint_auth_method='client_secret_post',\n    grant_types=['authorization_code', 'refresh_token'],\n    response_types=['code'],\n    scope=('openid profile email user:read user:write organizations:read '\n     'organizations:write custom_fields:read custom_fields:write '\n     'discounts:read discounts:write checkout_links:read '\n     'checkout_links:write checkouts:read checkouts:write '\n     'transactions:read transactions:write payouts:read payouts:write '\n     'products:read products:write benefits:read benefits:write '\n     'catalogs:read events:read events:write meters:read meters:write '\n     'files:read files:write subscriptions:read subscriptions:write '\n     'customers:read customers:write members:read members:write '\n     'wallets:read wallets:write disputes:read disputes:write '\n     'customer_meters:read customer_sessions:write member_sessions:write '\n     'customer_seats:read customer_seats:write orders:read orders:write '\n     'refunds:read refunds:write payments:read metrics:read metrics:write '\n     'webhooks:read webhooks:write license_keys:read license_keys:write '\n     'customer_portal:read customer_portal:write notifications:read '\n     'notifications:write notification_recipients:read '\n     'notification_recipients:write'),\n    client_name='string',\n)\nprint(response)\n"
+            "source": "from polar.v2026_10 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.oauth2.clients.oauth2.create_client(\n    redirect_uris=['https://example.com'],\n    token_endpoint_auth_method='client_secret_post',\n    grant_types=['authorization_code', 'refresh_token'],\n    response_types=['code'],\n    scope=('openid profile email user:read user:write organizations:read '\n     'organizations:write custom_fields:read custom_fields:write '\n     'discounts:read discounts:write checkout_links:read '\n     'checkout_links:write checkouts:read checkouts:write products:read '\n     'products:write benefits:read benefits:write catalogs:read '\n     'events:read events:write meters:read meters:write files:read '\n     'files:write subscriptions:read subscriptions:write customers:read '\n     'customers:write members:read members:write disputes:read '\n     'disputes:write customer_meters:read customer_sessions:write '\n     'member_sessions:write customer_seats:read customer_seats:write '\n     'orders:read orders:write refunds:read refunds:write payments:read '\n     'metrics:read metrics:write webhooks:read webhooks:write '\n     'license_keys:read license_keys:write customer_portal:read '\n     'customer_portal:write notifications:read notifications:write '\n     'notification_recipients:read notification_recipients:write'),\n    client_name='string',\n)\nprint(response)\n"
           },
           {
             "lang": "typescript",
-            "source": "import { createPolar } from \"@polar-sh/sdk/2026-10\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.oauth2.clients.oauth2.createClient(\n  {\n    \"redirect_uris\": [\n      \"https://example.com\"\n    ],\n    \"token_endpoint_auth_method\": \"client_secret_post\",\n    \"grant_types\": [\n      \"authorization_code\",\n      \"refresh_token\"\n    ],\n    \"response_types\": [\n      \"code\"\n    ],\n    \"scope\": \"openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write transactions:read transactions:write payouts:read payouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write wallets:read wallets:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write\",\n    \"client_name\": \"string\"\n  },\n);\nconsole.log(response);\n"
+            "source": "import { createPolar } from \"@polar-sh/sdk/2026-10\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.oauth2.clients.oauth2.createClient(\n  {\n    \"redirect_uris\": [\n      \"https://example.com\"\n    ],\n    \"token_endpoint_auth_method\": \"client_secret_post\",\n    \"grant_types\": [\n      \"authorization_code\",\n      \"refresh_token\"\n    ],\n    \"response_types\": [\n      \"code\"\n    ],\n    \"scope\": \"openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write\",\n    \"client_name\": \"string\"\n  },\n);\nconsole.log(response);\n"
           }
         ]
       }
@@ -13929,11 +13924,11 @@
         "x-codeSamples": [
           {
             "lang": "python",
-            "source": "from polar.v2026_10 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.oauth2.clients.oauth2.update_client(\n    'string',\n    redirect_uris=['https://example.com'],\n    token_endpoint_auth_method='client_secret_post',\n    grant_types=['authorization_code', 'refresh_token'],\n    response_types=['code'],\n    scope=('openid profile email user:read user:write organizations:read '\n     'organizations:write custom_fields:read custom_fields:write '\n     'discounts:read discounts:write checkout_links:read '\n     'checkout_links:write checkouts:read checkouts:write '\n     'transactions:read transactions:write payouts:read payouts:write '\n     'products:read products:write benefits:read benefits:write '\n     'catalogs:read events:read events:write meters:read meters:write '\n     'files:read files:write subscriptions:read subscriptions:write '\n     'customers:read customers:write members:read members:write '\n     'wallets:read wallets:write disputes:read disputes:write '\n     'customer_meters:read customer_sessions:write member_sessions:write '\n     'customer_seats:read customer_seats:write orders:read orders:write '\n     'refunds:read refunds:write payments:read metrics:read metrics:write '\n     'webhooks:read webhooks:write license_keys:read license_keys:write '\n     'customer_portal:read customer_portal:write notifications:read '\n     'notifications:write notification_recipients:read '\n     'notification_recipients:write'),\n    client_name='string',\n    client_id='string',\n)\nprint(response)\n"
+            "source": "from polar.v2026_10 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.oauth2.clients.oauth2.update_client(\n    'string',\n    redirect_uris=['https://example.com'],\n    token_endpoint_auth_method='client_secret_post',\n    grant_types=['authorization_code', 'refresh_token'],\n    response_types=['code'],\n    scope=('openid profile email user:read user:write organizations:read '\n     'organizations:write custom_fields:read custom_fields:write '\n     'discounts:read discounts:write checkout_links:read '\n     'checkout_links:write checkouts:read checkouts:write products:read '\n     'products:write benefits:read benefits:write catalogs:read '\n     'events:read events:write meters:read meters:write files:read '\n     'files:write subscriptions:read subscriptions:write customers:read '\n     'customers:write members:read members:write disputes:read '\n     'disputes:write customer_meters:read customer_sessions:write '\n     'member_sessions:write customer_seats:read customer_seats:write '\n     'orders:read orders:write refunds:read refunds:write payments:read '\n     'metrics:read metrics:write webhooks:read webhooks:write '\n     'license_keys:read license_keys:write customer_portal:read '\n     'customer_portal:write notifications:read notifications:write '\n     'notification_recipients:read notification_recipients:write'),\n    client_name='string',\n    client_id='string',\n)\nprint(response)\n"
           },
           {
             "lang": "typescript",
-            "source": "import { createPolar } from \"@polar-sh/sdk/2026-10\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.oauth2.clients.oauth2.updateClient(\n  \"string\",\n  {\n    \"redirect_uris\": [\n      \"https://example.com\"\n    ],\n    \"token_endpoint_auth_method\": \"client_secret_post\",\n    \"grant_types\": [\n      \"authorization_code\",\n      \"refresh_token\"\n    ],\n    \"response_types\": [\n      \"code\"\n    ],\n    \"scope\": \"openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write transactions:read transactions:write payouts:read payouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write wallets:read wallets:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write\",\n    \"client_name\": \"string\",\n    \"client_id\": \"string\"\n  },\n);\nconsole.log(response);\n"
+            "source": "import { createPolar } from \"@polar-sh/sdk/2026-10\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.oauth2.clients.oauth2.updateClient(\n  \"string\",\n  {\n    \"redirect_uris\": [\n      \"https://example.com\"\n    ],\n    \"token_endpoint_auth_method\": \"client_secret_post\",\n    \"grant_types\": [\n      \"authorization_code\",\n      \"refresh_token\"\n    ],\n    \"response_types\": [\n      \"code\"\n    ],\n    \"scope\": \"openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write\",\n    \"client_name\": \"string\",\n    \"client_id\": \"string\"\n  },\n);\nconsole.log(response);\n"
           }
         ]
       },
@@ -17375,113 +17370,6 @@
         ]
       }
     },
-    "/v1/disputes/{id}/accept": {
-      "post": {
-        "tags": [
-          "disputes",
-          "public",
-          "mcp",
-          "cli"
-        ],
-        "summary": "Accept Dispute",
-        "description": "Accept a dispute, conceding the chargeback.\n\nCloses the dispute with the processor (settling it as `lost`) and records\nthe merchant's decision on the dispute's support case.\n\n**Scopes**: `disputes:write`",
-        "operationId": "disputes:accept",
-        "security": [
-          {
-            "oidc": [
-              "disputes:write"
-            ]
-          },
-          {
-            "pat": [
-              "disputes:write"
-            ]
-          },
-          {
-            "oat": [
-              "disputes:write"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid4",
-              "description": "The dispute ID.",
-              "title": "Id"
-            },
-            "description": "The dispute ID."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Dispute"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Dispute not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResourceNotFound"
-                }
-              }
-            }
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DisputeNotOpenError"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "x-tool-name": "disputes_accept",
-        "x-tool-title": "Accept Dispute",
-        "x-tool-description": "Accept a dispute, conceding the chargeback.\n\nCloses the dispute with the processor (settling it as `lost`) and records\nthe merchant's decision on the dispute's support case.",
-        "x-tool-annotations": [
-          "destructive"
-        ],
-        "x-polar-allowed-subjects": [
-          "Organization",
-          "Platform",
-          "User"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "python",
-            "source": "from polar.v2026_10 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.disputes.accept(\n    '00000000-0000-4000-8000-000000000000',\n)\nprint(response)\n"
-          },
-          {
-            "lang": "typescript",
-            "source": "import { createPolar } from \"@polar-sh/sdk/2026-10\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.disputes.accept(\n  \"00000000-0000-4000-8000-000000000000\",\n);\nconsole.log(response);\n"
-          }
-        ]
-      }
-    },
     "/v1/refunds/": {
       "get": {
         "tags": [
@@ -17814,7 +17702,7 @@
           "cli"
         ],
         "summary": "Create Refund",
-        "description": "Create a refund.\n\n**Scopes**: `refunds:write`",
+        "description": "Request a full refund of a payment on its original Asaas connection.\n\n**Scopes**: `refunds:write`",
         "operationId": "refunds:create",
         "security": [
           {
@@ -17865,11 +17753,11 @@
             }
           },
           "409": {
-            "description": "Stripe already refunded the payment at its own expense.",
+            "description": "A refund request is already pending.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RefundPaymentAlreadyRefundedByStripe"
+                  "$ref": "#/components/schemas/RefundPendingCreation"
                 }
               }
             }
@@ -17887,7 +17775,7 @@
         },
         "x-tool-name": "refunds_create",
         "x-tool-title": "Create Refund",
-        "x-tool-description": "Create a refund.",
+        "x-tool-description": "Request a full refund of a payment on its original Asaas connection.",
         "x-polar-allowed-subjects": [
           "Organization",
           "Platform",
@@ -19414,11 +19302,11 @@
         "x-codeSamples": [
           {
             "lang": "python",
-            "source": "from polar.v2026_10 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.checkout_links.create(\n    payment_processor='stripe',\n    allow_discount_codes=True,\n    require_billing_address=False,\n    product_price_id='00000000-0000-4000-8000-000000000000',\n)\nprint(response)\n"
+            "source": "from polar.v2026_10 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.checkout_links.create(\n    allow_discount_codes=True,\n    require_billing_address=False,\n    product_price_id='00000000-0000-4000-8000-000000000000',\n)\nprint(response)\n"
           },
           {
             "lang": "typescript",
-            "source": "import { createPolar } from \"@polar-sh/sdk/2026-10\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.checkoutLinks.create(\n  {\n    \"payment_processor\": \"stripe\",\n    \"allow_discount_codes\": true,\n    \"require_billing_address\": false,\n    \"product_price_id\": \"00000000-0000-4000-8000-000000000000\"\n  },\n);\nconsole.log(response);\n"
+            "source": "import { createPolar } from \"@polar-sh/sdk/2026-10\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.checkoutLinks.create(\n  {\n    \"allow_discount_codes\": true,\n    \"require_billing_address\": false,\n    \"product_price_id\": \"00000000-0000-4000-8000-000000000000\"\n  },\n);\nconsole.log(response);\n"
           }
         ]
       }
@@ -25842,8 +25730,7 @@
           "min",
           "avg",
           "unique"
-        ],
-        "title": "AggregationFunction"
+        ]
       },
       "AlreadyActiveSubscriptionError": {
         "properties": {
@@ -26064,10 +25951,6 @@
               "checkout_links:write": "Create or modify checkout links",
               "checkouts:read": "Read checkout sessions",
               "checkouts:write": "Create or modify checkout sessions",
-              "transactions:read": "Read transactions",
-              "transactions:write": "Create or modify transactions",
-              "payouts:read": "Read payouts",
-              "payouts:write": "Create or modify payouts",
               "products:read": "Read products",
               "products:write": "Create or modify products",
               "benefits:read": "Read benefits",
@@ -26086,8 +25969,6 @@
               "customers:write": "Create or modify customers",
               "members:read": "Read members",
               "members:write": "Create or modify members",
-              "wallets:read": "Read wallets",
-              "wallets:write": "Create or modify wallets",
               "disputes:read": "Read disputes",
               "disputes:write": "Create or modify disputes",
               "customer_meters:read": "Read customer meters",
@@ -26189,10 +26070,6 @@
               "checkout_links:write": "Create or modify checkout links",
               "checkouts:read": "Read checkout sessions",
               "checkouts:write": "Create or modify checkout sessions",
-              "transactions:read": "Read transactions",
-              "transactions:write": "Create or modify transactions",
-              "payouts:read": "Read payouts",
-              "payouts:write": "Create or modify payouts",
               "products:read": "Read products",
               "products:write": "Create or modify products",
               "benefits:read": "Read benefits",
@@ -26211,8 +26088,6 @@
               "customers:write": "Create or modify customers",
               "members:read": "Read members",
               "members:write": "Create or modify members",
-              "wallets:read": "Read wallets",
-              "wallets:write": "Create or modify wallets",
               "disputes:read": "Read disputes",
               "disputes:write": "Create or modify disputes",
               "customer_meters:read": "Read customer meters",
@@ -26305,1201 +26180,6 @@
           "detail"
         ],
         "title": "BadRequest"
-      },
-      "BalanceCreditOrderEvent": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Id",
-            "description": "The ID of the object."
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The timestamp of the event.",
-            "examples": [
-              "2026-01-01T00:00:00.000000Z"
-            ]
-          },
-          "organization_id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Organization Id",
-            "description": "The ID of the organization owning the event.",
-            "examples": [
-              "1dbfc517-0bbf-4301-9ba8-555ca42b9737"
-            ]
-          },
-          "customer_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Id",
-            "description": "ID of the customer in your Polar organization associated with the event."
-          },
-          "customer": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Customer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The customer associated with the event."
-          },
-          "external_customer_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Customer Id",
-            "description": "ID of the customer in your system associated with the event."
-          },
-          "member_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Id",
-            "description": "ID of the member within the customer's organization who performed the action inside B2B."
-          },
-          "external_member_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Member Id",
-            "description": "ID of the member in your system within the customer's organization who performed the action inside B2B."
-          },
-          "child_count": {
-            "type": "integer",
-            "title": "Child Count",
-            "description": "Number of direct child events linked to this event.",
-            "default": 0
-          },
-          "parent_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent Id",
-            "description": "The ID of the parent event."
-          },
-          "label": {
-            "type": "string",
-            "title": "Label",
-            "description": "Human readable label of the event type."
-          },
-          "source": {
-            "type": "string",
-            "const": "system",
-            "title": "Source",
-            "description": "The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."
-          },
-          "name": {
-            "type": "string",
-            "const": "balance.credit_order",
-            "title": "Name",
-            "description": "The name of the event."
-          },
-          "metadata": {
-            "$ref": "#/components/schemas/BalanceCreditOrderMetadata"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "timestamp",
-          "organization_id",
-          "customer_id",
-          "customer",
-          "external_customer_id",
-          "label",
-          "source",
-          "name",
-          "metadata"
-        ],
-        "title": "BalanceCreditOrderEvent",
-        "description": "An event created by Polar when an order is paid via customer balance."
-      },
-      "BalanceCreditOrderMetadata": {
-        "properties": {
-          "order_id": {
-            "type": "string",
-            "title": "Order Id"
-          },
-          "product_id": {
-            "type": "string",
-            "title": "Product Id"
-          },
-          "subscription_id": {
-            "type": "string",
-            "title": "Subscription Id"
-          },
-          "amount": {
-            "type": "integer",
-            "title": "Amount"
-          },
-          "currency": {
-            "type": "string",
-            "title": "Currency"
-          },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount"
-          },
-          "tax_state": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax State"
-          },
-          "tax_country": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Country"
-          },
-          "fee": {
-            "type": "integer",
-            "title": "Fee"
-          },
-          "exchange_rate": {
-            "type": "number",
-            "title": "Exchange Rate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "order_id",
-          "amount",
-          "currency",
-          "tax_amount",
-          "fee"
-        ],
-        "title": "BalanceCreditOrderMetadata"
-      },
-      "BalanceDisputeEvent": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Id",
-            "description": "The ID of the object."
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The timestamp of the event.",
-            "examples": [
-              "2026-01-01T00:00:00.000000Z"
-            ]
-          },
-          "organization_id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Organization Id",
-            "description": "The ID of the organization owning the event.",
-            "examples": [
-              "1dbfc517-0bbf-4301-9ba8-555ca42b9737"
-            ]
-          },
-          "customer_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Id",
-            "description": "ID of the customer in your Polar organization associated with the event."
-          },
-          "customer": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Customer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The customer associated with the event."
-          },
-          "external_customer_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Customer Id",
-            "description": "ID of the customer in your system associated with the event."
-          },
-          "member_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Id",
-            "description": "ID of the member within the customer's organization who performed the action inside B2B."
-          },
-          "external_member_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Member Id",
-            "description": "ID of the member in your system within the customer's organization who performed the action inside B2B."
-          },
-          "child_count": {
-            "type": "integer",
-            "title": "Child Count",
-            "description": "Number of direct child events linked to this event.",
-            "default": 0
-          },
-          "parent_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent Id",
-            "description": "The ID of the parent event."
-          },
-          "label": {
-            "type": "string",
-            "title": "Label",
-            "description": "Human readable label of the event type."
-          },
-          "source": {
-            "type": "string",
-            "const": "system",
-            "title": "Source",
-            "description": "The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."
-          },
-          "name": {
-            "type": "string",
-            "const": "balance.dispute",
-            "title": "Name",
-            "description": "The name of the event."
-          },
-          "metadata": {
-            "$ref": "#/components/schemas/BalanceDisputeMetadata"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "timestamp",
-          "organization_id",
-          "customer_id",
-          "customer",
-          "external_customer_id",
-          "label",
-          "source",
-          "name",
-          "metadata"
-        ],
-        "title": "BalanceDisputeEvent",
-        "description": "An event created by Polar when an order is disputed."
-      },
-      "BalanceDisputeMetadata": {
-        "properties": {
-          "transaction_id": {
-            "type": "string",
-            "title": "Transaction Id"
-          },
-          "dispute_id": {
-            "type": "string",
-            "title": "Dispute Id"
-          },
-          "order_id": {
-            "type": "string",
-            "title": "Order Id"
-          },
-          "order_created_at": {
-            "type": "string",
-            "title": "Order Created At"
-          },
-          "product_id": {
-            "type": "string",
-            "title": "Product Id"
-          },
-          "subscription_id": {
-            "type": "string",
-            "title": "Subscription Id"
-          },
-          "amount": {
-            "type": "integer",
-            "title": "Amount"
-          },
-          "currency": {
-            "type": "string",
-            "title": "Currency"
-          },
-          "presentment_amount": {
-            "type": "integer",
-            "title": "Presentment Amount"
-          },
-          "presentment_currency": {
-            "type": "string",
-            "title": "Presentment Currency"
-          },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount"
-          },
-          "tax_state": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax State"
-          },
-          "tax_country": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Country"
-          },
-          "fee": {
-            "type": "integer",
-            "title": "Fee"
-          },
-          "exchange_rate": {
-            "type": "number",
-            "title": "Exchange Rate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "transaction_id",
-          "dispute_id",
-          "amount",
-          "currency",
-          "presentment_amount",
-          "presentment_currency",
-          "tax_amount",
-          "fee"
-        ],
-        "title": "BalanceDisputeMetadata"
-      },
-      "BalanceDisputeReversalEvent": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Id",
-            "description": "The ID of the object."
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The timestamp of the event.",
-            "examples": [
-              "2026-01-01T00:00:00.000000Z"
-            ]
-          },
-          "organization_id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Organization Id",
-            "description": "The ID of the organization owning the event.",
-            "examples": [
-              "1dbfc517-0bbf-4301-9ba8-555ca42b9737"
-            ]
-          },
-          "customer_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Id",
-            "description": "ID of the customer in your Polar organization associated with the event."
-          },
-          "customer": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Customer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The customer associated with the event."
-          },
-          "external_customer_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Customer Id",
-            "description": "ID of the customer in your system associated with the event."
-          },
-          "member_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Id",
-            "description": "ID of the member within the customer's organization who performed the action inside B2B."
-          },
-          "external_member_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Member Id",
-            "description": "ID of the member in your system within the customer's organization who performed the action inside B2B."
-          },
-          "child_count": {
-            "type": "integer",
-            "title": "Child Count",
-            "description": "Number of direct child events linked to this event.",
-            "default": 0
-          },
-          "parent_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent Id",
-            "description": "The ID of the parent event."
-          },
-          "label": {
-            "type": "string",
-            "title": "Label",
-            "description": "Human readable label of the event type."
-          },
-          "source": {
-            "type": "string",
-            "const": "system",
-            "title": "Source",
-            "description": "The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."
-          },
-          "name": {
-            "type": "string",
-            "const": "balance.dispute_reversal",
-            "title": "Name",
-            "description": "The name of the event."
-          },
-          "metadata": {
-            "$ref": "#/components/schemas/BalanceDisputeMetadata"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "timestamp",
-          "organization_id",
-          "customer_id",
-          "customer",
-          "external_customer_id",
-          "label",
-          "source",
-          "name",
-          "metadata"
-        ],
-        "title": "BalanceDisputeReversalEvent",
-        "description": "An event created by Polar when a dispute is won and funds are reinstated."
-      },
-      "BalanceOrderEvent": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Id",
-            "description": "The ID of the object."
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The timestamp of the event.",
-            "examples": [
-              "2026-01-01T00:00:00.000000Z"
-            ]
-          },
-          "organization_id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Organization Id",
-            "description": "The ID of the organization owning the event.",
-            "examples": [
-              "1dbfc517-0bbf-4301-9ba8-555ca42b9737"
-            ]
-          },
-          "customer_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Id",
-            "description": "ID of the customer in your Polar organization associated with the event."
-          },
-          "customer": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Customer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The customer associated with the event."
-          },
-          "external_customer_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Customer Id",
-            "description": "ID of the customer in your system associated with the event."
-          },
-          "member_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Id",
-            "description": "ID of the member within the customer's organization who performed the action inside B2B."
-          },
-          "external_member_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Member Id",
-            "description": "ID of the member in your system within the customer's organization who performed the action inside B2B."
-          },
-          "child_count": {
-            "type": "integer",
-            "title": "Child Count",
-            "description": "Number of direct child events linked to this event.",
-            "default": 0
-          },
-          "parent_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent Id",
-            "description": "The ID of the parent event."
-          },
-          "label": {
-            "type": "string",
-            "title": "Label",
-            "description": "Human readable label of the event type."
-          },
-          "source": {
-            "type": "string",
-            "const": "system",
-            "title": "Source",
-            "description": "The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."
-          },
-          "name": {
-            "type": "string",
-            "const": "balance.order",
-            "title": "Name",
-            "description": "The name of the event."
-          },
-          "metadata": {
-            "$ref": "#/components/schemas/BalanceOrderMetadata"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "timestamp",
-          "organization_id",
-          "customer_id",
-          "customer",
-          "external_customer_id",
-          "label",
-          "source",
-          "name",
-          "metadata"
-        ],
-        "title": "BalanceOrderEvent",
-        "description": "An event created by Polar when an order is paid."
-      },
-      "BalanceOrderMetadata": {
-        "properties": {
-          "transaction_id": {
-            "type": "string",
-            "title": "Transaction Id"
-          },
-          "order_id": {
-            "type": "string",
-            "title": "Order Id"
-          },
-          "product_id": {
-            "type": "string",
-            "title": "Product Id"
-          },
-          "subscription_id": {
-            "type": "string",
-            "title": "Subscription Id"
-          },
-          "amount": {
-            "type": "integer",
-            "title": "Amount"
-          },
-          "net_amount": {
-            "type": "integer",
-            "title": "Net Amount"
-          },
-          "currency": {
-            "type": "string",
-            "title": "Currency"
-          },
-          "presentment_amount": {
-            "type": "integer",
-            "title": "Presentment Amount"
-          },
-          "presentment_currency": {
-            "type": "string",
-            "title": "Presentment Currency"
-          },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount"
-          },
-          "tax_state": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax State"
-          },
-          "tax_country": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Country"
-          },
-          "fee": {
-            "type": "integer",
-            "title": "Fee"
-          },
-          "exchange_rate": {
-            "type": "number",
-            "title": "Exchange Rate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "transaction_id",
-          "order_id",
-          "amount",
-          "currency",
-          "presentment_amount",
-          "presentment_currency",
-          "tax_amount",
-          "fee"
-        ],
-        "title": "BalanceOrderMetadata"
-      },
-      "BalanceRefundEvent": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Id",
-            "description": "The ID of the object."
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The timestamp of the event.",
-            "examples": [
-              "2026-01-01T00:00:00.000000Z"
-            ]
-          },
-          "organization_id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Organization Id",
-            "description": "The ID of the organization owning the event.",
-            "examples": [
-              "1dbfc517-0bbf-4301-9ba8-555ca42b9737"
-            ]
-          },
-          "customer_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Id",
-            "description": "ID of the customer in your Polar organization associated with the event."
-          },
-          "customer": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Customer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The customer associated with the event."
-          },
-          "external_customer_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Customer Id",
-            "description": "ID of the customer in your system associated with the event."
-          },
-          "member_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Id",
-            "description": "ID of the member within the customer's organization who performed the action inside B2B."
-          },
-          "external_member_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Member Id",
-            "description": "ID of the member in your system within the customer's organization who performed the action inside B2B."
-          },
-          "child_count": {
-            "type": "integer",
-            "title": "Child Count",
-            "description": "Number of direct child events linked to this event.",
-            "default": 0
-          },
-          "parent_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent Id",
-            "description": "The ID of the parent event."
-          },
-          "label": {
-            "type": "string",
-            "title": "Label",
-            "description": "Human readable label of the event type."
-          },
-          "source": {
-            "type": "string",
-            "const": "system",
-            "title": "Source",
-            "description": "The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."
-          },
-          "name": {
-            "type": "string",
-            "const": "balance.refund",
-            "title": "Name",
-            "description": "The name of the event."
-          },
-          "metadata": {
-            "$ref": "#/components/schemas/BalanceRefundMetadata"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "timestamp",
-          "organization_id",
-          "customer_id",
-          "customer",
-          "external_customer_id",
-          "label",
-          "source",
-          "name",
-          "metadata"
-        ],
-        "title": "BalanceRefundEvent",
-        "description": "An event created by Polar when an order is refunded."
-      },
-      "BalanceRefundMetadata": {
-        "properties": {
-          "transaction_id": {
-            "type": "string",
-            "title": "Transaction Id"
-          },
-          "refund_id": {
-            "type": "string",
-            "title": "Refund Id"
-          },
-          "order_id": {
-            "type": "string",
-            "title": "Order Id"
-          },
-          "order_created_at": {
-            "type": "string",
-            "title": "Order Created At"
-          },
-          "product_id": {
-            "type": "string",
-            "title": "Product Id"
-          },
-          "subscription_id": {
-            "type": "string",
-            "title": "Subscription Id"
-          },
-          "amount": {
-            "type": "integer",
-            "title": "Amount"
-          },
-          "currency": {
-            "type": "string",
-            "title": "Currency"
-          },
-          "presentment_amount": {
-            "type": "integer",
-            "title": "Presentment Amount"
-          },
-          "presentment_currency": {
-            "type": "string",
-            "title": "Presentment Currency"
-          },
-          "refundable_amount": {
-            "type": "integer",
-            "title": "Refundable Amount"
-          },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount"
-          },
-          "tax_state": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax State"
-          },
-          "tax_country": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Country"
-          },
-          "fee": {
-            "type": "integer",
-            "title": "Fee"
-          },
-          "exchange_rate": {
-            "type": "number",
-            "title": "Exchange Rate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "transaction_id",
-          "refund_id",
-          "amount",
-          "currency",
-          "presentment_amount",
-          "presentment_currency",
-          "tax_amount",
-          "fee"
-        ],
-        "title": "BalanceRefundMetadata"
-      },
-      "BalanceRefundReversalEvent": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Id",
-            "description": "The ID of the object."
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The timestamp of the event.",
-            "examples": [
-              "2026-01-01T00:00:00.000000Z"
-            ]
-          },
-          "organization_id": {
-            "type": "string",
-            "format": "uuid4",
-            "title": "Organization Id",
-            "description": "The ID of the organization owning the event.",
-            "examples": [
-              "1dbfc517-0bbf-4301-9ba8-555ca42b9737"
-            ]
-          },
-          "customer_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Id",
-            "description": "ID of the customer in your Polar organization associated with the event."
-          },
-          "customer": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Customer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The customer associated with the event."
-          },
-          "external_customer_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Customer Id",
-            "description": "ID of the customer in your system associated with the event."
-          },
-          "member_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Id",
-            "description": "ID of the member within the customer's organization who performed the action inside B2B."
-          },
-          "external_member_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Member Id",
-            "description": "ID of the member in your system within the customer's organization who performed the action inside B2B."
-          },
-          "child_count": {
-            "type": "integer",
-            "title": "Child Count",
-            "description": "Number of direct child events linked to this event.",
-            "default": 0
-          },
-          "parent_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent Id",
-            "description": "The ID of the parent event."
-          },
-          "label": {
-            "type": "string",
-            "title": "Label",
-            "description": "Human readable label of the event type."
-          },
-          "source": {
-            "type": "string",
-            "const": "system",
-            "title": "Source",
-            "description": "The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."
-          },
-          "name": {
-            "type": "string",
-            "const": "balance.refund_reversal",
-            "title": "Name",
-            "description": "The name of the event."
-          },
-          "metadata": {
-            "$ref": "#/components/schemas/BalanceRefundMetadata"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "timestamp",
-          "organization_id",
-          "customer_id",
-          "customer",
-          "external_customer_id",
-          "label",
-          "source",
-          "name",
-          "metadata"
-        ],
-        "title": "BalanceRefundReversalEvent",
-        "description": "An event created by Polar when a refund is reverted."
       },
       "Benefit": {
         "oneOf": [
@@ -34847,8 +33527,17 @@
             "description": "Key-value object storing custom field values."
           },
           "payment_processor": {
-            "$ref": "#/components/schemas/PaymentProcessor",
-            "description": "Payment processor used."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentProcessor"
+              },
+              {
+                "type": "string",
+                "const": "unconfigured"
+              }
+            ],
+            "title": "Payment Processor",
+            "description": "The selected processor. Unconfigured sessions cannot collect payments or save cards."
           },
           "status": {
             "$ref": "#/components/schemas/CheckoutStatus",
@@ -34905,7 +33594,7 @@
           "amount": {
             "type": "integer",
             "title": "Amount",
-            "description": "Amount in cents, before discounts and taxes."
+            "description": "Amount in cents, before discounts."
           },
           "seats": {
             "anyOf": [
@@ -34987,35 +33676,12 @@
           "net_amount": {
             "type": "integer",
             "title": "Net Amount",
-            "description": "Amount in cents, after discounts but before taxes."
-          },
-          "tax_amount": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Amount",
-            "description": "Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it."
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehavior"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated."
+            "description": "Amount in cents, after discounts."
           },
           "total_amount": {
             "type": "integer",
             "title": "Total Amount",
-            "description": "Amount in cents, after discounts and taxes."
+            "description": "Amount in cents, after discounts."
           },
           "currency": {
             "type": "string",
@@ -35228,17 +33894,6 @@
                 "type": "null"
               }
             ]
-          },
-          "customer_tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Tax Id"
           },
           "locale": {
             "anyOf": [
@@ -35467,8 +34122,6 @@
           "max_units",
           "discount_amount",
           "net_amount",
-          "tax_amount",
-          "tax_behavior",
           "total_amount",
           "currency",
           "allow_trial",
@@ -35493,7 +34146,6 @@
           "customer_ip_address",
           "customer_billing_name",
           "customer_billing_address",
-          "customer_tax_id",
           "payment_method_type",
           "payment_processor_metadata",
           "billing_address_fields",
@@ -35598,7 +34250,7 @@
               {
                 "type": "integer",
                 "minimum": 0.0,
-                "description": "Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. "
+                "description": "Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. "
               },
               {
                 "type": "null"
@@ -35696,17 +34348,6 @@
                 "type": "null"
               }
             ]
-          },
-          "customer_tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Tax Id"
           },
           "locale": {
             "anyOf": [
@@ -36302,8 +34943,17 @@
             "$ref": "#/components/schemas/MetadataOutputType"
           },
           "payment_processor": {
-            "$ref": "#/components/schemas/PaymentProcessor",
-            "description": "Payment processor used."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentProcessor"
+              },
+              {
+                "type": "string",
+                "const": "unconfigured"
+              }
+            ],
+            "title": "Payment Processor",
+            "description": "Processor for the default currency when this link was created. Each new checkout resolves its own connection."
           },
           "client_secret": {
             "type": "string",
@@ -36534,12 +35184,6 @@
             "title": "Trial Interval Count",
             "description": "The number of interval units for the trial period."
           },
-          "payment_processor": {
-            "type": "string",
-            "const": "stripe",
-            "title": "Payment Processor",
-            "description": "Payment processor to use. Currently only Stripe is supported."
-          },
           "label": {
             "anyOf": [
               {
@@ -36643,7 +35287,6 @@
         },
         "type": "object",
         "required": [
-          "payment_processor",
           "product_id"
         ],
         "title": "CheckoutLinkCreateProduct",
@@ -36703,12 +35346,6 @@
             ],
             "title": "Trial Interval Count",
             "description": "The number of interval units for the trial period."
-          },
-          "payment_processor": {
-            "type": "string",
-            "const": "stripe",
-            "title": "Payment Processor",
-            "description": "Payment processor to use. Currently only Stripe is supported."
           },
           "label": {
             "anyOf": [
@@ -36813,7 +35450,6 @@
         },
         "type": "object",
         "required": [
-          "payment_processor",
           "product_price_id"
         ],
         "title": "CheckoutLinkCreateProductPrice",
@@ -36873,12 +35509,6 @@
             ],
             "title": "Trial Interval Count",
             "description": "The number of interval units for the trial period."
-          },
-          "payment_processor": {
-            "type": "string",
-            "const": "stripe",
-            "title": "Payment Processor",
-            "description": "Payment processor to use. Currently only Stripe is supported."
           },
           "label": {
             "anyOf": [
@@ -36988,7 +35618,6 @@
         },
         "type": "object",
         "required": [
-          "payment_processor",
           "products"
         ],
         "title": "CheckoutLinkCreateProducts",
@@ -37610,7 +36239,7 @@
               {
                 "type": "integer",
                 "minimum": 0.0,
-                "description": "Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. "
+                "description": "Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. "
               },
               {
                 "type": "null"
@@ -37802,17 +36431,6 @@
                 "type": "null"
               }
             ]
-          },
-          "customer_tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Tax Id"
           },
           "customer_metadata": {
             "additionalProperties": {
@@ -38243,7 +36861,7 @@
               {
                 "type": "integer",
                 "minimum": 0.0,
-                "description": "Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. "
+                "description": "Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. "
               },
               {
                 "type": "null"
@@ -38435,17 +37053,6 @@
                 "type": "null"
               }
             ]
-          },
-          "customer_tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Tax Id"
           },
           "customer_metadata": {
             "additionalProperties": {
@@ -38692,7 +37299,7 @@
               {
                 "type": "integer",
                 "minimum": 0.0,
-                "description": "Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. "
+                "description": "Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. "
               },
               {
                 "type": "null"
@@ -38884,17 +37491,6 @@
                 "type": "null"
               }
             ]
-          },
-          "customer_tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Tax Id"
           },
           "customer_metadata": {
             "additionalProperties": {
@@ -39142,8 +37738,17 @@
             "description": "Key-value object storing custom field values."
           },
           "payment_processor": {
-            "$ref": "#/components/schemas/PaymentProcessor",
-            "description": "Payment processor used."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentProcessor"
+              },
+              {
+                "type": "string",
+                "const": "unconfigured"
+              }
+            ],
+            "title": "Payment Processor",
+            "description": "The selected processor. Unconfigured sessions cannot collect payments or save cards."
           },
           "status": {
             "$ref": "#/components/schemas/CheckoutStatus",
@@ -39200,7 +37805,7 @@
           "amount": {
             "type": "integer",
             "title": "Amount",
-            "description": "Amount in cents, before discounts and taxes."
+            "description": "Amount in cents, before discounts."
           },
           "seats": {
             "anyOf": [
@@ -39282,35 +37887,12 @@
           "net_amount": {
             "type": "integer",
             "title": "Net Amount",
-            "description": "Amount in cents, after discounts but before taxes."
-          },
-          "tax_amount": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Amount",
-            "description": "Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it."
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehavior"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated."
+            "description": "Amount in cents, after discounts."
           },
           "total_amount": {
             "type": "integer",
             "title": "Total Amount",
-            "description": "Amount in cents, after discounts and taxes."
+            "description": "Amount in cents, after discounts."
           },
           "currency": {
             "type": "string",
@@ -39523,17 +38105,6 @@
                 "type": "null"
               }
             ]
-          },
-          "customer_tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Tax Id"
           },
           "locale": {
             "anyOf": [
@@ -39698,8 +38269,6 @@
           "max_units",
           "discount_amount",
           "net_amount",
-          "tax_amount",
-          "tax_behavior",
           "total_amount",
           "currency",
           "allow_trial",
@@ -39724,7 +38293,6 @@
           "customer_ip_address",
           "customer_billing_name",
           "customer_billing_address",
-          "customer_tax_id",
           "payment_method_type",
           "payment_processor_metadata",
           "billing_address_fields",
@@ -39801,8 +38369,17 @@
             "description": "Key-value object storing custom field values."
           },
           "payment_processor": {
-            "$ref": "#/components/schemas/PaymentProcessor",
-            "description": "Payment processor used."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentProcessor"
+              },
+              {
+                "type": "string",
+                "const": "unconfigured"
+              }
+            ],
+            "title": "Payment Processor",
+            "description": "The selected processor. Unconfigured sessions cannot collect payments or save cards."
           },
           "status": {
             "type": "string",
@@ -39860,7 +38437,7 @@
           "amount": {
             "type": "integer",
             "title": "Amount",
-            "description": "Amount in cents, before discounts and taxes."
+            "description": "Amount in cents, before discounts."
           },
           "seats": {
             "anyOf": [
@@ -39942,35 +38519,12 @@
           "net_amount": {
             "type": "integer",
             "title": "Net Amount",
-            "description": "Amount in cents, after discounts but before taxes."
-          },
-          "tax_amount": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Amount",
-            "description": "Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it."
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehavior"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated."
+            "description": "Amount in cents, after discounts."
           },
           "total_amount": {
             "type": "integer",
             "title": "Total Amount",
-            "description": "Amount in cents, after discounts and taxes."
+            "description": "Amount in cents, after discounts."
           },
           "currency": {
             "type": "string",
@@ -40183,17 +38737,6 @@
                 "type": "null"
               }
             ]
-          },
-          "customer_tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Tax Id"
           },
           "locale": {
             "anyOf": [
@@ -40369,8 +38912,6 @@
           "max_units",
           "discount_amount",
           "net_amount",
-          "tax_amount",
-          "tax_behavior",
           "total_amount",
           "currency",
           "allow_trial",
@@ -40395,7 +38936,6 @@
           "customer_ip_address",
           "customer_billing_name",
           "customer_billing_address",
-          "customer_tax_id",
           "payment_method_type",
           "payment_processor_metadata",
           "billing_address_fields",
@@ -40487,7 +39027,7 @@
               {
                 "type": "integer",
                 "minimum": 0.0,
-                "description": "Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. "
+                "description": "Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. "
               },
               {
                 "type": "null"
@@ -40585,17 +39125,6 @@
                 "type": "null"
               }
             ]
-          },
-          "customer_tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Tax Id"
           },
           "locale": {
             "anyOf": [
@@ -40891,7 +39420,7 @@
               {
                 "type": "integer",
                 "minimum": 0.0,
-                "description": "Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. "
+                "description": "Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. "
               },
               {
                 "type": "null"
@@ -40989,17 +39518,6 @@
                 "type": "null"
               }
             ]
-          },
-          "customer_tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Tax Id"
           },
           "locale": {
             "anyOf": [
@@ -45458,37 +43976,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TaxIDFormat"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2,
-                "examples": [
-                  [
-                    "911144442",
-                    "us_ein"
-                  ],
-                  [
-                    "FR61954506077",
-                    "eu_vat"
-                  ]
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "locale": {
             "anyOf": [
               {
@@ -45581,7 +44068,6 @@
           "name",
           "billing_name",
           "billing_address",
-          "tax_id",
           "organization_id",
           "deleted_at",
           "first_user_event_at",
@@ -45660,17 +44146,6 @@
                 "type": "null"
               }
             ]
-          },
-          "tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
           },
           "locale": {
             "anyOf": [
@@ -45936,7 +44411,7 @@
           "subtotal_amount": {
             "type": "integer",
             "title": "Subtotal Amount",
-            "description": "Amount in cents, before discounts and taxes.",
+            "description": "Amount in cents, before discounts.",
             "examples": [
               10000
             ]
@@ -45952,33 +44427,17 @@
           "net_amount": {
             "type": "integer",
             "title": "Net Amount",
-            "description": "Amount in cents, after discounts but before taxes.",
+            "description": "Amount in cents, after discounts.",
             "examples": [
               9000
-            ]
-          },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount",
-            "description": "Sales tax amount in cents.",
-            "examples": [
-              720
             ]
           },
           "total_amount": {
             "type": "integer",
             "title": "Total Amount",
-            "description": "Amount in cents, after discounts and taxes.",
+            "description": "Amount in cents, after discounts.",
             "examples": [
-              9720
-            ]
-          },
-          "applied_balance_amount": {
-            "type": "integer",
-            "title": "Applied Balance Amount",
-            "description": "Customer's balance amount applied to this invoice. Can increase the total amount paid, if the customer has a negative balance,  or decrease it, if the customer has a positive balance.Amount in cents.",
-            "examples": [
-              0
+              9000
             ]
           },
           "due_amount": {
@@ -45993,14 +44452,6 @@
             "type": "integer",
             "title": "Refunded Amount",
             "description": "Amount refunded in cents.",
-            "examples": [
-              0
-            ]
-          },
-          "refunded_tax_amount": {
-            "type": "integer",
-            "title": "Refunded Tax Amount",
-            "description": "Sales tax refunded in cents.",
             "examples": [
               0
             ]
@@ -46198,19 +44649,10 @@
           "refundable_amount": {
             "type": "integer",
             "title": "Refundable Amount",
-            "description": "Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds.",
+            "description": "Amount in cents remaining after previous refunds.",
             "readOnly": true,
             "examples": [
               9000
-            ]
-          },
-          "refundable_tax_amount": {
-            "type": "integer",
-            "title": "Refundable Tax Amount",
-            "description": "Sales tax in cents that would be refunded if the full refundable amount is refunded.",
-            "readOnly": true,
-            "examples": [
-              720
             ]
           }
         },
@@ -46224,12 +44666,9 @@
           "subtotal_amount",
           "discount_amount",
           "net_amount",
-          "tax_amount",
           "total_amount",
-          "applied_balance_amount",
           "due_amount",
           "refunded_amount",
-          "refunded_tax_amount",
           "currency",
           "billing_reason",
           "billing_name",
@@ -46247,8 +44686,7 @@
           "subscription",
           "items",
           "description",
-          "refundable_amount",
-          "refundable_tax_amount"
+          "refundable_amount"
         ],
         "title": "CustomerOrder"
       },
@@ -46909,7 +45347,7 @@
                 "type": "null"
               }
             ],
-            "description": "The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders."
+            "description": "The address of the customer that should appear on the invoice. "
           }
         },
         "type": "object",
@@ -47441,37 +45879,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TaxIDFormat"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2,
-                "examples": [
-                  [
-                    "911144442",
-                    "us_ein"
-                  ],
-                  [
-                    "FR61954506077",
-                    "eu_vat"
-                  ]
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "oauth_accounts": {
             "additionalProperties": {
               "$ref": "#/components/schemas/CustomerPortalOAuthAccount"
@@ -47523,7 +45930,6 @@
           "name",
           "billing_name",
           "billing_address",
-          "tax_id",
           "oauth_accounts"
         ],
         "title": "CustomerPortalCustomer"
@@ -47561,17 +45967,6 @@
                 "type": "null"
               }
             ]
-          },
-          "tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
           },
           "default_payment_method_id": {
             "anyOf": [
@@ -48805,37 +47200,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TaxIDFormat"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2,
-                "examples": [
-                  [
-                    "911144442",
-                    "us_ein"
-                  ],
-                  [
-                    "FR61954506077",
-                    "eu_vat"
-                  ]
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "locale": {
             "anyOf": [
               {
@@ -48952,7 +47316,6 @@
           "name",
           "billing_name",
           "billing_address",
-          "tax_id",
           "organization_id",
           "deleted_at",
           "first_user_event_at",
@@ -49561,37 +47924,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TaxIDFormat"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2,
-                "examples": [
-                  [
-                    "911144442",
-                    "us_ein"
-                  ],
-                  [
-                    "FR61954506077",
-                    "eu_vat"
-                  ]
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "locale": {
             "anyOf": [
               {
@@ -49707,7 +48039,6 @@
           "name",
           "billing_name",
           "billing_address",
-          "tax_id",
           "organization_id",
           "deleted_at",
           "first_user_event_at",
@@ -50800,37 +49131,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TaxIDFormat"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2,
-                "examples": [
-                  [
-                    "911144442",
-                    "us_ein"
-                  ],
-                  [
-                    "FR61954506077",
-                    "eu_vat"
-                  ]
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "locale": {
             "anyOf": [
               {
@@ -50922,7 +49222,6 @@
           "name",
           "billing_name",
           "billing_address",
-          "tax_id",
           "organization_id",
           "deleted_at",
           "first_user_event_at",
@@ -51001,17 +49300,6 @@
                 "type": "null"
               }
             ]
-          },
-          "tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
           },
           "locale": {
             "anyOf": [
@@ -51167,17 +49455,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "locale": {
             "anyOf": [
               {
@@ -51300,17 +49577,6 @@
                 "type": "null"
               }
             ]
-          },
-          "tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
           },
           "locale": {
             "anyOf": [
@@ -51521,17 +49787,6 @@
                 "type": "null"
               }
             ]
-          },
-          "tax_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
           },
           "metadata": {
             "anyOf": [
@@ -53985,14 +52240,6 @@
               1000
             ]
           },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount",
-            "description": "Tax amount in cents disputed.",
-            "examples": [
-              200
-            ]
-          },
           "currency": {
             "type": "string",
             "title": "Currency",
@@ -54085,7 +52332,6 @@
           "resolved",
           "closed",
           "amount",
-          "tax_amount",
           "currency",
           "reason",
           "evidence_due_by",
@@ -54244,37 +52490,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TaxIDFormat"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2,
-                "examples": [
-                  [
-                    "911144442",
-                    "us_ein"
-                  ],
-                  [
-                    "FR61954506077",
-                    "eu_vat"
-                  ]
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "locale": {
             "anyOf": [
               {
@@ -54366,35 +52581,12 @@
           "name",
           "billing_name",
           "billing_address",
-          "tax_id",
           "organization_id",
           "deleted_at",
           "first_user_event_at",
           "avatar_url"
         ],
         "title": "DisputeCustomer"
-      },
-      "DisputeNotOpenError": {
-        "properties": {
-          "error": {
-            "type": "string",
-            "const": "DisputeNotOpenError",
-            "title": "Error",
-            "examples": [
-              "DisputeNotOpenError"
-            ]
-          },
-          "detail": {
-            "type": "string",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "error",
-          "detail"
-        ],
-        "title": "DisputeNotOpenError"
       },
       "DisputeSortProperty": {
         "type": "string",
@@ -56561,17 +54753,6 @@
         ],
         "title": "LLMMetadata"
       },
-      "LegacyOrganizationStatus": {
-        "type": "string",
-        "enum": [
-          "created",
-          "under_review",
-          "denied",
-          "active"
-        ],
-        "title": "LegacyOrganizationStatus",
-        "description": "Legacy organization status values kept for backward compatibility in schemas\nusing OrganizationPublicBase."
-      },
       "LegacyRecurringProductPrice": {
         "oneOf": [
           {
@@ -56635,17 +54816,6 @@
             "type": "string",
             "title": "Price Currency",
             "description": "The currency in which the customer will be charged."
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If null, it defaults to the organization's default tax behavior."
           },
           "is_archived": {
             "type": "boolean",
@@ -56712,7 +54882,6 @@
           "source",
           "amount_type",
           "price_currency",
-          "tax_behavior",
           "is_archived",
           "product_id",
           "type",
@@ -56772,17 +54941,6 @@
             "title": "Price Currency",
             "description": "The currency in which the customer will be charged."
           },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If null, it defaults to the organization's default tax behavior."
-          },
           "is_archived": {
             "type": "boolean",
             "title": "Is Archived",
@@ -56824,7 +54982,6 @@
           "source",
           "amount_type",
           "price_currency",
-          "tax_behavior",
           "is_archived",
           "product_id",
           "type",
@@ -57260,37 +55417,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TaxIDFormat"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2,
-                "examples": [
-                  [
-                    "911144442",
-                    "us_ein"
-                  ],
-                  [
-                    "FR61954506077",
-                    "eu_vat"
-                  ]
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "locale": {
             "anyOf": [
               {
@@ -57382,7 +55508,6 @@
           "name",
           "billing_name",
           "billing_address",
-          "tax_id",
           "organization_id",
           "deleted_at",
           "first_user_event_at",
@@ -62183,7 +60308,7 @@
           "scope": {
             "type": "string",
             "title": "Scope",
-            "default": "openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write transactions:read transactions:write payouts:read payouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write wallets:read wallets:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write"
+            "default": "openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write"
           },
           "client_name": {
             "type": "string",
@@ -62313,7 +60438,7 @@
           "scope": {
             "type": "string",
             "title": "Scope",
-            "default": "openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write transactions:read transactions:write payouts:read payouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write wallets:read wallets:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write"
+            "default": "openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write"
           },
           "client_name": {
             "type": "string",
@@ -62561,7 +60686,7 @@
           "subtotal_amount": {
             "type": "integer",
             "title": "Subtotal Amount",
-            "description": "Amount in cents, before discounts and taxes.",
+            "description": "Amount in cents, before discounts.",
             "examples": [
               10000
             ]
@@ -62577,33 +60702,17 @@
           "net_amount": {
             "type": "integer",
             "title": "Net Amount",
-            "description": "Amount in cents, after discounts but before taxes.",
+            "description": "Amount in cents, after discounts.",
             "examples": [
               9000
-            ]
-          },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount",
-            "description": "Sales tax amount in cents.",
-            "examples": [
-              720
             ]
           },
           "total_amount": {
             "type": "integer",
             "title": "Total Amount",
-            "description": "Amount in cents, after discounts and taxes.",
+            "description": "Amount in cents, after discounts.",
             "examples": [
-              9720
-            ]
-          },
-          "applied_balance_amount": {
-            "type": "integer",
-            "title": "Applied Balance Amount",
-            "description": "Customer's balance amount applied to this invoice. Can increase the total amount paid, if the customer has a negative balance,  or decrease it, if the customer has a positive balance.Amount in cents.",
-            "examples": [
-              0
+              9000
             ]
           },
           "due_amount": {
@@ -62618,14 +60727,6 @@
             "type": "integer",
             "title": "Refunded Amount",
             "description": "Amount refunded in cents.",
-            "examples": [
-              0
-            ]
-          },
-          "refunded_tax_amount": {
-            "type": "integer",
-            "title": "Refunded Tax Amount",
-            "description": "Sales tax refunded in cents.",
             "examples": [
               0
             ]
@@ -62815,29 +60916,6 @@
             "title": "Custom Field Data",
             "description": "Key-value object storing custom field values."
           },
-          "platform_fee_amount": {
-            "type": "integer",
-            "title": "Platform Fee Amount",
-            "description": "Platform fee amount in cents.",
-            "examples": [
-              500
-            ]
-          },
-          "platform_fee_currency": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Platform Fee Currency",
-            "description": "Currency of the platform fee.",
-            "examples": [
-              "usd"
-            ]
-          },
           "customer": {
             "$ref": "#/components/schemas/OrderCustomer"
           },
@@ -62905,19 +60983,10 @@
           "refundable_amount": {
             "type": "integer",
             "title": "Refundable Amount",
-            "description": "Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds.",
+            "description": "Amount in cents remaining after previous refunds.",
             "readOnly": true,
             "examples": [
               9000
-            ]
-          },
-          "refundable_tax_amount": {
-            "type": "integer",
-            "title": "Refundable Tax Amount",
-            "description": "Sales tax in cents that would be refunded if the full refundable amount is refunded.",
-            "readOnly": true,
-            "examples": [
-              720
             ]
           }
         },
@@ -62931,12 +61000,9 @@
           "subtotal_amount",
           "discount_amount",
           "net_amount",
-          "tax_amount",
           "total_amount",
-          "applied_balance_amount",
           "due_amount",
           "refunded_amount",
-          "refunded_tax_amount",
           "currency",
           "billing_reason",
           "billing_name",
@@ -62951,16 +61017,13 @@
           "subscription_id",
           "checkout_id",
           "metadata",
-          "platform_fee_amount",
-          "platform_fee_currency",
           "customer",
           "product",
           "discount",
           "subscription",
           "items",
           "description",
-          "refundable_amount",
-          "refundable_tax_amount"
+          "refundable_amount"
         ],
         "title": "Order"
       },
@@ -63266,37 +61329,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TaxIDFormat"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2,
-                "examples": [
-                  [
-                    "911144442",
-                    "us_ein"
-                  ],
-                  [
-                    "FR61954506077",
-                    "eu_vat"
-                  ]
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "locale": {
             "anyOf": [
               {
@@ -63388,7 +61420,6 @@
           "name",
           "billing_name",
           "billing_address",
-          "tax_id",
           "organization_id",
           "deleted_at",
           "first_user_event_at",
@@ -63411,7 +61442,6 @@
           "billing_country",
           "subtotal_amount",
           "discount_amount",
-          "tax_amount",
           "total_amount",
           "refunded_amount",
           "billing_reason"
@@ -63497,17 +61527,9 @@
           "amount": {
             "type": "integer",
             "title": "Amount",
-            "description": "Amount in cents, before discounts and taxes.",
+            "description": "Amount in cents, before discounts.",
             "examples": [
               10000
-            ]
-          },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount",
-            "description": "Sales tax amount in cents.",
-            "examples": [
-              720
             ]
           },
           "proration": {
@@ -63571,7 +61593,6 @@
           "id",
           "label",
           "amount",
-          "tax_amount",
           "proration",
           "product_price_id",
           "start_timestamp",
@@ -63793,14 +61814,6 @@
             "type": "integer",
             "title": "Net Amount"
           },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount"
-          },
-          "applied_balance_amount": {
-            "type": "integer",
-            "title": "Applied Balance Amount"
-          },
           "discount_amount": {
             "type": "integer",
             "title": "Discount Amount"
@@ -63808,10 +61821,6 @@
           "discount_id": {
             "type": "string",
             "title": "Discount Id"
-          },
-          "platform_fee": {
-            "type": "integer",
-            "title": "Platform Fee"
           },
           "subscription_id": {
             "type": "string",
@@ -64796,7 +62805,7 @@
                 "type": "null"
               }
             ],
-            "description": "The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders."
+            "description": "The address of the customer that should appear on the invoice. "
           }
         },
         "type": "object",
@@ -65137,23 +63146,7 @@
               }
             ],
             "title": "Details Submitted At",
-            "description": "When the business details were submitted for review."
-          },
-          "onboarding_resubmission_requested_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time",
-                "examples": [
-                  "2026-01-01T00:00:00.000000Z"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Onboarding Resubmission Requested At",
-            "description": "When Polar requested that the organization review and resubmit its onboarding information, if applicable."
+            "description": "When the business details were submitted."
           },
           "sso_enforced": {
             "type": "boolean",
@@ -65164,10 +63157,6 @@
             "type": "string",
             "title": "Default Presentment Currency",
             "description": "Default presentment currency. Used as fallback in checkout and customer portal, if the customer's local currency is not available."
-          },
-          "default_tax_behavior": {
-            "$ref": "#/components/schemas/TaxBehaviorOption",
-            "description": "Default tax behavior applied on products."
           },
           "feature_settings": {
             "anyOf": [
@@ -65467,32 +63456,6 @@
             ],
             "description": "Two-letter country code (ISO 3166-1 alpha-2)."
           },
-          "account_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Id",
-            "description": "ID of the transactions account."
-          },
-          "payout_account_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid4"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Payout Account Id",
-            "description": "ID of the payout account."
-          },
           "capabilities": {
             "$ref": "#/components/schemas/OrganizationCapabilities",
             "description": "Capabilities currently granted to the organization."
@@ -65513,18 +63476,14 @@
           "socials",
           "status",
           "details_submitted_at",
-          "onboarding_resubmission_requested_at",
           "sso_enforced",
           "default_presentment_currency",
-          "default_tax_behavior",
           "feature_settings",
           "subscription_settings",
           "customer_email_settings",
           "customer_portal_settings",
           "dispute_settings",
           "embed_hosts",
-          "account_id",
-          "payout_account_id",
           "capabilities"
         ],
         "title": "Organization"
@@ -65767,11 +63726,6 @@
             "title": "Subscription Renewals",
             "description": "Whether the organization can process subscription renewals."
           },
-          "payouts": {
-            "type": "boolean",
-            "title": "Payouts",
-            "description": "Whether the organization can withdraw its balance."
-          },
           "refunds": {
             "type": "boolean",
             "title": "Refunds",
@@ -65792,7 +63746,6 @@
         "required": [
           "checkout_payments",
           "subscription_renewals",
-          "payouts",
           "refunds",
           "api_access",
           "dashboard_access"
@@ -65917,13 +63870,13 @@
           "details": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OrganizationDetails"
+                "$ref": "#/components/schemas/OrganizationDetailsInput"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Additional, private, business details Polar needs about active organizations for compliance (KYC)."
+            "description": "Private business details provided by the organization."
           },
           "country": {
             "anyOf": [
@@ -66227,11 +64180,6 @@
             "$ref": "#/components/schemas/PresentmentCurrency",
             "description": "Default presentment currency for the organization",
             "default": "usd"
-          },
-          "default_tax_behavior": {
-            "$ref": "#/components/schemas/TaxBehaviorOption",
-            "description": "Default tax behavior applied on products.",
-            "default": "location"
           }
         },
         "type": "object",
@@ -66338,7 +64286,7 @@
         ],
         "title": "OrganizationCustomerPortalSettings"
       },
-      "OrganizationDetails": {
+      "OrganizationDetailsInput": {
         "properties": {
           "product_description": {
             "anyOf": [
@@ -66392,73 +64340,10 @@
             ],
             "title": "Switching From",
             "description": "Which platform the organization is migrating from."
-          },
-          "about": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "About",
-            "description": "Brief information about you and your business.",
-            "deprecated": true
-          },
-          "intended_use": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Intended Use",
-            "description": "How the organization will integrate and use Polar.",
-            "deprecated": true
-          },
-          "customer_acquisition": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Customer Acquisition",
-            "description": "Main customer acquisition channels.",
-            "deprecated": true
-          },
-          "future_annual_revenue": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Future Annual Revenue",
-            "description": "Estimated revenue in the next 12 months",
-            "deprecated": true
-          },
-          "previous_annual_revenue": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Previous Annual Revenue",
-            "description": "Revenue from last year if applicable.",
-            "deprecated": true
           }
         },
         "type": "object",
-        "title": "OrganizationDetails"
+        "title": "OrganizationDetailsInput"
       },
       "OrganizationDisputeSettings": {
         "properties": {
@@ -66594,12 +64479,6 @@
             "type": "boolean",
             "title": "Compass Enabled",
             "description": "If this organization has the split product navigation (Billing / Compass / Customers) enabled in the dashboard",
-            "default": false
-          },
-          "merchant_migration_enabled": {
-            "type": "boolean",
-            "title": "Merchant Migration Enabled",
-            "description": "If this organization can migrate its billing from another provider (e.g. Stripe) to Polar.",
             "default": false
           }
         },
@@ -66751,8 +64630,6 @@
           "-slug",
           "name",
           "-name",
-          "next_review_threshold",
-          "-next_review_threshold",
           "days_in_status",
           "-days_in_status"
         ],
@@ -66762,8 +64639,6 @@
         "type": "string",
         "enum": [
           "created",
-          "review",
-          "snoozed",
           "denied",
           "active",
           "blocked",
@@ -66885,13 +64760,13 @@
           "details": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OrganizationDetails"
+                "$ref": "#/components/schemas/OrganizationDetailsInput"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Additional, private, business details Polar needs about active organizations for compliance (KYC)."
+            "description": "Private business details provided by the organization."
           },
           "country": {
             "anyOf": [
@@ -67211,17 +65086,6 @@
               }
             ],
             "description": "Default presentment currency for the organization"
-          },
-          "default_tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Default tax behavior applied on products."
           },
           "sso_enforced": {
             "anyOf": [
@@ -69006,17 +66870,6 @@
             "title": "Price Currency",
             "description": "The currency in which the customer will be charged."
           },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If null, it defaults to the organization's default tax behavior."
-          },
           "is_archived": {
             "type": "boolean",
             "title": "Is Archived",
@@ -69066,7 +66919,6 @@
           "source",
           "amount_type",
           "price_currency",
-          "tax_behavior",
           "is_archived",
           "product_id",
           "minimum_amount",
@@ -69087,17 +66939,6 @@
             "$ref": "#/components/schemas/PresentmentCurrency",
             "description": "The currency in which the customer will be charged.",
             "default": "usd"
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If not set, it will default to the organization's default tax behavior."
           },
           "minimum_amount": {
             "type": "integer",
@@ -69189,17 +67030,6 @@
             "title": "Price Currency",
             "description": "The currency in which the customer will be charged."
           },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If null, it defaults to the organization's default tax behavior."
-          },
           "is_archived": {
             "type": "boolean",
             "title": "Is Archived",
@@ -69225,7 +67055,6 @@
           "source",
           "amount_type",
           "price_currency",
-          "tax_behavior",
           "is_archived",
           "product_id",
           "price_amount"
@@ -69244,17 +67073,6 @@
             "$ref": "#/components/schemas/PresentmentCurrency",
             "description": "The currency in which the customer will be charged.",
             "default": "usd"
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If not set, it will default to the organization's default tax behavior."
           },
           "price_amount": {
             "type": "integer",
@@ -69371,17 +67189,6 @@
             "title": "Price Currency",
             "description": "The currency in which the customer will be charged."
           },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If null, it defaults to the organization's default tax behavior."
-          },
           "is_archived": {
             "type": "boolean",
             "title": "Is Archived",
@@ -69428,7 +67235,6 @@
           "source",
           "amount_type",
           "price_currency",
-          "tax_behavior",
           "is_archived",
           "product_id",
           "cap_amount",
@@ -69450,17 +67256,6 @@
             "$ref": "#/components/schemas/PresentmentCurrency",
             "description": "The currency in which the customer will be charged.",
             "default": "usd"
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If not set, it will default to the organization's default tax behavior."
           },
           "meter_id": {
             "type": "string",
@@ -69543,17 +67338,6 @@
             "title": "Price Currency",
             "description": "The currency in which the customer will be charged."
           },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If null, it defaults to the organization's default tax behavior."
-          },
           "is_archived": {
             "type": "boolean",
             "title": "Is Archived",
@@ -69601,7 +67385,6 @@
           "source",
           "amount_type",
           "price_currency",
-          "tax_behavior",
           "is_archived",
           "product_id",
           "cap_amount",
@@ -69623,17 +67406,6 @@
             "$ref": "#/components/schemas/PresentmentCurrency",
             "description": "The currency in which the customer will be charged.",
             "default": "usd"
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If not set, it will default to the organization's default tax behavior."
           },
           "meter_id": {
             "type": "string",
@@ -69725,17 +67497,6 @@
             "title": "Price Currency",
             "description": "The currency in which the customer will be charged."
           },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If null, it defaults to the organization's default tax behavior."
-          },
           "is_archived": {
             "type": "boolean",
             "title": "Is Archived",
@@ -69760,7 +67521,6 @@
           "source",
           "amount_type",
           "price_currency",
-          "tax_behavior",
           "is_archived",
           "product_id",
           "seat_tiers"
@@ -69779,17 +67539,6 @@
             "$ref": "#/components/schemas/PresentmentCurrency",
             "description": "The currency in which the customer will be charged.",
             "default": "usd"
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If not set, it will default to the organization's default tax behavior."
           },
           "seat_tiers": {
             "$ref": "#/components/schemas/ProductPriceSeatTiers-Input",
@@ -69973,17 +67722,6 @@
             "title": "Price Currency",
             "description": "The currency in which the customer will be charged."
           },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If null, it defaults to the organization's default tax behavior."
-          },
           "is_archived": {
             "type": "boolean",
             "title": "Is Archived",
@@ -70060,7 +67798,6 @@
           "source",
           "amount_type",
           "price_currency",
-          "tax_behavior",
           "is_archived",
           "product_id",
           "tiers",
@@ -70082,17 +67819,6 @@
             "$ref": "#/components/schemas/PresentmentCurrency",
             "description": "The currency in which the customer will be charged.",
             "default": "usd"
-          },
-          "tax_behavior": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TaxBehaviorOption"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The tax behavior of the price. If not set, it will default to the organization's default tax behavior."
           },
           "tiers": {
             "$ref": "#/components/schemas/TiersInput",
@@ -70470,10 +68196,6 @@
             "type": "integer",
             "title": "Amount"
           },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount"
-          },
           "currency": {
             "type": "string",
             "title": "Currency"
@@ -70529,7 +68251,6 @@
           "status",
           "reason",
           "amount",
-          "tax_amount",
           "currency",
           "organization_id",
           "order_id",
@@ -70689,14 +68410,6 @@
               1000
             ]
           },
-          "tax_amount": {
-            "type": "integer",
-            "title": "Tax Amount",
-            "description": "Tax amount in cents disputed.",
-            "examples": [
-              200
-            ]
-          },
           "currency": {
             "type": "string",
             "title": "Currency",
@@ -70772,7 +68485,6 @@
           "resolved",
           "closed",
           "amount",
-          "tax_amount",
           "currency",
           "reason",
           "evidence_due_by",
@@ -70783,14 +68495,14 @@
         "title": "RefundDispute",
         "description": "Dispute associated with a refund,\nin case we prevented a dispute by issuing a refund."
       },
-      "RefundPaymentAlreadyRefundedByStripe": {
+      "RefundPendingCreation": {
         "properties": {
           "error": {
             "type": "string",
-            "const": "RefundPaymentAlreadyRefundedByStripe",
+            "const": "RefundPendingCreation",
             "title": "Error",
             "examples": [
-              "RefundPaymentAlreadyRefundedByStripe"
+              "RefundPendingCreation"
             ]
           },
           "detail": {
@@ -70803,7 +68515,7 @@
           "error",
           "detail"
         ],
-        "title": "RefundPaymentAlreadyRefundedByStripe"
+        "title": "RefundPendingCreation"
       },
       "RefundReason": {
         "type": "string",
@@ -70814,8 +68526,6 @@
           "service_disruption",
           "satisfaction_guarantee",
           "dispute_prevention",
-          "tax_refund",
-          "vat_reverse_charge_correction",
           "other"
         ],
         "title": "RefundReason"
@@ -71321,10 +69031,6 @@
           "checkout_links:write",
           "checkouts:read",
           "checkouts:write",
-          "transactions:read",
-          "transactions:write",
-          "payouts:read",
-          "payouts:write",
           "products:read",
           "products:write",
           "benefits:read",
@@ -71343,8 +69049,6 @@
           "customers:write",
           "members:read",
           "members:write",
-          "wallets:read",
-          "wallets:write",
           "disputes:read",
           "disputes:write",
           "customer_meters:read",
@@ -71423,8 +69127,6 @@
           "organizations:read": "Read your organizations",
           "organizations:write": "Create or modify organizations",
           "payments:read": "Read payments made on your organizations",
-          "payouts:read": "Read payouts",
-          "payouts:write": "Create or modify payouts",
           "products:read": "Read products",
           "products:write": "Create or modify products",
           "profile": "Read your profile",
@@ -71432,12 +69134,8 @@
           "refunds:write": "Create or modify refunds",
           "subscriptions:read": "Read subscriptions made on your organizations",
           "subscriptions:write": "Create or modify subscriptions made on your organizations",
-          "transactions:read": "Read transactions",
-          "transactions:write": "Create or modify transactions",
           "user:read": "Read your user account",
           "user:write": "Manage your user account",
-          "wallets:read": "Read wallets",
-          "wallets:write": "Create or modify wallets",
           "webhooks:read": "Read webhooks",
           "webhooks:write": "Create or modify webhooks"
         }
@@ -72990,37 +70688,6 @@
               }
             ]
           },
-          "tax_id": {
-            "anyOf": [
-              {
-                "prefixItems": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/components/schemas/TaxIDFormat"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2,
-                "examples": [
-                  [
-                    "911144442",
-                    "us_ein"
-                  ],
-                  [
-                    "FR61954506077",
-                    "eu_vat"
-                  ]
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tax Id"
-          },
           "locale": {
             "anyOf": [
               {
@@ -73112,7 +70779,6 @@
           "name",
           "billing_name",
           "billing_address",
-          "tax_id",
           "organization_id",
           "deleted_at",
           "first_user_event_at",
@@ -76434,35 +74100,11 @@
           },
           {
             "$ref": "#/components/schemas/CustomerDeletedEvent"
-          },
-          {
-            "$ref": "#/components/schemas/BalanceOrderEvent"
-          },
-          {
-            "$ref": "#/components/schemas/BalanceCreditOrderEvent"
-          },
-          {
-            "$ref": "#/components/schemas/BalanceRefundEvent"
-          },
-          {
-            "$ref": "#/components/schemas/BalanceRefundReversalEvent"
-          },
-          {
-            "$ref": "#/components/schemas/BalanceDisputeEvent"
-          },
-          {
-            "$ref": "#/components/schemas/BalanceDisputeReversalEvent"
           }
         ],
         "discriminator": {
           "propertyName": "name",
           "mapping": {
-            "balance.credit_order": "#/components/schemas/BalanceCreditOrderEvent",
-            "balance.dispute": "#/components/schemas/BalanceDisputeEvent",
-            "balance.dispute_reversal": "#/components/schemas/BalanceDisputeReversalEvent",
-            "balance.order": "#/components/schemas/BalanceOrderEvent",
-            "balance.refund": "#/components/schemas/BalanceRefundEvent",
-            "balance.refund_reversal": "#/components/schemas/BalanceRefundReversalEvent",
             "benefit.cycled": "#/components/schemas/BenefitCycledEvent",
             "benefit.granted": "#/components/schemas/BenefitGrantedEvent",
             "benefit.revoked": "#/components/schemas/BenefitRevokedEvent",
@@ -76496,106 +74138,6 @@
             "subscription.updated": "#/components/schemas/SubscriptionUpdatedEvent"
           }
         }
-      },
-      "TaxBehavior": {
-        "type": "string",
-        "enum": [
-          "inclusive",
-          "exclusive"
-        ],
-        "title": "TaxBehavior"
-      },
-      "TaxBehaviorOption": {
-        "type": "string",
-        "enum": [
-          "location",
-          "inclusive",
-          "exclusive"
-        ],
-        "title": "TaxBehaviorOption"
-      },
-      "TaxIDFormat": {
-        "type": "string",
-        "enum": [
-          "ad_nrt",
-          "ae_trn",
-          "ar_cuit",
-          "au_abn",
-          "au_arn",
-          "bg_uic",
-          "bh_vat",
-          "bo_tin",
-          "br_cnpj",
-          "br_cpf",
-          "ca_bn",
-          "ca_gst_hst",
-          "ca_pst_bc",
-          "ca_pst_mb",
-          "ca_pst_sk",
-          "ca_qst",
-          "ch_uid",
-          "ch_vat",
-          "cl_tin",
-          "cn_tin",
-          "co_nit",
-          "cr_tin",
-          "de_stn",
-          "do_rcn",
-          "ec_ruc",
-          "eg_tin",
-          "es_cif",
-          "eu_oss_vat",
-          "eu_vat",
-          "gb_vat",
-          "ge_vat",
-          "hk_br",
-          "hr_oib",
-          "hu_tin",
-          "id_npwp",
-          "il_vat",
-          "in_gst",
-          "is_vat",
-          "jp_cn",
-          "jp_rn",
-          "jp_trn",
-          "ke_pin",
-          "kr_brn",
-          "kz_bin",
-          "li_uid",
-          "mk_vat",
-          "mx_rfc",
-          "my_frp",
-          "my_itn",
-          "my_sst",
-          "ng_tin",
-          "no_vat",
-          "no_voec",
-          "nz_gst",
-          "om_vat",
-          "pe_ruc",
-          "ph_tin",
-          "ro_tin",
-          "rs_pib",
-          "ru_inn",
-          "ru_kpp",
-          "sa_vat",
-          "sg_gst",
-          "sg_uen",
-          "si_tin",
-          "sv_nit",
-          "th_vat",
-          "tr_tin",
-          "tw_vat",
-          "ua_vat",
-          "us_ein",
-          "uy_ruc",
-          "ve_rif",
-          "vn_tin",
-          "za_vat",
-          "mu_tan"
-        ],
-        "title": "TaxIDFormat",
-        "description": "List of supported tax ID formats.\n\nRef: https://docs.stripe.com/billing/customer/tax-ids#supported-tax-id"
       },
       "Tier": {
         "properties": {

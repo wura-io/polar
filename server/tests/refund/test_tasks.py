@@ -67,19 +67,17 @@ class TestSendChargebackPreventionNotice:
         await _add_member(save_fixture, organization, admin, OrganizationRole.admin)
         await _add_member(save_fixture, organization, member, OrganizationRole.member)
 
-        order, payment, _ = await create_order_and_payment(
+        order, payment = await create_order_and_payment(
             save_fixture,
             product=product,
             customer=customer,
             subtotal_amount=1000,
-            tax_amount=250,
         )
         refund = await create_refund(
             save_fixture,
             order,
             payment,
             amount=1000,
-            tax_amount=250,
             reason=RefundReason.dispute_prevention,
         )
 
@@ -104,19 +102,17 @@ class TestSendChargebackPreventionNotice:
         member = await create_user(save_fixture)
         await _add_member(save_fixture, organization, member, OrganizationRole.member)
 
-        order, payment, _ = await create_order_and_payment(
+        order, payment = await create_order_and_payment(
             save_fixture,
             product=product,
             customer=customer,
             subtotal_amount=1000,
-            tax_amount=250,
         )
         refund = await create_refund(
             save_fixture,
             order,
             payment,
             amount=1000,
-            tax_amount=250,
             reason=RefundReason.dispute_prevention,
         )
 
@@ -135,12 +131,11 @@ class TestSendChargebackPreventionNotice:
         owner = await create_user(save_fixture)
         await _add_member(save_fixture, organization, owner, OrganizationRole.owner)
 
-        order, payment, _ = await create_order_and_payment(
+        order, payment = await create_order_and_payment(
             save_fixture,
             product=product,
             customer=customer,
             subtotal_amount=1000,
-            tax_amount=250,
         )
         order.invoice_number = "POLAR-2026-00042"
         await save_fixture(order)
@@ -150,7 +145,6 @@ class TestSendChargebackPreventionNotice:
             order,
             payment,
             amount=1000,
-            tax_amount=250,
             reason=RefundReason.dispute_prevention,
         )
 
@@ -183,12 +177,11 @@ class TestSendChargebackPreventionNotice:
         owner = await create_user(save_fixture)
         await _add_member(save_fixture, organization, owner, OrganizationRole.owner)
 
-        order, payment, _ = await create_order_and_payment(
+        order, payment = await create_order_and_payment(
             save_fixture,
             product=product,
             customer=customer,
             subtotal_amount=1000,
-            tax_amount=250,
         )
         order.invoice_number = None
         await save_fixture(order)
@@ -198,7 +191,6 @@ class TestSendChargebackPreventionNotice:
             order,
             payment,
             amount=1000,
-            tax_amount=250,
             reason=RefundReason.dispute_prevention,
         )
 
@@ -230,19 +222,17 @@ class TestSendChargebackPreventionNotice:
             ),
         )
 
-        order, payment, _ = await create_order_and_payment(
+        order, payment = await create_order_and_payment(
             save_fixture,
             product=product,
             customer=customer,
             subtotal_amount=1000,
-            tax_amount=250,
         )
         refund = await create_refund(
             save_fixture,
             order,
             payment,
             amount=1000,
-            tax_amount=250,
             reason=RefundReason.dispute_prevention,
         )
 
@@ -285,19 +275,17 @@ class TestSendChargebackPreventionNotice:
             ),
         )
 
-        order, payment, _ = await create_order_and_payment(
+        order, payment = await create_order_and_payment(
             save_fixture,
             product=product,
             customer=customer,
             subtotal_amount=1000,
-            tax_amount=250,
         )
         refund = await create_refund(
             save_fixture,
             order,
             payment,
             amount=1000,
-            tax_amount=250,
             reason=RefundReason.dispute_prevention,
         )
 

@@ -4,7 +4,7 @@ A customer holding several subscriptions shares its meter balances between them.
 The new customer takes the workspace's ID as external ID, read from a metadata
 key of the subscription. It shares the Stripe customer and the payment method
 the subscription is charged on with the old one, and gets the old customer's
-owner as its owner member. The subscription's orders, payment transactions,
+owner as its owner member. The subscription's orders,
 refunds, checkouts, benefit grants, billing entries and billing intervals follow
 it.
 
@@ -67,7 +67,6 @@ from polar.models import (
     Refund,
     StagedEvent,
     Subscription,
-    Transaction,
 )
 from polar.models.benefit import BenefitType
 from polar.models.customer import CustomerType
@@ -461,7 +460,6 @@ async def move(
             name=name or source.name,
             billing_name=source.billing_name,
             billing_address=source.billing_address,
-            tax_id=source.tax_id,
             locale=source.locale,
             stripe_customer_id=source.stripe_customer_id,
         ),
@@ -526,11 +524,6 @@ async def move(
         tuple[type[IDModel], InstrumentedAttribute[Any], ColumnElement[bool]], ...
     ] = (
         (Order, Order.customer_id, Order.subscription_id == subscription.id),
-        (
-            Transaction,
-            Transaction.payment_customer_id,
-            Transaction.order_id.in_(order_ids),
-        ),
         (
             Refund,
             Refund.customer_id,

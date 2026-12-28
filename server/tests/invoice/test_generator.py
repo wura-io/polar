@@ -14,7 +14,6 @@ from polar.invoice.generator import (
     escape_markdown,
 )
 from polar.kit.address import Address, CountryAlpha2
-from polar.tax.calculation import TaxabilityReason
 
 UNSUPPORTED_BIDI_NAME = (
     "\U0001d4a2\U0001d4a7\U0001d4aa\U0001d49e\U0001d4a6 \U0001f1ed\U0001f1f9"
@@ -32,7 +31,7 @@ def invoice() -> Invoice:
     return Invoice(
         number="12345",
         date=datetime.datetime(2025, 1, 1, 0, 0, 0, tzinfo=datetime.UTC),
-        seller_name="Polar Software Inc",
+        seller_name="Example Store",
         seller_address=Address(
             line1="123 Polar St",
             city="San Francisco",
@@ -52,19 +51,6 @@ def invoice() -> Invoice:
         customer_additional_info="FR61954506077",
         subtotal_amount=100_00,
         discount_amount=10_00,
-        tax_amount=18_00,
-        tax_breakdown=[
-            {
-                "rate_type": "percentage",
-                "display_name": "VAT",
-                "rate": 0.2,
-                "country": "FR",
-                "state": None,
-                "subdivision": None,
-                "amount": 18_00,
-                "taxability_reason": TaxabilityReason.standard_rated,
-            }
-        ],
         net_amount=90_00,
         currency="usd",
         items=[
@@ -123,52 +109,6 @@ Thank you for your business!
                 ],
             },
             "long_item_description",
-        ),
-        (
-            {
-                "tax_amount": 540,
-                "tax_breakdown": [
-                    {
-                        "rate": 0.05,
-                        "amount": 500,
-                        "country": "US",
-                        "state": "TX",
-                        "subdivision": None,
-                        "rate_type": "percentage",
-                        "display_name": "Sales Tax",
-                        "taxability_reason": "standard_rated",
-                    },
-                    {
-                        "rate": 0.004,
-                        "amount": 40,
-                        "country": "US",
-                        "state": "TX",
-                        "subdivision": "Bee",
-                        "rate_type": "percentage",
-                        "display_name": "Sales Tax",
-                        "taxability_reason": "standard_rated",
-                    },
-                ],
-            },
-            "multiple_tax_breakdown",
-        ),
-        (
-            {
-                "tax_amount": 0,
-                "tax_breakdown": [
-                    {
-                        "rate": 0.0,
-                        "amount": 0,
-                        "country": "BE",
-                        "state": None,
-                        "subdivision": None,
-                        "rate_type": "percentage",
-                        "display_name": "VAT",
-                        "taxability_reason": "reverse_charge",
-                    }
-                ],
-            },
-            "reverse_charge",
         ),
         (
             {
@@ -289,93 +229,12 @@ def test_generator(overrides: dict[str, Any], id: str, invoice: Invoice) -> None
     assert path.exists()
 
 
-def test_reverse_charge_totals(invoice: Invoice) -> None:
-    invoice = invoice.model_copy(
-        update={
-            "tax_amount": 0,
-            "tax_breakdown": [
-                {
-                    "rate": 0.0,
-                    "amount": 0,
-                    "country": "BE",
-                    "state": None,
-                    "subdivision": None,
-                    "rate_type": "percentage",
-                    "display_name": "VAT",
-                    "taxability_reason": TaxabilityReason.reverse_charge,
-                }
-            ],
-        }
-    )
-
-    assert [item.label for item in invoice.totals_items] == [
-        "Subtotal",
-        "Discount",
-        "Total",
+def test_totals_after_discount(invoice: Invoice) -> None:
+    assert [(item.label, item.amount) for item in invoice.totals_items] == [
+        ("Subtotal", 10000),
+        ("Discount", -1000),
+        ("Total", 9000),
     ]
-    assert (
-        invoice.reverse_charge_notice
-        == "Reverse charge: VAT to be accounted for by the recipient."
-    )
-
-
-def test_standard_rated_has_no_reverse_charge_notice(invoice: Invoice) -> None:
-    assert invoice.reverse_charge_notice is None
-    assert [item.label for item in invoice.totals_items] == [
-        "Subtotal",
-        "Discount",
-        "Total excluding tax",
-        "VAT — France (20%)",
-        "Total",
-    ]
-
-
-def _standard_rated_item(display_name: str, amount: float) -> dict[str, Any]:
-    return {
-        "rate": 0.2,
-        "amount": amount,
-        "country": "FR",
-        "state": None,
-        "subdivision": None,
-        "rate_type": "percentage",
-        "display_name": display_name,
-        "taxability_reason": TaxabilityReason.standard_rated,
-    }
-
-
-def test_fractional_tax_breakdown_matches_tax_amount(invoice: Invoice) -> None:
-    invoice = invoice.model_copy(
-        update={
-            "net_amount": 5_63,
-            "tax_amount": 1_13,
-            "tax_breakdown": [_standard_rated_item("VAT", 112.5)],
-        }
-    )
-
-    totals = {item.label: item.amount for item in invoice.totals_items}
-    assert totals["VAT — France (20%)"] == 1_13
-    vat_inclusive_total = totals["Total excluding tax"] + totals["VAT — France (20%)"]
-    assert vat_inclusive_total == totals["Total"]
-
-
-def test_multiple_fractional_tax_breakdown_sums_to_tax_amount(
-    invoice: Invoice,
-) -> None:
-    invoice = invoice.model_copy(
-        update={
-            "tax_amount": 3_00,
-            "tax_breakdown": [
-                _standard_rated_item("State Tax", 100.4),
-                _standard_rated_item("County Tax", 100.3),
-                _standard_rated_item("City Tax", 99.3),
-            ],
-        }
-    )
-
-    tax_items = invoice.tax_items
-    assert [item.amount for item in tax_items[:-1]] == [101, 100, 99]
-    assert tax_items[-1].label == "Total tax"
-    assert sum(item.amount for item in tax_items[:-1]) == tax_items[-1].amount
 
 
 def test_generator_handles_unsupported_bidi_text(invoice: Invoice) -> None:

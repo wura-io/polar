@@ -1,10 +1,9 @@
 from typing import Annotated, Literal
 
 from pydantic import MISSING, UUID4, AfterValidator, Field, StringConstraints
-from pydantic.json_schema import SkipJsonSchema
 
 from polar.kit.schemas import Schema
-from polar.kit.versioning import Omissible, Version, VersionedJsonSchema
+from polar.kit.versioning import Omissible, VersionedJsonSchema
 from polar.models.benefit import BenefitType
 from polar.version import V2026_10, V2027_01
 
@@ -103,9 +102,6 @@ class BenefitSlackSharedChannelUpdate(BenefitUpdateBase):
 class BenefitSlackSharedChannel(BenefitBase):
     type: Literal[BenefitType.slack_shared_channel]
     properties: BenefitSlackSharedChannelProperties
-    is_tax_applicable: Annotated[SkipJsonSchema[bool], Version(up_to=V2026_10)] = Field(
-        deprecated=True
-    )
 
 
 class BenefitSlackSharedChannelSubscriberProperties(Schema):

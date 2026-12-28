@@ -259,7 +259,7 @@ def register(app: typer.Typer, prompt_setup: callable) -> None:
     def logs(
         service: Annotated[
             str | None,
-            typer.Argument(help="api or worker for the local server logs; db, redis, minio or tinybird for Docker"),
+            typer.Argument(help="api or worker for the local server logs; db, redis or minio for Docker"),
         ] = None,
         errors: Annotated[
             bool, typer.Option("--errors", help="Only errors, with tracebacks, repeats grouped")

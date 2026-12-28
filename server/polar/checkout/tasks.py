@@ -109,21 +109,6 @@ async def checkout_success(
 
 
 @actor(
-    actor_name="checkout.handle_free_success",
-    priority=TaskPriority.HIGH,
-)
-async def handle_free_success(checkout_id: Annotated[uuid.UUID, LoggableField]) -> None:
-    session = SQLAlchemyMiddleware.get()
-    repository = CheckoutRepository.from_session(session)
-    checkout = await repository.get_by_id(
-        checkout_id, options=repository.get_eager_options()
-    )
-    if checkout is None:
-        raise CheckoutDoesNotExist(checkout_id)
-    await checkout_service.handle_success(session, checkout)
-
-
-@actor(
     actor_name="checkout.expire_open_checkouts",
     cron_trigger=CronTrigger.from_crontab("0,15,30,45 * * * *"),
     priority=TaskPriority.LOW,

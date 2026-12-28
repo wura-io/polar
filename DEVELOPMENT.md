@@ -20,7 +20,7 @@ flowchart TD
     subgraph "Frontend"
         WEB["Web client"]
     end
-    STRIPE_WH["Stripe Webhooks"]
+    PROVIDER_WH["Provider webhooks"]
     USERS["Users"]
 
     WEB --> API
@@ -31,10 +31,97 @@ flowchart TD
     API --> S3
     WEB --> S3
 
-    STRIPE_WH -.-> API
+    PROVIDER_WH -.-> API
     USERS -.-> API
     USERS -.-> WEB
 ```
+
+## Direct-payment deployment
+
+This fork is a breaking change. See Issue ([#27](https://github.com/wura-io/polar/issues/27))
+for the direct-payment requirements and [ADR-0017](adr/0017-direct-provider-payments.md)
+for the proposed architecture. Start with a single web process, an API and a
+worker with one scheduler. Keep the worker running even if the API is idle.
+PostgreSQL holds orders, usage, scheduled cycles and report evidence. Redis
+holds queues, locks and retries. Configure persistence and `noeviction`.
+Use private object storage for documents and a separate public file bucket.
+
+### Cutover and recovery
+
+1. Back up the database, encrypted records, keys, object storage and queue
+   configuration together. Restore to an isolated database and check that the
+   backup is readable. Don't give the rehearsal access to live providers.
+2. Ship schema changes separately from application changes per
+   [ADR-0006](adr/0006-migration-and-backfill-safety.md). Stop old producers,
+   workers and schedulers before the final trigger removal. Don't attach the
+   new worker to the old queue. Isolate old scheduled jobs, retries and outbox
+   rows. Reconcile outstanding operations with the provider before resuming.
+3. In `server/`, run `uv run task check_migrations`, `uv run alembic upgrade head`
+   and `uv run alembic check`. Revision `a6f8523e295d` removes the payout status
+   trigger and function. It has no automatic downgrade. The old tables and
+   columns aren't mapped or used by the application. Don't drop them during
+   this cutover.
+4. Start workers, then API and matching clients. Don't mix old checkout forms
+   or webhook consumers with the new contract. Check the worker health route
+   `/` on its private port and `/healthz` on the API. Verify a queued task
+   runs after restart and the scheduler heartbeat advances.
+5. If verification fails, stop new writes. Recover into an isolated environment
+   from the pre-cutover backup. Compare provider references with orders,
+   refunds and disputes before resuming. Never replay a payment or payout
+   to repair reporting. Don't restart old money-moving jobs.
+
+### Configuration matrix
+
+Unless specified, backend settings apply at runtime to both API and worker.
+Keep secrets in the environment's secret store. Rotate them on both processes
+and restart together. Public origins come from the operator's DNS and proxy;
+change them together with OAuth callbacks and webhook destinations.
+
+| Component | Variables | Source, sensitivity and absence |
+| --- | --- | --- |
+| Backend | `POLAR_ENV`, `POLAR_BASE_URL`, `POLAR_FRONTEND_BASE_URL`, `POLAR_CHECKOUT_BASE_URL` | Required public configuration outside development. Defaults target localhost. The link URL is an API redirect template ending in `/v1/checkout-links/{client_secret}/redirect`, not a bare origin. Never log a resolved URL. |
+| API | `POLAR_CORS_ORIGINS`, `POLAR_ALLOWED_HOSTS`, `POLAR_USER_SESSION_COOKIE_DOMAIN`, `POLAR_USER_SESSION_COOKIE_KEY` | Public proxy configuration. Allow only your hosts and browser origins. The cookie domain defaults to `127.0.0.1`. Set it explicitly for your installation. Match the cookie key in the web app. |
+| Web | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_FRONTEND_BASE_URL`, `POLAR_API_URL`, `POLAR_AUTH_COOKIE_KEY` | First two are public build values. Rebuild after a change. The last two are server-side runtime overrides for the API origin and cookie name. Default cookie: `polar_session`. |
+| Mobile | `EXPO_PUBLIC_POLAR_SERVER_URL`, `EXPO_PUBLIC_POLAR_FRONTEND_URL`, `EXPO_PUBLIC_POLAR_CLIENT_ID` | Public build values. Register a public OAuth client with `polar://oauth/callback`. Without an ID, login won't work. Rebuild when switching deployments. |
+| PostgreSQL | `POLAR_POSTGRES_HOST`, `POLAR_POSTGRES_PORT`, `POLAR_POSTGRES_DATABASE`, `POLAR_POSTGRES_USER`, `POLAR_POSTGRES_PWD`, `POLAR_DATABASE_POOL_SIZE` | Required dedicated database and role. Rotate the password through the DB operator. Size the pool across processes. `POLAR_POSTGRES_URL_NON_POOLING` is an optional secret direct migration DSN. Without a replica the primary handles reads. |
+| Redis | `POLAR_REDIS_URL` or `POLAR_REDIS_HOST`, `POLAR_REDIS_PORT`, `POLAR_REDIS_DB` | Required isolated persistent instance. Treat credential-bearing URLs as secrets. Rotate through the Redis operator. No queue service means no reliable processing. |
+| Authentication | `POLAR_SECRET`, `POLAR_AWS_HASH_SECRET_ARN` or `POLAR_HASH_SECRETS` and `POLAR_CURRENT_HASH_SECRET_ID` | Generate independent secret material per environment. The ARN identifies the secret. Retain previous hash keys for outstanding tokens. Don't rely on development defaults. |
+| Encryption and signing | `POLAR_AWS_KMS_KEY_ID`, `POLAR_AWS_JWKS_KMS_KEY_ID`, `POLAR_AWS_JWKS_KMS_PUBLISHED_KEY_IDS`, `POLAR_AWS_JWKS_KMS_SIGNING_KEY_IDS` | Key IDs are not secrets. Sandbox and production require KMS access. Publish verification keys before switching signers and retain old decryption keys. `POLAR_ENCRYPTION_LOCAL_KEY` is a local-only secret. |
+| Storage | `POLAR_AWS_REGION`, `POLAR_AWS_ACCESS_KEY_ID`, `POLAR_AWS_SECRET_ACCESS_KEY`, `POLAR_S3_ENDPOINT_URL`, `POLAR_S3_PUBLIC_ENDPOINT_URL` | Sandbox and production use the AWS credential chain. Rotate credentials through IAM. Development uses the local credentials and must set the MinIO endpoint on API and worker. Without an endpoint, the client targets AWS. |
+| Documents | `POLAR_S3_FILES_BUCKET_NAME`, `POLAR_S3_FILES_PUBLIC_BUCKET_NAME`, `POLAR_S3_CUSTOMER_INVOICES_BUCKET_NAME`, `POLAR_S3_CUSTOMER_RECEIPTS_BUCKET_NAME`, `POLAR_S3_FILES_DOWNLOAD_SECRET`, `POLAR_S3_FILES_DOWNLOAD_SALT` | Provision the named buckets. Generate private download signing material. Changing it invalidates outstanding signed links. |
+| Asaas | Per-organization API key and webhook token, `POLAR_ASAAS_SANDBOX_AUTO_RENEWALS`, `POLAR_ASAAS_LOCAL_MANUAL_RENEWALS` | No global payment key. Rotate each secret on the original connection and provider. Both flags default off. Follow the [sandbox guide](server/polar/integrations/asaas/README.md). No supported connection means no paid confirmation. |
+| Email | `POLAR_EMAIL_RENDERER_BINARY_PATH`, `POLAR_EMAIL_SENDER`, `POLAR_EMAIL_FROM_DOMAIN`, `POLAR_RESEND_API_KEY`, `POLAR_RESEND_WEBHOOK_SECRET` | Build the renderer before startup. Local `logger` doesn't deliver OTPs. For `resend`, verify the domain and rotate the API key and webhook secret with the provider. |
+| Telemetry | `POLAR_SENTRY_DSN`, `POLAR_LOGFIRE_TOKEN`, `POLAR_POSTHOG_PROJECT_API_KEY`, `POLAR_GRAFANA_CLOUD_PROMETHEUS_WRITE_URL`, `POLAR_GRAFANA_CLOUD_PROMETHEUS_WRITE_USERNAME`, `POLAR_GRAFANA_CLOUD_PROMETHEUS_WRITE_PASSWORD` | Optional runtime integrations. Leave unset to avoid exporting. Rotate credentials at the destination. Web `NEXT_PUBLIC_SENTRY_DSN` and `NEXT_PUBLIC_POSTHOG_TOKEN` are public build identifiers only. |
+
+### Cost and verification
+
+The default Compose infrastructure consists of PostgreSQL, Redis, MinIO and a
+one-shot bucket initializer. There is no separate analytics service or payout
+worker to size. Production costs still include compute, durable storage, backups,
+queue persistence, key operations, email and network traffic. Compare those
+items against the previous environment's invoices before claiming savings.
+Local process memory isn't a production capacity estimate.
+
+Local acceptance on 2026-12-28 used PostgreSQL 15, Redis 8.2, MinIO, Python
+3.14 and Node 24.18.0. The initial Next.js build took 116 seconds with a
+2.01 GiB peak RSS. One idle sample after checkout showed 59 MiB for web,
+180 MiB for API and 247 MiB summed across the worker and its children,
+with each process below 1% CPU. Summed RSS can count shared pages twice.
+This excludes storage and database processes; no hosting bill was available.
+
+Both generated SDKs (`1.10.0-beta.1`) created and read local checkouts and
+links. Links redirected to the installation in all three API versions.
+A free confirmation generated one order and a PDF; confirming again returned
+`403 NotOpenCheckout`. A paid confirmation without a route returned
+`403 PaymentNotReady`, with no payment created. A second organization saw
+no matching orders or events and received `403` for both CSVs and the report.
+The database restore retained synthetic checkouts without the retired trigger.
+Card approval, renewals, refunds and disputes used simulated provider responses.
+
+Use the [sandbox checklist](server/polar/integrations/asaas/README.md) before
+enabling any provider. Local test results don't establish merchant ownership,
+internet webhook delivery, live card acceptance or the provider's actual fees.
+Replace the installation's legal notices with operator-approved terms before launch.
 
 ## Quick start with `dev`
 
@@ -51,7 +138,7 @@ The `dev up` command will:
 - Install missing prerequisites (Homebrew, Docker, uv, Just, pnpm, Node.js)
 - Generate environment files and starts infrastructure (PostgreSQL, Redis, MinIO)
 - Install Python and JS dependencies, builds packages
-- Walk you through GitHub App and Stripe setup interactively
+- Walk you through GitHub App setup interactively
 - Run database migrations and builds email templates and backoffice
 
 After `dev up` completes, start the services you need:
@@ -60,7 +147,6 @@ After `dev up` completes, start the services you need:
 dev api              # Start backend API server (http://127.0.0.1:8000)
 dev worker           # Start background job worker
 dev web              # Start frontend Next.js dev server (http://127.0.0.1:3000)
-dev stripe           # Start Stripe webhook listener
 ```
 
 Running `dev up` after pulling new code is also recommended to make sure dependencies and DB migrations are up-to-date.
@@ -89,101 +175,20 @@ Your browser will open a new page and you'll be prompted to **create a GitHub Ap
 
 **Shared secrets (multi-worktree development)**
 
-If you work with multiple Git worktrees, secrets (GitHub, Stripe) are automatically shared via `~/.config/polar/secrets.env`:
+If you work with multiple Git worktrees, secrets (GitHub) are automatically shared via `~/.config/polar/secrets.env`:
 
 1. Run `./dev/setup-environment` in your first worktree
 2. If you set up a GitHub App with `--setup-github-app`, credentials are saved automatically to the central file
-3. For Stripe, edit `~/.config/polar/secrets.env` and add your keys (see template at `dev/secrets.env.template`)
 4. Run `./dev/setup-environment` in each additional worktree - secrets are merged automatically
 
 You can override the secrets file location with `POLAR_SECRETS_FILE` environment variable.
 
-**Optional: setup Stripe**
+**Optional: test a payment provider**
 
-> [!NOTE]
-> Some functions, such as product creation, may not work as expected due to missing Stripe environment variables.
-
-If you want to work with payments and subscriptions, you need a Stripe **sandbox**.
-
-> [!IMPORTANT]
-> Every local environment runs against a sandbox you own. Never point it at a live account, and
-> never at a shared team account — `dev` refuses both. A sandbox is free, is yours alone, and has
-> no live mode at all, so nothing you do locally can touch real money or team data. That missing
-> live mode is also how `dev` tells a sandbox apart from a real account.
-
-The whole setup is one command:
-
-```sh
-dev stripe
-```
-
-It installs the Stripe CLI if it's missing, opens the sandbox dashboard, links the CLI to the
-sandbox you pick (under the `polar-sandbox` profile), writes the keys into the central secrets
-file, regenerates the env files, and starts webhook forwarding. `dev up` runs the same flow.
-
-Later runs just start the listener:
-
-```sh
-dev stripe --listen                    # default instance (api on port 8000)
-dev stripe --listen --port <api-port>  # other instances, see `dev docker ports`
-dev stripe --relink                    # switch to a different sandbox
-```
-
-Stripe CLI keys expire after 90 days. When that happens `dev stripe` notices and walks you
-through linking again.
-
-> [!IMPORTANT]
-> Put all Stripe values in the central secrets file `~/.config/polar/secrets.env`, **not** in `server/.env`.
-> Whenever `setup-environment` regenerates `server/.env` (a fresh clone or worktree, `dev up --clean`,
-> `dev stripe`, or a manual run), it rebuilds the file from the central secrets and those values win — so
-> edits made directly to `server/.env` are overwritten.
-
-**Stripe Tax** must be active in the sandbox, or checkout fails when it tries to price an order.
-`dev stripe` checks this and tells you if it isn't. Once active, orders are taxed at 0 until you
-add a tax registration — see
-[Testing taxes locally](https://linear.app/polarsh/document/developer-faq-7f841e231b03) in the handbook.
-
-<details>
-<summary>Manual setup, and receiving webhooks on a public URL</summary>
-
-`dev stripe` forwards webhooks through the Stripe CLI listener, which is enough for almost
-everything. Use dashboard endpoints instead only when you need Stripe to reach a public URL
-(for example an ngrok tunnel shared with someone else).
-
-1. **Create a sandbox** at [https://dashboard.stripe.com/sandboxes](https://dashboard.stripe.com/sandboxes)
-
-2. **Copy the sandbox API keys** from its API keys page and add them to `~/.config/polar/secrets.env`:
-
-    ```
-    POLAR_STRIPE_SECRET_KEY=sk_test_...
-    POLAR_STRIPE_PUBLISHABLE_KEY=pk_test_...
-    ```
-
-3. **Create webhook endpoints** to handle Stripe events:
-    - Go to Webhooks in your sandbox
-    - Click "Add destination"
-    - Select "Your account"
-    - Set API version to the latest (not the preview)
-    - Set enabled events to only the events listed in `DIRECT_IMPLEMENTED_WEBHOOKS` (see `polar/integrations/stripe/endpoints.py`)
-    - Click continue, Select Webhook endpoint
-    - Set the endpoint URL to: `https://your-domain.ngrok-free.app/v1/integrations/stripe/webhook`
-    - Copy the webhook signing secret and add it to your `~/.config/polar/secrets.env` file:
-        ```
-        POLAR_STRIPE_WEBHOOK_SECRET=whsec_...
-        ```
-    - Restart the same operation with:
-        - events listed in `CONNECT_IMPLEMENTED_WEBHOOKS` (see `polar/integrations/stripe/endpoints.py`)
-        - Set the endpoint URL to: `https://your-domain.ngrok-free.app/v1/integrations/stripe/webhook-connect`
-        - Copy the webhook signing secret and add it to your `~/.config/polar/secrets.env` file:
-            ```
-            POLAR_STRIPE_CONNECT_WEBHOOK_SECRET=whsec_...
-            ```
-
-These two secrets differ from each other, and `dev stripe` leaves them alone when it sees that —
-it writes the CLI listener secret only when the two entries are identical (including both empty),
-and leaves them untouched whenever they differ.
-
-</details>
+Free products need no payment credentials. For paid checkout, follow the
+[Asaas sandbox guide](server/polar/integrations/asaas/README.md) and connect a
+sandbox account to your test organisation. Use only the supported BRL test card
+scenarios. A global Stripe key does not enable paid checkout.
 
 **Optional: setup SSO (local mock OIDC)**
 
@@ -333,7 +338,7 @@ every migration; refresh it with `POLAR_ENV=testing uv run task db_migrate` when
 migration.
 
 Redis, Stripe credentials and a GitHub App are not required: tests substitute a fake Redis and
-construct Stripe objects locally. Tinybird tests skip themselves if Tinybird isn't running.
+construct Stripe objects locally.
 PostgreSQL is required, and the file/order/receipt tests need MinIO with its buckets created.
 
 ### Frontend
@@ -432,7 +437,7 @@ Each instance has its own:
 
 ### Port Mapping
 
-API and web publish ports per worktree. PostgreSQL, Redis, MinIO, and Tinybird
+API and web publish ports per worktree. PostgreSQL, Redis and MinIO
 publish one set of ports for the shared root project.
 
 | Service | Instance 0 | Instance 1 | Instance 2 |

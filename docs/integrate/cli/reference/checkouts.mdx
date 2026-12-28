@@ -55,7 +55,6 @@ polar checkouts create [flags]
 | `--customer-ip-address` | `string` | customer_ip_address |
 | `--customer-billing-name` | `string` | customer_billing_name |
 | `--customer-billing-address` | `string` | customer_billing_address JSON: &#123;"country": "AD" \| "AE" \| "AF" \| "AG" \| "AI" \| ..., ...&#125; |
-| `--customer-tax-id` | `string` | customer_tax_id |
 | `--customer-metadata` | `string` | Key-value object allowing you to store additional information that'll be copied to the created customer. JSON: &#123;"&lt;key&gt;": string \| integer \| number \| boolean&#125; |
 | `--subscription-id` | `string` | ID of a subscription to upgrade. It must be on a free pricing. If checkout is successful, metadata set on this checkout will be copied to the subscription, and existing keys will be overwritten. |
 | `--success-url` | `string` | URL where the customer will be redirected after a successful payment.You can add the `checkout_id=&#123;CHECKOUT_ID&#125;` query parameter to retrieve the checkout session id. |
@@ -145,7 +144,6 @@ polar checkouts update [flags] <id>
 | `--customer-email` | `string` | customer_email |
 | `--customer-billing-name` | `string` | customer_billing_name |
 | `--customer-billing-address` | `string` | customer_billing_address JSON: &#123;"country": "AD" \| "AE" \| "AF" \| "AG" \| "AI" \| ..., ...&#125; |
-| `--customer-tax-id` | `string` | customer_tax_id |
 | `--locale` | `string` | locale |
 | `--trial-interval` | `choice` | The interval unit for the trial period. (choices: day, week, month, year) |
 | `--trial-interval-count` | `integer` | The number of interval units for the trial period. |

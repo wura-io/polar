@@ -202,7 +202,8 @@ class TestCalculateChangePreview:
 
         # The old product's unused half is credited; the new one is fully discounted.
         assert preview.proration_amount == -500
-        assert preview.total_amount == -500
+        assert preview.total_amount == 0
+        assert preview.due_amount == 0
         assert preview.proration_behavior == SubscriptionProrationBehavior.prorate
 
     async def test_discount_not_applicable_to_new_product(

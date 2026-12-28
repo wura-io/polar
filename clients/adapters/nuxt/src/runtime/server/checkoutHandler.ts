@@ -36,7 +36,6 @@ const checkoutQuerySchema = z.object({
   customer_email: z.string().email().optional(),
   customer_name: z.string().nonempty().optional(),
   customer_billing_address: z.string().nonempty().optional(),
-  customer_tax_id: z.string().nonempty().optional(),
   customer_ip_address: z.string().nonempty().optional(),
   customer_metadata: z.string().nonempty().optional(),
   allow_discount_codes: z
@@ -73,7 +72,6 @@ export const Checkout = ({
       customer_email: customerEmail,
       customer_name: customerName,
       customer_billing_address: customerBillingAddress,
-      customer_tax_id: customerTaxId,
       customer_ip_address: customerIpAddress,
       customer_metadata: customerMetadata,
       allow_discount_codes: allowDiscountCodes,
@@ -104,7 +102,6 @@ export const Checkout = ({
         customer_billing_address: customerBillingAddress
           ? JSON.parse(customerBillingAddress)
           : undefined,
-        customer_tax_id: customerTaxId,
         customer_ip_address:
           customerIpAddress ??
           (await resolveCustomerIpAddress(event, customerIpAddressOption, () =>

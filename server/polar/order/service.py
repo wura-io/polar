@@ -1,13 +1,12 @@
 import itertools
 import uuid
-from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Iterable, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any, Literal, overload
 from urllib.parse import urlencode
 
-import stripe as stripe_lib
 import structlog
 from polar_currency import (
     format_currency,
@@ -17,9 +16,7 @@ from polar_currency import (
 from pydantic import MISSING
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import joinedload
-from stripe.params import CustomerCreateParams
 
-from polar.account.repository import AccountRepository
 from polar.auth.models import AuthSubject
 from polar.auth.permission import OrganizationPermission
 from polar.authz.service import get_accessible_org_ids
@@ -35,19 +32,14 @@ from polar.customer_portal.schemas.order import (
 )
 from polar.discount.repository import DiscountRedemptionRepository
 from polar.discount.service import discount as discount_service
-from polar.email.billing_migration import previous_billing_provider_for_notice
-from polar.email.schemas import EmailAdapter, EmailTemplate
+from polar.email.schemas import EmailAdapter
 from polar.email.sender import Attachment, enqueue_email_template
 from polar.enums import (
     PaymentMode,
     PaymentProcessor,
-    TaxBehavior,
 )
-from polar.event.repository import EventRepository
 from polar.event.service import event as event_service
 from polar.event.system import (
-    BalanceCreditOrderMetadata,
-    BalanceOrderMetadata,
     OrderPaidMetadata,
     SystemEvent,
     build_system_event,
@@ -66,19 +58,8 @@ from polar.integrations.asaas.service import (
 from polar.integrations.asaas.subscription_card import (
     subscription_card as asaas_subscription_card_service,
 )
-from polar.integrations.stripe.service import (
-    STRIPE_METADATA_PAYMENT_TRIGGER,
-    STRIPE_METADATA_SHARED_PAYMENT_TOKEN,
-)
-from polar.integrations.stripe.service import (
-    stripe as stripe_service,
-)
-from polar.integrations.stripe.utils import (
-    get_next_action_type,
-    get_shared_payment_token_mismatch,
-)
 from polar.invoice.service import invoice as invoice_service
-from polar.kit.address import Address, CountryAlpha2, CountryAlpha2Input
+from polar.kit.address import Address
 from polar.kit.db.postgres import AsyncReadSession, AsyncSession
 from polar.kit.metadata import MetadataQuery, apply_metadata_clause
 from polar.kit.pagination import PaginationParams
@@ -93,12 +74,10 @@ from polar.models import (
     OrderItem,
     Organization,
     Payment,
-    PaymentMethod,
     Platform,
     Product,
     ProductPrice,
     Subscription,
-    Transaction,
     User,
 )
 from polar.models.discount import DiscountDuration, DiscountType
@@ -110,7 +89,6 @@ from polar.models.order import (
 from polar.models.payment import PaymentTrigger
 from polar.models.product import ProductBillingType
 from polar.models.subscription import SubscriptionStatus
-from polar.models.transaction import TransactionType
 from polar.models.webhook_endpoint import WebhookEventType
 from polar.notifications.notification import (
     MaintainerNewProductSaleNotificationPayload,
@@ -122,9 +100,6 @@ from polar.notifications.service import notifications as notifications_service
 from polar.organization.repository import OrganizationRepository
 from polar.organization.service import organization as organization_service
 from polar.payment.repository import PaymentRepository
-from polar.payment.service import payment as payment_service
-from polar.payment_method.repository import PaymentMethodRepository
-from polar.payment_method.service import payment_method as payment_method_service
 from polar.product.guard import (
     UnitPrice,
     is_custom_price,
@@ -140,33 +115,13 @@ from polar.product.repository import ProductRepository
 from polar.product.service import product as product_service
 from polar.product.unit_price import validate_unit_limits
 from polar.receipt.service import receipt as receipt_service
-from polar.shared_payment_token.service import SharedPaymentTokenGrantError
-from polar.shared_payment_token.service import (
-    shared_payment_token as shared_payment_token_service,
-)
 from polar.subscription.repository import SubscriptionRepository
 from polar.subscription.service import SubscriptionUpdateContext
 from polar.subscription.service import subscription as subscription_service
-from polar.tax.calculation import (
-    CalculationExpiredError,
-    InvalidTaxIDError,
-    TaxCalculationLogicalError,
-)
-from polar.tax.calculation import tax_calculation as tax_calculation_service
-from polar.tax.calculation.base import UnsupportedCountryError
-from polar.tax.tax_id import InvalidTaxID, validate_tax_id
-from polar.transaction.service.balance import PaymentTransactionForChargeDoesNotExist
-from polar.transaction.service.balance import (
-    balance_transaction as balance_transaction_service,
-)
-from polar.transaction.service.platform_fee import (
-    platform_fee_transaction as platform_fee_transaction_service,
-)
-from polar.wallet.service import wallet as wallet_service
 from polar.webhook.service import webhook as webhook_service
 from polar.worker import enqueue_job, make_bulk_job_delay_calculator
 
-from .amounts import apply_wallet_balance, calculate_tax, compute_order_amounts
+from .amounts import compute_order_amounts
 from .repository import OrderRepository, order_benefits_revoked_clause
 from .schemas import (
     OrderCreate,
@@ -212,17 +167,6 @@ class MissingCheckoutCustomer(OrderError):
     def __init__(self, checkout: Checkout) -> None:
         self.checkout = checkout
         message = f"Checkout {checkout.id} is missing a customer."
-        super().__init__(message)
-
-
-class AlreadyBalancedOrder(OrderError):
-    def __init__(self, order: Order, payment_transaction: Transaction) -> None:
-        self.order = order
-        self.payment_transaction = payment_transaction
-        message = (
-            f"The order {order.id} with payment {payment_transaction.id} "
-            "has already been balanced."
-        )
         super().__init__(message)
 
 
@@ -346,21 +290,18 @@ class OffSessionChargesNotEnabled(OrderError):
     def __init__(self, organization_id: uuid.UUID) -> None:
         self.organization_id = organization_id
         super().__init__(
-            "Off-session charges are not enabled for this organization "
-            f"({organization_id}). Contact Polar support to opt in.",
+            "This order has no direct off-session payment connection.",
             403,
         )
 
 
 class OrganizationNotReadyForPayments(OrderError):
-    """The organization's account can't currently accept payments (e.g. not yet
-    onboarded or under review), so an off-session charge can't be attempted."""
+    """The organization cannot accept an off-session charge."""
 
     def __init__(self, organization_id: uuid.UUID) -> None:
         self.organization_id = organization_id
         super().__init__(
-            f"This organization ({organization_id}) can't accept payments yet. "
-            "Its account may be pending onboarding or under review.",
+            f"This organization ({organization_id}) can't accept payments.",
             403,
         )
 
@@ -586,8 +527,6 @@ class OrderService:
         session: AsyncSession,
         order: Order,
         order_update: OrderUpdate | CustomerOrderUpdate,
-        *,
-        strict_tax: bool = False,
     ) -> Order:
         if order.payment_lock_acquired_at is not None:
             raise PaymentAlreadyInProgress(order)
@@ -595,7 +534,7 @@ class OrderService:
         repository = OrderRepository.from_session(session)
         errors: list[ValidationError] = []
         update_dict = order_update.model_dump(
-            exclude_unset=True, exclude={"billing_address", "tax_id", "discount_code"}
+            exclude_unset=True, exclude={"billing_address", "discount_code"}
         )
         if order_update.billing_address is not MISSING:
             update_dict["billing_address"] = Address.model_validate(
@@ -605,32 +544,6 @@ class OrderService:
         draft = order.status == OrderStatus.draft
         # Draft allows changes that can affect the order amounts
         if draft:
-            country: CountryAlpha2Input | CountryAlpha2 | None = (
-                order.billing_address.country if order.billing_address else None
-            )
-            if order_update.billing_address is not MISSING:
-                country = order_update.billing_address.country
-
-            tax_id = order.tax_id[0] if order.tax_id is not None else None
-            if order_update.tax_id is not MISSING:
-                tax_id = order_update.tax_id
-                update_dict["tax_id"] = None
-
-            if tax_id is not None:
-                try:
-                    update_dict["tax_id"] = validate_tax_id(
-                        tax_id, str(country) if country is not None else ""
-                    )
-                except InvalidTaxID:
-                    errors.append(
-                        ValidationError(
-                            type="value_error",
-                            loc=("body", "tax_id"),
-                            msg="The tax ID is invalid for the billing country.",
-                            input=tax_id,
-                        )
-                    )
-
             if order_update.discount_code is not MISSING:
                 discount = None
                 if order_update.discount_code is not None:
@@ -662,15 +575,6 @@ class OrderService:
                             )
                 update_dict["discount"] = discount
         else:
-            if order_update.tax_id is not MISSING:
-                errors.append(
-                    ValidationError(
-                        type="value_error",
-                        loc=("body", "tax_id"),
-                        msg="Tax IDs can only be changed on drafts.",
-                        input=order_update.tax_id,
-                    )
-                )
             if order_update.discount_code is not MISSING:
                 errors.append(
                     ValidationError(
@@ -681,23 +585,6 @@ class OrderService:
                     )
                 )
 
-            billing_address = order_update.billing_address
-            if billing_address is not MISSING and order.billing_address is not None:
-                for field in order.billing_address.get_locked_tax_fields():
-                    value = getattr(billing_address, field)
-                    if value != getattr(order.billing_address, field):
-                        errors.append(
-                            {
-                                "loc": ("body", "billing_address", field),
-                                "msg": (
-                                    f"{field.replace('_', ' ').capitalize()} "
-                                    "cannot be changed"
-                                ),
-                                "type": "value_error",
-                                "input": value,
-                            }
-                        )
-
         if errors:
             raise PolarRequestValidationError(errors)
 
@@ -705,25 +592,8 @@ class OrderService:
 
         if draft:
             assert order.product is not None
-            subscription = order.subscription
-            amounts = await compute_order_amounts(
-                order.items,
-                reference=str(order.id),
-                currency=order.currency,
-                discount=order.discount,
-                product=order.product,
-                billing_address=order.billing_address,
-                tax_id=order.tax_id,
-                tax_behavior_option=(
-                    subscription.tax_behavior.to_option()
-                    if subscription is not None
-                    and subscription.tax_behavior is not None
-                    else order.organization.default_tax_behavior
-                ),
-                tax_exempted=subscription.tax_exempted
-                if subscription is not None
-                else False,
-                allow_silent_failure=not strict_tax,
+            amounts = compute_order_amounts(
+                order.items, currency=order.currency, discount=order.discount
             )
             order.update_amounts(amounts)
             order = await repository.update(order)
@@ -754,7 +624,6 @@ class OrderService:
                 ),
                 amount=price.amount,
                 net_amount=price.amount,
-                tax_amount=0,
                 product_price=price.product_price,
             )
             for price in subscription.subscription_product_prices
@@ -767,7 +636,6 @@ class OrderService:
             currency=subscription.currency,
             billing_name=customer.billing_name,
             billing_address=customer.billing_address,
-            tax_id=customer.tax_id,
             organization=subscription.organization,
             customer=customer,
             product=subscription.product,
@@ -780,20 +648,8 @@ class OrderService:
             user_metadata=subscription.user_metadata,
             custom_field_data=subscription.custom_field_data,
         )
-        amounts = await compute_order_amounts(
-            order.items,
-            reference=str(order.id),
-            currency=order.currency,
-            discount=order.discount,
-            product=subscription.product,
-            billing_address=order.billing_address,
-            tax_id=order.tax_id,
-            tax_behavior_option=(
-                subscription.tax_behavior.to_option()
-                if subscription.tax_behavior is not None
-                else order.organization.default_tax_behavior
-            ),
-            tax_exempted=subscription.tax_exempted,
+        amounts = compute_order_amounts(
+            order.items, currency=order.currency, discount=order.discount
         )
         order.update_amounts(amounts)
         order = await repository.create(order, flush=True)
@@ -1006,7 +862,6 @@ class OrderService:
                             price.product, price, seats=None, units=units
                         ),
                         amount=amount,
-                        tax_amount=0,
                         net_amount=amount,
                         proration=False,
                         product_price=price,
@@ -1148,15 +1003,11 @@ class OrderService:
                 status=OrderStatus.paid,
                 subtotal_amount=checkout.amount,
                 discount_amount=discount_amount,
-                tax_amount=checkout.tax_amount or 0,
                 net_amount=checkout.net_amount,
                 currency=checkout.currency,
                 billing_reason=billing_reason,
                 billing_name=customer.billing_name,
                 billing_address=customer.billing_address,
-                tax_id=customer.tax_id,
-                tax_behavior=checkout.tax_behavior,
-                tax_breakdown=checkout.tax_breakdown,
                 invoice_number=invoice_number,
                 organization=organization,
                 customer=customer,
@@ -1173,54 +1024,10 @@ class OrderService:
             flush=True,
         )
 
-        if subscription is not None:
-            subscription.update_net_amount_from(checkout)
-
-        # Link payment and balance transaction to the order
         if payment is not None:
             payment_repository = PaymentRepository.from_session(session)
             assert payment.amount == order.total_amount
             await payment_repository.update(payment, update_dict={"order": order})
-            if payment.processor == PaymentProcessor.stripe:
-                enqueue_job(
-                    "order.balance", order_id=order.id, charge_id=payment.processor_id
-                )
-        else:
-            await self._emit_balance_credit_order_event(session, order, organization)
-
-        # Record tax transaction
-        if checkout.tax_processor_id is not None:
-            assert checkout.tax_processor is not None
-            assert checkout.tax_behavior is not None
-            assert order.billing_address is not None
-            assert order.product is not None
-            try:
-                transaction_id, tax_processor = await tax_calculation_service.record(
-                    checkout.tax_processor,
-                    checkout.tax_processor_id,
-                    amount=checkout.net_amount,
-                    tax_amount=checkout.tax_amount or 0,
-                    currency=checkout.currency,
-                    address=order.billing_address,
-                    tax_code=order.product.tax_code,
-                    reference=f"checkout:{checkout.id}",
-                    transaction_date=order.created_at,
-                )
-            except UnsupportedCountryError:
-                log.warning(
-                    "Skipping tax recording for unsupported country",
-                    order_id=order.id,
-                    checkout_id=checkout.id,
-                    country=order.billing_address.country,
-                )
-            else:
-                await repository.update(
-                    order,
-                    update_dict={
-                        "tax_processor": tax_processor,
-                        "tax_transaction_processor_id": transaction_id,
-                    },
-                )
 
         await self._on_order_created(session, order)
 
@@ -1483,64 +1290,7 @@ class OrderService:
         discount_amount = 0
 
         order_id = uuid.uuid4()
-        # Unlike the subscription flow, a draft order persists its tax and never
-        # recomputes it at finalize — so a tax we can't compute now (e.g. the
-        # customer's billing address is missing or invalid) must be rejected
-        # rather than silently charged tax-free.
-        try:
-            (
-                tax_processor,
-                tax_behavior,
-                tax_calculation_processor_id,
-                tax_amount,
-                tax_breakdown,
-            ) = await calculate_tax(
-                reference=str(order_id),
-                taxable_amount=subtotal_amount - discount_amount,
-                tax_behavior_option=organization.default_tax_behavior,
-                currency=currency,
-                billing_address=customer.billing_address,
-                tax_id=customer.tax_id,
-                product=product,
-                tax_exempted=False,
-                allow_silent_failure=False,
-            )
-        except InvalidTaxIDError as e:
-            raise PolarRequestValidationError(
-                [
-                    {
-                        "type": "value_error",
-                        "loc": ("body", customer_loc),
-                        "msg": (
-                            "Tax could not be calculated for this order. The "
-                            "customer's tax ID is invalid: update or remove it "
-                            "before an off-session charge can be created."
-                        ),
-                        "input": customer_input,
-                    }
-                ]
-            ) from e
-        except TaxCalculationLogicalError as e:
-            raise PolarRequestValidationError(
-                [
-                    {
-                        "type": "value_error",
-                        "loc": ("body", customer_loc),
-                        "msg": (
-                            "Tax could not be calculated for this order. The "
-                            "customer needs a complete, valid billing address "
-                            "before an off-session charge can be created."
-                        ),
-                        "input": customer_input,
-                    }
-                ]
-            ) from e
-
-        net_amount = (
-            subtotal_amount
-            - discount_amount
-            - (tax_amount if tax_behavior == TaxBehavior.inclusive else 0)
-        )
+        net_amount = subtotal_amount - discount_amount
 
         repository = OrderRepository.from_session(session)
         order = await repository.create(
@@ -1549,17 +1299,11 @@ class OrderService:
                 status=OrderStatus.draft,
                 subtotal_amount=subtotal_amount,
                 discount_amount=discount_amount,
-                tax_amount=tax_amount,
                 net_amount=net_amount,
                 currency=currency,
                 billing_reason=OrderBillingReasonInternal.purchase,
                 billing_name=customer.billing_name,
                 billing_address=customer.billing_address,
-                tax_id=customer.tax_id,
-                tax_behavior=tax_behavior,
-                tax_breakdown=tax_breakdown or None,
-                tax_processor=tax_processor,
-                tax_calculation_processor_id=tax_calculation_processor_id,
                 invoice_number=None,
                 organization=organization,
                 customer=customer,
@@ -1590,98 +1334,20 @@ class OrderService:
         *,
         payment_method_id: uuid.UUID | None = None,
     ) -> Order:
-        """
-        Finalize a draft order: resolve the payment method, atomically claim the
-        draft, and synchronously attempt an off-session charge. On success the
-        order transitions to paid, gets an invoice number, and the order-paid
-        hook (which grants benefits) fires before this method returns. On any
-        failure the order is reverted to draft so the merchant can fix the
-        situation and retry against the same order ID. The invoice number is
-        assigned only on success, so failed attempts don't burn invoice numbers.
-        """
         if order.status != OrderStatus.draft:
             raise OrderNotDraft(order)
-
-        organization = order.organization
-        if not organization.feature_settings.get("off_session_charges_enabled"):
-            raise OffSessionChargesNotEnabled(organization.id)
-
-        # Surface the real reason up front: trigger_payment would otherwise
-        # short-circuit on this same capability and leave the order pending,
-        # which the None-handling below can only report as a generic failure.
-        if not organization.can_accept_payments:
-            raise OrganizationNotReadyForPayments(organization.id)
-
-        customer = order.customer
-        payment_method = await self._resolve_payment_method(
-            session, customer, payment_method_id
-        )
-
-        # Atomically claim the draft (draft -> pending). If another request
-        # already claimed it, this returns False and we bail out so two
-        # finalizes can't both charge / race the order status.
-        repository = OrderRepository.from_session(session)
-        if not await repository.start_finalization(order.id):
+        if not order.organization.can_accept_payments:
+            raise OrganizationNotReadyForPayments(order.organization_id)
+        if (
+            not order.organization.feature_settings.get("off_session_charges_enabled")
+            or order.net_amount != 0
+            or order.subscription_id is not None
+        ):
+            raise OffSessionChargesNotEnabled(order.organization_id)
+        if not await OrderRepository.from_session(session).start_finalization(order.id):
             raise OrderNotDraft(order)
-        # Sync the in-memory status with the atomic transition (deterministic on
-        # a successful claim) so trigger_payment, which requires `pending`, sees
-        # it — without a refresh round-trip or expiring loaded relationships.
         order.status = OrderStatus.pending
-
-        # Any failure from trigger_payment happens before a charge completes
-        # (declines raise, SCA returns requires_action, a concurrent lock raises
-        # PaymentAlreadyInProgress), so reverting to draft is always safe here.
-        try:
-            payment_intent = await self.trigger_payment(
-                session, order, payment_method, payment_mode=PaymentMode.sync
-            )
-        except Exception:
-            await self._revert_to_draft(session, order)
-            raise
-
-        if payment_intent is None:
-            # trigger_payment short-circuited without a charge. The expected
-            # case is under-currency-minimum, which already marked the order
-            # paid (org capability was checked above), so re-read for a clean
-            # status: paid -> assign the invoice number and return. A still
-            # `pending` order here means no Stripe charge could be attempted
-            # (e.g. a non-Stripe payment method), so revert and report failure.
-            settled = await repository.get_by_id(order.id)
-            if settled is not None and settled.status == OrderStatus.pending:
-                await self._revert_to_draft(session, order)
-                raise PaymentFailed(PaymentFailedReason.missing_payment_method)
-            order = await self._assign_invoice_number(session, order)
-        else:
-            # Apply the charge.succeeded path inline so the finalize HTTP
-            # response carries the paid order. The webhook arrives shortly after
-            # and no-ops via the idempotency guards in
-            # upsert_from_stripe_charge / handle_payment.
-            charge = self._get_intent_charge(payment_intent)
-            order = await self._assign_invoice_number(session, order)
-            payment = await payment_service.upsert_from_stripe_charge(
-                session, charge, organization, None, order
-            )
-            order = await self.handle_payment(session, order, payment)
-
-        return order
-
-    def _get_intent_charge(
-        self, payment_intent: stripe_lib.PaymentIntent
-    ) -> stripe_lib.Charge:
-        """Return the Charge from a confirmed PaymentIntent.
-
-        trigger_payment creates the intent with ``expand=["latest_charge"]``,
-        so this is a full Charge object. We raise (rather than assert) if it
-        isn't, since asserts are stripped under ``-O`` and this runs after the
-        customer has been charged.
-        """
-        charge = payment_intent.latest_charge
-        if not isinstance(charge, stripe_lib.Charge):
-            raise OrderError(
-                f"PaymentIntent {payment_intent.id} is missing its expanded "
-                "latest_charge; cannot settle the order synchronously."
-            )
-        return charge
+        return await self.handle_payment(session, order, None)
 
     async def _assign_invoice_number(
         self, session: AsyncSession, order: Order
@@ -1696,39 +1362,6 @@ class OrderService:
         return await repository.update(
             order, update_dict={"invoice_number": invoice_number}
         )
-
-    async def _resolve_payment_method(
-        self,
-        session: AsyncSession,
-        customer: Customer,
-        payment_method_id: uuid.UUID | None,
-    ) -> PaymentMethod:
-        """
-        Resolve the payment method to charge for an off-session order: the
-        explicitly requested one (which must belong to the customer), else the
-        customer's default. Raises PaymentFailed if none is usable.
-
-        Subscription-scoped methods cannot pay unrelated orders.
-        """
-        repository = PaymentMethodRepository.from_session(session)
-        if payment_method_id is not None:
-            payment_method = await repository.get_by_id(
-                payment_method_id, options=repository.get_eager_options()
-            )
-            if (
-                payment_method is None
-                or payment_method.customer_id != customer.id
-                or not payment_method.is_customer_reusable
-            ):
-                raise PaymentFailed(PaymentFailedReason.missing_payment_method)
-            return payment_method
-
-        payment_method = await payment_method_service.get_customer_payment_method(
-            session, customer
-        )
-        if payment_method is None:
-            raise PaymentFailed(PaymentFailedReason.missing_payment_method)
-        return payment_method
 
     async def _revert_to_draft(self, session: AsyncSession, order: Order) -> Order:
         """
@@ -1820,15 +1453,11 @@ class OrderService:
         items: Sequence[OrderItem],
         billing_reason: OrderBillingReasonInternal,
         *,
-        lock_balance: bool,
+        finalize: bool,
         discount: Discount | None,
-        reference: str | None = None,
         product: Product | None = None,
     ) -> Order:
-        """Build the subscription order for ``items`` without persisting: no invoice
-        number, no side effects. ``lock_balance`` locks the wallet balance (the
-        persist path must; a preview must not); ``reference`` keys the tax calc;
-        ``product`` overrides the subscription's current product."""
+        """Build a preview or an invoice from the same billing entries."""
         order_id = uuid.uuid4()
         customer = subscription.customer
         product = product or subscription.product
@@ -1851,7 +1480,7 @@ class OrderService:
             # A duplicate cycle job may see only the previous invoice's
             # carried credit. It must wait for a new cycle debit.
             if (
-                lock_balance
+                finalize
                 and billing_reason != OrderBillingReasonInternal.subscription_update
                 and all(item.proration and item.amount <= 0 for item in items)
             ):
@@ -1860,51 +1489,21 @@ class OrderService:
             if origin.asaas_auto_renewal:
                 processor_metadata["renewal"] = "automatic"
 
-        amounts = await compute_order_amounts(
-            items,
-            reference=reference or str(order_id),
-            currency=subscription.currency,
-            discount=discount,
-            product=product,
-            billing_address=customer.billing_address,
-            tax_id=customer.tax_id,
-            tax_behavior_option=(
-                subscription.tax_behavior.to_option()
-                if subscription.tax_behavior is not None
-                else subscription.organization.default_tax_behavior
-            ),
-            tax_exempted=subscription.tax_exempted,
-            defer_excess_proration=origin is not None,
+        amounts = compute_order_amounts(
+            items, currency=subscription.currency, discount=discount
         )
-        total_amount = amounts.total_amount
-
-        customer_balance = (
-            0
-            if origin is not None
-            else await wallet_service.get_billing_wallet_balance(
-                session, customer, subscription.currency, for_update=lock_balance
-            )
-        )
-        applied_balance_amount = apply_wallet_balance(total_amount, customer_balance)
 
         return Order(
             id=order_id,
             status=OrderStatus.pending,
             subtotal_amount=amounts.subtotal_amount,
             discount_amount=amounts.discount_amount,
-            tax_amount=amounts.tax_amount,
             net_amount=amounts.net_amount,
-            applied_balance_amount=applied_balance_amount,
             payment_processor_metadata=processor_metadata,
             currency=subscription.currency,
             billing_reason=billing_reason,
             billing_name=customer.billing_name,
             billing_address=customer.billing_address,
-            tax_behavior=amounts.tax_behavior,
-            tax_id=customer.tax_id,
-            tax_breakdown=amounts.tax_breakdown or None,
-            tax_processor=amounts.tax_processor,
-            tax_calculation_processor_id=amounts.tax_calculation_processor_id,
             organization=subscription.organization,
             customer=customer,
             product=product,
@@ -1927,7 +1526,7 @@ class OrderService:
         product: Product | None = None,
     ) -> Order:
         """Build, persist and dispatch a subscription order from ``items``: invoice
-        number, balance impact, optional meter reset, then payment."""
+        number, optional meter reset, then payment."""
         customer = subscription.customer
 
         order = await self.build_subscription_order(
@@ -1935,7 +1534,7 @@ class OrderService:
             subscription,
             items,
             billing_reason,
-            lock_balance=True,
+            finalize=True,
             discount=(
                 None
                 if billing_reason == OrderBillingReasonInternal.subscription_update
@@ -1946,12 +1545,6 @@ class OrderService:
             ),
             product=product,
         )
-        balance_change = (
-            order.applied_balance_amount
-            if order.total_amount >= 0
-            else -order.total_amount
-        )
-
         order.invoice_number = await organization_service.get_next_invoice_number(
             session, subscription.organization, customer
         )
@@ -1959,51 +1552,41 @@ class OrderService:
         repository = OrderRepository.from_session(session)
         order = await repository.create(order, flush=True)
 
-        plan_change = (
-            billing_reason == OrderBillingReasonInternal.subscription_update
-            and product is not None
-            and order.payment_processor_metadata.get("processor") == "asaas"
-        )
-        if not plan_change:
-            subscription.update_net_amount_from(order)
-
-        # Impact customer's balance
-        asaas = order.payment_processor_metadata.get("processor") == "asaas"
-        if asaas and balance_change != 0:
-            raise NotPermitted("Asaas orders cannot apply a Polar wallet balance.")
-        if balance_change != 0:
-            await wallet_service.create_balance_transaction(
-                session,
-                customer,
-                balance_change,
-                subscription.currency,
-                order=order,
-            )
-
-        # Emit creation events before settling payment, so `order.created` always
-        # precedes `order.paid` and the settling branches below own the paid
-        # transition.
         await self._on_order_created(session, order)
 
-        # If the due amount is less or equal than zero, mark it as paid immediately
-        if order.due_amount <= 0:
+        if order.due_amount == 0:
             previous_status = order.status
             order = await repository.update(
                 order, update_dict={"status": OrderStatus.paid}
             )
-            await self._emit_balance_credit_order_event(
-                session, order, subscription.organization
-            )
             await self._on_order_updated(session, order, previous_status)
-        elif asaas:
-            if payment_mode == PaymentMode.sync or (
-                not plan_change
-                and billing_reason
-                not in {
-                    OrderBillingReasonInternal.subscription_cycle,
-                    OrderBillingReasonInternal.subscription_cycle_after_trial,
-                }
-            ):
+        else:
+            await self._collect_subscription_order(
+                session,
+                order,
+                subscription,
+                payment_mode,
+                plan_change=product is not None
+                and billing_reason == OrderBillingReasonInternal.subscription_update,
+            )
+        return order
+
+    async def _collect_subscription_order(
+        self,
+        session: AsyncSession,
+        order: Order,
+        subscription: Subscription,
+        payment_mode: PaymentMode,
+        *,
+        plan_change: bool,
+    ) -> None:
+        if payment_mode == PaymentMode.sync:
+            raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+        if order.payment_processor_metadata.get("processor") == "asaas":
+            if not plan_change and order.billing_reason not in {
+                OrderBillingReasonInternal.subscription_cycle,
+                OrderBillingReasonInternal.subscription_cycle_after_trial,
+            }:
                 raise PaymentFailed(PaymentFailedReason.missing_payment_method)
             if (
                 order.payment_processor_metadata.get("renewal") == "automatic"
@@ -2026,51 +1609,11 @@ class OrderService:
                         await asaas_subscription_card_service.queue_renewal(
                             session, order, token, PaymentTrigger.subscription_cycle
                         )
-                    return order
-            if plan_change:
-                raise PaymentFailed(PaymentFailedReason.missing_payment_method)
-            order = await self.handle_payment_failure(session, order)
-            await self._on_order_updated(session, order, OrderStatus.pending)
-        # Sync mode, attempt payment immediately and raise if it fails
-        elif payment_mode == PaymentMode.sync:
-            payment_method_id = (
-                subscription.payment_method_id or customer.default_payment_method_id
-            )
-            if payment_method_id is None:
-                raise PaymentFailed(PaymentFailedReason.missing_payment_method)
-            payment_method_repository = PaymentMethodRepository.from_session(session)
-            payment_method = await payment_method_repository.get_by_id(
-                payment_method_id
-            )
-            if payment_method is None:
-                raise PaymentFailed(PaymentFailedReason.missing_payment_method)
-            await self.trigger_payment(
-                session,
-                order,
-                payment_method,
-                payment_mode=payment_mode,
-                payment_trigger=PaymentTrigger.subscription_cycle,
-            )
-        # Async mode, allow payment to fail and be retried later
-        else:
-            payment_method_id = (
-                subscription.payment_method_id or customer.default_payment_method_id
-            )
-            if payment_method_id is None:
-                previous_status = order.status
-                order = await self.handle_payment_failure(session, order)
-                # Dunning state lands after `order.created` was emitted, so emit
-                # the update that carries the retry schedule to merchants.
-                await self._on_order_updated(session, order, previous_status)
-            else:
-                enqueue_job(
-                    "order.trigger_payment",
-                    order_id=order.id,
-                    payment_method_id=payment_method_id,
-                    payment_trigger=PaymentTrigger.subscription_cycle,
-                )
-
-        return order
+                    return
+        if plan_change:
+            raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+        order = await self.handle_payment_failure(session, order)
+        await self._on_order_updated(session, order, OrderStatus.pending)
 
     async def settle_meter_cycle_order(
         self,
@@ -2132,14 +1675,11 @@ class OrderService:
                 status=OrderStatus.paid,
                 subtotal_amount=sum(item.amount for item in items),
                 discount_amount=0,
-                tax_amount=0,
                 net_amount=0,
                 currency=subscription.currency,
                 billing_reason=billing_reason,
                 billing_name=customer.billing_name,
                 billing_address=customer.billing_address,
-                tax_id=customer.tax_id,
-                tax_breakdown=None,
                 invoice_number=invoice_number,
                 organization=organization,
                 customer=customer,
@@ -2154,379 +1694,9 @@ class OrderService:
             flush=True,
         )
 
-        if checkout is not None:
-            subscription.update_net_amount_from(checkout)
-
         await self._on_order_created(session, order)
 
         return order
-
-    async def trigger_payment(
-        self,
-        session: AsyncSession,
-        order: Order,
-        payment_method: PaymentMethod,
-        *,
-        payment_mode: PaymentMode = PaymentMode.background,
-        payment_trigger: PaymentTrigger | None = None,
-        extra_metadata: Mapping[str, str] | None = None,
-        idempotency_key: str | None = None,
-    ) -> stripe_lib.PaymentIntent | None:
-        """
-        Attempt an off-session charge for the order.
-
-        Returns the Stripe PaymentIntent on Stripe-card paths so callers in
-        synchronous mode can apply the success path inline without waiting for
-        the webhook. Returns None for the under-minimum / non-Stripe / disabled
-        branches that don't create a PaymentIntent.
-        """
-        if order.status != OrderStatus.pending:
-            raise OrderNotPending(order)
-
-        organization = order.organization
-        is_renewal_payment = (
-            payment_trigger is not None and payment_trigger.is_renewal_payment()
-        )
-        capability_enabled = (
-            organization.can_renew_subscriptions
-            if is_renewal_payment
-            else organization.can_accept_payments
-        )
-        if not capability_enabled:
-            log.info(
-                "Organization capability disabled, skipping payment",
-                order_id=order.id,
-                organization_id=organization.id,
-                capability=(
-                    "subscription_renewals"
-                    if is_renewal_payment
-                    else "checkout_payments"
-                ),
-            )
-            return None
-
-        if (
-            order.billing_reason
-            in {
-                OrderBillingReasonInternal.subscription_cycle,
-                OrderBillingReasonInternal.subscription_cycle_after_trial,
-            }
-            and order.subscription is not None
-        ):
-            await session.refresh(
-                order.subscription,
-                attribute_names=["ended_at"],
-                with_for_update={"of": Subscription},
-            )
-            if order.subscription.ended_at is not None:
-                log.info(
-                    "Subscription has ended, skipping payment",
-                    order_id=order.id,
-                    subscription_id=order.subscription.id,
-                    ended_at=order.subscription.ended_at,
-                )
-                return None
-
-        if order.payment_lock_acquired_at is not None:
-            log.warning("Payment already in progress", order_id=order.id)
-            raise PaymentAlreadyInProgress(order)
-
-        if (
-            payment_method.processor != PaymentProcessor.stripe
-            or order.payment_processor_metadata.get("processor") == "asaas"
-        ):
-            raise PaymentFailed(PaymentFailedReason.missing_payment_method)
-
-        if order.due_amount < get_minimum_currency_amount(order.currency):
-            # Under the currency minimum, mark it as paid
-            repository = OrderRepository.from_session(session)
-            previous_status = order.status
-            order = await repository.update(
-                order, update_dict={"status": OrderStatus.paid}
-            )
-
-            # Allocate the invoice number before emitting events/hooks so the
-            # `order.paid` webhook never observes a paid order without one
-            # (off-session drafts only get their number here). Idempotent, so
-            # orders that already have one — e.g. subscription renewals — no-op.
-            order = await self._assign_invoice_number(session, order)
-
-            # Add to the customer's balance
-            await wallet_service.create_balance_transaction(
-                session,
-                order.customer,
-                -order.due_amount,
-                order.currency,
-                order=order,
-            )
-
-            await self._emit_balance_credit_order_event(
-                session, order, order.organization
-            )
-            await self._on_order_updated(session, order, previous_status)
-            return None
-
-        async with self.acquire_payment_lock(session, order):
-            subscription = order.subscription
-            granted_token: dict[str, Any] | None = None
-            if payment_method.is_shared_payment_token and subscription is not None:
-                granted_token = await stripe_service.get_shared_payment_granted_token(
-                    payment_method.processor_id
-                )
-                mismatch = get_shared_payment_token_mismatch(
-                    granted_token,
-                    currency=order.currency,
-                    recurring_interval=subscription.recurring_interval,
-                    recurring_interval_count=subscription.recurring_interval_count,
-                )
-                if mismatch is not None:
-                    log.info(
-                        "Shared payment token does not cover the order",
-                        order_id=order.id,
-                        reason=mismatch,
-                    )
-                    await self._notify_shared_payment_token_required(
-                        session, order, payment_method, granted_token, "grant_mismatch"
-                    )
-                    await self.handle_payment_failure(session, order)
-                    raise PaymentFailed(PaymentFailedReason.card_error)
-
-            if payment_method.processor == PaymentProcessor.stripe:
-                metadata: dict[str, Any] = {
-                    **(extra_metadata or {}),
-                    "organization_id": str(order.organization_id),
-                    "order_id": str(order.id),
-                    "payment_mode": payment_mode,
-                }
-                if payment_trigger is not None:
-                    metadata[STRIPE_METADATA_PAYMENT_TRIGGER] = payment_trigger
-                if payment_method.is_shared_payment_token:
-                    metadata[STRIPE_METADATA_SHARED_PAYMENT_TOKEN] = (
-                        payment_method.processor_id
-                    )
-
-                if order.tax_breakdown:
-                    metadata["tax_amount"] = order.tax_amount
-                    metadata["tax_country"] = order.tax_breakdown[0]["country"]
-                    metadata["tax_state"] = order.tax_breakdown[0]["state"]
-
-                stripe_customer_id = order.customer.stripe_customer_id
-                assert stripe_customer_id is not None
-
-                # Off-session finalize is retried by the merchant against the
-                # same order (which reverts to draft on failure), so the charge
-                # must be idempotent: if it succeeds but the response/commit is
-                # lost, a retry returns the cached PaymentIntent instead of
-                # double-charging. Scoping the key to the payment method keeps a
-                # retry with a *different* card a genuinely fresh attempt. Unless
-                # the caller passes a key, only the sync path sets this —
-                # background dunning relies on Stripe attempting a brand-new
-                # charge on each retry.
-                if idempotency_key is None and payment_mode == PaymentMode.sync:
-                    idempotency_key = (
-                        f"order_finalize:{order.id}:{payment_method.processor_id}"
-                    )
-
-                payment_intent_params: dict[str, Any] = {
-                    "amount": order.due_amount,
-                    "currency": order.currency,
-                    "customer": stripe_customer_id,
-                    "confirm": True,
-                    "off_session": True,
-                    "expand": ["latest_charge"],
-                    "statement_descriptor_suffix": order.statement_descriptor_suffix,
-                    "description": f"{order.organization.display_name} — {order.description}",
-                    "metadata": metadata,
-                    "idempotency_key": idempotency_key,
-                }
-                # Without explicit types, Stripe uses the account's default payment
-                # method configuration, which can drift from PAYMENT_METHOD_RULES.
-                if not payment_method.is_shared_payment_token:
-                    payment_intent_params["allowed_payment_method_types"] = [
-                        payment_method.type
-                    ]
-
-                try:
-                    if payment_method.is_shared_payment_token:
-                        payment_intent = await stripe_service.create_payment_intent_from_shared_payment_token(
-                            payment_method.processor_id, **payment_intent_params
-                        )
-                    else:
-                        payment_intent = await stripe_service.create_payment_intent(
-                            payment_method=payment_method.processor_id,
-                            **payment_intent_params,
-                        )
-                except stripe_lib.CardError as e:
-                    # Card errors (declines, expired cards, etc.) should not be retried
-                    # They will be handled by the dunning process
-                    log.info(
-                        "Card payment failed",
-                        order_id=order.id,
-                        error_code=e.code,
-                        error_message=e.user_message,
-                    )
-                    if payment_mode == PaymentMode.sync:
-                        await self._mark_intent_as_failed_sync(e)
-                        # Stripe declines an off-session 3DS challenge with
-                        # `authentication_required` instead of returning a
-                        # `requires_action` intent.
-                        failed_intent = e.error.payment_intent if e.error else None
-                        if (
-                            e.code == "authentication_required"
-                            and failed_intent is not None
-                        ):
-                            raise PaymentActionRequired(order, failed_intent.id) from e
-                    await self._notify_shared_payment_token_required(
-                        session, order, payment_method, granted_token, "declined"
-                    )
-                    raise PaymentFailed(PaymentFailedReason.card_error) from e
-                except stripe_lib.InvalidRequestError as e:
-                    unusable_reason = (
-                        await self._get_shared_payment_token_unusable_reason(
-                            payment_method.processor_id, order.due_amount
-                        )
-                        if payment_method.is_shared_payment_token
-                        else None
-                    )
-                    if unusable_reason is not None:
-                        await self._notify_shared_payment_token_required(
-                            session,
-                            order,
-                            payment_method,
-                            granted_token,
-                            unusable_reason,
-                        )
-                        log.warning(
-                            "Shared payment token charge rejected",
-                            order_id=order.id,
-                            error_code=e.code,
-                        )
-                        await self.handle_payment_failure(session, order)
-                        if payment_mode == PaymentMode.sync:
-                            await self._mark_intent_as_failed_sync(e)
-                        raise PaymentFailed(PaymentFailedReason.card_error) from e
-
-                    error = e.error
-                    if error is not None and error.message:
-                        message = error.message.lower()
-                        if any(
-                            phrase in message
-                            for phrase in (
-                                "requires a mandate",
-                                "must provide a mandate",
-                                "detached from a customer",
-                                "does not belong to the customer",
-                                "the payment failed",
-                            )
-                        ):
-                            log.info(
-                                "Invalid or expired payment method",
-                                order_id=order.id,
-                                error_code=e.code,
-                                error_message=e.user_message,
-                            )
-
-                            # Delete the payment method as it's no longer valid
-                            if not payment_method.is_shared_payment_token:
-                                await payment_method_service.delete(
-                                    session, payment_method, force=True
-                                )
-
-                            # Mark the payment as failed to trigger dunning
-                            await self.handle_payment_failure(session, order)
-
-                            if payment_mode == PaymentMode.sync:
-                                await self._mark_intent_as_failed_sync(e)
-                            raise PaymentFailed(PaymentFailedReason.card_error) from e
-
-                        # The account no longer accepts this payment method type.
-                        # Keep the method, in case the type is enabled again.
-                        if "is not allowed for this paymentintent" in message:
-                            log.warning(
-                                "Payment method type not allowed",
-                                order_id=order.id,
-                                payment_method_type=payment_method.type,
-                            )
-                            await self.handle_payment_failure(session, order)
-                            if payment_mode == PaymentMode.sync:
-                                await self._mark_intent_as_failed_sync(e)
-                            raise PaymentFailed(PaymentFailedReason.card_error) from e
-
-                    raise
-
-                # Off-session SCA / 3DS challenges return a non-raising intent
-                # in one of the `requires_*` statuses. Only sync callers
-                # (draft-order finalize) surface a typed error so the merchant
-                # can re-authenticate the customer; background callers (checkout
-                # / dunning) must keep waiting for the webhook to drive dunning,
-                # exactly as before this path existed — raising here would break
-                # those flows.
-                if payment_mode == PaymentMode.sync and payment_intent.status in (
-                    "requires_action",
-                    "requires_confirmation",
-                    "requires_payment_method",
-                    "requires_source_action",
-                ):
-                    log.info(
-                        "Off-session payment requires customer action",
-                        order_id=order.id,
-                        payment_intent_id=payment_intent.id,
-                        payment_intent_status=payment_intent.status,
-                    )
-                    raise PaymentActionRequired(order, payment_intent.id)
-
-                return payment_intent
-
-        return None
-
-    async def _get_shared_payment_token_unusable_reason(
-        self, shared_payment_token_id: str, amount: int
-    ) -> str | None:
-        """
-        Stripe rejects a deactivated or exhausted token with a bare
-        `invalid_request_error`, so the token's own state tells them apart.
-        """
-        granted_token = await stripe_service.get_shared_payment_granted_token(
-            shared_payment_token_id
-        )
-        if granted_token["deactivated_at"] is not None:
-            reason: str = granted_token["deactivated_reason"]
-            return reason
-        max_amount = granted_token["usage_limits"].get("max_amount")
-        if max_amount is None:
-            return None
-        captured = granted_token["usage_details"]["amount_captured"]["value"]
-        return "consumed" if amount > max_amount - captured else None
-
-    async def _notify_shared_payment_token_required(
-        self,
-        session: AsyncSession,
-        order: Order,
-        payment_method: PaymentMethod,
-        granted_token: dict[str, Any] | None,
-        reason: str,
-    ) -> None:
-        # Dunning retries the order: only its first failure notifies the agent.
-        if (
-            granted_token is None
-            or order.subscription is None
-            or order.next_payment_attempt_at is not None
-        ):
-            return
-        shared_payment_token_service.notify_token_required(
-            granted_token,
-            shared_payment_token_id=payment_method.processor_id,
-            subscription_id=order.subscription.id,
-            order_id=order.id,
-            reason=reason,
-        )
-
-    async def _mark_intent_as_failed_sync(self, error: stripe_lib.StripeError) -> None:
-        payment_intent = getattr(error.error, "payment_intent", None)
-        if payment_intent is not None:
-            await stripe_service.modify_payment_intent(
-                payment_intent.id, metadata={"polar_failed_sync_payment": "true"}
-            )
 
     @overload
     async def handle_on_session_payment(
@@ -2573,258 +1743,7 @@ class OrderService:
         intent_type: Literal["payment", "setup"] = "payment",
         return_url: str | None = None,
     ) -> Order:
-        """Confirm an intent on-session and let the processor webhook settle the order."""
-        if order.status != OrderStatus.pending:
-            log.warning("Order is not pending", order_id=order.id, status=order.status)
-            raise OrderNotEligibleForRetry(order)
-
-        await self._cancel_abandoned_on_session_intent(session, order)
-        if order.payment_lock_acquired_at is not None:
-            log.warning(
-                "Payment already in progress",
-                order_id=order.id,
-                lock_acquired_at=order.payment_lock_acquired_at,
-            )
-            raise PaymentAlreadyInProgress(order)
-
-        payment_repository = PaymentRepository.from_session(session)
-        customer_retry_count = (
-            await payment_repository.count_customer_retry_payments_for_order(order.id)
-        )
-        if customer_retry_count >= settings.CUSTOMER_RETRY_MAX_ATTEMPTS:
-            raise ManualRetryLimitExceeded(order)
-
-        customer_repository = CustomerRepository.from_session(session)
-        customer = await customer_repository.get_by_id(order.customer_id)
-        assert customer is not None, "Customer must exist"
-
-        org_repository = OrganizationRepository.from_session(session)
-        organization = await org_repository.get_by_id(customer.organization_id)
-        assert organization is not None, "Organization must exist"
-
-        saved_payment_method: PaymentMethod | None = None
-        if payment_method_id is not None:
-            payment_method_repository = PaymentMethodRepository.from_session(session)
-            saved_payment_method = (
-                await payment_method_repository.get_by_id_and_customer(
-                    payment_method_id, customer.id
-                )
-            )
-            if (
-                saved_payment_method is None
-                or not saved_payment_method.is_customer_reusable
-            ):
-                raise NotExistingPaymentMethod(payment_method_id)
-
-        if shared_payment_token_id is not None:
-            await self._validate_shared_payment_token(
-                order, shared_payment_token_id, intent_type
-            )
-
-        metadata: dict[str, Any] = {
-            "organization_id": str(order.organization_id),
-            "order_id": str(order.id),
-            STRIPE_METADATA_PAYMENT_TRIGGER: PaymentTrigger.retry_customer,
-        }
-        if order.tax_breakdown:
-            metadata["tax_amount"] = str(order.tax_amount)
-            metadata["tax_country"] = order.tax_breakdown[0]["country"]
-            metadata["tax_state"] = order.tax_breakdown[0]["state"]
-
-        try:
-            async with self.acquire_payment_lock(session, order):
-                if customer.stripe_customer_id is None:
-                    customer_params: CustomerCreateParams = {
-                        "idempotency_key": f"order-payment-customer:{customer.id}",
-                    }
-                    if customer.email is not None:
-                        customer_params["email"] = customer.email
-                    stripe_customer = await stripe_service.create_customer(
-                        **customer_params
-                    )
-                    customer.stripe_customer_id = stripe_customer.id
-                    await customer_repository.update(customer)
-
-                intent_params: dict[str, Any] = {
-                    "confirm": True,
-                    "customer": customer.stripe_customer_id,
-                    "description": f"{order.organization.display_name} — {order.description}",
-                    "metadata": metadata,
-                    "return_url": return_url
-                    or settings.generate_frontend_url(
-                        f"/{organization.slug}/portal/orders/{order.id}/confirmation"
-                    ),
-                }
-                if saved_payment_method is not None:
-                    intent_params["payment_method"] = saved_payment_method.processor_id
-                    intent_params["allowed_payment_method_types"] = [
-                        saved_payment_method.type
-                    ]
-                    intent_params["use_stripe_sdk"] = True
-                elif shared_payment_token_id is not None:
-                    intent_params["automatic_payment_methods"] = {
-                        "enabled": True,
-                        "allow_redirects": "never",
-                    }
-                    metadata[STRIPE_METADATA_SHARED_PAYMENT_TOKEN] = (
-                        shared_payment_token_id
-                    )
-                else:
-                    assert confirmation_token_id is not None
-                    intent_params["confirmation_token"] = confirmation_token_id
-                    intent_params["allowed_payment_method_types"] = (
-                        order.payment_method_types
-                    )
-                    intent_params["use_stripe_sdk"] = True
-
-                if organization.checkout_require_3ds and "card" in intent_params.get(
-                    "allowed_payment_method_types", ["card"]
-                ):
-                    intent_params["payment_method_options"] = {
-                        "card": {"request_three_d_secure": "any"}
-                    }
-
-                intent: stripe_lib.PaymentIntent | stripe_lib.SetupIntent
-                if intent_type == "setup":
-                    intent = await stripe_service.create_setup_intent(
-                        usage="off_session", **intent_params
-                    )
-                elif shared_payment_token_id is not None:
-                    intent = await stripe_service.create_payment_intent_from_shared_payment_token(
-                        shared_payment_token_id,
-                        amount=order.due_amount,
-                        currency=order.currency,
-                        statement_descriptor_suffix=order.statement_descriptor_suffix,
-                        **intent_params,
-                    )
-                else:
-                    if saved_payment_method is None:
-                        intent_params["setup_future_usage"] = "off_session"
-                    intent = await stripe_service.create_payment_intent(
-                        amount=order.due_amount,
-                        currency=order.currency,
-                        statement_descriptor_suffix=order.statement_descriptor_suffix,
-                        **intent_params,
-                    )
-
-                processor_metadata = {
-                    key: value
-                    for key, value in order.payment_processor_metadata.items()
-                    if key
-                    not in {
-                        "intent_client_secret",
-                        "intent_error",
-                        "intent_next_action_type",
-                    }
-                }
-                processor_metadata["intent_id"] = intent.id
-                processor_metadata["intent_status"] = intent.status
-                if intent.client_secret is not None:
-                    processor_metadata["intent_client_secret"] = intent.client_secret
-                next_action_type = get_next_action_type(intent)
-                if next_action_type is not None:
-                    processor_metadata["intent_next_action_type"] = next_action_type
-                order.payment_processor_metadata = processor_metadata
-
-                repository = OrderRepository.from_session(session)
-                return await repository.update(order)
-
-        except stripe_lib.StripeError as stripe_exc:
-            error = stripe_exc.error
-            error_type = error.type if error is not None else None
-            error_message = error.message if error is not None else None
-            raise PaymentError(order, error_type, error_message) from stripe_exc
-
-    async def _cancel_abandoned_on_session_intent(
-        self, session: AsyncSession, order: Order
-    ) -> None:
-        """
-        Release the payment lock held by an earlier on-session intent the customer
-        never completed, e.g. a dismissed 3DS pop-up or an abandoned bank redirect.
-
-        The intent is canceled first, so it can't succeed later and charge twice.
-        If it completed in the meantime, the lock is kept.
-        """
-        metadata = order.payment_processor_metadata
-        intent_id = metadata.get("intent_id")
-        if (
-            order.payment_lock_acquired_at is None
-            or intent_id is None
-            or metadata.get("intent_status") != "requires_action"
-        ):
-            return
-
-        is_setup_intent = intent_id.startswith("seti_")
-        intent: stripe_lib.PaymentIntent | stripe_lib.SetupIntent
-        try:
-            if is_setup_intent:
-                intent = await stripe_service.cancel_setup_intent(intent_id)
-            else:
-                intent = await stripe_service.cancel_payment_intent(intent_id)
-        except stripe_lib.StripeError:
-            try:
-                if is_setup_intent:
-                    intent = await stripe_service.get_setup_intent(intent_id)
-                else:
-                    intent = await stripe_service.get_payment_intent(intent_id)
-            except stripe_lib.StripeError:
-                log.warning(
-                    "Could not check abandoned on-session intent",
-                    order_id=order.id,
-                    intent_id=intent_id,
-                    exc_info=True,
-                )
-                return
-
-        if intent.status != "canceled":
-            return
-
-        log.info(
-            "Canceled abandoned on-session intent",
-            order_id=order.id,
-            intent_id=intent_id,
-        )
-        repository = OrderRepository.from_session(session)
-        await repository.update(
-            order,
-            update_dict={
-                "payment_lock_acquired_at": None,
-                "payment_processor_metadata": {**metadata, "intent_status": "canceled"},
-            },
-            flush=True,
-        )
-
-    async def _validate_shared_payment_token(
-        self,
-        order: Order,
-        shared_payment_token_id: str,
-        intent_type: Literal["payment", "setup"],
-    ) -> None:
-        if intent_type == "setup":
-            raise InvalidSharedPaymentToken(
-                "Shared payment tokens are not supported for orders with no amount due."
-            )
-
-        subscription = order.subscription
-        if subscription is None:
-            return
-
-        try:
-            granted_token = await stripe_service.get_shared_payment_granted_token(
-                shared_payment_token_id
-            )
-        except stripe_lib.InvalidRequestError as e:
-            raise InvalidSharedPaymentToken("Shared payment token is invalid.") from e
-
-        try:
-            await shared_payment_token_service.validate_recurring_grant(
-                granted_token,
-                currency=order.currency,
-                recurring_interval=subscription.recurring_interval,
-                recurring_interval_count=subscription.recurring_interval_count,
-            )
-        except SharedPaymentTokenGrantError as e:
-            raise InvalidSharedPaymentToken(e.message) from e
+        raise OrderNotEligibleForRetry(order)
 
     async def handle_payment(
         self, session: AsyncSession, order: Order, payment: Payment | None
@@ -2839,6 +1758,17 @@ class OrderService:
         if order.stripe_invoice_id is None and order.status != OrderStatus.pending:
             raise OrderNotPending(order)
 
+        if order.due_amount > 0 and (
+            payment is None
+            or not payment.is_succeeded
+            or payment.order_id != order.id
+            or payment.organization_id != order.organization_id
+            or payment.amount != order.due_amount
+            or payment.currency != order.currency
+            or (order.payment_processor_metadata.get("processor") == "asaas")
+            != (payment.processor == PaymentProcessor.asaas)
+        ):
+            raise NotPermitted("Payment does not match this order.")
         previous_status = order.status
         update_dict: dict[str, Any] = {}
 
@@ -2865,18 +1795,6 @@ class OrderService:
                 for key, value in order.payment_processor_metadata.items()
                 if key != "intent_next_action_type"
             }
-
-        # Balance the order in the ledger
-        if payment is not None and payment.processor == PaymentProcessor.stripe:
-            enqueue_job(
-                "order.balance", order_id=order.id, charge_id=payment.processor_id
-            )
-
-        if (
-            order.tax_calculation_processor_id is not None
-            and order.tax_transaction_processor_id is None
-        ):
-            update_dict = {**update_dict, **await self._record_tax_transaction(order)}
 
         repository = OrderRepository.from_session(session)
         order = await repository.update(order, update_dict=update_dict, flush=True)
@@ -2922,128 +1840,6 @@ class OrderService:
             await self._on_order_updated(session, order, previous_status)
 
         return order
-
-    async def _record_tax_transaction(self, order: Order) -> dict[str, Any]:
-        """Book the order's tax with the recording processor.
-
-        Returns the order fields to update.
-        """
-        assert order.tax_calculation_processor_id is not None
-        assert order.tax_processor is not None
-        assert order.billing_address is not None
-        assert order.product is not None
-
-        try:
-            transaction_id, tax_processor = await tax_calculation_service.record(
-                order.tax_processor,
-                order.tax_calculation_processor_id,
-                amount=order.net_amount,
-                tax_amount=order.tax_amount,
-                currency=order.currency,
-                address=order.billing_address,
-                tax_code=order.product.tax_code,
-                reference=str(order.id),
-                transaction_date=order.created_at,
-            )
-        except CalculationExpiredError, UnsupportedCountryError:
-            return await self._recalculate_tax_transaction(order)
-
-        return {
-            "tax_processor": tax_processor,
-            "tax_transaction_processor_id": transaction_id,
-        }
-
-    async def _recalculate_tax_transaction(self, order: Order) -> dict[str, Any]:
-        """Recalculate and record tax while preserving the charged amounts.
-
-        Returns the order fields to update.
-        """
-        assert order.tax_behavior is not None
-        assert order.billing_address is not None
-        assert order.product is not None
-
-        (
-            tax_processor,
-            tax_behavior,
-            tax_calculation_processor_id,
-            tax_amount,
-            tax_breakdown,
-        ) = await calculate_tax(
-            reference=str(order.id),
-            taxable_amount=order.net_amount,
-            currency=order.currency,
-            billing_address=order.billing_address,
-            tax_id=order.tax_id,
-            product=order.product,
-            tax_behavior_option=order.tax_behavior.to_option(),
-            tax_exempted=order.subscription.tax_exempted
-            if order.subscription
-            else False,
-        )
-
-        # The customer paid the tax we quoted them, so that's what we record and
-        # remit. A fresh calculation that disagrees can't be recorded: book the
-        # charged amounts as a manual transaction instead.
-        if tax_amount != order.tax_amount:
-            log.warning(
-                "Tax recalculation differs from the charged tax, "
-                "attempting to record the charged amount",
-                order_id=order.id,
-                charged_tax_amount=order.tax_amount,
-                recalculated_tax_amount=tax_amount,
-                recalculated_calculation_id=tax_calculation_processor_id,
-            )
-            try:
-                (
-                    transaction_id,
-                    tax_processor,
-                ) = await tax_calculation_service.record_amounts(
-                    amount=order.net_amount,
-                    tax_amount=order.tax_amount,
-                    currency=order.currency,
-                    address=order.billing_address,
-                    tax_code=order.product.tax_code,
-                    reference=str(order.id),
-                    transaction_date=order.created_at,
-                )
-            except UnsupportedCountryError:
-                log.warning(
-                    "Skipping tax recording for unsupported country",
-                    order_id=order.id,
-                    country=order.billing_address.country,
-                )
-                return {}
-            return {
-                "tax_processor": tax_processor,
-                "tax_transaction_processor_id": transaction_id,
-            }
-
-        update_dict: dict[str, Any] = {
-            "tax_processor": tax_processor,
-            "tax_calculation_processor_id": tax_calculation_processor_id,
-            "tax_behavior": tax_behavior,
-            "tax_breakdown": tax_breakdown or None,
-        }
-
-        if tax_processor and tax_calculation_processor_id:
-            transaction_id, tax_processor = await tax_calculation_service.record(
-                tax_processor,
-                tax_calculation_processor_id,
-                amount=order.net_amount,
-                tax_amount=tax_amount,
-                currency=order.currency,
-                address=order.billing_address,
-                tax_code=order.product.tax_code,
-                reference=str(order.id),
-                transaction_date=order.created_at,
-            )
-            update_dict = {
-                **update_dict,
-                "tax_processor": tax_processor,
-                "tax_transaction_processor_id": transaction_id,
-            }
-
-        return update_dict
 
     async def send_admin_notification(
         self, session: AsyncSession, organization: Organization, order: Order
@@ -3246,12 +2042,6 @@ class OrderService:
                 {"remote_url": invoice.url, "filename": order.invoice_filename}
             ]
 
-        previous_billing_provider: str | None = None
-        if subscription is not None and template_name != "order_confirmation":
-            previous_billing_provider = await previous_billing_provider_for_notice(
-                session, subscription, EmailTemplate(template_name)
-            )
-
         override_url = settings.get_customer_portal_url_override(
             str(organization.id), str(product.id) if product is not None else None
         )
@@ -3277,8 +2067,6 @@ class OrderService:
                 "subscription": subscription,
                 "url": url,
             }
-            if subscription is not None and template_name != "order_confirmation":
-                props["previous_billing_provider"] = previous_billing_provider
             if (
                 subscription is not None
                 and template_name == "subscription_confirmation"
@@ -3350,128 +2138,12 @@ class OrderService:
         order: Order,
         *,
         refunded_amount: int,
-        refunded_tax_amount: int,
     ) -> Order:
         repository = OrderRepository.from_session(session)
-        order.update_refunds(refunded_amount, refunded_tax_amount)
+        order.update_refunds(refunded_amount)
         order = await repository.update(order)
         await self.send_webhook(session, order, WebhookEventType.order_updated)
         return order
-
-    async def create_order_balance(
-        self, session: AsyncSession, order: Order, charge_id: str
-    ) -> None:
-        organization = order.organization
-        account_repository = AccountRepository.from_session(session)
-        account = await account_repository.get_by_organization(organization.id)
-        assert account is not None, (
-            "Organization must have an account to create balance"
-        )
-
-        # Retrieve the payment transaction and link it to the order
-        payment_transaction = await balance_transaction_service.get_by(
-            session, type=TransactionType.payment, charge_id=charge_id
-        )
-        if payment_transaction is None:
-            raise PaymentTransactionForChargeDoesNotExist(charge_id)
-
-        # Make sure to take the amount from the payment transaction and not the order
-        # Orders invoices may apply customer balances which won't reflect the actual payment amount
-        transfer_amount = payment_transaction.amount
-
-        payment_transaction.order = order
-        payment_transaction.payment_customer = order.customer
-        session.add(payment_transaction)
-
-        # Sanity check: make sure we didn't already create a balance for this order
-        existing_balance_transaction = await balance_transaction_service.get_by(
-            session,
-            type=TransactionType.balance,
-            payment_transaction_id=payment_transaction.id,
-            account_id=account.id,
-        )
-        if existing_balance_transaction is not None:
-            raise AlreadyBalancedOrder(order, payment_transaction)
-
-        # Account created, create the balance immediately
-        balance_transactions = (
-            await balance_transaction_service.create_balance_from_charge(
-                session,
-                source_account=None,
-                destination_account=account,
-                charge_id=charge_id,
-                amount=transfer_amount,
-                order=order,
-            )
-        )
-        platform_fee_transactions = (
-            await platform_fee_transaction_service.create_fees_reversal_balances(
-                session, balance_transactions=balance_transactions
-            )
-        )
-        order.platform_fee_amount = sum(
-            incoming.amount for _, incoming in platform_fee_transactions
-        )
-        # Settlement currency in which we compute the balances
-        order.platform_fee_currency = account.currency
-        session.add(order)
-        await self._on_order_updated(session, order=order, previous_status=order.status)
-
-        await self._create_balance_order_event(
-            session,
-            payment_transaction=payment_transaction,
-            order=order,
-            organization=organization,
-            fee=order.platform_fee_amount,
-        )
-
-    async def _create_balance_order_event(
-        self,
-        session: AsyncSession,
-        *,
-        payment_transaction: Transaction,
-        order: Order,
-        organization: Organization,
-        fee: int,
-    ) -> None:
-        try:
-            assert payment_transaction.presentment_amount is not None
-            assert payment_transaction.presentment_currency is not None
-
-            metadata: BalanceOrderMetadata = {
-                "transaction_id": str(payment_transaction.id),
-                "order_id": str(order.id),
-                "amount": payment_transaction.amount,
-                "net_amount": order.net_amount,
-                "currency": payment_transaction.currency,
-                "presentment_amount": payment_transaction.presentment_amount,
-                "presentment_currency": payment_transaction.presentment_currency,
-                "tax_amount": order.tax_amount,
-                "fee": fee,
-            }
-            if order.tax_breakdown:
-                if order.tax_breakdown[0]["country"] is not None:
-                    metadata["tax_country"] = order.tax_breakdown[0]["country"]
-                if order.tax_breakdown[0]["state"] is not None:
-                    metadata["tax_state"] = order.tax_breakdown[0]["state"]
-            if order.subscription_id is not None:
-                metadata["subscription_id"] = str(order.subscription_id)
-            if order.product_id is not None:
-                metadata["product_id"] = str(order.product_id)
-            if payment_transaction.exchange_rate is not None:
-                metadata["exchange_rate"] = payment_transaction.exchange_rate
-
-            balance_order_event = build_system_event(
-                SystemEvent.balance_order,
-                customer=order.customer,
-                organization=organization,
-                metadata=metadata,
-            )
-            balance_order_event.timestamp = order.created_at
-            await event_service.create_event(session, balance_order_event)
-        except Exception as e:
-            log.error("Could not save balance.order event", error=str(e))
-            raise
 
     async def send_webhook(
         self,
@@ -3511,36 +2183,6 @@ class OrderService:
             update_dict={"status": OrderStatus.void, "next_payment_attempt_at": None},
         )
 
-        # Reduce positive customer balance
-        customer_balance = (
-            0
-            if order.payment_processor_metadata.get("processor") == "asaas"
-            else await wallet_service.get_billing_wallet_balance(
-                session, order.customer, order.currency, for_update=True
-            )
-        )
-        if customer_balance > 0:
-            reduction_amount = min(customer_balance, order.due_amount)
-            await wallet_service.create_balance_transaction(
-                session,
-                order.customer,
-                -reduction_amount,
-                order.currency,
-                order=order,
-            )
-
-        # Give back the balance the order consumed: it'll never be collected.
-        # Applied after the reduction above, which is computed on the balance as it
-        # stands while the order is still due.
-        if order.applied_balance_amount < 0:
-            await wallet_service.create_balance_transaction(
-                session,
-                order.customer,
-                -order.applied_balance_amount,
-                order.currency,
-                order=order,
-            )
-
         await event_service.create_event(
             session,
             build_system_event(
@@ -3573,17 +2215,6 @@ class OrderService:
                 "next_payment_attempt_at": None,
             },
         )
-
-        # Consume again the balance restored on void: the order is due once more,
-        # and `applied_balance_amount` still counts it against `due_amount`.
-        if order.applied_balance_amount < 0:
-            await wallet_service.create_balance_transaction(
-                session,
-                order.customer,
-                order.applied_balance_amount,
-                order.currency,
-                order=order,
-            )
 
         await event_service.create_event(
             session,
@@ -3664,10 +2295,7 @@ class OrderService:
             amount=order.total_amount,
             currency=order.currency,
             net_amount=order.net_amount,
-            tax_amount=order.tax_amount,
-            applied_balance_amount=order.applied_balance_amount,
             discount_amount=order.discount_amount,
-            platform_fee=order.platform_fee_amount,
         )
         if order.discount_id is not None:
             metadata["discount_id"] = str(order.discount_id)
@@ -3714,54 +2342,6 @@ class OrderService:
                     order_id=order.id,
                 )
             enqueue_job("order.admin_notification", order.id)
-
-    async def _emit_balance_credit_order_event(
-        self,
-        session: AsyncSession,
-        order: Order,
-        organization: Organization,
-    ) -> None:
-        try:
-            credit_metadata: BalanceCreditOrderMetadata = {
-                "order_id": str(order.id),
-                "amount": order.net_amount,
-                "currency": order.currency,
-                "tax_amount": order.tax_amount,
-                "fee": order.platform_fee_amount,
-            }
-            if order.tax_breakdown:
-                if order.tax_breakdown[0]["country"] is not None:
-                    credit_metadata["tax_country"] = order.tax_breakdown[0]["country"]
-                if order.tax_breakdown[0]["state"] is not None:
-                    credit_metadata["tax_state"] = order.tax_breakdown[0]["state"]
-            if order.subscription_id is not None:
-                credit_metadata["subscription_id"] = str(order.subscription_id)
-            if order.product_id is not None:
-                credit_metadata["product_id"] = str(order.product_id)
-
-            if order.net_amount != 0:
-                event_repository = EventRepository.from_session(session)
-                exchange_rate = (
-                    await event_repository.get_recent_balance_order_exchange_rate(
-                        organization.id,
-                        order.currency,
-                        before=order.created_at,
-                    )
-                )
-                if exchange_rate is not None:
-                    credit_metadata["exchange_rate"] = exchange_rate
-
-            credit_event = build_system_event(
-                SystemEvent.balance_credit_order,
-                customer=order.customer,
-                organization=organization,
-                metadata=credit_metadata,
-            )
-            credit_event.timestamp = order.created_at
-            await event_service.create_event(session, credit_event)
-        except Exception as e:
-            log.error("Could not save balance.credit_order event", error=str(e))
-            raise
 
     async def get_dunning_retries_remaining(
         self, session: AsyncReadSession, order: Order
@@ -4049,46 +2629,6 @@ class OrderService:
             update_dict={"next_payment_attempt_at": now + next_interval},
         )
 
-    async def schedule_retry_for_past_due_orders(
-        self,
-        session: AsyncSession,
-        customer: Customer,
-        payment_method: PaymentMethod,
-    ) -> None:
-        """Schedule immediate dunning retry for past_due subscriptions when a
-        customer saves a new default payment method.
-
-        This handles the case where automatic retries were stopped (e.g., due to
-        a non-recoverable decline code) but the customer later adds a new card.
-        """
-        repository = OrderRepository.from_session(session)
-        orders = await repository.get_pending_orders_for_past_due_subscriptions(
-            customer.id
-        )
-
-        for order in orders:
-            assert order.subscription is not None
-
-            if order.payment_processor_metadata.get("processor") == "asaas":
-                continue
-
-            log.info(
-                "Scheduling dunning retry after payment method update",
-                order_id=order.id,
-                subscription_id=order.subscription.id,
-                payment_method_id=payment_method.id,
-            )
-
-            order.subscription.payment_method_id = payment_method.id
-            await session.flush()
-
-            enqueue_job(
-                "order.trigger_payment",
-                order_id=order.id,
-                payment_method_id=payment_method.id,
-                payment_trigger=PaymentTrigger.retry_payment_method_update,
-            )
-
     async def process_dunning_order(self, session: AsyncSession, order: Order) -> Order:
         """Process a single order due for dunning payment retry."""
         # Defensive: capability may have flipped off after the cron picked
@@ -4138,38 +2678,11 @@ class OrderService:
                 return order
             return await self.handle_payment_failure(session, order)
 
-        payment_method_repository = PaymentMethodRepository.from_session(session)
-        if (
-            order.subscription.payment_method_id is None
-            or (
-                await payment_method_repository.get_by_id(
-                    order.subscription.payment_method_id
-                )
-            )
-            is None
-        ):
-            log.warning(
-                "Order subscription has no payment method, record a failure",
-                order_id=order.id,
-                subscription_id=order.subscription.id,
-            )
-            return await self.handle_payment_failure(session, order)
-
-        log.info(
-            "Processing dunning order",
-            order_id=order.id,
-            subscription_id=order.subscription.id,
+        # Old schedules have no merchant-scoped mandate. Do not retry them indefinitely.
+        log.warning("Dunning requires a direct payment connection", order_id=order.id)
+        return await OrderRepository.from_session(session).update(
+            order, update_dict={"next_payment_attempt_at": None}
         )
-
-        # Enqueue a payment retry for this order
-        enqueue_job(
-            "order.trigger_payment",
-            order_id=order.id,
-            payment_method_id=order.subscription.payment_method_id,
-            payment_trigger=PaymentTrigger.retry_dunning,
-        )
-
-        return order
 
 
 order = OrderService()

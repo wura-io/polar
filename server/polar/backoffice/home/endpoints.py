@@ -12,18 +12,13 @@ from tagflow import classes, tag, text
 
 from polar.kit.pagination import count_subquery
 from polar.kit.utils import utc_now
-from polar.models import BackofficeUserSession, Organization
+from polar.models import BackofficeUserSession
 from polar.models.dispute import EVIDENCE_REVIEW_MARGIN
-from polar.models.organization import OrganizationStatus
 from polar.models.support_case import SupportCaseType
 from polar.postgres import AsyncSession, get_db_read_session
 
 from ..dependencies import get_admin
 from ..layout import layout
-from ..organizations_v2.views.list_view import (
-    OrganizationListView,
-    review_age_filters,
-)
 from ..routing import BackofficeRouter
 from ..support_cases.endpoints import (
     ALL_CASE_TYPES,
@@ -41,24 +36,15 @@ DEADLINE_DAYS = 14
 
 @dataclass
 class Overview:
-    organizations_in_review: int
     cases_needing_action: int
     disputes_due_soon: int
     my_open_cases: int
     dispute_deadlines: Sequence[tuple[date, int]]
-    review_ages: Sequence[tuple[str, int]]
-    appeals: Sequence[Row]
     disputes: Sequence[Row]
-    organizations: Sequence[Organization]
 
 
 def _render_stats(request: Request, overview: Overview | None) -> None:
-    organizations_url = request.url_for("organizations:list")
     links = (
-        (
-            "Organizations in review",
-            organizations_url.include_query_params(status="review"),
-        ),
         (
             "Cases needing action",
             URL(case_list_url(request, ALL_CASE_TYPES, status="needs_action")),
@@ -76,14 +62,13 @@ def _render_stats(request: Request, overview: Overview | None) -> None:
         [None] * len(links)
         if overview is None
         else [
-            overview.organizations_in_review,
             overview.cases_needing_action,
             overview.disputes_due_soon,
             overview.my_open_cases,
         ]
     )
     with tag.div(
-        classes="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-base-300 bg-base-300"
+        classes="grid grid-cols-1 lg:grid-cols-3 gap-px overflow-hidden rounded-xl border border-base-300 bg-base-300"
     ):
         for (label, url), count in zip(links, counts, strict=True):
             with tag.a(
@@ -140,10 +125,7 @@ def _render_bar_chart(
 
 
 def _render_charts(request: Request, overview: Overview) -> None:
-    organizations_in_review_url = request.url_for(
-        "organizations:list"
-    ).include_query_params(status="review")
-    with tag.div(classes="grid grid-cols-1 lg:grid-cols-2 gap-3"):
+    with tag.div(classes="grid gap-3"):
         _render_bar_chart(
             f"Dispute deadlines, next {DEADLINE_DAYS} days",
             "Disputes awaiting a response, by the processor's deadline (UTC)",
@@ -162,23 +144,6 @@ def _render_charts(request: Request, overview: Overview) -> None:
                     ),
                 )
                 for day, count in overview.dispute_deadlines
-            ],
-        )
-        _render_bar_chart(
-            "Review queue by waiting time",
-            "Organizations in review, by days since they entered review",
-            [
-                (
-                    label,
-                    f"{label}: {count:,}",
-                    count,
-                    organizations_in_review_url.include_query_params(
-                        days_in_status=days_in_status
-                    ),
-                )
-                for days_in_status, (label, count) in zip(
-                    review_age_filters(), overview.review_ages, strict=True
-                )
             ],
         )
 
@@ -201,42 +166,9 @@ def _render_empty(message: str) -> None:
         text(message)
 
 
-def _render_organizations(
-    request: Request,
-    list_view: OrganizationListView,
-    organizations: Sequence[Organization],
-) -> None:
-    with tag.div(classes="overflow-x-auto"):
-        with tag.table(classes="table"):
-            with tag.thead():
-                with tag.tr():
-                    with tag.th():
-                        text("Organization")
-                    with tag.th(classes="text-right"):
-                        text("In review")
-            with tag.tbody():
-                for organization in organizations:
-                    url = request.url_for(
-                        "organizations:detail", organization_id=organization.id
-                    )
-                    with tag.tr():
-                        with tag.td():
-                            with tag.a(
-                                href=str(url), classes="font-medium hover:underline"
-                            ):
-                                text(organization.display_name)
-                            with tag.div(
-                                classes="text-xs text-base-content/60 font-mono"
-                            ):
-                                text(organization.slug or "—")
-                        with tag.td(classes="text-right whitespace-nowrap"):
-                            text(f"{list_view.calculate_days_in_status(organization)}d")
-
-
 def _render_overview(
     request: Request,
     overview: Overview | None = None,
-    list_view: OrganizationListView | None = None,
 ) -> None:
     lazy_attrs: dict[str, Any] = (
         {
@@ -250,27 +182,9 @@ def _render_overview(
     )
     with tag.div(classes="flex flex-col gap-8", **lazy_attrs):
         _render_stats(request, overview)
-        if overview is None or list_view is None:
+        if overview is None:
             return
         _render_charts(request, overview)
-        with _section(
-            "Appeals needing action",
-            URL(
-                case_list_url(
-                    request, SupportCaseType.review_appeal, status="needs_action"
-                )
-            ),
-        ):
-            if overview.appeals:
-                render_cases_table(
-                    request,
-                    overview.appeals,
-                    "recency",
-                    status="needs_action",
-                    type=SupportCaseType.review_appeal,
-                )
-            else:
-                _render_empty("No appeals need action.")
         with _section(
             "Disputes needing action",
             URL(
@@ -292,14 +206,6 @@ def _render_overview(
                 )
             else:
                 _render_empty("No disputes need action.")
-        with _section(
-            "Longest in review",
-            request.url_for("organizations:list").include_query_params(status="review"),
-        ):
-            if overview.organizations:
-                _render_organizations(request, list_view, overview.organizations)
-            else:
-                _render_empty("No organizations are in review.")
 
 
 GREETING_SCRIPT = (
@@ -404,14 +310,9 @@ async def overview(
         )
     }
     today = utc_now().date()
-    list_view = OrganizationListView(session)
-    organization_counts = await list_view.get_status_counts()
     _render_overview(
         request,
         Overview(
-            organizations_in_review=organization_counts.get(
-                OrganizationStatus.REVIEW, 0
-            ),
             cases_needing_action=await count_cases("needs_action"),
             disputes_due_soon=await count_cases("open", due="soon"),
             my_open_cases=await count_cases("open", assigned="me"),
@@ -419,14 +320,8 @@ async def overview(
                 (day, deadline_counts.get(day, 0))
                 for day in (today + timedelta(days=n) for n in range(DEADLINE_DAYS))
             ],
-            review_ages=await list_view.get_review_age_counts(),
-            appeals=await cases_needing_action(
-                SupportCaseType.review_appeal, "recency"
-            ),
             disputes=await cases_needing_action(
                 SupportCaseType.dispute, "evidence_due"
             ),
-            organizations=await list_view.get_longest_in_review(LIST_LIMIT),
         ),
-        list_view,
     )

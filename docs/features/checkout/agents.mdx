@@ -1,26 +1,12 @@
 ---
 title: "Checkout for AI agents"
 sidebarTitle: "Overview"
-description: "The two ways a buyer's AI agent pays a Polar checkout: WebMCP tools on the hosted checkout page, or a Stripe shared payment token over the API."
+description: "What a browser agent can do on a hosted checkout and when the buyer needs to act."
 ---
 
-A buyer's AI agent pays a Polar checkout in one of two ways.
+A browser agent can use [WebMCP](/features/checkout/webmcp) on a hosted checkout to read the order, apply a discount and fill in customer details. These tools aren't available inside an embedded checkout.
 
-| | [WebMCP](/features/checkout/webmcp) | [Shared payment tokens](/features/checkout/shared-payment-tokens) |
-| --- | --- | --- |
-| Where | Polar's hosted checkout page, in a WebMCP-capable browser | The API. No browser |
-| Card details | The agent types them into the card form | None. The agent issues a Stripe token (`spt_…`) with limits on amount, currency and time |
-| Renewals | Charged to the card | Charged to the token. Polar calls the agent back when the token can no longer pay |
-| Available | Hosted checkout only, not [embedded checkout](/features/checkout/embed) | From API version 2027-01 |
-
-<CardGroup cols={2}>
-  <Card title="WebMCP" icon="browser" href="/features/checkout/webmcp">
-    Read the order, fill in the buyer's details and submit the hosted checkout.
-  </Card>
-  <Card title="Shared payment tokens" icon="key" href="/features/checkout/shared-payment-tokens">
-    Pay a checkout and its renewals with a token, and replace it when it expires.
-  </Card>
-</CardGroup>
+Ask the buyer to review the order before submitting it. For an Asaas sandbox checkout, the buyer selects a test card on the page and decides whether to authorize automatic renewals. Don't collect card numbers or consent in a prompt.
 
 ## Learn more
 

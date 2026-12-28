@@ -8,7 +8,7 @@
     "default": "system"
   },
   "name": "Polar",
-  "description": "Payments & Billing with 6 lines of code. Open Source & Global Merchant of Record.",
+  "description": "Manage checkout, subscriptions and usage with your own payment provider.",
   "colors": {
     "primary": "#000",
     "light": "#fff",
@@ -65,8 +65,7 @@
                   "concepts/customers",
                   "concepts/checkout",
                   "concepts/orders-and-subscriptions",
-                  "concepts/money-flow",
-                  "merchant-of-record/introduction"
+                  "concepts/money-flow"
                 ]
               },
               "integrate/sandbox",
@@ -180,7 +179,6 @@
                   "features/usage-based-billing/billing"
                 ]
               },
-              "features/tax-inclusive-pricing",
               {
                 "group": "Benefits",
                 "pages": [
@@ -227,8 +225,7 @@
                     "group": "AI agents",
                     "pages": [
                       "features/checkout/agents",
-                      "features/checkout/webmcp",
-                      "features/checkout/shared-payment-tokens"
+                      "features/checkout/webmcp"
                     ]
                   }
                 ]
@@ -287,13 +284,8 @@
             ]
           },
           {
-            "group": "Finance",
-            "pages": [
-              "features/finance/payouts",
-              "features/finance/accounts",
-              "features/finance/taxes",
-              "merchant-of-record/fees"
-            ]
+            "group": "Sales reports",
+            "pages": ["features/finance/net-sales"]
           },
           {
             "group": "Organization",
@@ -309,15 +301,6 @@
           {
             "group": "Compliance & support",
             "pages": [
-              "merchant-of-record/supported-countries",
-              {
-                "group": "Account reviews",
-                "pages": [
-                  "merchant-of-record/account-reviews",
-                  "merchant-of-record/review-checklist"
-                ]
-              },
-              "merchant-of-record/acceptable-use/introduction",
               "security",
               "support"
             ]
@@ -2874,10 +2857,6 @@
       "destination": "/features/checkout/links"
     },
     {
-      "source": "/documentation/basics/withdraw-money",
-      "destination": "/features/finance/payouts"
-    },
-    {
       "source": "/documentation/features/products",
       "destination": "/features/products"
     },
@@ -2998,18 +2977,6 @@
       "destination": "/features/customer-portal/introduction"
     },
     {
-      "source": "/documentation/features/finance/accounts",
-      "destination": "/features/finance/accounts"
-    },
-    {
-      "source": "/documentation/features/finance/balance",
-      "destination": "/features/finance/payouts"
-    },
-    {
-      "source": "/documentation/features/finance/payouts",
-      "destination": "/features/finance/payouts"
-    },
-    {
       "source": "/documentation/integrations/polar-for-raycast",
       "destination": "/features/integrations"
     },
@@ -3090,68 +3057,12 @@
       "destination": "/integrate/sdk/adapters/hono"
     },
     {
-      "source": "/documentation/polar-as-merchant-of-record/tax",
-      "destination": "/merchant-of-record/introduction"
-    },
-    {
-      "source": "/documentation/polar-as-merchant-of-record/fees",
-      "destination": "/merchant-of-record/fees"
-    },
-    {
-      "source": "/documentation/polar-as-merchant-of-record/supported-countries",
-      "destination": "/merchant-of-record/supported-countries"
-    },
-    {
-      "source": "/documentation/polar-as-merchant-of-record/acceptable-products-use",
-      "destination": "/merchant-of-record/acceptable-use/introduction"
-    },
-    {
-      "source": "/merchant-of-record/acceptable-use",
-      "destination": "https://polar.sh/legal/acceptable-use-policy"
-    },
-    {
-      "source": "/documentation/polar-as-merchant-of-record/account-reviews",
-      "destination": "/merchant-of-record/account-reviews"
-    },
-    {
       "source": "/developers/webhooks",
       "destination": "/integrate/webhooks/endpoints"
     },
     {
       "source": "/docs/developers/webhooks",
       "destination": "/integrate/webhooks/endpoints"
-    },
-    {
-      "source": "/finance/accounts",
-      "destination": "/features/finance/accounts"
-    },
-    {
-      "source": "/docs/finance/accounts",
-      "destination": "/features/finance/accounts"
-    },
-    {
-      "source": "/finance/balance",
-      "destination": "/features/finance/payouts"
-    },
-    {
-      "source": "/docs/finance/balance",
-      "destination": "/features/finance/payouts"
-    },
-    {
-      "source": "/merchant-of-record/tax",
-      "destination": "/merchant-of-record/introduction"
-    },
-    {
-      "source": "/docs/merchant-of-record/tax",
-      "destination": "/merchant-of-record/introduction"
-    },
-    {
-      "source": "/fees",
-      "destination": "/merchant-of-record/fees"
-    },
-    {
-      "source": "/docs/fees",
-      "destination": "/merchant-of-record/fees"
     },
     {
       "source": "/developers/sdk",
@@ -3618,10 +3529,6 @@
       "destination": "/features/seat-based-pricing"
     },
     {
-      "source": "/features/finance/balance",
-      "destination": "/features/finance/payouts"
-    },
-    {
       "source": "/features/integrations/affonso",
       "destination": "/features/integrations"
     },
@@ -3650,18 +3557,6 @@
       "destination": "/api-reference/2026-10/introduction"
     },
     {
-      "source": "/merchant-of-record/payouts",
-      "destination": "/features/finance/payouts"
-    },
-    {
-      "source": "/payouts",
-      "destination": "/features/finance/payouts"
-    },
-    {
-      "source": "/features/payouts",
-      "destination": "/features/finance/payouts"
-    },
-    {
       "source": "/features/license-keys",
       "destination": "/features/benefits/license-keys"
     },
@@ -3678,18 +3573,6 @@
       "destination": "/integrate/webhooks/endpoints"
     },
     {
-      "source": "/finance/payouts",
-      "destination": "/features/finance/payouts"
-    },
-    {
-      "source": "/merchant-of-record/payout-accounts",
-      "destination": "/features/finance/accounts"
-    },
-    {
-      "source": "/merchant-of-record/overview",
-      "destination": "/merchant-of-record/introduction"
-    },
-    {
       "source": "/features/benefits/license-keys/integrate",
       "destination": "/features/benefits/validate-license-keys"
     },
@@ -3704,46 +3587,6 @@
     {
       "source": "/docs/changelog/recent",
       "destination": "/changelog/recent"
-    },
-    {
-      "source": "/merchant-of-record/account-reviews/checklist",
-      "destination": "/merchant-of-record/review-checklist"
-    },
-    {
-      "source": "/merchant-of-record/account-review",
-      "destination": "/merchant-of-record/account-reviews"
-    },
-    {
-      "source": "/features/finance/payout-accounts",
-      "destination": "/features/finance/accounts"
-    },
-    {
-      "source": "/finance/payout-accounts",
-      "destination": "/features/finance/accounts"
-    },
-    {
-      "source": "/features/finance/fees",
-      "destination": "/merchant-of-record/fees"
-    },
-    {
-      "source": "/merchant-of-record/balance-and-payouts",
-      "destination": "/features/finance/payouts"
-    },
-    {
-      "source": "/merchant-of-record/acceptable-use-policy",
-      "destination": "/merchant-of-record/acceptable-use/introduction"
-    },
-    {
-      "source": "/merchant-of-record/taxes",
-      "destination": "/merchant-of-record/introduction"
-    },
-    {
-      "source": "/merchant-of-record/money-flow",
-      "destination": "/concepts/money-flow"
-    },
-    {
-      "source": "/supported-countries",
-      "destination": "/merchant-of-record/supported-countries"
     },
     {
       "source": "/api-reference/customer-sessions/create-customer-session",
@@ -3784,26 +3627,6 @@
     {
       "source": "/migrate/lemon-squeezy",
       "destination": "/migrate-lemon-squeezy"
-    },
-    {
-      "source": "/finance/fees",
-      "destination": "/merchant-of-record/fees"
-    },
-    {
-      "source": "/merchant-of-record/checklist",
-      "destination": "/merchant-of-record/review-checklist"
-    },
-    {
-      "source": "/features/merchant-of-record",
-      "destination": "/merchant-of-record/introduction"
-    },
-    {
-      "source": "/compliance/supported-countries",
-      "destination": "/merchant-of-record/supported-countries"
-    },
-    {
-      "source": "/merchant-of-record/payment-methods",
-      "destination": "/features/checkout/payment-methods"
     },
     {
       "source": "/features/usage-based-billing/events",

@@ -1,12 +1,4 @@
-"""
-E2E: Subscription purchase — trial without a payment method.
-
-A product with `trial_payment_setup_required=False` lets the customer start a
-trial without a card or billing address. The confirm skips Stripe intents and
-handle_free_success creates a trialing subscription with no payment method.
-"""
-
-import uuid
+"""Cardless trials grant access without authorising a payment."""
 
 import pytest
 from httpx2 import AsyncClient
@@ -15,8 +7,6 @@ from polar.enums import SubscriptionRecurringInterval
 from polar.kit.db.postgres import AsyncSession
 from polar.kit.trial import TrialInterval
 from polar.models import Organization, Product
-from polar.models.subscription import SubscriptionStatus
-from polar.subscription.repository import SubscriptionRepository
 from tests.e2e.conftest import E2E_AUTH
 from tests.e2e.infra import DrainFn
 from tests.e2e.purchase.conftest import BUYER_EMAIL, BUYER_NAME
@@ -43,7 +33,7 @@ async def cardless_trial_product(
 @pytest.mark.anyio
 class TestSubscriptionTrialWithoutPaymentMethod:
     @E2E_AUTH
-    async def test_full_flow(
+    async def test_cardless_trial_without_a_payment_connection(
         self,
         client: AsyncClient,
         session: AsyncSession,
@@ -65,22 +55,13 @@ class TestSubscriptionTrialWithoutPaymentMethod:
             json={"customer_email": BUYER_EMAIL, "customer_name": BUYER_NAME},
         )
         assert response.status_code == 200, response.text
+        confirmed = response.json()
         await drain()
-
-        response = await client.get(f"/v1/checkouts/{checkout['id']}")
-        assert response.status_code == 200
-        assert response.json()["status"] == "succeeded"
-
         response = await client.get("/v1/subscriptions/")
         assert response.status_code == 200
-        subscriptions = response.json()
-        assert subscriptions["pagination"]["total_count"] == 1
-        subscription_id = uuid.UUID(subscriptions["items"][0]["id"])
-
-        subscription = await SubscriptionRepository.from_session(session).get_by_id(
-            subscription_id
-        )
-        assert subscription is not None
-        assert subscription.status == SubscriptionStatus.trialing
-        assert subscription.trial_end is not None
-        assert subscription.payment_method_id is None
+        (subscription,) = response.json()["items"]
+        assert subscription["status"] == "trialing"
+        assert subscription["trial_end"] == confirmed["trial_end"]
+        orders = await client.get("/v1/orders/")
+        assert orders.status_code == 200
+        assert all(order["total_amount"] == 0 for order in orders.json()["items"])

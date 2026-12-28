@@ -38,8 +38,6 @@ def receipt() -> Receipt:
         ),
         subtotal_amount=100_00,
         discount_amount=0,
-        tax_amount=0,
-        tax_breakdown=[],
         net_amount=100_00,
         currency="usd",
         items=[
@@ -54,7 +52,6 @@ def receipt() -> Receipt:
             ReceiptRefund(
                 date=datetime.datetime(2025, 2, 1, 0, 0, 0, tzinfo=datetime.UTC),
                 amount=5000,
-                tax_amount=0,
             )
         ],
         rendered_at=datetime.datetime(2025, 2, 1, 0, 0, 0, tzinfo=datetime.UTC),

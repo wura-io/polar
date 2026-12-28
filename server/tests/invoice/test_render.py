@@ -41,8 +41,6 @@ def invoice() -> Invoice:
         ),
         subtotal_amount=100_00,
         discount_amount=0,
-        tax_amount=0,
-        tax_breakdown=[],
         net_amount=100_00,
         currency="usd",
         items=[

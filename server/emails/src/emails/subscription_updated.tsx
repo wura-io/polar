@@ -1,4 +1,3 @@
-import BillingMigrationNotice from '../components/BillingMigrationNotice'
 import {
   Button,
   Divider,
@@ -17,7 +16,6 @@ export function SubscriptionUpdated({
   product,
   order,
   url,
-  previous_billing_provider,
 }: schemas['SubscriptionUpdatedProps']) {
   return (
     <WrapperOrganization
@@ -32,12 +30,6 @@ export function SubscriptionUpdated({
             'The invoice for this change is attached.'
           : 'Any difference in price will be reflected on your next billing cycle.'}
       </Intro>
-      {previous_billing_provider && (
-        <BillingMigrationNotice
-          organizationName={organization.display_name}
-          previousBillingProvider={previous_billing_provider}
-        />
-      )}
       {product.benefits.length > 0 && (
         <Benefits
           benefits={product.benefits}
@@ -61,7 +53,6 @@ SubscriptionUpdated.PreviewProps = {
     status: 'active',
   },
   order,
-  previous_billing_provider: 'Stripe',
   url: 'https://polar.sh/acme-inc/portal/subscriptions/12345',
 }
 

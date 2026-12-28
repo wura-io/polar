@@ -135,28 +135,12 @@ const CustomerPortalOrder = ({
             label="Net amount"
             value={format(order.net_amount)}
           />
-          <PortalRow numeric label="Tax" value={format(order.tax_amount)} />
           <PortalRow
             numeric
             emphasis
             label="Total"
             value={format(order.total_amount)}
           />
-          {order.applied_balance_amount !== 0 && (
-            <>
-              <PortalRow
-                numeric
-                label="Applied balance"
-                value={format(order.applied_balance_amount)}
-              />
-              <PortalRow
-                numeric
-                emphasis
-                label="To be paid"
-                value={format(order.due_amount)}
-              />
-            </>
-          )}
           {isPartiallyOrFullyRefunded && (
             <PortalRow
               numeric

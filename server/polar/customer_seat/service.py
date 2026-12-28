@@ -274,8 +274,7 @@ class SeatService:
         # `seats` value from the identity map, letting a seat assignment slip
         # in between the subscription update's validation and its commit and
         # over-provision seats. FOR UPDATE serializes the two paths on the
-        # same row (same pattern as payout/service.py:cancel and
-        # organization_review/tasks).
+        # same row.
         await session.refresh(
             container, attribute_names=["seats", "status"], with_for_update=True
         )

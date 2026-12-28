@@ -40,8 +40,6 @@ def organization() -> Organization:
             status=OrganizationStatus.ACTIVE,
             customer_invoice_prefix="ACME",
             avatar_url=None,
-            account=None,
-            payout_account=None,
         )
     )
     organization.capabilities = {**STATUS_CAPABILITIES[OrganizationStatus.ACTIVE]}

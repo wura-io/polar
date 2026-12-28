@@ -1,1 +1,0 @@
-FROM tinybirdco/tinybird-local:latest@sha256:0baeea67dae6ce26a59c9c40d863e42e76b1811fac26646f15eae578091995d8

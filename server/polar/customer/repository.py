@@ -42,9 +42,6 @@ from polar.models import (
     Checkout,
     Customer,
     Member,
-    MerchantMigrationRecord,
-    MerchantMigrationRecordStatus,
-    MerchantMigrationRecordType,
     Organization,
     PaymentMethod,
     Subscription,
@@ -171,10 +168,6 @@ class CustomerRepository(
                         value
                     ).to_dict()
 
-            changed, value = _get_changed_value(inspection, "tax_id")
-            if changed:
-                updated_fields["tax_id"] = value[0] if value else None
-
             changed, value = _get_changed_value(inspection, "user_metadata")
             if changed:
                 updated_fields["metadata"] = value
@@ -292,29 +285,13 @@ class CustomerRepository(
             Customer.id,
             case(
                 (
-                    self.get_stripe_customer_in_use_clause(),
+                    self.get_stripe_customer_charged_clause(),
                     Customer.stripe_customer_id,
                 ),
                 else_=None,
             ),
             self.get_active_clause(True),
         )
-
-    def get_stripe_customer_in_use_clause(self) -> ColumnElement[bool]:
-        """Counts a merchant migration's import too: it may still link copied
-        cards to the customer's Stripe id."""
-        migration_import_exists = (
-            select(MerchantMigrationRecord.id)
-            .where(
-                MerchantMigrationRecord.target_id == Customer.id,
-                MerchantMigrationRecord.type == MerchantMigrationRecordType.customer,
-                MerchantMigrationRecord.status
-                == MerchantMigrationRecordStatus.imported,
-                MerchantMigrationRecord.deleted_at.is_(None),
-            )
-            .exists()
-        )
-        return or_(self.get_stripe_customer_charged_clause(), migration_import_exists)
 
     def get_stripe_customer_charged_clause(self) -> ColumnElement[bool]:
         """A saved card, a billable subscription or a payment in progress

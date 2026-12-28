@@ -9,15 +9,11 @@ from polar.authz.service import (
     assert_resource_permission,
     get_accessible_org_ids,
 )
-from polar.customer.repository import CustomerRepository
+from polar.event.repository import EventRepository, EventTypeStats
 from polar.event.system import SYSTEM_EVENT_LABELS
-from polar.event.tinybird_repository import TinybirdEventRepository
 from polar.event_type.repository import EventTypeRepository
 from polar.event_type.schemas import EventTypeWithStats
 from polar.event_type.sorting import EventTypesSortProperty
-from polar.integrations.tinybird.service import (
-    TinybirdEventTypeStats,
-)
 from polar.kit.pagination import PaginationParams
 from polar.kit.sorting import Sorting
 from polar.models import EventType, Organization, Platform, User
@@ -68,81 +64,63 @@ class EventTypeService:
         if not organization_ids:
             return [], 0
 
-        customer_repository = CustomerRepository.from_session(session)
-        all_customer_ids: list[UUID] = list(customer_id or [])
-        all_external_ids: list[str] = list(external_customer_id or [])
-        if customer_id is not None:
-            all_external_ids.extend(
-                await customer_repository.get_readable_external_ids_by_ids(
-                    org_ids, customer_id
-                )
-            )
-        if external_customer_id is not None:
-            all_customer_ids.extend(
-                await customer_repository.get_readable_ids_by_external_ids(
-                    org_ids, external_customer_id
-                )
-            )
-
-        tinybird_repository = TinybirdEventRepository()
-        tinybird_sorting: list[tuple[str, bool]] = []
+        events = EventRepository.from_session(session)
+        ordering: list[tuple[str, bool]] = []
         for criterion, is_desc in sorting:
             if criterion == EventTypesSortProperty.event_type_name:
-                tinybird_sorting.append(("name", is_desc))
+                ordering.append(("name", is_desc))
             elif criterion == EventTypesSortProperty.first_seen:
-                tinybird_sorting.append(("first_seen", is_desc))
+                ordering.append(("first_seen", is_desc))
             elif criterion == EventTypesSortProperty.last_seen:
-                tinybird_sorting.append(("last_seen", is_desc))
+                ordering.append(("last_seen", is_desc))
             elif criterion == EventTypesSortProperty.occurrences:
-                tinybird_sorting.append(("occurrences", is_desc))
+                ordering.append(("occurrences", is_desc))
 
-        tinybird_stats = await tinybird_repository.get_event_type_stats(
+        stats = await events.get_event_type_stats(
             organization_id=organization_ids,
-            customer_id=all_customer_ids if all_customer_ids else None,
-            external_customer_id=all_external_ids if all_external_ids else None,
+            customer_id=customer_id or (),
+            external_customer_id=external_customer_id or (),
             root_events=root_events,
             parent_id=parent_id,
-            source=source,
-            sorting=tinybird_sorting,
+            source=[source] if source else None,
+            sorting=ordering,
         )
 
-        names = [s.name for s in tinybird_stats]
+        names = [s.name for s in stats]
         event_types_by_key = await event_type_repository.get_by_names_and_organization(
             names, organization_ids
         )
 
         if query is not None:
             query_lower = query.lower()
-            tinybird_stats = [
+            stats = [
                 s
-                for s in tinybird_stats
+                for s in stats
                 if query_lower in s.name.lower()
                 or query_lower in self._resolve_label(s, event_types_by_key).lower()
             ]
 
-        total_count = len(tinybird_stats)
+        total_count = len(stats)
         start = (pagination.page - 1) * pagination.limit
         end = start + pagination.limit
-        paginated_stats = tinybird_stats[start:end]
+        paginated_stats = stats[start:end]
 
-        results = self._build_event_types_from_tinybird(
-            paginated_stats, event_types_by_key
-        )
+        results = self._build_event_types(paginated_stats, event_types_by_key)
 
         return results, total_count
 
     async def build_with_stats(
-        self, session: AsyncReadSession, stats: list[TinybirdEventTypeStats]
+        self, session: AsyncReadSession, stats: list[EventTypeStats]
     ) -> list[EventTypeWithStats]:
         event_type_repository = EventTypeRepository.from_session(session)
         event_types_by_key = await event_type_repository.get_by_names_and_organization(
             list({s.name for s in stats}), list({s.organization_id for s in stats})
         )
-        return self._build_event_types_from_tinybird(stats, event_types_by_key)
+        return self._build_event_types(stats, event_types_by_key)
 
     def _resolve_label(
         self,
-        stat: TinybirdEventTypeStats,
+        stat: EventTypeStats,
         event_types_by_key: dict[tuple[UUID, str], EventType],
     ) -> str:
         event_type = event_types_by_key.get((stat.organization_id, stat.name))
@@ -153,9 +131,9 @@ class EventTypeService:
             return event_type.label
         return stat.name
 
-    def _build_event_types_from_tinybird(
+    def _build_event_types(
         self,
-        stats: list[TinybirdEventTypeStats],
+        stats: list[EventTypeStats],
         event_types_by_key: dict[tuple[UUID, str], EventType],
     ) -> list[EventTypeWithStats]:
         results: list[EventTypeWithStats] = []

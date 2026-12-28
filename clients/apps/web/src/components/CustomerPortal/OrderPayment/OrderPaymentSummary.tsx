@@ -3,7 +3,6 @@ import { type schemas } from '@polar-sh/client'
 import { formatCurrency } from '@polar-sh/currency'
 import { Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
-import { hasCompleteBillingAddress } from '../BillingDetailsFields'
 import {
   PortalDivider,
   PortalRow,
@@ -19,14 +18,10 @@ export const OrderPaymentSummary = ({
 }) => {
   const format = (amount: number) =>
     formatCurrency('compact')(amount, order.currency)
-  const isTaxCalculated =
-    order.status !== 'draft' || hasCompleteBillingAddress(order.billing_address)
   const caption =
     order.status === 'pending' && !isReactivationOrder(order)
       ? `Overdue since ${new Date(order.created_at).toLocaleDateString('en-US', { dateStyle: 'medium' })}`
-      : isTaxCalculated
-        ? 'Amount due'
-        : 'Amount due, plus tax'
+      : 'Amount due'
 
   return (
     <OrderPaymentCard rowGap="2xl">
@@ -62,37 +57,13 @@ export const OrderPaymentSummary = ({
               numeric
             />
           )}
-          {isTaxCalculated && (
-            <PortalRow
-              label={
-                order.tax_behavior === 'inclusive'
-                  ? 'Taxes (included)'
-                  : 'Taxes'
-              }
-              value={format(order.tax_amount)}
-              numeric
-            />
-          )}
-          {order.applied_balance_amount !== 0 && (
-            <PortalRow
-              label="Account balance"
-              value={format(order.applied_balance_amount)}
-              numeric
-            />
-          )}
         </PortalRows>
-        {isTaxCalculated ? (
-          <PortalRow
-            label="Total due"
-            value={format(order.due_amount)}
-            emphasis
-            numeric
-          />
-        ) : (
-          <PortalText tone="secondary" className="text-sm">
-            Tax is calculated once you enter your billing address.
-          </PortalText>
-        )}
+        <PortalRow
+          label="Total due"
+          value={format(order.due_amount)}
+          emphasis
+          numeric
+        />
       </Box>
     </OrderPaymentCard>
   )

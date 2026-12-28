@@ -64,7 +64,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const setSession = useCallback(
     (data: SessionData | null) => {
       if (!data) {
-        posthog.reset()
+        posthog?.reset()
         setAccessTokenStorage(null)
         setRefreshTokenStorage(null)
         setExpiresAtStorage(null)

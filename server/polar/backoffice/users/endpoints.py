@@ -1,25 +1,18 @@
-import builtins
-import contextlib
 import uuid
 from collections.abc import Generator
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from difflib import SequenceMatcher
-from typing import Annotated, Any
+from typing import Any
 
-import stripe as stripe_lib
 from fastapi import Depends, Form, HTTPException, Query, Request
-from pydantic import UUID4, BeforeValidator
+from pydantic import UUID4
 from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
-from tagflow import classes, tag, text
+from tagflow import tag, text
 
 from polar.backoffice.routing import BackofficeRouter
-from polar.integrations.stripe.service import stripe as stripe_service
 from polar.kit.pagination import PaginationParamsQuery
-from polar.kit.schemas import empty_str_to_none
 from polar.models import OrganizationSSOConnection, User, UserOrganization
-from polar.models.user import IdentityVerificationStatus, OAuthAccount, OAuthPlatform
+from polar.models.user import OAuthAccount, OAuthPlatform
 from polar.organization.sorting import OrganizationSortProperty
 from polar.postgres import AsyncSession, get_db_read_session, get_db_session
 from polar.sso.repository import OrganizationSSOConnectionRepository
@@ -43,168 +36,13 @@ from ..components import (
 from ..components._clipboard_button import clipboard_button
 from ..layout import layout
 from ..toast import add_toast
-from .views.modals import DeleteIdentityVerificationModal
 
 router = BackofficeRouter()
-
-
-@contextlib.contextmanager
-def identity_verification_status_badge(
-    status: IdentityVerificationStatus,
-) -> Generator[None]:
-    with tag.div(classes="badge"):
-        if status == IdentityVerificationStatus.verified:
-            classes("badge-success")
-        elif status in {
-            IdentityVerificationStatus.pending,
-            IdentityVerificationStatus.failed,
-        }:
-            classes("badge-warning")
-        else:
-            classes("badge-neutral")
-        text(status.get_display_name())
-    yield
-
-
-class IdentityVerificationStatusColumn(
-    datatable.DatatableAttrColumn[User, UserSortProperty]
-):
-    def render(self, request: Request, item: User) -> Generator[None] | None:
-        status = item.identity_verification_status
-        with identity_verification_status_badge(status):
-            pass
-        return None
 
 
 class FullNameColumn(datatable.DatatableAttrColumn[User, UserSortProperty]):
     def __init__(self) -> None:
         super().__init__("full_name", "Full Name")
-
-
-@dataclass
-class IdentityMatchResult:
-    first_name_score: float
-    last_name_score: float
-    country_match: bool | None
-    dob_match: bool | None
-    overall_score: float
-
-
-def _fuzzy_name_score(
-    user_name: str | None, verified_parts: builtins.list[str]
-) -> float:
-    if not user_name:
-        return 0.0
-    user_lower = user_name.strip().lower()
-    if not user_lower:
-        return 0.0
-    best = 0.0
-    for part in verified_parts:
-        part_lower = part.strip().lower()
-        if not part_lower:
-            continue
-        if user_lower == part_lower:
-            return 1.0
-        if part_lower.startswith(user_lower) and len(user_lower) >= 3:
-            best = max(best, 0.85)
-        elif user_lower in part_lower or part_lower in user_lower:
-            best = max(best, 0.7)
-        ratio = SequenceMatcher(None, user_lower, part_lower).ratio()
-        best = max(best, ratio)
-    return best
-
-
-def compute_identity_match(
-    user: User,
-    verified_first_name: str | None,
-    verified_last_name: str | None,
-    verified_country: str | None,
-    verified_dob: str | None,
-) -> IdentityMatchResult | None:
-    # Need at least one field on both sides to compare
-    has_user_info = any(
-        [user.first_name, user.last_name, user.country, user.date_of_birth]
-    )
-    has_verified_info = any(
-        [verified_first_name, verified_last_name, verified_country, verified_dob]
-    )
-    if not has_user_info or not has_verified_info:
-        return None
-
-    first_name_parts = verified_first_name.split() if verified_first_name else []
-    if verified_first_name and len(first_name_parts) > 1:
-        first_name_parts.append(verified_first_name)
-    last_name_parts = verified_last_name.split() if verified_last_name else []
-    if verified_last_name and len(last_name_parts) > 1:
-        last_name_parts.append(verified_last_name)
-
-    first_name_score = _fuzzy_name_score(user.first_name, first_name_parts)
-    last_name_score = _fuzzy_name_score(user.last_name, last_name_parts)
-
-    country_match: bool | None = None
-    if user.country and verified_country:
-        country_match = user.country.upper() == verified_country.upper()
-
-    dob_match: bool | None = None
-    if user.date_of_birth and verified_dob:
-        dob_match = user.date_of_birth.isoformat() == verified_dob
-
-    scores: builtins.list[float] = []
-    weights: builtins.list[float] = []
-    if user.first_name and verified_first_name:
-        scores.append(first_name_score)
-        weights.append(0.3)
-    if user.last_name and verified_last_name:
-        scores.append(last_name_score)
-        weights.append(0.3)
-    if country_match is not None:
-        scores.append(1.0 if country_match else 0.0)
-        weights.append(0.2)
-    if dob_match is not None:
-        scores.append(1.0 if dob_match else 0.0)
-        weights.append(0.2)
-
-    total_weight = sum(weights)
-    overall = (
-        sum(s * w for s, w in zip(scores, weights)) / total_weight
-        if total_weight > 0
-        else 0.0
-    )
-
-    return IdentityMatchResult(
-        first_name_score=first_name_score,
-        last_name_score=last_name_score,
-        country_match=country_match,
-        dob_match=dob_match,
-        overall_score=overall,
-    )
-
-
-def _score_color(score: float) -> str:
-    if score >= 0.8:
-        return "text-success"
-    if score >= 0.5:
-        return "text-warning"
-    return "text-error"
-
-
-def _render_match_row(
-    label: str,
-    user_val: str | None,
-    verified_val: str | None,
-    score: float | None = None,
-    score_text: str | None = None,
-) -> None:
-    with tag.tr():
-        with tag.td(classes="font-medium"):
-            text(label)
-        with tag.td():
-            text(user_val or "—")
-        with tag.td():
-            text(verified_val or "—")
-        if score_text is not None:
-            with tag.td(classes=_score_color(score) if score is not None else ""):
-                text(score_text)
 
 
 _SIGN_IN_PLATFORMS = {OAuthPlatform.github, OAuthPlatform.google, OAuthPlatform.apple}
@@ -304,9 +142,6 @@ async def list(
     pagination: PaginationParamsQuery,
     sorting: sorting.ListSorting,
     query: str | None = Query(None),
-    identity_verification_status: Annotated[
-        IdentityVerificationStatus | None, BeforeValidator(empty_str_to_none), Query()
-    ] = None,
     session: AsyncSession = Depends(get_db_read_session),
 ) -> None:
     repository = UserRepository.from_session(session)
@@ -325,11 +160,6 @@ async def list(
                 )
                 .distinct()
             )
-    if identity_verification_status:
-        statement = statement.where(
-            User.identity_verification_status == identity_verification_status
-        )
-
     statement = repository.apply_sorting(statement, sorting)
     items, has_more = await repository.paginate_has_more(
         statement, limit=pagination.limit, page=pagination.page
@@ -348,20 +178,6 @@ async def list(
             with tag.form(method="GET", classes="w-full flex flex-row gap-2"):
                 with input.search("query", query):
                     pass
-                with input.select(
-                    [
-                        ("All Identity Statuses", ""),
-                        *[
-                            (status.get_display_name(), status.value)
-                            for status in IdentityVerificationStatus
-                        ],
-                    ],
-                    identity_verification_status.value
-                    if identity_verification_status
-                    else "",
-                    name="identity_verification_status",
-                ):
-                    pass
                 with button(type="submit"):
                     text("Filter")
             with datatable.Datatable[User, UserSortProperty](
@@ -376,9 +192,6 @@ async def list(
                     "created_at",
                     "Created At",
                     sorting=UserSortProperty.created_at,
-                ),
-                IdentityVerificationStatusColumn(
-                    "identity_verification_status", "Identity"
                 ),
             ).render(request, items, sorting=sorting):
                 pass
@@ -399,39 +212,6 @@ async def get(
 
     if user is None:
         raise HTTPException(status_code=404)
-
-    # Fetch Stripe verified outputs for identity comparison
-    identity_match: IdentityMatchResult | None = None
-    verified_first_name: str | None = None
-    verified_last_name: str | None = None
-    verified_country: str | None = None
-    verified_dob: str | None = None
-    if user.identity_verification_id is not None:
-        try:
-            vs = await stripe_service.get_verification_session(
-                user.identity_verification_id,
-                expand=["verified_outputs"],
-            )
-            verified_outputs = getattr(vs, "verified_outputs", None)
-            if verified_outputs:
-                verified_first_name = getattr(verified_outputs, "first_name", None)
-                verified_last_name = getattr(verified_outputs, "last_name", None)
-                address = getattr(verified_outputs, "address", None)
-                if address:
-                    verified_country = address.country
-                dob = getattr(verified_outputs, "dob", None)
-                if dob and dob.year and dob.month and dob.day:
-                    verified_dob = f"{dob.year}-{dob.month:02d}-{dob.day:02d}"
-
-                identity_match = compute_identity_match(
-                    user,
-                    verified_first_name,
-                    verified_last_name,
-                    verified_country,
-                    verified_dob,
-                )
-        except stripe_lib.StripeError:
-            pass
 
     user_orgs_result = await session.execute(
         select(UserOrganization)
@@ -486,9 +266,6 @@ async def get(
             -m.organization.created_at.timestamp(),
         ),
     )
-    has_verified_details = any(
-        (verified_first_name, verified_last_name, verified_country, verified_dob)
-    )
 
     with layout(
         request,
@@ -514,18 +291,6 @@ async def get(
                         if not user.full_name:
                             with clipboard_button(user.email):
                                 pass
-                        status = user.identity_verification_status
-                        if user.identity_verification_id is not None:
-                            with tag.a(
-                                href=f"https://dashboard.stripe.com/identity/verification-sessions/{user.identity_verification_id}",
-                                target="_blank",
-                                rel="noopener noreferrer",
-                            ):
-                                with identity_verification_status_badge(status):
-                                    pass
-                        else:
-                            with identity_verification_status_badge(status):
-                                pass
                         if user.blocked_at is not None:
                             with tag.div(classes="badge badge-error"):
                                 text("Blocked")
@@ -538,17 +303,6 @@ async def get(
                             with clipboard_button(user.email):
                                 pass
                 with tag.div(classes="flex flex-wrap gap-2"):
-                    if user.identity_verification_id is not None:
-                        with button(
-                            outline=True,
-                            hx_get=str(
-                                request.url_for(
-                                    "users:delete-identity-verification", id=user.id
-                                )
-                            ),
-                            hx_target="#modal",
-                        ):
-                            text("Delete Identity Verification")
                     with button(
                         variant="error",
                         outline=True,
@@ -611,114 +365,6 @@ async def get(
                                 text("Not a member of any organization")
 
                 with tag.div(classes="xl:col-span-2 flex flex-col gap-8 min-w-0"):
-                    with section("Identity"):
-                        if has_verified_details:
-                            if identity_match is not None:
-                                overall_pct = int(identity_match.overall_score * 100)
-                                with tag.div(classes="badge self-start"):
-                                    if overall_pct >= 80:
-                                        classes("badge-success")
-                                    elif overall_pct >= 50:
-                                        classes("badge-warning")
-                                    else:
-                                        classes("badge-error")
-                                    text(f"{overall_pct}% match with Stripe")
-                            with tag.div(classes="overflow-x-auto"):
-                                with tag.table(classes="table table-sm"):
-                                    with tag.thead():
-                                        with tag.tr():
-                                            with tag.th():
-                                                pass
-                                            with tag.th():
-                                                text("User")
-                                            with tag.th():
-                                                text("Verified")
-                                            if identity_match is not None:
-                                                with tag.th():
-                                                    text("Score")
-                                    with tag.tbody():
-                                        _render_match_row(
-                                            "First Name",
-                                            user.first_name,
-                                            verified_first_name,
-                                            score=identity_match.first_name_score
-                                            if identity_match
-                                            else None,
-                                            score_text=f"{int(identity_match.first_name_score * 100)}%"
-                                            if identity_match
-                                            else None,
-                                        )
-                                        _render_match_row(
-                                            "Last Name",
-                                            user.last_name,
-                                            verified_last_name,
-                                            score=identity_match.last_name_score
-                                            if identity_match
-                                            else None,
-                                            score_text=f"{int(identity_match.last_name_score * 100)}%"
-                                            if identity_match
-                                            else None,
-                                        )
-                                        _render_match_row(
-                                            "Country",
-                                            user.country,
-                                            verified_country,
-                                            score=1.0
-                                            if identity_match
-                                            and identity_match.country_match
-                                            else 0.0
-                                            if identity_match
-                                            and identity_match.country_match is not None
-                                            else None,
-                                            score_text="Match"
-                                            if identity_match
-                                            and identity_match.country_match
-                                            else "Mismatch"
-                                            if identity_match
-                                            and identity_match.country_match is not None
-                                            else None,
-                                        )
-                                        _render_match_row(
-                                            "Date of Birth",
-                                            user.date_of_birth.isoformat()
-                                            if user.date_of_birth
-                                            else None,
-                                            verified_dob,
-                                            score=1.0
-                                            if identity_match
-                                            and identity_match.dob_match
-                                            else 0.0
-                                            if identity_match
-                                            and identity_match.dob_match is not None
-                                            else None,
-                                            score_text="Match"
-                                            if identity_match
-                                            and identity_match.dob_match
-                                            else "Mismatch"
-                                            if identity_match
-                                            and identity_match.dob_match is not None
-                                            else None,
-                                        )
-                        else:
-                            with description_list.DescriptionGrid[User](
-                                description_list.DescriptionListAttrItem(
-                                    "first_name", "First Name"
-                                ),
-                                description_list.DescriptionListAttrItem(
-                                    "last_name", "Last Name"
-                                ),
-                                description_list.DescriptionListAttrItem(
-                                    "country", "Country"
-                                ),
-                                description_list.DescriptionListAttrItem(
-                                    "date_of_birth", "Date of Birth"
-                                ),
-                                inline=True,
-                            ).render(request, user):
-                                pass
-                            with tag.p(classes="text-sm text-base-content/60"):
-                                text("No verified details from Stripe to compare with.")
-
                     with section("Connected accounts"):
                         if active_oauth_accounts or deleted_oauth_accounts:
                             with tag.ul():
@@ -822,34 +468,3 @@ async def delete_user(
                         hx_vals='{"confirm": "true"}',
                     ):
                         text("Delete User")
-
-
-@router.api_route(
-    "/{id}/delete-identity-verification",
-    name="users:delete-identity-verification",
-    methods=["GET", "POST"],
-)
-async def delete_identity_verification(
-    request: Request,
-    id: UUID4,
-    confirm: bool = Form(False),
-    session: AsyncSession = Depends(get_db_session),
-) -> Any:
-    repository = UserRepository.from_session(session)
-    user = await repository.get_by_id(id)
-
-    if user is None:
-        raise HTTPException(status_code=404)
-
-    if request.method == "POST" and confirm:
-        await user_service.delete_identity_verification(session, user)
-        await add_toast(
-            request,
-            f"Identity verification for {user.email} has been deleted and redacted",
-            "success",
-        )
-        return
-
-    form_action = str(request.url_for("users:delete-identity-verification", id=user.id))
-    with DeleteIdentityVerificationModal(user, form_action).render():
-        pass

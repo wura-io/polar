@@ -124,7 +124,6 @@ class Owner(Scenario):
                         (BASE_FEE, "usd"),
                         (self.meter, Decimal(unit_amount), None, "usd"),
                     ],
-                    is_tax_applicable=False,
                 ),
                 benefits=[included],
             )

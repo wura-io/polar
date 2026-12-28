@@ -26,7 +26,6 @@ class OrderItem(RecordModel):
     label: Mapped[str] = mapped_column(String, nullable=False)
     amount: Mapped[int] = mapped_column("amount_v2", BigInteger, nullable=False)
     net_amount: Mapped[int] = mapped_column("net_amount_v2", BigInteger, nullable=False)
-    tax_amount: Mapped[int] = mapped_column("tax_amount_v2", BigInteger, nullable=False)
     proration: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     start_timestamp: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True), nullable=True
@@ -53,9 +52,7 @@ class OrderItem(RecordModel):
 
     @property
     def total_amount(self) -> int:
-        return (
-            self.net_amount if self.net_amount is not None else self.amount
-        ) + self.tax_amount
+        return self.net_amount if self.net_amount is not None else self.amount
 
     @property
     def discountable(self) -> bool:
@@ -88,7 +85,6 @@ class OrderItem(RecordModel):
     def from_price(
         cls,
         price: ProductPrice,
-        tax_amount: int,
         amount: int | None = None,
         seats: int | None = None,
         units: int | None = None,
@@ -109,7 +105,6 @@ class OrderItem(RecordModel):
             if label is not None
             else cls.format_price_label(price.product, price, seats=seats, units=units),
             amount=amount,
-            tax_amount=tax_amount,
             net_amount=amount,
             proration=False,
             product_price=price,
@@ -123,7 +118,6 @@ class OrderItem(RecordModel):
         return cls(
             label=label,
             amount=0,
-            tax_amount=0,
             net_amount=0,
             proration=False,
             start_timestamp=start,

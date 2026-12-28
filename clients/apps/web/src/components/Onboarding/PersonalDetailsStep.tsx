@@ -25,9 +25,8 @@ import {
 } from '@polar-sh/ui/components/ui/form'
 import { useOnboardingV2Tracking } from '@/hooks/onboardingV2'
 import { useMonthDigitTypeahead } from '@/hooks/useMonthDigitTypeahead'
-import { formatCountry } from '@/utils/formatters'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMountTime } from '@polar-sh/ui/hooks/useMountTime'
 import { useForm, useWatch } from 'react-hook-form'
 import { setValidationErrors } from '@/utils/api/errors'
@@ -152,15 +151,6 @@ export function PersonalDetailsStep({ geoCountry }: { geoCountry?: string }) {
   const { control, handleSubmit, setValue, setError } = form
 
   const handleMonthDigit = useMonthDigitTypeahead()
-
-  const country = useWatch({ control, name: 'country' })
-  const isUnsupportedCountry =
-    country !== '' &&
-    !(enums.stripeAccountCountryValues as readonly string[]).includes(country)
-  const countryDisplayName = useMemo(() => {
-    if (!country) return ''
-    return formatCountry(country)
-  }, [country])
 
   const currentYear = useMountTime().getFullYear()
   const years = Array.from({ length: 100 }, (_, i) =>
@@ -295,14 +285,6 @@ export function PersonalDetailsStep({ geoCountry }: { geoCountry?: string }) {
                 </FormItem>
               )}
             />
-
-            {isUnsupportedCountry && (
-              <Alert
-                variant="warning"
-                title={`Payouts are not available in ${countryDisplayName} yet`}
-                description="You can still continue and we'll notify you when support is added."
-              />
-            )}
           </Box>
 
           <Box flexDirection="column" rowGap="s">

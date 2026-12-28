@@ -1,5 +1,4 @@
 import uuid
-from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, cast
@@ -13,7 +12,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import func, select
 
 from polar.auth.models import AuthSubject, is_user
-from polar.event.repository import EventRepository
+from polar.event.repository import EventRepository, EventTypeStats
 from polar.event.schemas import (
     EventCreateCustomer,
     EventCreateExternalCustomer,
@@ -25,7 +24,6 @@ from polar.event.sorting import EventNamesSortProperty
 from polar.event.system import SystemEvent, build_system_event
 from polar.event_type.repository import EventTypeRepository
 from polar.exceptions import PolarRequestValidationError
-from polar.integrations.tinybird.service import TinybirdEventTypeStats
 from polar.kit.pagination import PaginationParams
 from polar.kit.time_queries import TimeInterval
 from polar.kit.utils import utc_now
@@ -108,14 +106,12 @@ class TestList:
     @pytest.mark.auth
     async def test_not_organization_member(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
     ) -> None:
-        await create_event(buffered_save_fixture, organization=organization)
-        await flush_tinybird_events()
+        await create_event(save_fixture, organization=organization)
 
         events, count = await event_service.list(
             session, auth_subject, pagination=PaginationParams(1, 10)
@@ -130,8 +126,7 @@ class TestList:
     )
     async def test_valid(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
@@ -143,9 +138,8 @@ class TestList:
         )
 
         await create_event(
-            buffered_save_fixture, organization=organization, event_type=event_type
+            save_fixture, organization=organization, event_type=event_type
         )
-        await flush_tinybird_events()
 
         events, count = await event_service.list(
             session, auth_subject, pagination=PaginationParams(1, 10)
@@ -161,26 +155,24 @@ class TestList:
     )
     async def test_filter(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
         event1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=utc_now() - timedelta(days=1),
             metadata={"tokens": 10},
         )
         event2 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=utc_now() + timedelta(days=1),
             metadata={"tokens": 100},
         )
-        await flush_tinybird_events()
 
         events, count = await event_service.list(
             session,
@@ -208,24 +200,22 @@ class TestList:
     )
     async def test_after_before_filter(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
         event1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=utc_now() - timedelta(days=1),
         )
         event2 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=utc_now() + timedelta(days=1),
         )
-        await flush_tinybird_events()
 
         # Start timestamp
         events, count = await event_service.list(
@@ -255,27 +245,25 @@ class TestList:
     )
     async def test_metadata_filter(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
         event1 = await create_event(
-            buffered_save_fixture, organization=organization, metadata={"foo": "bar"}
+            save_fixture, organization=organization, metadata={"foo": "bar"}
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             metadata={"foo": "baz"},
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             metadata={"hello": "world"},
         )
-        await flush_tinybird_events()
 
         events, count = await event_service.list(
             session,
@@ -295,26 +283,24 @@ class TestList:
     )
     async def test_metadata_filter_empty_value(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
         await create_event(
-            buffered_save_fixture, organization=organization, metadata={"foo": "bar"}
+            save_fixture, organization=organization, metadata={"foo": "bar"}
         )
         await create_event(
-            buffered_save_fixture, organization=organization, metadata={"plan": "free"}
+            save_fixture, organization=organization, metadata={"plan": "free"}
         )
         await create_event(
-            buffered_save_fixture, organization=organization, metadata={"plan": 1}
+            save_fixture, organization=organization, metadata={"plan": 1}
         )
         empty_plan_event = await create_event(
-            buffered_save_fixture, organization=organization, metadata={"plan": ""}
+            save_fixture, organization=organization, metadata={"plan": ""}
         )
-        await flush_tinybird_events()
 
         events, count = await event_service.list(
             session,
@@ -332,15 +318,9 @@ class TestGet:
     @pytest.mark.auth
     async def test_not_existing(
         self,
-        mocker: MockerFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
     ) -> None:
-        mocker.patch(
-            "polar.integrations.tinybird.service.TinybirdEventsQuery.get_event_ids_and_count",
-            new_callable=AsyncMock,
-            return_value=([], 0),
-        )
 
         result = await event_service.get(session, auth_subject, uuid.uuid4())
 
@@ -349,14 +329,12 @@ class TestGet:
     @pytest.mark.auth
     async def test_not_organization_member(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
     ) -> None:
-        event = await create_event(buffered_save_fixture, organization=organization)
-        await flush_tinybird_events()
+        event = await create_event(save_fixture, organization=organization)
 
         result = await event_service.get(session, auth_subject, event.id)
 
@@ -368,7 +346,6 @@ class TestGet:
     )
     async def test_valid(
         self,
-        mocker: MockerFixture,
         save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
@@ -376,12 +353,6 @@ class TestGet:
         user_organization: UserOrganization,
     ) -> None:
         event = await create_event(save_fixture, organization=organization)
-
-        mocker.patch(
-            "polar.integrations.tinybird.service.TinybirdEventsQuery.get_event_ids_and_count",
-            new_callable=AsyncMock,
-            return_value=([str(event.id)], 1),
-        )
 
         result = await event_service.get(session, auth_subject, event.id)
 
@@ -394,7 +365,6 @@ class TestGet:
     )
     async def test_with_aggregate_fields(
         self,
-        mocker: MockerFixture,
         save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
@@ -407,17 +377,13 @@ class TestGet:
             metadata={"_cost": {"amount": 100}},
         )
 
-        mocker.patch(
-            "polar.integrations.tinybird.service.TinybirdEventsQuery.get_event_ids_and_count",
-            new_callable=AsyncMock,
-            return_value=([str(parent.id)], 1),
-        )
-        mocker.patch(
-            "polar.integrations.tinybird.service.TinybirdEventsQuery.get_descendant_aggregates",
-            new_callable=AsyncMock,
-            return_value=(2, {"_cost_amount": 150.0}),
-        )
-
+        for amount in (20, 30):
+            await create_event(
+                save_fixture,
+                organization=organization,
+                parent_id=parent.id,
+                metadata={"_cost": {"amount": amount}},
+            )
         result = await event_service.get(
             session, auth_subject, parent.id, aggregate_fields=["_cost.amount"]
         )
@@ -444,10 +410,10 @@ class TestListNames:
     ) -> None:
         now = utc_now()
         query_mock = mocker.patch(
-            "polar.event.tinybird_repository.TinybirdEventsQuery.get_event_type_stats",
+            "polar.event.repository.EventRepository.get_event_type_stats",
             new_callable=AsyncMock,
             return_value=[
-                TinybirdEventTypeStats(
+                EventTypeStats(
                     organization_id=uuid.uuid4(),
                     name="event_1",
                     source=EventSource.user,
@@ -455,7 +421,7 @@ class TestListNames:
                     first_seen=now - timedelta(days=2),
                     last_seen=now - timedelta(hours=1),
                 ),
-                TinybirdEventTypeStats(
+                EventTypeStats(
                     organization_id=uuid.uuid4(),
                     name="event_2",
                     source=EventSource.system,
@@ -505,10 +471,10 @@ class TestListNames:
         await save_fixture(event_type)
 
         mocker.patch(
-            "polar.event.tinybird_repository.TinybirdEventsQuery.get_event_type_stats",
+            "polar.event.repository.EventRepository.get_event_type_stats",
             new_callable=AsyncMock,
             return_value=[
-                TinybirdEventTypeStats(
+                EventTypeStats(
                     organization_id=organization.id,
                     name="customer.created",
                     source=EventSource.system,
@@ -516,7 +482,7 @@ class TestListNames:
                     first_seen=now,
                     last_seen=now,
                 ),
-                TinybirdEventTypeStats(
+                EventTypeStats(
                     organization_id=organization.id,
                     name="api.request",
                     source=EventSource.user,
@@ -524,7 +490,7 @@ class TestListNames:
                     first_seen=now,
                     last_seen=now,
                 ),
-                TinybirdEventTypeStats(
+                EventTypeStats(
                     organization_id=organization.id,
                     name="custom.event",
                     source=EventSource.user,
@@ -583,10 +549,10 @@ class TestListNames:
 
         now = utc_now()
         mocker.patch(
-            "polar.event.tinybird_repository.TinybirdEventsQuery.get_event_type_stats",
+            "polar.event.repository.EventRepository.get_event_type_stats",
             new_callable=AsyncMock,
             return_value=[
-                TinybirdEventTypeStats(
+                EventTypeStats(
                     organization_id=organization.id,
                     name="custom.event",
                     source=EventSource.user,
@@ -643,10 +609,10 @@ class TestListNames:
 
         now = utc_now()
         mocker.patch(
-            "polar.event.tinybird_repository.TinybirdEventsQuery.get_event_type_stats",
+            "polar.event.repository.EventRepository.get_event_type_stats",
             new_callable=AsyncMock,
             return_value=[
-                TinybirdEventTypeStats(
+                EventTypeStats(
                     organization_id=organization.id,
                     name="custom.event",
                     source=EventSource.user,
@@ -1560,14 +1526,9 @@ class TestIngest:
         assert set(enqueue_events_mock.call_args_list[0][0]) == {child.id}
         assert set(enqueue_events_mock.call_args_list[1][0]) == {parent.id}
 
-        # The parent's `ingested` run resolves the child and sends both to
-        # Tinybird.
-        tinybird_calls = [
-            c for c in enqueue_job_mock.call_args_list if c.args[0] == "tinybird.ingest"
-        ]
-        assert len(tinybird_calls) == 1
-        tinybird_payload = tinybird_calls[0].args[1]
-        assert {tb["id"] for tb in tinybird_payload} == {str(parent.id), str(child.id)}
+        assert all(
+            c.args[0] != "tinybird.ingest" for c in enqueue_job_mock.call_args_list
+        )
 
     @pytest.mark.auth(AuthSubjectFixture(subject="organization"))
     async def test_deep_chain_resolves_when_root_arrives_last(
@@ -1663,19 +1624,9 @@ class TestIngest:
         assert enqueue_events_mock.call_count == 4
         assert set(enqueue_events_mock.call_args_list[-1][0]) == {p.id}
 
-        # Resolution propagates inside `p`'s `ingested` run and pulls the
-        # whole orphan chain into the Tinybird payload.
-        last_tinybird_call = next(
-            c
-            for c in reversed(enqueue_job_mock.call_args_list)
-            if c.args[0] == "tinybird.ingest"
+        assert all(
+            c.args[0] != "tinybird.ingest" for c in enqueue_job_mock.call_args_list
         )
-        assert {tb["id"] for tb in last_tinybird_call.args[1]} == {
-            str(p.id),
-            str(c.id),
-            str(gc.id),
-            str(ggc.id),
-        }
 
     @pytest.mark.auth(
         AuthSubjectFixture(subject="organization"),
@@ -2145,8 +2096,7 @@ class TestListWithAggregateCosts:
     )
     async def test_aggregate_costs(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
@@ -2154,14 +2104,14 @@ class TestListWithAggregateCosts:
         customer: Customer,
     ) -> None:
         root_with_cost = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="request",
             metadata={"_cost": {"amount": 10, "currency": "usd"}},
         )
         child1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="child",
@@ -2169,7 +2119,7 @@ class TestListWithAggregateCosts:
             metadata={"_cost": {"amount": 5, "currency": "usd"}},
         )
         child2 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="child",
@@ -2177,21 +2127,20 @@ class TestListWithAggregateCosts:
             metadata={"_cost": {"amount": 3, "currency": "usd"}},
         )
         root_without_cost = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="request",
             metadata={"conversationId": "123"},
         )
         child3 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="child",
             parent_id=root_without_cost.id,
             metadata={"_cost": {"amount": 7, "currency": "usd"}},
         )
-        await flush_tinybird_events()
 
         events_without_agg, _ = await event_service.list(
             session,
@@ -2254,8 +2203,7 @@ class TestListStatisticsTimeseries:
     )
     async def test_hierarchy_stats_timeseries(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
@@ -2267,7 +2215,7 @@ class TestListStatisticsTimeseries:
             label="API Request",
             organization=organization,
         )
-        await buffered_save_fixture(request_event_type)
+        await save_fixture(request_event_type)
 
         now = utc_now()
         today = now.replace(hour=12, minute=0, second=0, microsecond=0)
@@ -2275,7 +2223,7 @@ class TestListStatisticsTimeseries:
         two_days_ago = today - timedelta(days=2)
 
         root1_p0 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="request",
@@ -2283,7 +2231,7 @@ class TestListStatisticsTimeseries:
             metadata={"_cost": {"amount": 10, "currency": "usd"}},
         )
         child1_p0 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="child",
@@ -2293,7 +2241,7 @@ class TestListStatisticsTimeseries:
         )
 
         root2_p0 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="request",
@@ -2301,7 +2249,7 @@ class TestListStatisticsTimeseries:
             metadata={"_cost": {"amount": 20, "currency": "usd"}},
         )
         child2_p0 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="child",
@@ -2311,7 +2259,7 @@ class TestListStatisticsTimeseries:
         )
 
         root1_p1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="request",
@@ -2319,7 +2267,7 @@ class TestListStatisticsTimeseries:
             metadata={"_cost": {"amount": 30, "currency": "usd"}},
         )
         child1_p1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="child",
@@ -2329,7 +2277,7 @@ class TestListStatisticsTimeseries:
         )
 
         root2_p1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="request",
@@ -2337,7 +2285,7 @@ class TestListStatisticsTimeseries:
             metadata={"_cost": {"amount": 40, "currency": "usd"}},
         )
         child2_p1 = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="child",
@@ -2345,7 +2293,6 @@ class TestListStatisticsTimeseries:
             timestamp=yesterday,
             metadata={"_cost": {"amount": 20, "currency": "usd"}},
         )
-        await flush_tinybird_events()
 
         result = await event_service.list_statistics_timeseries(
             session,
@@ -2439,8 +2386,7 @@ class TestListStatisticsTimeseries:
     )
     async def test_hierarchy_stats_multiple_customers(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
@@ -2451,20 +2397,20 @@ class TestListStatisticsTimeseries:
             label="API Request",
             organization=organization,
         )
-        await buffered_save_fixture(request_event_type)
+        await save_fixture(request_event_type)
 
         customer1 = await create_customer(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             email="customer1@example.com",
         )
         customer2 = await create_customer(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             email="customer2@example.com",
         )
         customer3 = await create_customer(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             email="customer3@example.com",
         )
@@ -2474,7 +2420,7 @@ class TestListStatisticsTimeseries:
         yesterday = today - timedelta(days=1)
 
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer1,
             name="request",
@@ -2482,7 +2428,7 @@ class TestListStatisticsTimeseries:
             metadata={"_cost": {"amount": 10, "currency": "usd"}},
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer1,
             name="request",
@@ -2490,7 +2436,7 @@ class TestListStatisticsTimeseries:
             metadata={"_cost": {"amount": 20, "currency": "usd"}},
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer2,
             name="request",
@@ -2498,14 +2444,13 @@ class TestListStatisticsTimeseries:
             metadata={"_cost": {"amount": 30, "currency": "usd"}},
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer3,
             name="request",
             timestamp=today,
             metadata={"_cost": {"amount": 40, "currency": "usd"}},
         )
-        await flush_tinybird_events()
 
         result = await event_service.list_statistics_timeseries(
             session,
@@ -2541,8 +2486,7 @@ class TestListStatisticsTimeseries:
     )
     async def test_hierarchy_stats_external_customer_not_in_db(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
@@ -2555,10 +2499,10 @@ class TestListStatisticsTimeseries:
             label="API Request",
             organization=organization,
         )
-        await buffered_save_fixture(request_event_type)
+        await save_fixture(request_event_type)
 
         customer1 = await create_customer(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             email="customer1@example.com",
         )
@@ -2567,7 +2511,7 @@ class TestListStatisticsTimeseries:
         today = now.replace(hour=12, minute=0, second=0, microsecond=0)
 
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer1,
             name="request",
@@ -2575,14 +2519,13 @@ class TestListStatisticsTimeseries:
             metadata={"_cost": {"amount": 10, "currency": "usd"}},
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             external_customer_id="unknown_external_customer",
             name="request",
             timestamp=today,
             metadata={"_cost": {"amount": 20, "currency": "usd"}},
         )
-        await flush_tinybird_events()
 
         result = await event_service.list_statistics_timeseries(
             session,
@@ -2613,8 +2556,7 @@ class TestAggregateFieldsDoNotPersist:
     )
     async def test_aggregate_fields_do_not_modify_database(
         self,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User],
         organization: Organization,
@@ -2622,21 +2564,20 @@ class TestAggregateFieldsDoNotPersist:
         customer: Customer,
     ) -> None:
         root = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="request",
             metadata={"_cost": {"amount": 10, "currency": "usd"}},
         )
         child = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
             name="child",
             parent_id=root.id,
             metadata={"_cost": {"amount": 5, "currency": "usd"}},
         )
-        await flush_tinybird_events()
 
         # Store original values and IDs
         root_id = root.id
@@ -2734,13 +2675,9 @@ class TestIngested:
             any_order=True,
         )
 
-        tinybird_calls = [
-            c for c in enqueue_job_mock.call_args_list if c.args[0] == "tinybird.ingest"
-        ]
-        assert len(tinybird_calls) == 1
-        tinybird_payload = tinybird_calls[0].args[1]
-        assert len(tinybird_payload) == len(events)
-        assert {tb["id"] for tb in tinybird_payload} == {str(e.id) for e in events}
+        assert all(
+            c.args[0] != "tinybird.ingest" for c in enqueue_job_mock.call_args_list
+        )
 
     async def test_skips_update_customer_for_unmatched_user_event(
         self,
@@ -2908,6 +2845,82 @@ class TestIngestedFirstUserEventAt:
 
 
 @pytest.mark.anyio
+class TestEventStatistics:
+    @pytest.mark.auth
+    async def test_external_customer_ids_are_local_to_the_organization(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        auth_subject: AuthSubject[User],
+        user_organization: UserOrganization,
+        organization: Organization,
+        organization_second: Organization,
+    ) -> None:
+        await save_fixture(
+            UserOrganization(
+                user=auth_subject.subject,
+                organization=organization_second,
+                role=OrganizationRole.owner,
+            )
+        )
+        first = await create_customer(
+            save_fixture, organization=organization, external_id="shared"
+        )
+        second = await create_customer(
+            save_fixture,
+            organization=organization_second,
+            external_id="shared",
+            email="second@example.com",
+        )
+        today = utc_now().date()
+        for org, cost in ((organization, 10), (organization_second, 30)):
+            await create_event(
+                save_fixture,
+                organization=org,
+                external_customer_id="shared",
+                metadata={"region": "west", "_cost": {"amount": cost}},
+            )
+
+        customers = await event_service.list_customer_stats(
+            session,
+            auth_subject,
+            start_date=today,
+            end_date=today,
+            timezone=ZoneInfo("UTC"),
+        )
+        assert [
+            (row.customer_id, row.email, row.totals["_cost_amount"])
+            for row in customers.items
+        ] == [
+            (second.id, second.email, Decimal(30)),
+            (first.id, first.email, Decimal(10)),
+        ]
+        properties = await event_service.list_property_group_stats(
+            session,
+            auth_subject,
+            property="region",
+            customer_id=[first.id],
+            start_date=today,
+            end_date=today,
+            timezone=ZoneInfo("UTC"),
+        )
+        (region,) = properties.items
+        assert (region.value, region.occurrences, region.totals["_cost_amount"]) == (
+            "west",
+            1,
+            Decimal(10),
+        )
+        variance = await event_service.list_variance_events(
+            session,
+            auth_subject,
+            start_date=today,
+            end_date=today,
+            timezone=ZoneInfo("UTC"),
+        )
+        assert [item.p99["_cost_amount"] for item in variance.items] == [30, 10]
+
+
+@pytest.mark.anyio
 class TestSystemEvents:
     async def test_order_paid_one_time(
         self,
@@ -2928,6 +2941,8 @@ class TestSystemEvents:
             save_fixture,
             organization,
             processor_id="stripe_payment_123",
+            order=order,
+            amount=order.due_amount,
         )
 
         await order_service.handle_payment(session, order, payment)
@@ -2942,13 +2957,10 @@ class TestSystemEvents:
         assert event.user_metadata["amount"] == order.total_amount
         assert event.user_metadata["currency"] == order.currency
         assert event.user_metadata["net_amount"] == order.net_amount
-        assert event.user_metadata["tax_amount"] == order.tax_amount
-        assert (
-            event.user_metadata["applied_balance_amount"]
-            == order.applied_balance_amount
-        )
+        assert "tax_amount" not in event.user_metadata
+        assert "applied_balance_amount" not in event.user_metadata
         assert event.user_metadata["discount_amount"] == order.discount_amount
-        assert event.user_metadata["platform_fee"] == order.platform_fee_amount
+        assert "platform_fee" not in event.user_metadata
         assert "subscription_id" not in event.user_metadata
         assert "subscription_type" not in event.user_metadata
         assert "discount_id" not in event.user_metadata
@@ -2979,6 +2991,8 @@ class TestSystemEvents:
             save_fixture,
             organization,
             processor_id="stripe_payment_123",
+            order=order,
+            amount=order.due_amount,
         )
 
         await order_service.handle_payment(session, order, payment)
@@ -3019,6 +3033,8 @@ class TestSystemEvents:
             save_fixture,
             organization,
             processor_id="stripe_payment_123",
+            order=order,
+            amount=order.due_amount,
         )
 
         await order_service.handle_payment(session, order, payment)

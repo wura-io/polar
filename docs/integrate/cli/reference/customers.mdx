@@ -45,7 +45,6 @@ polar customers create [flags]
 | `--name` | `string` | name |
 | `--billing-name` | `string` | billing_name |
 | `--billing-address` | `string` | billing_address JSON: &#123;"country": "AD" \| "AE" \| "AF" \| "AG" \| "AI" \| ..., ...&#125; |
-| `--tax-id` | `string` | tax_id |
 | `--locale` | `string` | locale |
 | `--organization-id`, `--org` | `string` | The ID of the organization owning the customer. Defaults to the active organization. |
 | `--owner` | `string` | Optional owner member to create with the customer. If not provided, an owner member will be automatically created using the customer's email and name. JSON: &#123;"email": string, ...&#125; |
@@ -73,7 +72,7 @@ polar customers delete [flags] <id>
 | `--confirm`, `-c` | `boolean` | Skip the confirmation prompt for destructive requests |
 | `--org` | `string` | Organization ID or slug for this invocation only |
 | `--data`, `-d` | `string` | JSON object; explicitly supplied flags override its top-level keys |
-| `--anonymize` | `boolean` | If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name (name preserved for businesses with tax_id), clears billing address, and removes OAuth account data. |
+| `--anonymize` | `boolean` | If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name, clears billing address, and removes OAuth account data. |
 
 ## polar customers delete_external
 
@@ -280,7 +279,6 @@ polar customers update [flags] <id>
 | `--name` | `string` | name |
 | `--billing-name` | `string` | billing_name |
 | `--billing-address` | `string` | billing_address JSON: &#123;"country": "AD" \| "AE" \| "AF" \| "AG" \| "AI" \| ..., ...&#125; |
-| `--tax-id` | `string` | tax_id |
 | `--locale` | `string` | locale |
 | `--external-id` | `string` | The ID of the customer in your system. This must be unique within the organization. Once set, it can't be updated. |
 | `--type` | `choice` | The customer type. Can only be upgraded from 'individual' to 'team', never downgraded. (choices: individual, team) |
@@ -312,7 +310,6 @@ polar customers update_external [flags] <external_id>
 | `--name` | `string` | name |
 | `--billing-name` | `string` | billing_name |
 | `--billing-address` | `string` | billing_address JSON: &#123;"country": "AD" \| "AE" \| "AF" \| "AG" \| "AI" \| ..., ...&#125; |
-| `--tax-id` | `string` | tax_id |
 | `--locale` | `string` | locale |
 
 ## polar customers members

@@ -1,7 +1,7 @@
 import pytest
 
 from polar.auth.models import AuthSubject
-from polar.models import Organization, User
+from polar.models import Customer, Organization, Product, User
 from polar.models.backoffice_user import BackofficeUser
 from polar.models.support_case import (
     SupportCaseAudience,
@@ -17,7 +17,7 @@ from polar.support_case.service import support_case as support_case_service
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_appeal_case,
+    create_dispute_case,
     create_support_case_attachment_file,
 )
 
@@ -31,9 +31,11 @@ class TestGet:
         save_fixture: SaveFixture,
         auth_subject: AuthSubject[User],
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         fetched = await support_case_service.get(session, auth_subject, case.id)
 
@@ -47,8 +49,10 @@ class TestGet:
         save_fixture: SaveFixture,
         auth_subject: AuthSubject[User],
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         fetched = await support_case_service.get(session, auth_subject, case.id)
 
@@ -61,12 +65,14 @@ class TestGet:
         save_fixture: SaveFixture,
         auth_subject: AuthSubject[User],
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
         # A plain member lacks `organization:manage` — the chat is admin-only.
         user_organization.role = OrganizationRole.member
         await save_fixture(user_organization)
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         fetched = await support_case_service.get(session, auth_subject, case.id)
 
@@ -79,8 +85,10 @@ class TestGet:
         save_fixture: SaveFixture,
         auth_subject: AuthSubject[Organization],
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         fetched = await support_case_service.get(session, auth_subject, case.id)
 
@@ -95,8 +103,10 @@ class TestGetThread:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         await support_case_service.post_message(
             session,
             case,
@@ -126,8 +136,10 @@ class TestGetThread:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         await support_case_service.post_message(
             session,
             case,
@@ -147,8 +159,10 @@ class TestGetThread:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         await support_case_service.close(
             session,
             case,
@@ -170,8 +184,10 @@ class TestGetAttachment:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         file = await create_support_case_attachment_file(save_fixture, organization)
         attachment = await support_case_service.add_attachment(
             session, case, file=file, audience=[]
@@ -188,8 +204,10 @@ class TestGetAttachment:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         file = await create_support_case_attachment_file(save_fixture, organization)
         attachment = await support_case_service.add_attachment(
             session, case, file=file, audience=[SupportCaseAudience.merchant]
@@ -210,11 +228,13 @@ class TestAssignment:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         backoffice_user: BackofficeUser,
     ) -> None:
         # The audience must stay empty: assignment is platform-only churn and
         # must never surface in the merchant-visible thread.
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         assigned = await support_case_service.assign(
             session, case, assignee=backoffice_user
@@ -240,9 +260,11 @@ class TestMarkRead:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         backoffice_user: BackofficeUser,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         first = await support_case_service.mark_read(
             session, case, user=backoffice_user

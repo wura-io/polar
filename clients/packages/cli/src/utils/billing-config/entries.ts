@@ -168,7 +168,6 @@ const merge = (
 
 const SETTING_VALUES: Record<string, (value: string) => string> = {
   currency: (value) => value.toUpperCase(),
-  tax: (value) => value,
 }
 
 const settingValue = (field: string, value: unknown) =>

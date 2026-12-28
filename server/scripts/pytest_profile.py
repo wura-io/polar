@@ -38,7 +38,6 @@ SELECT json_build_object(
 
 def monitor_postgres() -> None:
     postgres = os.environ["POLAR_CI_POSTGRES_CONTAINER"]
-    tinybird = os.environ["POLAR_CI_TINYBIRD_CONTAINER"]
     while not stop_monitor.wait(2):
         sample: dict[str, Any] = {"elapsed": time.monotonic() - started_at}
         try:
@@ -70,7 +69,6 @@ def monitor_postgres() -> None:
                     "--format",
                     "{{json .}}",
                     postgres,
-                    tinybird,
                 ],
                 capture_output=True,
                 text=True,

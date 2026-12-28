@@ -115,7 +115,6 @@ class TestFavorites:
         for path, title in (
             ("/orders/123", "Order"),
             ("/support-cases/123", "Acme · Disputes"),
-            ("/support-cases/456", "Globex · Appeals"),
             ("/unknown", "Somewhere"),
         ):
             await backoffice_client.post(
@@ -128,12 +127,11 @@ class TestFavorites:
         items = {
             title: item
             for item in sidebar.text.split("<li")
-            for title in ("Order", "Acme", "Globex", "Somewhere")
+            for title in ("Order", "Acme", "Somewhere")
             if f">{title}</span>" in item
         }
         assert "icon-receipt" in items["Order"]
         assert "icon-shield-alert" in items["Acme"]
-        assert "icon-scale" in items["Globex"]
         assert "icon-star" in items["Somewhere"]
 
     @pytest.mark.parametrize(

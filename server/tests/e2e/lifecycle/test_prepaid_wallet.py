@@ -118,7 +118,6 @@ class Wallet:
             organization=self.organization,
             recurring_interval=SubscriptionRecurringInterval.month,
             prices=[(PLAN_PRICE, "usd")],
-            is_tax_applicable=False,
         )
         monthly_credits = await create_benefit(
             self.save_fixture,
@@ -139,7 +138,6 @@ class Wallet:
             price_per_unit=1,
             recurring_interval=None,
         )
-        self.top_up.is_tax_applicable = False
         await self.save_fixture(self.top_up)
 
     async def when_the_customer_subscribes(self, *, at: datetime) -> None:
@@ -186,9 +184,25 @@ class Wallet:
     async def when_a_review_is_bought(self, *, at: datetime) -> None:
         await self.when_credits_are_used(REVIEW_CREDITS, at=at)
 
-    async def when_a_top_up_is_charged(
-        self, units: int, *, at: datetime, declined: bool = False
-    ) -> tuple[int, dict[str, Any]]:
+    async def when_a_top_up_is_paid(
+        self, units: int, *, at: datetime
+    ) -> dict[str, Any]:
+        with time_machine.travel(at, tick=False):
+            purchase = await complete_purchase(
+                self.client,
+                self.session,
+                self.stripe_sim,
+                self.drain,
+                self.organization,
+                self.top_up,
+                amount=units,
+                units=units,
+            )
+            return purchase.order
+
+    async def when_a_top_up_has_no_connection(
+        self, units: int, *, at: datetime
+    ) -> dict[str, Any]:
         with time_machine.travel(at, tick=False):
             response = await self.client.post(
                 "/v1/orders/",
@@ -201,14 +215,12 @@ class Wallet:
             )
             assert response.status_code == 201, response.text
             draft = response.json()
-            self.stripe_sim.expect_off_session_payment(
-                amount=draft["total_amount"], declined=declined
-            )
             response = await self.client.post(
                 f"/v1/orders/{draft['id']}/finalize", json={}
             )
             await self.drain(ignored_actors={"email.send"})
-        return response.status_code, draft if declined else response.json()
+        assert response.status_code == 403, response.text
+        return draft
 
     async def when_the_order_is_credited(
         self, order: dict[str, Any], *, at: datetime
@@ -229,8 +241,7 @@ class Wallet:
             await self.drain(ignored_actors={"email.send"})
 
     async def when_the_customer_tops_up(self, units: int, *, at: datetime) -> None:
-        status_code, order = await self.when_a_top_up_is_charged(units, at=at)
-        assert status_code == 200, order
+        order = await self.when_a_top_up_is_paid(units, at=at)
         await self.when_the_order_is_credited(order, at=at + timedelta(seconds=1))
 
     async def when_the_subscription_renews(
@@ -332,8 +343,7 @@ class TestTopUp:
     async def test_a_top_up_charges_its_units_and_credits_them(
         self, wallet: Wallet
     ) -> None:
-        status_code, order = await wallet.when_a_top_up_is_charged(1500, at=JAN_20)
-        assert status_code == 200
+        order = await wallet.when_a_top_up_is_paid(1500, at=JAN_20)
         assert (order["status"], order["total_amount"]) == ("paid", 1500)
 
         await wallet.when_the_order_is_credited(order, at=JAN_20)
@@ -344,7 +354,7 @@ class TestTopUp:
     async def test_an_order_credited_twice_is_credited_once(
         self, wallet: Wallet
     ) -> None:
-        _, order = await wallet.when_a_top_up_is_charged(1500, at=JAN_20)
+        order = await wallet.when_a_top_up_is_paid(1500, at=JAN_20)
 
         await wallet.when_the_order_is_credited(order, at=JAN_20)
         await wallet.when_the_order_is_credited(order, at=JAN_20 + timedelta(minutes=1))
@@ -352,14 +362,10 @@ class TestTopUp:
         assert await wallet.then_the_balance(at=JAN_25) == PLAN_CREDITS + 1500
 
     @auth_subject_fixture
-    async def test_a_declined_top_up_leaves_a_draft_to_charge_again(
+    async def test_top_up_without_a_direct_connection_stays_draft(
         self, wallet: Wallet
     ) -> None:
-        status_code, draft = await wallet.when_a_top_up_is_charged(
-            1500, at=JAN_20, declined=True
-        )
-
-        assert status_code == 402
+        draft = await wallet.when_a_top_up_has_no_connection(1500, at=JAN_20)
         assert (await wallet.then_the_order(draft["id"]))["status"] == "draft"
         assert await wallet.then_the_balance(at=JAN_25) == PLAN_CREDITS
 

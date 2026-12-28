@@ -50,22 +50,11 @@ def mock_stripe_service(mocker: MockerFixture) -> MagicMock:
     from polar.integrations.stripe.service import StripeService
 
     mock = MagicMock(spec=StripeService)
-    mocker.patch("polar.checkout.service.stripe_service", new=mock)
     mocker.patch("polar.integrations.stripe.payment.stripe_service", new=mock)
     mocker.patch("polar.payment_method.service.stripe_service", new=mock)
-    mocker.patch("polar.order.service.stripe_service", new=mock)
 
     # Safe defaults so flows work without StripeSimulator
-    mock.create_customer.return_value = SimpleNamespace(id="cus_e2e_default")
     mock.update_customer.return_value = SimpleNamespace(id="cus_e2e_default")
-    # Renewal payment flow calls create_payment_intent for background charges
-    mock.create_payment_intent.return_value = SimpleNamespace(
-        id="pi_e2e_default",
-        client_secret="pi_e2e_default_secret",
-        status="succeeded",
-        payment_method="pm_e2e_default",
-    )
-
     from tests.fixtures.stripe import build_stripe_payment_method
 
     mock.get_payment_method.return_value = build_stripe_payment_method(
@@ -81,40 +70,6 @@ def mock_stripe_service(mocker: MockerFixture) -> MagicMock:
         customer="cus_e2e_default",
     )
 
-    return mock
-
-
-@pytest.fixture(autouse=True)
-def mock_tax_calculation(mocker: MockerFixture) -> MagicMock:
-    """Mock tax calculation to avoid external calls."""
-    from polar.enums import TaxBehavior, TaxProcessor
-    from polar.tax.calculation import TaxabilityReason, TaxCalculationService
-
-    mock = MagicMock(spec=TaxCalculationService)
-    mocker.patch("polar.checkout.service.tax_calculation_service", new=mock)
-    mocker.patch("polar.order.service.tax_calculation_service", new=mock)
-    mocker.patch("polar.order.amounts.tax_calculation_service", new=mock)
-    mock.calculate.return_value = (
-        {
-            "processor_id": "TAX_E2E_TEST",
-            "amount": 0,
-            "tax_behavior": TaxBehavior.exclusive,
-            "tax_breakdown": [
-                {
-                    "rate_type": "percentage",
-                    "rate": 0.0,
-                    "display_name": "Tax",
-                    "country": "US",
-                    "state": None,
-                    "subdivision": None,
-                    "amount": 0,
-                    "taxability_reason": TaxabilityReason.standard_rated,
-                }
-            ],
-        },
-        TaxProcessor.numeral,
-    )
-    mock.record.return_value = ("TAX_TXN_E2E", TaxProcessor.numeral)
     return mock
 
 

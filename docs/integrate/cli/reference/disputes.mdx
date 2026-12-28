@@ -12,31 +12,8 @@ polar disputes <subcommand> [flags]
 
 **Subcommands**
 
-- [`polar disputes accept`](#polar-disputes-accept) Accept a dispute, conceding the chargeback.
 - [`polar disputes get`](#polar-disputes-get) Get a dispute by ID.
 - [`polar disputes list`](#polar-disputes-list) List disputes.
-
-## polar disputes accept
-
-Accept a dispute, conceding the chargeback.
-
-```bash
-polar disputes accept [flags] <id>
-```
-
-**Arguments**
-
-| Argument | Type | Description |
-| --- | --- | --- |
-| `id` | `string` |  |
-
-**Flags**
-
-| Flag | Type | Description |
-| --- | --- | --- |
-| `--confirm`, `-c` | `boolean` | Skip the confirmation prompt for destructive requests |
-| `--fields` | `string` | Only print these fields, comma-separated; use dots for nested ones, e.g. id,name,prices.price_amount |
-| `--org` | `string` | Organization ID or slug for this invocation only |
 
 ## polar disputes get
 

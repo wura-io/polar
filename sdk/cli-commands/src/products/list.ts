@@ -78,6 +78,14 @@ export const command = Command.make(
             'Filter products with a metered price on one of these meters.',
           ),
         ),
+      custom_field_slug: Flag.String('custom-field-slug')
+        .pipe(Flag.atLeast(1))
+        .pipe(
+          Flag.optional,
+          Flag.withDescription(
+            'Filter products with one of these custom fields attached.',
+          ),
+        ),
       page: Flag.Int('page').pipe(
         Flag.optional,
         Flag.withDescription('Page number, defaults to 1.'),
@@ -126,6 +134,7 @@ export const command = Command.make(
         benefit_id: config.input.benefit_id,
         visibility: config.input.visibility,
         meter_id: config.input.meter_id,
+        custom_field_slug: config.input.custom_field_slug,
         page: config.input.page,
         limit: config.input.limit,
         sorting: config.input.sorting,

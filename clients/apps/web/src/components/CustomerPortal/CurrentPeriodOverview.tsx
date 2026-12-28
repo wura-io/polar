@@ -95,7 +95,6 @@ export const CurrentPeriodOverview = ({
     subscription.meters.length > 0 && !billsUsageOnMeterCycle(subscription)
   const prorations = subscriptionPreview?.prorations ?? []
   const hasProrations = prorations.length > 0
-  const hasTaxes = subscriptionPreview && subscriptionPreview.tax_amount > 0
   const hasDiscount =
     subscriptionPreview && subscriptionPreview.discount_amount > 0
 
@@ -273,7 +272,7 @@ export const CurrentPeriodOverview = ({
       <PortalDivider />
 
       <PortalRows>
-        {(hasTaxes || hasDiscount) && (
+        {hasDiscount && (
           <PortalRow
             numeric
             label="Subtotal"
@@ -285,13 +284,6 @@ export const CurrentPeriodOverview = ({
             numeric
             label="Discount"
             value={format(-1 * subscriptionPreview.discount_amount)}
-          />
-        )}
-        {hasTaxes && (
-          <PortalRow
-            numeric
-            label="Taxes"
-            value={format(subscriptionPreview.tax_amount)}
           />
         )}
         <PortalRow
@@ -308,22 +300,6 @@ export const CurrentPeriodOverview = ({
             )
           }
         />
-        {subscriptionPreview &&
-          subscriptionPreview.applied_balance_amount !== 0 && (
-            <>
-              <PortalRow
-                numeric
-                label="Applied balance"
-                value={format(subscriptionPreview.applied_balance_amount)}
-              />
-              <PortalRow
-                numeric
-                emphasis
-                label="To be paid"
-                value={format(subscriptionPreview.due_amount)}
-              />
-            </>
-          )}
       </PortalRows>
 
       {footnote && (

@@ -165,7 +165,6 @@ class CheckoutRepository(
                     Checkout.customer_signals: null(),
                     Checkout.customer_billing_name: null(),
                     Checkout.customer_billing_address: null(),
-                    Checkout.customer_tax_id: null(),
                     Checkout.customer_metadata: {},
                     Checkout.custom_field_data: {},
                     # Holds the Stripe `cus_` id, which points at the buyer's
@@ -192,7 +191,7 @@ class CheckoutRepository(
 
     def get_eager_options(self) -> Options:
         return (
-            joinedload(Checkout.organization).joinedload(Organization.account),
+            joinedload(Checkout.organization),
             joinedload(Checkout.customer),
             selectinload(Checkout.product).options(
                 selectinload(Product.product_medias),

@@ -92,12 +92,14 @@ The names in the tables below are the chart titles. The metric picker shortens a
 
 ## Revenue
 
+The USD metrics series requires confirmed payment evidence. Unsupported currencies or incomplete history can make the series unavailable. Use [Net sales](/features/finance/net-sales) for amounts in the payment currency. The report doesn't convert BRL to USD.
+
 | Name | Slug | Definition |
 | --- | --- | --- |
-| Revenue | `revenue` | Gross revenue from every paid order in the interval: one-time purchases, new subscriptions and renewals. Order subtotal, before Polar fees and tax |
-| Net Revenue | `net_revenue` | Revenue after Polar's fee and the payment processor's fee |
-| Cumulative Revenue | `cumulative_revenue` | Running total of revenue from the start of the range |
-| Net Cumulative Revenue | `net_cumulative_revenue` | Running total of net revenue from the start of the range |
+| Revenue | `revenue` | Confirmed sales less completed refunds and chargeback losses, plus reversals, before provider fees |
+| Net Revenue | `net_revenue` | Revenue after documented provider fees and fee refunds. This is different from [net sales](/features/finance/net-sales). |
+| Cumulative Revenue | `cumulative_revenue` | Running total of revenue including the opening amount |
+| Net Cumulative Revenue | `net_cumulative_revenue` | Running total of net revenue including the opening amount |
 | Average Order Value | `average_order_value` | Revenue divided by the number of orders |
 | Net Average Order Value | `net_average_order_value` | Net revenue divided by the number of orders |
 
@@ -171,7 +173,7 @@ Cost metrics come from events with a `_cost` field. See [Cost insights](/feature
 | Name | Slug | Definition |
 | --- | --- | --- |
 | Costs | `costs` | Costs recorded in the interval |
-| Cumulative Costs | `cumulative_costs` | Running total of costs from the start of the range |
+| Cumulative Costs | `cumulative_costs` | Running total of costs including the opening amount |
 | Cost Per User | `cost_per_user` | Costs in the interval divided by active users by event. For the whole range, total costs divided by active subscriptions |
 | Gross Margin | `gross_margin` | Cumulative revenue minus cumulative costs |
 | Gross Margin % | `gross_margin_percentage` | Gross margin as a share of cumulative revenue. 0 when there's no revenue |

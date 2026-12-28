@@ -10,7 +10,6 @@ from polar.models import Checkout, Customer, Organization, Product
 from polar.models.checkout import CheckoutStatus
 from polar.models.discount import DiscountDuration, DiscountType
 from polar.postgres import AsyncSession
-from polar.tax.tax_id import TaxIDFormat
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import create_checkout, create_discount
 
@@ -133,7 +132,6 @@ class TestAnonymizeExpired:
             "ip_country": "FR",
         }
         checkout.customer_billing_name = "John Doe"
-        checkout.customer_tax_id = ("FR61954506077", TaxIDFormat.eu_vat)
         checkout.custom_field_data = {"phone": "+33600000000"}
         if deleted:
             checkout.deleted_at = utc_now()
@@ -170,7 +168,6 @@ class TestAnonymizeExpired:
         assert checkout.customer_signals is None
         assert checkout.customer_billing_name is None
         assert checkout.customer_billing_address is None
-        assert checkout.customer_tax_id is None
         assert checkout.customer_metadata == {}
         assert checkout.custom_field_data == {}
         assert checkout.payment_processor_metadata == {}

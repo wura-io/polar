@@ -8,7 +8,6 @@ import {
   isExpiredCheckoutError,
   isOrderSummaryCollapsible,
 } from '@/utils/checkout'
-import { getResizedImage } from '@/utils/getResizedImage'
 import { loadCheckoutStripe } from '@/utils/stripe'
 import { ArrowLeft } from '@polar-sh/orbit/icons'
 import {
@@ -304,7 +303,7 @@ const Checkout = ({
       )}
       <div className="flex flex-row items-center gap-x-2">
         <Avatar
-          avatar_url={getResizedImage(checkout.organization.avatar_url, 24)}
+          avatar_url={checkout.organization.avatar_url}
           name={checkout.organization.display_name}
           className="h-6 w-6"
           width={24}

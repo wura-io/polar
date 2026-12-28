@@ -2,10 +2,8 @@ import { PricingPage } from '@/components/Landing/resources/PricingPage'
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Pricing',
-  description: 'Transparent pricing for every stage of growth',
-  keywords:
-    'polar pricing, merchant of record fees, usage-based billing pricing, saas billing costs, transaction fees',
+  title: 'Payment costs',
+  description: 'Check processing fees with your connected payment provider.',
   openGraph: {
     siteName: 'Polar',
     type: 'website',

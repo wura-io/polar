@@ -18,7 +18,6 @@ from polar.checkout.eventstream import CheckoutEvent
 from polar.customer_seat.repository import CustomerSeatRepository
 from polar.customer_seat.service import seat_service
 from polar.email.schemas import (
-    SubscriptionRenewalReminderEmail,
     SubscriptionRevokedEmail,
     SubscriptionTrialConversionReminderEmail,
     SubscriptionTrialPaymentMethodRequiredEmail,
@@ -29,7 +28,6 @@ from polar.enums import (
     SubscriptionPendingUpdateScope,
     SubscriptionProrationBehavior,
     SubscriptionRecurringInterval,
-    TaxBehavior,
 )
 from polar.event.repository import EventRepository
 from polar.event.system import SystemEvent
@@ -72,7 +70,6 @@ from polar.models.checkout import CheckoutStatus
 from polar.models.customer import CustomerType
 from polar.models.customer_seat import SeatStatus
 from polar.models.discount import DiscountDuration, DiscountType
-from polar.models.merchant_migration_record import MerchantMigrationCutoverStatus
 from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.models.organization import OrganizationStatus
 from polar.models.product_price import ProductPriceAmountType, ProductPriceSeatUnit
@@ -156,10 +153,6 @@ from tests.fixtures.random_objects import (
     create_subscription_with_seats,
     create_trialing_subscription,
     set_product_benefits,
-)
-from tests.merchant_migration._helpers import (
-    build_connected_migration,
-    stage_subscription_record,
 )
 
 Hooks = namedtuple(
@@ -1308,7 +1301,6 @@ class TestCreateOrUpdateFromCheckout:
             products=[product],
             status=CheckoutStatus.confirmed,
             customer=customer,
-            tax_behavior=TaxBehavior.exclusive,
         )
 
         (
@@ -1324,7 +1316,6 @@ class TestCreateOrUpdateFromCheckout:
         assert subscription.prices == product.prices
         assert subscription.amount == checkout.total_amount
         assert subscription.payment_method == payment_method
-        assert subscription.tax_behavior == TaxBehavior.exclusive
 
         assert subscription.started_at is not None
         assert subscription.current_period_start is not None
@@ -1514,7 +1505,6 @@ class TestCreateOrUpdateFromCheckout:
             product=product_recurring_free_price,
             customer=customer,
             status=SubscriptionStatus.active,
-            tax_behavior=TaxBehavior.inclusive,
         )
         checkout = await create_checkout(
             save_fixture,
@@ -1522,7 +1512,6 @@ class TestCreateOrUpdateFromCheckout:
             status=CheckoutStatus.confirmed,
             customer=customer,
             subscription=subscription,
-            tax_behavior=TaxBehavior.exclusive,
         )
         previous_current_period_start = subscription.current_period_start
         previous_current_period_end = subscription.current_period_end
@@ -1542,7 +1531,6 @@ class TestCreateOrUpdateFromCheckout:
         assert updated_subscription.amount == checkout.total_amount
         assert updated_subscription.currency == checkout.currency
         assert updated_subscription.payment_method == payment_method
-        assert updated_subscription.tax_behavior == TaxBehavior.exclusive
 
         # Started at doesn't change, but current period does
         assert updated_subscription.started_at == previous_started_at
@@ -4993,7 +4981,6 @@ class TestReactivateEndedTrial:
                     label=product.name,
                     amount=1000,
                     net_amount=1000,
-                    tax_amount=0,
                     product_price=subscription.prices[0],
                 )
             ],
@@ -6507,9 +6494,9 @@ class TestUpdate:
         product_recurring_seat_based: Product,
         webhook_service_send_mock: MagicMock,
     ) -> None:
-        trigger_payment_mock = mocker.patch.object(
+        collect_mock = mocker.patch.object(
             order_service,
-            "trigger_payment",
+            "_collect_subscription_order",
             new_callable=AsyncMock,
         )
 
@@ -6536,7 +6523,7 @@ class TestUpdate:
 
         assert updated.seats == 10
         await assert_order_exists(session, subscription)
-        trigger_payment_mock.assert_awaited_once()
+        collect_mock.assert_awaited_once()
 
         assert_webhook_sent_once(
             webhook_service_send_mock,
@@ -6911,7 +6898,9 @@ class TestUpdate:
         enqueue_job_mock: MagicMock,
         webhook_service_send_mock: MagicMock,
     ) -> None:
-        mocker.patch.object(order_service, "trigger_payment", new_callable=AsyncMock)
+        mocker.patch.object(
+            order_service, "_collect_subscription_order", new_callable=AsyncMock
+        )
         payment_method = await create_payment_method(save_fixture, customer=customer)
         subscription = await create_trialing_subscription(
             save_fixture, product=product, customer=customer
@@ -9044,8 +9033,8 @@ class TestUpdateTrial:
         )
         subscription.payment_method = payment_method
         await save_fixture(subscription)
-        trigger_payment_mock = mocker.patch.object(
-            order_service, "trigger_payment", new_callable=AsyncMock
+        collect_mock = mocker.patch.object(
+            order_service, "_collect_subscription_order", new_callable=AsyncMock
         )
 
         assert subscription.trial_end is not None
@@ -9065,7 +9054,7 @@ class TestUpdateTrial:
         )
         assert updated_subscription.trial_end < original_trial_end
         await assert_order_exists(session, subscription)
-        trigger_payment_mock.assert_awaited_once()
+        collect_mock.assert_awaited_once()
 
     async def test_trialing_subscription_extending(
         self,
@@ -9460,35 +9449,6 @@ async def test_send_renewal_reminder_email_formats_long_date(
 
 
 @pytest.mark.anyio
-async def test_send_renewal_reminder_email_mentions_stripe_migration(
-    enqueue_email_mock: MagicMock,
-    save_fixture: SaveFixture,
-    session: AsyncSession,
-    organization: Organization,
-    product: Product,
-    customer: Customer,
-) -> None:
-    subscription = await create_active_subscription(
-        save_fixture, product=product, customer=customer
-    )
-    migration = await build_connected_migration(save_fixture, organization)
-    await stage_subscription_record(
-        save_fixture,
-        migration,
-        organization,
-        subscription,
-        cutover_status=MerchantMigrationCutoverStatus.moved,
-    )
-
-    await subscription_service.send_renewal_reminder_email(session, subscription)
-
-    enqueue_email_mock.assert_called_once()
-    email = enqueue_email_mock.call_args[0][0]
-    assert isinstance(email, SubscriptionRenewalReminderEmail)
-    assert email.props.previous_billing_provider == "Stripe"
-
-
-@pytest.mark.anyio
 async def test_send_trial_conversion_reminder_email_formats_long_date(
     mocker: MockerFixture,
     save_fixture: SaveFixture,
@@ -9567,7 +9527,7 @@ class TestSendTrialConversionReminderEmail:
             (False, "Add your billing details to keep your {} subscription"),
         ],
     )
-    async def test_incomplete_billing_address(
+    async def test_missing_billing_address(
         self,
         enqueue_email_mock: MagicMock,
         save_fixture: SaveFixture,
@@ -9577,7 +9537,7 @@ class TestSendTrialConversionReminderEmail:
         has_payment_method: bool,
         expected_subject: str,
     ) -> None:
-        customer.billing_address = Address(country=CountryAlpha2("US"), state="NY")
+        customer.billing_address = None
         await save_fixture(customer)
         subscription = await create_trialing_subscription(
             save_fixture, product=product, customer=customer

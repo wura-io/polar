@@ -492,34 +492,6 @@ class PlainService:
                             text=user.created_at.date().isoformat()
                         )
                     ),
-                    ComponentContainerContentInput(
-                        component_row=ComponentRowInput(
-                            row_main_content=[
-                                ComponentRowContentInput(
-                                    component_text=ComponentTextInput(
-                                        text="Identity Verification",
-                                        text_size=ComponentTextSize.S,
-                                        text_color=ComponentTextColor.MUTED,
-                                    )
-                                ),
-                                ComponentRowContentInput(
-                                    component_text=ComponentTextInput(
-                                        text=user.identity_verification_status
-                                    )
-                                ),
-                            ],
-                            row_aside_content=[
-                                ComponentRowContentInput(
-                                    component_link_button=ComponentLinkButtonInput(
-                                        link_button_label="Stripe ↗",
-                                        link_button_url=f"https://dashboard.stripe.com/identity/verification-sessions/{user.identity_verification_id}",
-                                    )
-                                )
-                            ]
-                            if user.identity_verification_id
-                            else [],
-                        )
-                    ),
                 ]
             )
 
@@ -1111,18 +1083,6 @@ class PlainService:
                             text=format_currency(order.net_amount, order.currency)
                         )
                     ),
-                    ComponentContainerContentInput(
-                        component_text=ComponentTextInput(
-                            text="Tax Amount",
-                            text_size=ComponentTextSize.S,
-                            text_color=ComponentTextColor.MUTED,
-                        )
-                    ),
-                    ComponentContainerContentInput(
-                        component_text=ComponentTextInput(
-                            text=format_currency(order.tax_amount, order.currency)
-                        )
-                    ),
                 ]
             )
 
@@ -1176,7 +1136,7 @@ class PlainService:
                 "Looping In with guidelines",
                 (
                     "I'm looping in the {organization_name} team to the conversation so that they can help you. "
-                    "Please allow them up to 48 hours to get back to you ([guidelines for merchants on Polar](https://polar.sh/docs/merchant-of-record/account-reviews#operational-guidelines))."
+                    "Please contact the seller about your order."
                 ),
             ),
             (
@@ -1193,7 +1153,7 @@ class PlainService:
                 "Follow-up 48 hours",
                 (
                     "I'm looping in the {organization_name} team again to the conversation. "
-                    "Please allow them another 48 hours to get back to you before we [proceed with the documented resolution](https://polar.sh/docs/merchant-of-record/account-reviews#expected-responsiveness)."
+                    "Follow up with the seller using the order reference."
                 ),
             ),
             (
@@ -1891,29 +1851,6 @@ class PlainService:
                                                     )
                                                 )
                                             ],
-                                        )
-                                    ),
-                                    # Next Review Threshold
-                                    ComponentContainerContentInput(
-                                        component_row=ComponentRowInput(
-                                            row_main_content=[
-                                                ComponentRowContentInput(
-                                                    component_text=ComponentTextInput(
-                                                        text="Next Review Threshold",
-                                                        text_size=ComponentTextSize.S,
-                                                        text_color=ComponentTextColor.MUTED,
-                                                    )
-                                                ),
-                                                ComponentRowContentInput(
-                                                    component_text=ComponentTextInput(
-                                                        text=format_currency(
-                                                            organization.next_review_threshold,
-                                                            "usd",
-                                                        )
-                                                    )
-                                                ),
-                                            ],
-                                            row_aside_content=[],
                                         )
                                     ),
                                     # Backoffice Link

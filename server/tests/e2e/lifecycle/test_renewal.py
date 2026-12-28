@@ -133,13 +133,11 @@ class TestRenewal:
             "subscription_renewals": subscription_renewals,
         }
         await save_fixture(organization)
-        stripe_sim.mock.create_payment_intent.reset_mock()
 
         with time_machine.travel(RENEWAL_DATE, tick=False):
             assert await scheduler_sim.get_due_count() == (1 if expect_renewal else 0)
             await scheduler_sim.trigger_due_cycles(drain)
 
-        assert stripe_sim.mock.create_payment_intent.called is expect_renewal
         response = await client.get("/v1/orders/", params={"limit": 10})
         cycle_orders = [
             o
@@ -170,8 +168,6 @@ class TestRenewal:
                 amount=1500,
             )
 
-        stripe_sim.mock.create_payment_intent.reset_mock()
-
         with time_machine.travel(RENEWAL_DATE, tick=False):
             assert await scheduler_sim.get_due_count() == 1
 
@@ -200,7 +196,6 @@ class TestRenewal:
             )
             await drain()
 
-        assert not stripe_sim.mock.create_payment_intent.called
         response = await client.get("/v1/orders/", params={"limit": 10})
         assert response.status_code == 200
         cycle_orders = [

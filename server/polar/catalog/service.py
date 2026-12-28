@@ -148,7 +148,7 @@ def hash_entries(parent_hash: str | None, entries: CatalogEntries) -> str:
     )
 
 
-PAYMENT_SETTINGS = ("default_presentment_currency", "default_tax_behavior")
+PAYMENT_SETTINGS = ("default_presentment_currency",)
 SUBSCRIPTION_SETTINGS = (
     "allow_multiple_subscriptions",
     "proration_behavior",
@@ -1354,8 +1354,6 @@ class CatalogService:
 
     def copy_product_settings(self, product: Product, new_product: Product) -> None:
         """Copy what config doesn't describe onto a product's new version."""
-        new_product.is_tax_applicable = product.is_tax_applicable
-        new_product.tax_code = product.tax_code
         new_product.product_medias = [
             ProductMedia(file=media.file, order=media.order)
             for media in product.product_medias

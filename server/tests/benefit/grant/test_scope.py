@@ -10,7 +10,7 @@ from polar.benefit.grant.scope import (
     resolve_member,
     resolve_selector,
 )
-from polar.models import Account, BenefitGrant, Member, Order, Product, Subscription
+from polar.models import BenefitGrant, Member, Order, Product, Subscription
 from polar.models.member import MemberRole
 from polar.models.product_price import ProductPriceSeatUnit
 from polar.postgres import AsyncSession
@@ -58,12 +58,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         purchase_subscription: Subscription,
     ) -> None:
         """When feature flag is disabled, explicit member_id is still used."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": False}
+            save_fixture, feature_settings={"member_model_enabled": False}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -92,12 +91,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         purchase_subscription: Subscription,
     ) -> None:
         """A direct purchase links the owner member even before the flip."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": False}
+            save_fixture, feature_settings={"member_model_enabled": False}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -125,12 +123,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         purchase_subscription: Subscription,
     ) -> None:
         """A legacy customer without an owner member gets one."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": False}
+            save_fixture, feature_settings={"member_model_enabled": False}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -151,12 +148,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         purchase_subscription: Subscription,
     ) -> None:
         """When feature flag enabled and member_id provided, load and return that member."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -184,11 +180,10 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """B2C (non-seat-based) with feature flag enabled auto-resolves owner member."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -218,12 +213,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         purchase_subscription: Subscription,
     ) -> None:
         """B2C with feature flag enabled but no owner member auto-creates one."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -245,12 +239,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         purchase_subscription: Subscription,
     ) -> None:
         """B2C auto-creates owner member even when only regular member exists."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -279,12 +272,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         seat_based_subscription: Subscription,
     ) -> None:
         """B2B (seat-based) with feature flag enabled but no member_id raises MemberIdRequired."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -301,12 +293,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         seat_based_subscription: Subscription,
     ) -> None:
         """B2B (seat-based) with explicit member_id returns that member."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -334,12 +325,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         purchase_subscription: Subscription,
     ) -> None:
         """B2C: When customer_id doesn't match any customer, raises error."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         fake_customer_id = uuid.uuid4()
 
@@ -356,12 +346,11 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         purchase_subscription: Subscription,
     ) -> None:
         """B2C: Soft-deleted owner member is not found without include_deleted."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -392,13 +381,12 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         purchase_subscription: Subscription,
     ) -> None:
         """B2C: Soft-deleted owner member is found with include_deleted=True.
         This is the benefit.revoke path for deleted customers."""
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         customer = await create_customer(save_fixture, organization=organization)
 
@@ -433,13 +421,12 @@ class TestResolveMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
         seat_based_subscription: Subscription,
     ) -> None:
         """B2B: When explicit member_id doesn't exist, raises MemberNotFound."""
 
         organization = await create_organization(
-            save_fixture, account, feature_settings={"member_model_enabled": True}
+            save_fixture, feature_settings={"member_model_enabled": True}
         )
         customer = await create_customer(save_fixture, organization=organization)
 

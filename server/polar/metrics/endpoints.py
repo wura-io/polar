@@ -36,6 +36,9 @@ from .schemas import (
     MetricsLimits,
     MetricsParams,
     MetricsResponse,
+    NetSales,
+    NetSalesParams,
+    NetSalesReport,
 )
 from .service import metrics as metrics_service
 
@@ -44,6 +47,65 @@ VALID_METRIC_SLUGS = {m.slug for m in METRICS}
 router = APIRouter(prefix="/metrics", tags=["metrics", APITag.public])
 
 MetricDashboardID = Annotated[UUID4, Path(description="The metric dashboard ID.")]
+
+
+@router.get("/net-sales", response_model=NetSalesReport, tags=[APITag.private])
+async def net_sales(
+    filters: Annotated[NetSalesParams, Query()],
+    auth_subject: auth.MetricsRead,
+    session: AsyncReadSession = Depends(get_db_read_session),
+) -> NetSalesReport:
+    """Sales before provider fees, in minor units. Not a settlement statement."""
+    return await metrics_service.net_sales(session, auth_subject, filters)
+
+
+@router.get(
+    "/net-sales/export", response_class=CSVStreamingResponse, tags=[APITag.private]
+)
+async def export_net_sales(
+    filters: Annotated[NetSalesParams, Query()],
+    auth_subject: auth.MetricsRead,
+    session: AsyncReadSession = Depends(get_db_read_session),
+) -> CSVStreamingResponse:
+    report = await metrics_service.net_sales(session, auth_subject, filters)
+
+    async def rows() -> AsyncGenerator[str]:
+        writer = IterableCSVWriter()
+        yield writer.getrow(["organization_id", "start", "end", *NetSales.model_fields])
+        for item in report.items:
+            yield writer.getrow(
+                [
+                    filters.organization_id,
+                    report.start.isoformat(),
+                    report.end.isoformat(),
+                    *item.model_dump(mode="json").values(),
+                ]
+            )
+
+    return CSVStreamingResponse(rows(), "net-sales.csv")
+
+
+@router.get(
+    "/net-sales/activity", response_class=CSVStreamingResponse, tags=[APITag.private]
+)
+async def export_net_sales_activity(
+    filters: Annotated[NetSalesParams, Query()],
+    auth_subject: auth.MetricsRead,
+    session: AsyncReadSession = Depends(get_db_read_session),
+) -> CSVStreamingResponse:
+    """Trace the report to orders, payments and adjustments without customer details."""
+    activity = await metrics_service.net_sales_activity(session, auth_subject, filters)
+
+    async def rows() -> AsyncGenerator[str]:
+        writer = IterableCSVWriter()
+        try:
+            yield writer.getrow(["organization_id", *activity.keys()])
+            async for row in activity:
+                yield writer.getrow([filters.organization_id, *row.values()])
+        finally:
+            await activity.close()
+
+    return CSVStreamingResponse(rows(), "net-sales-activity.csv")
 
 
 @router.get(

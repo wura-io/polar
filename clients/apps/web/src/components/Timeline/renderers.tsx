@@ -181,12 +181,6 @@ const timelineRenderers: TimelineRendererMap = {
     importance: 'low',
     summary: ({ metadata }) => benefitsDisplayNames[metadata.benefit_type],
   },
-  'balance.order': null,
-  'balance.credit_order': null,
-  'balance.refund': null,
-  'balance.refund_reversal': null,
-  'balance.dispute': null,
-  'balance.dispute_reversal': null,
   'meter.credited': {
     importance: 'low',
     summary: ({ metadata }) =>

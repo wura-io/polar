@@ -5,23 +5,22 @@ export default {
   checkout: {
     footer: {
       poweredBy: 'Powered by',
-      merchantOfRecord:
-        'This order is processed by our online reseller & Merchant of Record, Polar, who also handles order-related inquiries and returns.',
-      mandateSubscriptionTrial:
-        'By clicking "{buttonLabel}," you authorize Polar Software, Inc., our online reseller and merchant of record, to charge your selected payment method in the amount shown above at the end of your trial period and on each subsequent billing date until you cancel, and agree to the {buyerTermsLink}. You may cancel at any time before the end of your trial to avoid being charged.',
-      mandateSubscription:
-        'By clicking "{buttonLabel}," you authorize Polar Software, Inc., our online reseller and merchant of record, to immediately charge your selected payment method in the amount shown above and to charge the same amount on each subsequent billing date until you cancel, and agree to the {buyerTermsLink}.',
-      mandateOneTime:
-        'By clicking "{buttonLabel}," you authorize Polar Software, Inc., our online reseller and merchant of record, to charge your selected payment method the amount shown above, and agree to the {buyerTermsLink}. This is a one-time charge.',
-      mandateSubscriptionTrialDiscounted: {
+      sellerSupport: 'Contact the seller for help with this order or a return.',
+      sellerMandateSubscriptionTrial:
+        'By clicking "{buttonLabel}," you authorize the seller to charge your selected payment method in the amount shown above at the end of your trial period and on each subsequent billing date until you cancel. You may cancel at any time before the end of your trial to avoid being charged.',
+      sellerMandateSubscription:
+        'By clicking "{buttonLabel}," you authorize the seller to immediately charge your selected payment method in the amount shown above and to charge the same amount on each subsequent billing date until you cancel.',
+      sellerMandateOneTime:
+        'By clicking "{buttonLabel}," you authorize the seller to charge your selected payment method the amount shown above. This is a one-time charge.',
+      sellerMandateSubscriptionTrialDiscounted: {
         value:
-          'By clicking "{buttonLabel}," you authorize Polar Software, Inc., our online reseller and merchant of record, to charge your selected payment method the discounted amount shown above at the end of your trial period, and the regular price on each billing date after your discount ends, until you cancel, and agree to the {buyerTermsLink}. You may cancel at any time before the end of your trial to avoid being charged.',
+          'By clicking "{buttonLabel}," you authorize the seller to charge your selected payment method the discounted amount shown above at the end of your trial period, and the regular price on each billing date after your discount ends, until you cancel. You may cancel at any time before the end of your trial to avoid being charged.',
         _llmContext:
-          'Legal mandate text for a free-trial subscription checkout where a limited-time discount (applied once or for a set number of months) is active, so the first invoice(s) differ from the ongoing price. Nothing is charged at purchase time — the first charge happens at the end of the trial, so do not add words like "immediately" (unlike the no-trial variant). Keep legal terminology precise and consistent with the sibling mandate strings in the target locale, especially the established translation of "merchant of record".',
+          'Legal mandate text for a free-trial subscription checkout where a limited-time discount (applied once or for a set number of months) is active, so the first invoice(s) differ from the ongoing price. Nothing is charged at purchase time — the first charge happens at the end of the trial, so do not add words like "immediately" (unlike the no-trial variant). Keep legal terminology precise and consistent with the sibling mandate strings in the target locale.',
       },
-      mandateSubscriptionDiscounted: {
+      sellerMandateSubscriptionDiscounted: {
         value:
-          'By clicking "{buttonLabel}," you authorize Polar Software, Inc., our online reseller and merchant of record, to immediately charge your selected payment method the discounted amount shown above, and the regular price on each billing date after your discount ends, until you cancel, and agree to the {buyerTermsLink}.',
+          'By clicking "{buttonLabel}," you authorize the seller to immediately charge your selected payment method the discounted amount shown above, and the regular price on each billing date after your discount ends, until you cancel.',
         _llmContext:
           'Legal mandate text for a subscription checkout (no trial) where a limited-time discount is active, so the first invoice(s) differ from the ongoing price. Keep legal terminology precise in the target locale.',
       },
@@ -36,6 +35,8 @@ export default {
       asaasAutoRenew:
         'I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.',
       asaasDecline: 'Simulate a declined card',
+      paymentUnavailable:
+        'Payment is unavailable for this currency. Contact the seller.',
       asaasUnsupported:
         'This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions.',
       email: 'Email',
@@ -62,7 +63,6 @@ export default {
         province: 'Province',
         stateProvince: 'State / Province',
       },
-      taxId: 'Tax ID',
       discountCode: 'Discount code',
       addDiscountCode: 'Add discount code',
       optional: 'Optional',
@@ -79,17 +79,6 @@ export default {
     },
     pricing: {
       subtotal: 'Subtotal',
-      taxableAmount: 'Taxable amount',
-      taxes: {
-        value: 'Taxes',
-        _llmContext:
-          'Taxes applied to the order. This is VAT or sales tax. Prefer the specific term used in the target locale over a generic taxes (e.g. TVA in French, BTW in Dutch, etc.)',
-      },
-      inclTax: {
-        value: 'Taxes (included)',
-        _llmContext:
-          'Label for the tax line in the pricing breakdown when tax is already included in the displayed price. Prefer the specific tax term used in the target locale (e.g. TVA (incluse) in French, BTW (inbegrepen) in Dutch, Moms (inkluderad) in Swedish, etc.)',
-      },
       free: 'Free',
       payWhatYouWant: {
         value: 'Pay what you want',

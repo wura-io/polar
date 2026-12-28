@@ -1,4 +1,3 @@
-import BillingMigrationNotice from '../components/BillingMigrationNotice'
 import {
   Button,
   FooterCustomer,
@@ -17,7 +16,6 @@ export function SubscriptionTrialConversionReminder({
   subscription,
   url,
   conversion_date,
-  previous_billing_provider,
 }: schemas['SubscriptionTrialConversionReminderProps']) {
   const charge = formatSubscriptionCharge(subscription)
   return (
@@ -46,12 +44,6 @@ export function SubscriptionTrialConversionReminder({
         )}
         .
       </Intro>
-      {previous_billing_provider && (
-        <BillingMigrationNotice
-          organizationName={organization.display_name}
-          previousBillingProvider={previous_billing_provider}
-        />
-      )}
       <Text>
         If you&rsquo;d like to make any changes or cancel before your trial
         ends, you can do so from your customer portal.
@@ -75,10 +67,8 @@ SubscriptionTrialConversionReminder.PreviewProps = {
     recurring_interval_count: 1,
     current_period_end: '2026-04-15T10:30:00Z',
     trial_end: '2026-03-17T10:30:00Z',
-    tax_behavior: 'exclusive',
   },
   conversion_date: 'March 17, 2026',
-  previous_billing_provider: 'Stripe',
   url: 'https://polar.sh/acme-inc/portal/subscriptions/12345',
 }
 

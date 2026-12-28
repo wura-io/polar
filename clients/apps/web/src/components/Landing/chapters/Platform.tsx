@@ -13,21 +13,12 @@ const PILLARS = [
     },
   },
   {
-    title: 'Global payments',
-    desc: 'Accept cards and wallets from customers worldwide. Localized currencies, sales tax included, one link to start selling.',
+    title: 'Direct payments',
+    desc: 'Collect payments through your connected provider account.',
     docs: '/docs/features/checkout/session',
     image: {
       src: '/assets/landing/platform/checkout-plate.webp',
       alt: 'A dark payment card balanced on one corner on a lit pedestal',
-    },
-  },
-  {
-    title: 'On-demand payouts',
-    desc: 'Withdraw your balance to your bank account whenever you want. Sales tax already collected, remitted and off your plate.',
-    docs: '/docs/features/finance/payouts',
-    image: {
-      src: '/assets/landing/platform/payouts-plate-3.webp',
-      alt: 'A fan of dark sheets, each printed with a payout amount and the date it was paid',
     },
   },
 ]
