@@ -1,7 +1,7 @@
 # Mercado Pago card adapter
 
 Issue ([#29](https://github.com/wura-io/polar/issues/29)): native BRL credit
-card checkout and subscription renewals. **Sandbox only.** The organization
+card checkout and subscription renewals. **Production is off by default.** The organization
 is the seller and receives funds directly. Polar owns pricing, invoices,
 subscription cycles, dunning, fulfillment and outgoing events. Mercado Pago
 executes a single Orders payment. No gateway schedule, wallet, split or payout.
@@ -14,7 +14,7 @@ executes a single Orders payment. No gateway schedule, wallet, split or payout.
 2. Deploy workers with `mercadopago.dispatch`, `mercadopago.reconcile` and
    `mercadopago.webhook`, then deploy the API and web app. Don't enable a
    seller while older workers can still consume payment messages.
-3. In the organization's payment provider settings, use a Brazilian test
+3. In sandbox, open the organization's payment provider settings and enter a Brazilian test
    seller's ID, application ID, public key and application access token.
    The connection form supports the `APP_USR-<app>-...-<seller>` token
    format verified in sandbox. Test checks the account, not card acceptance.
@@ -26,11 +26,33 @@ executes a single Orders payment. No gateway schedule, wallet, split or payout.
    Enter the signing secret in the same settings form. Omitting it preserves
    the previous secret. Without a secret the endpoint rejects deliveries;
    the worker can still reconcile via authenticated reads.
-5. Only after commercial approval, add the exact `"application_id:seller_id"`
-   pair to the JSON array `POLAR_MERCADOPAGO_SANDBOX_AUTOMATIC_PAYMENTS` on
-   the API and workers. The default is empty. Start a new checkout after
-   enabling it. No trial setup, plan changes, card replacement, refunds or
+5. For subscriptions, [request automatic payment approval](#request-automatic-payment-approval)
+   before enabling the seller in Polar. One-time payments don't require this
+   permission. No trial setup, plan changes, card replacement, refunds or
    dispute handling are enabled for this processor.
+
+### Production gates
+
+Deploy the updated API, workers and checkout UI before enabling production.
+Never reuse sandbox credentials or migrate a sandbox connection to production.
+Use the same JSON arrays of `"application_id:seller_id"` pairs on the API
+and workers. Both production lists default to empty:
+
+- `POLAR_MERCADOPAGO_PRODUCTION_SELLERS` allows connecting a Brazilian live
+  seller and dispatching payments on that connection. Test checks `/users/me`
+  without dispatching. In production the seller must not have the `test_user` tag.
+- `POLAR_MERCADOPAGO_PRODUCTION_AUTOMATIC_PAYMENTS` additionally allows
+  recurring charges for commercially approved pairs already on the first list.
+  The sandbox list never enables production debits.
+
+Removing a pair from the first list blocks new submissions, not authenticated
+reads. An active connection stays selected for BRL; a blocked checkout must
+not charge another processor. Use BRL as the organization's default currency
+or specify `currency=brl` for BRL-only Checkout Links.
+
+The seller sets the final price and handles taxes. Polar does not calculate
+tax on these purchases or renewals. The PDF identifies the organization as
+seller and is a commercial record, not a tax invoice.
 
 Disabling a connection prevents new charges, including renewals. It does
 not migrate subscriptions or prevent reconciliation of submitted payments.
@@ -113,11 +135,54 @@ durable exclusion across workers. Do not assume an idempotency retention time.
 
 ## Recurring credit cards
 
-[Commercial approval](https://www.mercadopago.com.br/developers/pt/docs/automatic-payments/prerequisites)
-is required. Submit the application ID to Mercado Pago. Confirm coverage for
-each Brazilian seller, environment and connected-account model before setting
-`automatic_payments_enabled=True` on that binding. It defaults to false.
-There is no inferred entitlement from a successful purchase.
+### Request automatic payment approval
+
+Mercado Pago must [authorize the application for payments without CVV](https://www.mercadopago.com.br/developers/pt/docs/automatic-payments/prerequisites).
+Neither a successful one-time purchase nor a `READY` payment profile proves
+permission to debit. Polar's settings cannot grant this permission.
+
+Send this request privately to your Mercado Pago commercial or integration
+contact. Replace the placeholders and omit the last line if there's no failed
+attempt. Never send access tokens, webhook secrets, card data or buyer details.
+
+```text
+Please enable Automatic Payments via the Orders API for Brazil (BRL).
+Application ID: <application_id>
+Seller ID: <seller_id>
+Environment: <test or production>
+
+We need two flows on POST /v1/orders:
+1. An initial payment with CVV and buyer consent to save the card
+   (stored_credential.store_payment_method=true, reason=recurring).
+2. Merchant-initiated renewals (MIT) without CVV, using payment_profile_id,
+   payment_initiator=merchant, reason=recurring and processing_mode=automatic.
+
+The seller receives funds directly. Polar schedules billing and retries,
+without /preapproval or a Mercado Pago schedule. Can you confirm both
+permissions for this application and environment?
+Observed error: HTTP 403 action_not_allowed. X-Request-Id: <request_id>
+```
+
+For `403 action_not_allowed`, use `payment.processor_metadata.request_id`
+when available. This is an application permission error, not a buyer card
+decline. Don't switch processors or retry the purchase as a one-time charge.
+
+### Verify approval in sandbox
+
+1. After Mercado Pago confirms permission for the test application and seller,
+   set `POLAR_MERCADOPAGO_SANDBOX_AUTOMATIC_PAYMENTS='["<application_id>:<seller_id>"]'`
+   on both the API and workers. Replace the placeholders, keep other approved
+   pairs and restart both processes. The default is `[]`.
+2. Start a **new** fixed-price BRL monthly or yearly checkout. Confirm that
+   the buyer can consent to renewals. Use a test card for the initial purchase.
+3. Verify the first payment is `processed/accredited` and the profile becomes
+   `READY`. Let Polar issue a renewal invoice. Verify a single accredited
+   payment for that invoice without another card token, CVV or buyer action.
+4. Confirm production approval separately before changing either
+   [production list](#production-gates). If authorization fails, remove the
+   affected pair from the automatic payments list and keep reconciliation active.
+
+### Payment flow
 
 1. After recording buyer consent, call `create_customer`. A duplicate email
    is accepted only with the provider's `101` response and customer ID.
@@ -167,9 +232,54 @@ HTTP 402 with the order in `data`, confirmed as `failed/insufficient_amount`
 on the payment. `CONT` returned `processing/in_process`.
 
 Test customer creation succeeded. The initial order requesting card storage
-returned HTTP 403 `action_not_allowed` for this application. No profile or
-MIT was verified. Request Automatic Payments authorization before retrying.
-There was no webhook secret, second seller or end-to-end Polar run.
+returned HTTP 403 `action_not_allowed`. In a separate test, the
+[registration without a purchase](https://www.mercadopago.com.br/developers/pt/docs/automatic-payments-orders/register-future-payment)
+returned 201. A GET confirmed one `READY` credit card, `AUTO` sequencing and
+no retry window. A first merchant-initiated recurring order using that profile
+also returned 403 `action_not_allowed`. Searches by the two external references
+found no orders. No automatic debit or subsequent renewal was verified.
+
+On a separate standalone sandbox purchase, Orders accepted a partial refund
+and a refund of the remainder. An authenticated read confirmed both refunds
+were processed. Chargeback search for a test payment returned zero cases.
+These were provider API checks, not Polar refund or dispute handling.
+
+The native Polar checkout was also exercised through the dashboard, browser,
+API, worker and PostgreSQL with that test seller. Two purchases were credited,
+one was declined and one remained in processing. A mobile double click produced
+one accredited payment and one benefit grant on the product with a benefit.
+The invoice and receipt showed the organization as seller. Searching by
+reference and fetching the matching order verified all three states without
+another debit. Binding the same seller to another organization returned 409.
+
+### Signed sandbox notifications
+
+Mercado Pago delivered signed `order` notifications through Tailscale Funnel
+for approved and declined checkouts. Polar returned HTTP 200. The declined
+checkout produced no paid order. The `CONT` test card stayed `processing/in_process`
+without an observed notification or fulfillment.
+
+To isolate webhook settlement, a sandbox harness claimed two new Polar payment
+attempts and submitted each order once instead of running the normal dispatch
+job. Only the webhook worker applied the results:
+
+- With [manual capture](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-management/reserve-capture-cancel),
+  version 1 linked the authorized order (`action_required/waiting_capture`)
+  and left the payment pending. After capture, version 2 settled the payment.
+- With `capture_mode=automatic_async`, the API immediately returned
+  `processed/accredited`. The notification settled the pending Polar payment.
+
+Each attempt produced one payment, one order and one `order.paid` event.
+Locally signed replays in reverse version order left both `handled_at` values
+unchanged. Invalid and expired signatures returned HTTP 401. These tests
+didn't change Polar's default capture mode or verify a provider retry.
+
+Standalone profile creation and adding a second test card returned HTTP 201.
+An authenticated read confirmed both cards were `READY`. No `payment_profile`
+delivery was observed. A separate profile description update returned HTTP 403.
+Verify the test application subscribes to **Perfil de Pagamento** and check
+its delivery history before attributing a missing notification to Polar.
+No live or second test seller was used.
 
 For [sandbox validation](https://www.mercadopago.com.br/developers/pt/docs/automatic-payments-orders/integration-test),
 use fictitious `testuser{number}@testuser.com` buyers and test cards only.

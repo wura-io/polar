@@ -17,10 +17,12 @@ const fields = [
 
 export default function MercadoPagoConnection({
   organizationId,
+  sandbox,
   accountSuffix,
   disabled,
 }: {
   organizationId: string
+  sandbox: boolean
   accountSuffix: string | null
   disabled: boolean
 }) {
@@ -77,13 +79,16 @@ export default function MercadoPagoConnection({
           Mercado Pago
         </Text>
         <Text variant="caption">
-          Sandbox{accountSuffix && ' / Default for BRL'}
+          {sandbox ? 'Sandbox' : 'Production'}
+          {accountSuffix && ' / Default for BRL'}
         </Text>
       </Box>
       <Text color="muted" variant="caption">
         {accountSuffix && `Seller ending in ${accountSuffix}. `}
-        Use the credentials under Test for a Brazilian seller. Automatic
-        payments require separate approval.
+        {sandbox
+          ? 'Use the credentials under Test for a Brazilian seller.'
+          : 'Use production credentials for an approved Brazilian seller. Saving enables real card charges.'}{' '}
+        Automatic payments require separate approval.
       </Text>
       {editing ? (
         <Box
@@ -171,7 +176,7 @@ export default function MercadoPagoConnection({
           variant="success"
           title={
             action.variables
-              ? `Verified test seller ending in ${action.data.account_suffix}.`
+              ? `Verified ${action.data.environment} seller ending in ${action.data.account_suffix}.`
               : 'Mercado Pago credentials saved.'
           }
         />

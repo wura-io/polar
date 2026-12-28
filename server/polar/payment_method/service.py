@@ -350,7 +350,7 @@ class PaymentMethodService:
         if payment_method.processor in (
             PaymentProcessor.asaas,
             PaymentProcessor.abacatepay,
-                PaymentProcessor.mercadopago,
+            PaymentProcessor.mercadopago,
         ):
             return None
         alternative_methods = await repository.list_by_customer(

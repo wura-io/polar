@@ -9,6 +9,7 @@ import { Input } from './ui/Input'
 
 const fields = ['cardNumber', 'expirationDate', 'securityCode'] as const
 type SecureField = {
+  on: (event: 'ready', listener: () => void) => void
   mount: (id: string) => void
   unmount: () => void
 }
@@ -74,6 +75,8 @@ export const useMercadoPagoFields = (
     if (!key || free) return
     let closed = false
     const mounted: SecureField[] = []
+    const ready = new Set<SecureField>()
+    const timeout = window.setTimeout(() => setFailed(true), 30000)
     load()
       .then((SDK) => {
         if (closed) return
@@ -84,14 +87,22 @@ export const useMercadoPagoFields = (
           })
           input.mount(`${prefix}-${field}`)
           mounted.push(input)
+          input.on('ready', () => {
+            if (closed) return
+            ready.add(input)
+            if (ready.size === fields.length) {
+              window.clearTimeout(timeout)
+              setGateway(mp)
+            }
+          })
         })
-        setGateway(mp)
       })
       .catch(() => {
         if (!closed) setFailed(true)
       })
     return () => {
       closed = true
+      window.clearTimeout(timeout)
       mounted.forEach((input) => input.unmount())
     }
   }, [key, free, prefix])
@@ -152,11 +163,13 @@ export const useMercadoPagoFields = (
     />
   ) : (
     <>
-      <CheckoutBanner title={t('checkout.form.mercadoPagoSandbox')} />
+      {checkout.payment_processor_metadata.mercadopago_live_mode !== 'true' && (
+        <CheckoutBanner title={t('checkout.form.mercadoPagoSandbox')} />
+      )}
       {fields.map((field, index) => (
         <fieldset key={field}>
           <legend>{labels[index]}</legend>
-          <span
+          <div
             id={`${prefix}-${field}`}
             aria-label={labels[index]}
             className="block h-10 rounded-xl border bg-white px-3 py-2 shadow-xs focus-within:ring-2"

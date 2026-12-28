@@ -24,10 +24,10 @@ from polar.postgres import AsyncSession
 from polar.worker import SQLAlchemyMiddleware, TaskPriority, actor, enqueue_job
 
 from .billing import payable, subscription_origin
-from .client import MercadoPagoError, UncertainPayment
+from .client import MercadoPagoError, PaymentTypeNotAuthorized, UncertainPayment
 from .repository import ChargeRepository, ConnectionRepository
 from .schemas import Attempt, CardToken, Customer, RecurringCard, State
-from .service import automatic_payments, client_for, profile_key
+from .service import automatic_payments, can_dispatch, client_for, profile_key
 
 
 async def claim_dispatch(
@@ -98,7 +98,7 @@ async def process(
 
     checkout: Checkout | None = None
     order: Order | None = None
-    eligible = connection.enabled
+    eligible = can_dispatch(connection)
     if payment.checkout_id:
         checkouts = CheckoutRepository.from_session(session)
         checkout = await checkouts.get_by_id(
@@ -216,10 +216,27 @@ async def process(
         charge.remote_order_id = exc.order_id
         enqueue_job("mercadopago.reconcile", reference, delay=5000)
         return
+    except PaymentTypeNotAuthorized as exc:
+        payment.decline_message = exc.message
+        if exc.request_id:
+            payment.processor_metadata = {
+                **payment.processor_metadata,
+                "request_id": exc.request_id,
+            }
+        await fail(session, charge, checkout, order, "action_not_allowed")
+        return
     except (BadRequest, MercadoPagoError) as exc:
-        if not send or exc.status_code >= 500:
+        if not send:
             raise
-        await fail(session, charge, checkout, order, "rejected")
+        # Order transport errors are UncertainPayment. Other 5xx errors here
+        # are from preflight reads, before an order was submitted.
+        await fail(
+            session,
+            charge,
+            checkout,
+            order,
+            "unavailable" if exc.status_code >= 500 else "rejected",
+        )
         return
 
     charge.remote_order_id = result.id
@@ -262,6 +279,7 @@ async def process(
         await checkout_service.handle_success(session, checkout, payment, method)
     elif order:
         order.payment_processor_metadata = {
+            **order.payment_processor_metadata,
             "processor": "mercadopago",
             "intent_status": "succeeded",
         }
@@ -283,6 +301,7 @@ async def fail(
         await checkout_service.handle_failure(session, checkout, payment, reopen=False)
     elif order:
         order.payment_processor_metadata = {
+            **order.payment_processor_metadata,
             "processor": "mercadopago",
             "intent_status": "requires_payment_method",
         }

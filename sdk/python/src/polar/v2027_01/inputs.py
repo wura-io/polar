@@ -9,6 +9,7 @@ from polar.v2027_01.literals import (
     ApiVersion,
     AsaasTestCard,
     BenefitVisibility,
+    Brand,
     CountryAlpha2Input,
     CustomerCancellationReason,
     CustomerType,
@@ -676,6 +677,12 @@ You can store up to **50 key-value pairs**."""
     properties: typing.NotRequired[BenefitSlackSharedChannelCreateProperties]
 
 
+class CardToken(typing.TypedDict):
+    token: str
+
+    payment_method_id: Brand
+
+
 class CheckoutConfirmAbacatePay(typing.TypedDict):
     """Confirm with a single-use token from the hosted AbacatePay card form."""
 
@@ -763,6 +770,51 @@ class CheckoutConfirmAsaas(typing.TypedDict):
 
     asaas_auto_renew: typing.NotRequired[bool]
     """Authorize automatic payments on the test card for future Asaas sandbox subscription invoices."""
+
+
+class CheckoutConfirmMercadoPago(typing.TypedDict):
+    """Confirm using a single-use credit card token from MercadoPago.js Fields."""
+
+    custom_field_data: typing.NotRequired[dict[str, str | int | bool | None]]
+    """Key-value object storing custom field values."""
+
+    product_id: typing.NotRequired[str]
+    """ID of the product to checkout. Must be present in the checkout's product list."""
+
+    amount: typing.NotRequired[int]
+    """Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. """
+
+    seats: typing.NotRequired[int]
+    """Number of seats for seat-based pricing."""
+
+    units: typing.NotRequired[int]
+    """Number of units for unit-based pricing."""
+
+    is_business_customer: typing.NotRequired[bool]
+
+    customer_name: typing.NotRequired[str | None]
+
+    customer_email: typing.NotRequired[str | None]
+
+    customer_billing_name: typing.NotRequired[str | None]
+
+    customer_billing_address: typing.NotRequired[AddressInput]
+    """Billing address of the customer."""
+
+    locale: typing.NotRequired[str | None]
+
+    payment_method_type: typing.NotRequired[str | None]
+    """Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`."""
+
+    discount_code: typing.NotRequired[str | None]
+    """Discount code to apply to the checkout."""
+
+    allow_trial: typing.NotRequired[typing.Literal[False]]
+    """Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."""
+
+    mercadopago_card: CardToken | None
+
+    mercadopago_auto_renew: typing.NotRequired[bool]
 
 
 class CheckoutConfirmSharedPaymentToken(typing.TypedDict):
@@ -4543,6 +4595,7 @@ CheckoutConfirm: typing.TypeAlias = (
     CheckoutConfirmStripe
     | CheckoutConfirmAbacatePay
     | CheckoutConfirmAsaas
+    | CheckoutConfirmMercadoPago
     | CheckoutConfirmSharedPaymentToken
 )
 

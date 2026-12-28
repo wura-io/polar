@@ -24,9 +24,9 @@ from polar.checkout.legacy_schemas import CheckoutProductPriceUpdateMixin
 from polar.checkout.schemas import (
     CheckoutConfirm,
     CheckoutConfirmAbacatePay,
-    CheckoutConfirmMercadoPago,
     CheckoutConfirmAsaas,
     CheckoutConfirmBase,
+    CheckoutConfirmMercadoPago,
     CheckoutConfirmSharedPaymentToken,
     CheckoutConfirmStripe,
     CheckoutCreate,
@@ -62,8 +62,6 @@ from polar.exceptions import (
     ValidationError,
 )
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
-from polar.integrations.mercadopago.billing import queue_purchase
-from polar.integrations.mercadopago.service import mercadopago as mercadopago_service
 from polar.integrations.asaas.card import (
     AsaasCardDeclined,
     AsaasSandboxCards,
@@ -75,6 +73,8 @@ from polar.integrations.asaas.service import (
 from polar.integrations.asaas.subscription_card import (
     subscription_card as asaas_subscription_card_service,
 )
+from polar.integrations.mercadopago.billing import queue_purchase
+from polar.integrations.mercadopago.service import mercadopago as mercadopago_service
 from polar.kit.address import STATE_REQUIRED_COUNTRIES, AddressInput
 from polar.kit.crypto import generate_token
 from polar.kit.db.locking import is_lock_not_available_error
@@ -609,7 +609,9 @@ class CheckoutService:
         )
         checkout = Checkout(
             payment_processor=processor,
-            mercadopago_connection_id=connection_id if processor == PaymentProcessor.mercadopago else None,
+            mercadopago_connection_id=connection_id
+            if processor == PaymentProcessor.mercadopago
+            else None,
             asaas_connection_id=connection_id
             if processor == PaymentProcessor.asaas
             else None,
@@ -690,7 +692,11 @@ class CheckoutService:
                 checkout.is_business_customer = True
 
         if processor == PaymentProcessor.mercadopago:
-            checkout.payment_processor_metadata = await mercadopago_service.checkout_metadata(session, product.organization.id, connection_id)
+            checkout.payment_processor_metadata = (
+                await mercadopago_service.checkout_metadata(
+                    session, product.organization.id, connection_id
+                )
+            )
         if processor == PaymentProcessor.abacatepay:
             checkout.payment_processor_metadata = (
                 await abacatepay_service.checkout_metadata(
@@ -930,7 +936,9 @@ class CheckoutService:
             embed_origin=embed_origin,
             customer_ip_address=ip_address,
             payment_processor=processor,
-            mercadopago_connection_id=connection_id if processor == PaymentProcessor.mercadopago else None,
+            mercadopago_connection_id=connection_id
+            if processor == PaymentProcessor.mercadopago
+            else None,
             asaas_connection_id=connection_id
             if processor == PaymentProcessor.asaas
             else None,
@@ -1013,7 +1021,11 @@ class CheckoutService:
                 }
 
         if processor == PaymentProcessor.mercadopago:
-            checkout.payment_processor_metadata = await mercadopago_service.checkout_metadata(session, checkout_link.organization.id, connection_id)
+            checkout.payment_processor_metadata = (
+                await mercadopago_service.checkout_metadata(
+                    session, checkout_link.organization.id, connection_id
+                )
+            )
         if processor == PaymentProcessor.abacatepay:
             checkout.payment_processor_metadata = (
                 await abacatepay_service.checkout_metadata(
@@ -1135,7 +1147,10 @@ class CheckoutService:
                 and checkout.abacatepay_connection_id
             ):
                 matches = isinstance(checkout_confirm, CheckoutConfirmAbacatePay)
-            elif checkout.payment_processor == PaymentProcessor.mercadopago and checkout.mercadopago_connection_id:
+            elif (
+                checkout.payment_processor == PaymentProcessor.mercadopago
+                and checkout.mercadopago_connection_id
+            ):
                 matches = isinstance(checkout_confirm, CheckoutConfirmMercadoPago)
             else:
                 raise PaymentNotReady(
@@ -1218,7 +1233,12 @@ class CheckoutService:
             checkout,
             checkout_confirm
             if isinstance(
-                checkout_confirm, (CheckoutConfirmAsaas, CheckoutConfirmAbacatePay, CheckoutConfirmMercadoPago)
+                checkout_confirm,
+                (
+                    CheckoutConfirmAsaas,
+                    CheckoutConfirmAbacatePay,
+                    CheckoutConfirmMercadoPago,
+                ),
             )
             else None,
         )
@@ -1249,7 +1269,10 @@ class CheckoutService:
         session: AsyncSession,
         auth_subject: AuthSubject[User | Anonymous],
         checkout: Checkout,
-        confirmation: CheckoutConfirmAsaas | CheckoutConfirmAbacatePay | CheckoutConfirmMercadoPago | None,
+        confirmation: CheckoutConfirmAsaas
+        | CheckoutConfirmAbacatePay
+        | CheckoutConfirmMercadoPago
+        | None,
     ) -> bool:
         async with self._create_or_update_customer(session, auth_subject, checkout) as (
             customer,
@@ -1291,7 +1314,12 @@ class CheckoutService:
                 raise NotPermitted("This checkout only accepts card payments.")
             if isinstance(confirmation, CheckoutConfirmMercadoPago):
                 await session.flush()
-                await queue_purchase(session, checkout, confirmation.mercadopago_card, confirmation.mercadopago_auto_renew)
+                await queue_purchase(
+                    session,
+                    checkout,
+                    confirmation.mercadopago_card,
+                    confirmation.mercadopago_auto_renew,
+                )
                 return generate_session
             if isinstance(confirmation, CheckoutConfirmAbacatePay):
                 await session.flush()
@@ -1409,11 +1437,20 @@ class CheckoutService:
             )
         ):
             raise NotPermitted("Invalid AbacatePay fulfillment.")
-        if checkout.payment_processor == PaymentProcessor.mercadopago and checkout.is_payment_form_required and (
-            payment is None or payment.id != checkout.id or payment.method != "card"
-            or checkout.should_save_payment_method and (
-                payment_method is None or payment_method.id != checkout.id
-                or payment_method.processor != payment.processor or payment_method.customer_id != checkout.customer_id
+        if (
+            checkout.payment_processor == PaymentProcessor.mercadopago
+            and checkout.is_payment_form_required
+            and (
+                payment is None
+                or payment.id != checkout.id
+                or payment.method != "card"
+                or checkout.should_save_payment_method
+                and (
+                    payment_method is None
+                    or payment_method.id != checkout.id
+                    or payment_method.processor != payment.processor
+                    or payment_method.customer_id != checkout.customer_id
+                )
             )
         ):
             raise NotPermitted("Mercado Pago capture mismatch.")

@@ -18,7 +18,7 @@ from polar.worker import enqueue_job
 
 from .repository import ChargeRepository, ConnectionRepository
 from .schemas import CardToken
-from .service import account_for, automatic_payments, client_for
+from .service import automatic_payments, can_dispatch, client_for
 
 
 async def queue_purchase(
@@ -40,14 +40,13 @@ async def queue_purchase(
     )
     if (
         not connection
-        or not connection.enabled
+        or not can_dispatch(connection)
         or connection.organization_id != checkout.organization_id
         or connection.public_key
         != checkout.payment_processor_metadata.get("mercadopago_public_key")
         or (consent and not automatic_payments(connection))
     ):
         raise NotPermitted("Mercado Pago connection unavailable. Start a new checkout.")
-    account_for(connection)
     if not checkout.is_payment_form_required and not consent:
         return
     if (
@@ -166,13 +165,11 @@ async def queue_renewal(
         or not saved
         or saved.payment.processor != PaymentProcessor.mercadopago
         or saved.connection.organization_id != order.organization_id
-        or saved.connection.is_deleted
         or saved.customer_id != order.customer_id
         or saved.connection_id != origin.mercadopago_connection_id
         or saved.profile is None
         or not saved.remote_customer_id
         or not saved.consented_at
-        or not saved.connection.enabled
         or not automatic_payments(saved.connection)
     ):
         raise NotPermitted("Mercado Pago subscription card unavailable.")
@@ -204,6 +201,7 @@ async def queue_renewal(
         context={**PROFILE, "id": charge.binding},
     )
     order.payment_processor_metadata = {
+        **order.payment_processor_metadata,
         "processor": "mercadopago",
         "intent_status": "processing",
     }

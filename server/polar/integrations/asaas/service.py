@@ -15,7 +15,6 @@ from polar.external_event.service import external_event as external_event_servic
 from polar.integrations.abacatepay.repository import (
     ConnectionRepository as AbacatePayConnectionRepository,
 )
-
 from polar.integrations.mercadopago.repository import ConnectionRepository
 from polar.integrations.mercadopago.service import describe as describe_mercadopago
 from polar.kit.crypto import generate_token

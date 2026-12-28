@@ -65602,7 +65602,8 @@
         "enum": [
           "stripe",
           "asaas",
-          "abacatepay"
+          "abacatepay",
+          "mercadopago"
         ],
         "title": "PaymentProcessor"
       },

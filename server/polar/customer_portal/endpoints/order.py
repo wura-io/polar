@@ -5,9 +5,9 @@ from fastapi import Depends, Query, Request, Response
 
 from polar.config import settings
 from polar.exceptions import NotPermitted, PaymentNotReady, ResourceNotFound
-from polar.integrations.mercadopago.billing import queue_renewal
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.renewal import request_renewal
+from polar.integrations.mercadopago.billing import queue_renewal
 from polar.kit.db.postgres import AsyncSession
 from polar.kit.http import get_ip_address
 from polar.kit.pagination import ListResource, PaginationParamsQuery

@@ -82,7 +82,13 @@ export default function PaymentProviders({
   const active = processor === 'asaas'
   const abacate = processor === 'abacatepay'
   const mercadoPago = processor === 'mercadopago'
-  const provider = mercadoPago ? 'Mercado Pago' : abacate ? 'AbacatePay' : active ? 'Asaas' : null
+  const provider = mercadoPago
+    ? 'Mercado Pago'
+    : abacate
+      ? 'AbacatePay'
+      : active
+        ? 'Asaas'
+        : null
   const sandbox = environment === 'sandbox'
   const cancel = () => {
     action.reset()
@@ -145,12 +151,15 @@ export default function PaymentProviders({
       <AbacatePaySettings
         organizationId={organization.id}
         active={abacate}
-        disabled={mercadoPago || active || switching || editing || action.isPending}
+        disabled={
+          mercadoPago || active || switching || editing || action.isPending
+        }
         sandbox={sandbox}
       />
-      {sandbox && !active && !abacate && (
+      {!active && !abacate && (
         <MercadoPagoConnection
           key={processor}
+          sandbox={sandbox}
           organizationId={organization.id}
           accountSuffix={mercadoPago ? account_suffix : null}
           disabled={action.isPending || switching || editing}

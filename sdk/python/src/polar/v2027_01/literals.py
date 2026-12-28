@@ -55,6 +55,9 @@ BenefitVisibility: typing.TypeAlias = typing.Annotated[
 BillingAddressFieldMode: typing.TypeAlias = typing.Annotated[
     typing.Literal["required", "optional", "disabled"], _OPEN_ENUM
 ]
+Brand: typing.TypeAlias = typing.Annotated[
+    typing.Literal["visa", "master", "amex", "hipercard", "elo"], _OPEN_ENUM
+]
 CatalogStatus: typing.TypeAlias = typing.Annotated[
     typing.Literal["draft", "live", "archived"], _OPEN_ENUM
 ]
@@ -911,7 +914,7 @@ OrganizationStatus: typing.TypeAlias = typing.Annotated[
     _OPEN_ENUM,
 ]
 PaymentProcessor: typing.TypeAlias = typing.Annotated[
-    typing.Literal["stripe", "asaas", "abacatepay"], _OPEN_ENUM
+    typing.Literal["stripe", "asaas", "abacatepay", "mercadopago"], _OPEN_ENUM
 ]
 PaymentSortProperty: typing.TypeAlias = typing.Annotated[
     typing.Literal[

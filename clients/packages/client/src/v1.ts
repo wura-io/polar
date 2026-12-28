@@ -1033,6 +1033,23 @@ export interface paths {
     patch: operations['customer_portal:orders:update']
     trace?: never
   }
+  '/v1/customer-portal/orders/{id}/pay-mercadopago': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Pay Mercadopago */
+    post: operations['customer_portal:orders:pay_mercadopago']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/customer-portal/orders/{id}/pay-abacatepay': {
     parameters: {
       query?: never
@@ -3631,6 +3648,63 @@ export interface paths {
     put?: never
     /** Integrations.Asaas.Webhook */
     post: operations['integrations_asaas:integrations.asaas.webhook']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/organizations/{id}/payment-providers/mercadopago/test': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Test Mercadopago
+     * @description **Scopes**: `organizations:write`
+     */
+    post: operations['integrations_mercadopago:test_mercadopago']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/organizations/{id}/payment-providers/mercadopago': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Connect Mercadopago
+     * @description **Scopes**: `organizations:write`
+     */
+    put: operations['integrations_mercadopago:connect_mercadopago']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/integrations/mercadopago/webhook/{seller_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Mercadopago Webhook */
+    post: operations['integrations_mercadopago:mercadopago_webhook']
     delete?: never
     options?: never
     head?: never
@@ -13308,6 +13382,8 @@ export interface components {
        */
       action: 'allow' | 'deny'
     }
+    /** @enum {string} */
+    Brand: 'visa' | 'master' | 'amex' | 'hipercard' | 'elo'
     /** CLIIdentityToken */
     CLIIdentityToken: {
       /** Id Token */
@@ -13460,6 +13536,15 @@ export interface components {
        * @example google_pay
        */
       wallet: string | null
+    }
+    /** CardToken */
+    CardToken: {
+      /**
+       * Token
+       * Format: password
+       */
+      token: string
+      payment_method_id: components['schemas']['Brand']
     }
     /** CaseClosedError */
     CaseClosedError: {
@@ -14324,6 +14409,7 @@ export interface components {
       | components['schemas']['CheckoutConfirmStripe']
       | components['schemas']['CheckoutConfirmAbacatePay']
       | components['schemas']['CheckoutConfirmAsaas']
+      | components['schemas']['CheckoutConfirmMercadoPago']
       | components['schemas']['CheckoutConfirmSharedPaymentToken']
     /**
      * CheckoutConfirmAbacatePay
@@ -14459,6 +14545,74 @@ export interface components {
        * @description Authorize automatic payments on the test card for future Asaas sandbox subscription invoices.
        */
       asaas_auto_renew?: boolean
+    }
+    /**
+     * CheckoutConfirmMercadoPago
+     * @description Confirm using a single-use credit card token from MercadoPago.js Fields.
+     */
+    CheckoutConfirmMercadoPago: {
+      /**
+       * Custom Field Data
+       * @description Key-value object storing custom field values.
+       */
+      custom_field_data?: {
+        [key: string]: string | number | boolean | null
+      }
+      /**
+       * Product Id
+       * Format: uuid4
+       * @description ID of the product to checkout. Must be present in the checkout's product list.
+       */
+      product_id?: string
+      /**
+       * Amount
+       * @description Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       */
+      amount?: number
+      /**
+       * Seats
+       * @description Number of seats for seat-based pricing.
+       */
+      seats?: number
+      /**
+       * Units
+       * @description Number of units for unit-based pricing.
+       */
+      units?: number
+      /** Is Business Customer */
+      is_business_customer?: boolean
+      /** Customer Name */
+      customer_name?: string | null
+      /** Customer Email */
+      customer_email?: string | null
+      /** Customer Billing Name */
+      customer_billing_name?: string | null
+      /** @description Billing address of the customer. */
+      customer_billing_address?: components['schemas']['AddressInput']
+      /** Locale */
+      locale?: string | null
+      /**
+       * Payment Method Type
+       * @description Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`.
+       */
+      payment_method_type?: string | null
+      /**
+       * Discount Code
+       * @description Discount code to apply to the checkout.
+       */
+      discount_code?: string | null
+      /**
+       * Allow Trial
+       * @description Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
+       * @constant
+       */
+      allow_trial?: false
+      mercadopago_card: components['schemas']['CardToken'] | null
+      /**
+       * Mercadopago Auto Renew
+       * @default false
+       */
+      mercadopago_auto_renew: boolean
     }
     /**
      * CheckoutConfirmSharedPaymentToken
@@ -26667,6 +26821,17 @@ export interface components {
       /** Detail */
       detail: string
     }
+    /** InvalidWebhook */
+    InvalidWebhook: {
+      /**
+       * Error
+       * @example InvalidWebhook
+       * @constant
+       */
+      error: 'InvalidWebhook'
+      /** Detail */
+      detail: string
+    }
     /** InvitationNotFound */
     InvitationNotFound: {
       /**
@@ -28345,6 +28510,22 @@ export interface components {
        * @example member
        */
       role?: components['schemas']['MemberRole']
+    }
+    /** MercadoPagoSettings */
+    MercadoPagoSettings: {
+      /** Seller Id */
+      seller_id: string
+      /** Application Id */
+      application_id: string
+      /** Public Key */
+      public_key: string
+      /**
+       * Access Token
+       * Format: password
+       */
+      access_token: string
+      /** Webhook Secret */
+      webhook_secret?: string | null
     }
     MetadataOutputType: {
       [key: string]: string | number | boolean
@@ -33772,7 +33953,7 @@ export interface components {
      * PaymentProcessor
      * @enum {string}
      */
-    PaymentProcessor: 'stripe' | 'asaas' | 'abacatepay'
+    PaymentProcessor: 'stripe' | 'asaas' | 'abacatepay' | 'mercadopago'
     /** PaymentProviderSettings */
     PaymentProviderSettings: {
       processor: components['schemas']['PaymentProcessor'] | null
@@ -48056,6 +48237,74 @@ export interface operations {
       }
     }
   }
+  'customer_portal:orders:pay_mercadopago': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The order ID. */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CustomerOrder']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NotPermitted']
+        }
+      }
+      /** @description Order not found. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentAlreadyInProgress']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ManualRetryLimitExceeded']
+        }
+      }
+    }
+  }
   'customer_portal:orders:pay_abacatepay': {
     parameters: {
       query?: never
@@ -56625,6 +56874,141 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['NotPermitted']
+        }
+      }
+    }
+  }
+  'integrations_mercadopago:test_mercadopago': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MercadoPagoSettings']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentProviderSettings']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'integrations_mercadopago:connect_mercadopago': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MercadoPagoSettings']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentProviderSettings']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Account conflict. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'integrations_mercadopago:mercadopago_webhook': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        seller_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidWebhook']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
         }
       }
     }
@@ -71050,6 +71434,9 @@ export const billingIntervalGenerationStatusValues: ReadonlyArray<
 export const body_oauth2_consentActionValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['Body_oauth2_consent']['action']
 > = ['allow', 'deny']
+export const brandValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['Brand']
+> = ['visa', 'master', 'amex', 'hipercard', 'elo']
 export const catalogMigrationStatusValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CatalogMigration']['status']
 > = ['running', 'completed']
@@ -73438,7 +73825,7 @@ export const outdatedSubscriptionOutcomeValues: ReadonlyArray<
 ]
 export const paymentProcessorValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PaymentProcessor']
-> = ['stripe', 'asaas', 'abacatepay']
+> = ['stripe', 'asaas', 'abacatepay', 'mercadopago']
 export const paymentSortPropertyValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PaymentSortProperty']
 > = [

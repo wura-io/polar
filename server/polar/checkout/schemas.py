@@ -39,7 +39,6 @@ from polar.discount.schemas import (
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest
 from polar.integrations.abacatepay.schemas import AbacatePayCard
-
 from polar.integrations.mercadopago.schemas import CardToken
 from polar.kit.address import Address, AddressInput
 from polar.kit.catalog_reference import CatalogReference
@@ -596,6 +595,7 @@ class CheckoutConfirmAbacatePay(CheckoutConfirmBase):
 
     abacatepay: AbacatePayCard | None
 
+
 class CheckoutConfirmMercadoPago(CheckoutConfirmBase):
     """Confirm using a single-use credit card token from MercadoPago.js Fields."""
 
@@ -677,7 +677,13 @@ def get_checkout_confirm_discriminator_value(v: Any) -> str:
     if isinstance(v, dict) and (
         "mercadopago_card" in v or "mercadopago_auto_renew" in v
     ):
-        if {"asaas_test_card", "asaas_auto_renew", "confirmation_token_id", "shared_payment_token_id", "abacatepay"}.intersection(v):
+        if {
+            "asaas_test_card",
+            "asaas_auto_renew",
+            "confirmation_token_id",
+            "shared_payment_token_id",
+            "abacatepay",
+        }.intersection(v):
             raise BadRequest("Use only the selected payment processor.")
         return "mercadopago"
     if isinstance(v, CheckoutConfirmAbacatePay):

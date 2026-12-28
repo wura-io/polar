@@ -29,6 +29,15 @@ class MercadoPagoError(PolarError):
     pass
 
 
+class PaymentTypeNotAuthorized(MercadoPagoError):
+    def __init__(self, request_id: str | None) -> None:
+        self.request_id = request_id
+        super().__init__(
+            "Mercado Pago has not authorized this payment type for the application.",
+            403,
+        )
+
+
 class UncertainPayment(MercadoPagoError):
     def __init__(self, order_id: str | None = None) -> None:
         self.order_id = order_id
@@ -119,9 +128,7 @@ class MercadoPagoClient:
                 if failure and any(
                     e.code == "action_not_allowed" for e in failure.errors
                 ):
-                    raise MercadoPagoError(
-                        "Mercado Pago has not authorized this payment type.", 403
-                    )
+                    raise PaymentTypeNotAuthorized(response.headers.get("x-request-id"))
             if response.status_code in {401, 403}:
                 raise BadRequest(
                     "Mercado Pago rejected the credentials or permissions."

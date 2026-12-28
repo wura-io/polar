@@ -521,6 +521,7 @@ class Checkout(
             self.payment_processor == PaymentProcessor.mercadopago
             and self.currency == "brl"
             and self.mercadopago_connection_id is not None
+            and bool(self.payment_processor_metadata.get("mercadopago_public_key"))
             and self.product is not None
             and self.product_price is not None
             and self.product_price.amount_type == ProductPriceAmountType.fixed

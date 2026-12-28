@@ -24,28 +24,34 @@ export const CardRenewal = ({
   const [replacement, setReplacement] =
     useState<schemas['CustomerOrderPayAsaas']['replacement']>(null)
   const onSucceeded = useHandleOrderPaid(order, doneHref)
-  const mercadoPago = order.payment_processor_metadata.processor === 'mercadopago'
+  const mercadoPago =
+    order.payment_processor_metadata.processor === 'mercadopago'
   const abacate = order.payment_processor_metadata.processor === 'abacatepay'
   const sandbox =
-    (!abacate && !mercadoPago) || order.payment_processor_metadata.environment !== 'production'
-  const { state, payAsaas, payAbacatePay, payMercadoPago, clearError } = useOrderPayment({
-    api,
-    orderId: order.id,
-    onSucceeded,
-    processing: order.payment_processor_metadata.intent_status === 'processing',
-  })
+    (!abacate && !mercadoPago) ||
+    order.payment_processor_metadata.environment !== 'production'
+  const { state, payAsaas, payAbacatePay, payMercadoPago, clearError } =
+    useOrderPayment({
+      api,
+      orderId: order.id,
+      onSucceeded,
+      processing:
+        order.payment_processor_metadata.intent_status === 'processing',
+    })
   const busy = state.status !== 'idle' && state.status !== 'failed'
   return (
     <Box flexDirection="column" rowGap="xl">
       <OrderPaymentSummary order={order} />
       <OrderPaymentCard rowGap="l">
         <Text variant="heading-xs">
-          Renew with {mercadoPago ? 'Mercado Pago' : abacate ? 'AbacatePay' : 'Asaas'}
+          Renew with{' '}
+          {mercadoPago ? 'Mercado Pago' : abacate ? 'AbacatePay' : 'Asaas'}
           {sandbox && ' · Sandbox'}
         </Text>
         <Text color="muted">
           Pay this invoice with your subscription card.
-          {!abacate && !mercadoPago &&
+          {!abacate &&
+            !mercadoPago &&
             ' You can replace it with a test card for this and future invoices.'}{' '}
           {sandbox && 'No real money will move.'}
         </Text>
@@ -90,7 +96,11 @@ export const CardRenewal = ({
             )}
             <Button
               onClick={() =>
-                void (mercadoPago ? payMercadoPago() : abacate ? payAbacatePay() : payAsaas(replacement))
+                void (mercadoPago
+                  ? payMercadoPago()
+                  : abacate
+                    ? payAbacatePay()
+                    : payAsaas(replacement))
               }
             >
               {replacement ? 'Save card and pay' : 'Pay'}{' '}

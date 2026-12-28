@@ -13,7 +13,6 @@ from pytest_mock import MockerFixture
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from polar.auth.models import AuthSubject
-from polar.checkout.processor import resolve_checkout
 from polar.checkout.schemas import (
     CheckoutConfirmMercadoPago,
     CheckoutProductsCreate,
@@ -21,18 +20,25 @@ from polar.checkout.schemas import (
 )
 from polar.checkout.service import NotOpenCheckout
 from polar.checkout.service import checkout as checkout_service
-from polar.config import settings
+from polar.config import Environment, settings
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.exceptions import NotPermitted, PolarError
+from polar.integrations.asaas.service import asaas_connection
 from polar.integrations.mercadopago.billing import queue_renewal
 from polar.integrations.mercadopago.repository import (
     ChargeRepository,
     ConnectionRepository,
 )
 from polar.integrations.mercadopago.schemas import MercadoPagoSettings
-from polar.integrations.mercadopago.service import mercadopago
+from polar.integrations.mercadopago.service import (
+    account_for,
+    automatic_payments,
+    can_dispatch,
+    mercadopago,
+)
 from polar.integrations.mercadopago.tasks import dispatch, process, webhook
-from polar.models import Organization, User, UserOrganization
+from polar.invoice.generator import Invoice
+from polar.models import MercadoPagoConnection, Organization, User, UserOrganization
 from polar.models.checkout import CheckoutStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
 from polar.models.subscription import SubscriptionStatus
@@ -41,6 +47,7 @@ from polar.order.service import order as order_service
 from polar.order.tasks import create_subscription_order
 from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
+from polar.receipt.generator import Receipt
 from polar.redis import Redis
 from polar.subscription.repository import SubscriptionRepository
 from polar.subscription.tasks import subscription_cycle
@@ -59,6 +66,29 @@ SETTINGS = {
     "public_key": f"APP_USR-{uuid4()}",
     "webhook_secret": SECRET,
 }
+
+
+def test_production_permissions_are_separate(monkeypatch: pytest.MonkeyPatch) -> None:
+    live = MercadoPagoConnection(
+        enabled=True, live_mode=True, application_id="456", seller_id="123"
+    )
+    with pytest.raises(NotPermitted):
+        account_for(live)
+    monkeypatch.setattr(settings, "ENV", Environment.production)
+    monkeypatch.setattr(settings, "MERCADOPAGO_SANDBOX_AUTOMATIC_PAYMENTS", {"456:123"})
+    monkeypatch.setattr(settings, "MERCADOPAGO_PRODUCTION_SELLERS", {"456:124"})
+    monkeypatch.setattr(settings, "MERCADOPAGO_PRODUCTION_AUTOMATIC_PAYMENTS", set())
+    assert not can_dispatch(live)
+    monkeypatch.setattr(settings, "MERCADOPAGO_PRODUCTION_SELLERS", {"456:123"})
+    assert can_dispatch(live)
+    assert not automatic_payments(live)
+    monkeypatch.setattr(
+        settings, "MERCADOPAGO_PRODUCTION_AUTOMATIC_PAYMENTS", {"456:123"}
+    )
+    assert automatic_payments(live)
+    live.enabled = False
+    assert not automatic_payments(live)
+    assert account_for(live).live_mode
 
 
 @pytest.mark.anyio
@@ -107,7 +137,7 @@ class TestBilling:
         assert (
             await client.post(path + "mercadopago/test", json=SETTINGS)
         ).status_code == 200
-        assert (await client.get(path)).json()["processor"] == "stripe"
+        assert (await client.get(path)).json()["processor"] is None
         invalid = await client.put(
             path + "mercadopago", json={**SETTINGS, "public_key": KEY}
         )
@@ -130,15 +160,17 @@ class TestBilling:
                 MercadoPagoSettings.model_validate(SETTINGS),
             )
         assert (
-            await resolve_checkout(session, organization_second.id, "brl")
-        ).processor == PaymentProcessor.stripe
+            await asaas_connection.resolve_checkout(
+                session, organization_second.id, "brl"
+            )
+        ) == ("unconfigured", None)
         assert (
-            await resolve_checkout(session, organization.id, "usd")
-        ).processor == PaymentProcessor.stripe
-        assert (await client.put(path, json={"processor": "stripe"})).status_code == 200
+            await asaas_connection.resolve_checkout(session, organization.id, "usd")
+        ) == ("unconfigured", None)
+        assert (await client.put(path, json={"processor": None})).status_code == 200
         assert (
-            await resolve_checkout(session, organization.id, "brl")
-        ).processor == PaymentProcessor.stripe
+            await asaas_connection.resolve_checkout(session, organization.id, "brl")
+        ) == ("unconfigured", None)
 
     @pytest.mark.parametrize(
         "scenario",
@@ -148,6 +180,7 @@ class TestBilling:
             "decline",
             "disabled",
             "blocked",
+            "unauthorized",
             "month",
             "year",
             "cancel",
@@ -171,7 +204,14 @@ class TestBilling:
         await mercadopago.connect(
             session, organization, MercadoPagoSettings.model_validate(SETTINGS)
         )
-        recurring = scenario in {"month", "year", "cancel", "blocked", "recover"}
+        recurring = scenario in {
+            "month",
+            "year",
+            "cancel",
+            "blocked",
+            "recover",
+            "unauthorized",
+        }
         if recurring and scenario != "blocked":
             mocker.patch.object(
                 settings, "MERCADOPAGO_SANDBOX_AUTOMATIC_PAYMENTS", {"456:123"}
@@ -185,7 +225,6 @@ class TestBilling:
             else SubscriptionRecurringInterval.month
             if recurring
             else None,
-            is_tax_applicable=False,
         )
         checkout = await checkout_service.create(
             session,
@@ -242,6 +281,12 @@ class TestBilling:
                 201,
                 json={**order, "status": "processing", "status_detail": "in_process"},
             )
+        elif scenario == "unauthorized":
+            post.return_value = httpx2.Response(
+                403,
+                headers={"X-Request-Id": "mp-support-id"},
+                json={"errors": [{"code": "action_not_allowed", "message": "private"}]},
+            )
         elif scenario == "decline":
             order.update(status="failed", status_detail="failed", total_paid_amount="0")
             transaction.update(
@@ -284,7 +329,7 @@ class TestBilling:
         if scenario == "disabled":
             await client.put(
                 f"/v1/organizations/{organization.id}/payment-providers/",
-                json={"processor": "stripe"},
+                json={"processor": None},
             )
         mocker.patch.object(
             SQLAlchemyMiddleware,
@@ -301,7 +346,20 @@ class TestBilling:
         assert charge
         assert charge.claimed_at
         assert charge.card_token is None
-        if scenario in {"decline", "disabled"}:
+        if scenario == "unauthorized":
+            await dispatch(checkout.id)
+            assert charge.payment.decline_reason == "action_not_allowed"
+            assert charge.payment.processor_metadata == {"request_id": "mp-support-id"}
+            assert charge.payment.decline_message
+            assert "private" not in charge.payment.decline_message
+            assert not charge.profile
+            assert (
+                await SubscriptionRepository.from_session(session).get_by_checkout_id(
+                    checkout.id
+                )
+                is None
+            )
+        if scenario in {"decline", "disabled", "unauthorized"}:
             assert charge.payment.is_failed
             assert await orders.get_earliest_by_checkout_id(checkout.id) is None
             assert post.call_count == (0 if scenario == "disabled" else 1)
@@ -347,10 +405,21 @@ class TestBilling:
         )
         await session.refresh(checkout, ["status"])
         assert checkout.status == CheckoutStatus.succeeded
-        first = await orders.get_earliest_by_checkout_id(checkout.id)
+        first = await orders.get_earliest_by_checkout_id(
+            checkout.id, options=orders.get_eager_options()
+        )
         assert first
         assert first.paid
         assert first.total_amount == 1001
+        assert first.net_amount == first.total_amount
+        if scenario == "timeout":
+            for document in (
+                Invoice.from_order(first),
+                Receipt.from_order(first, [charge.payment], []),
+            ):
+                assert document.seller_name == first.organization.display_name
+                assert document.seller_address is None
+                assert document.statement_descriptor is None
         if not recurring:
             return
         sub = await SubscriptionRepository.from_session(session).get_by_checkout_id(
