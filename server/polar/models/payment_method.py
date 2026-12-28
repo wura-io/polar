@@ -2,8 +2,9 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint, Uuid
+from sqlalchemy import ColumnElement, ForeignKey, String, UniqueConstraint, Uuid, and_
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 
 from polar.checkout.payment_methods import IMPLIED_COUNTRIES
@@ -55,6 +56,22 @@ class PaymentMethod(RecordModel):
     @property
     def is_shared_payment_token(self) -> bool:
         return self.type == SHARED_PAYMENT_TOKEN_TYPE
+
+    @hybrid_property
+    def is_customer_reusable(self) -> bool:
+        """Asaas cards and shared payment tokens are scoped to a subscription."""
+        return (
+            self.processor == PaymentProcessor.stripe
+            and not self.is_shared_payment_token
+        )
+
+    @is_customer_reusable.inplace.expression
+    @classmethod
+    def _is_customer_reusable_expression(cls) -> ColumnElement[bool]:
+        return and_(
+            cls.processor == PaymentProcessor.stripe,
+            cls.type != SHARED_PAYMENT_TOKEN_TYPE,
+        )
 
     @property
     def fingerprint(self) -> str | None:

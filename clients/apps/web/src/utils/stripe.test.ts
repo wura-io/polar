@@ -5,11 +5,11 @@ const { fallbackStripe } = vi.hoisted(() => ({
   fallbackStripe: { fallback: true } as unknown as Stripe,
 }))
 
-vi.mock('@stripe/stripe-js', () => ({
+vi.mock('@stripe/stripe-js/pure', () => ({
   loadStripe: vi.fn(() => Promise.resolve(fallbackStripe)),
 }))
 
-const { loadStripe } = await import('@stripe/stripe-js')
+const { loadStripe } = await import('@stripe/stripe-js/pure')
 const { loadCheckoutStripe } = await import('./stripe')
 
 describe('loadCheckoutStripe', () => {

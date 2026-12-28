@@ -1,6 +1,31 @@
-# Polar TypeScript SDK
+# Polar TypeScript SDK (Wura fork)
 
-The official TypeScript client for the [Polar API](https://polar.sh/docs/api-reference).
+This is the [Wura fork](https://github.com/wura-io/polar) of the Polar client.
+Install the tarball from [GitHub Releases](https://github.com/wura-io/polar/releases),
+not the upstream npm package. Both use the same import path.
+The Asaas integration is for sandbox cards only.
+
+## Wura checkout
+
+Use a server-side organization token from your fork and set `POLAR_API_URL` to
+its API URL without `/v1` or a trailing slash. `baseUrl` overrides `environment`.
+Without `baseUrl`, the SDK targets Polar's hosted API. Never pass an Asaas key
+to this client.
+
+```typescript
+import { createPolar } from "@polar-sh/sdk/2027-01";
+
+const { POLAR_API_URL, POLAR_ACCESS_TOKEN, POLAR_PRODUCT_ID } = process.env;
+if (!POLAR_API_URL || !POLAR_ACCESS_TOKEN || !POLAR_PRODUCT_ID) {
+  throw new Error("Set the fork API origin, organization token and product ID");
+}
+const polar = createPolar({ accessToken: POLAR_ACCESS_TOKEN, baseUrl: POLAR_API_URL });
+const checkout = await polar.checkouts.create({ products: [POLAR_PRODUCT_ID], currency: "brl" });
+console.log(checkout.payment_processor);
+```
+
+Redirect the buyer to `checkout.url` without logging it. The organization and
+currency select the processor. Native checkout collects renewal consent.
 
 ## Building with a coding agent
 
@@ -12,19 +37,19 @@ polar agent setup
 
 Or read them at [polarsource/agent-toolkit](https://github.com/polarsource/agent-toolkit).
 
-## Installation
+## Installation from a release
 
 ```bash
-pnpm add @polar-sh/sdk
+pnpm add ./polar-sh-sdk-{{ version }}.tgz
 ```
 
 or, with `npm`:
 
 ```bash
-npm install @polar-sh/sdk
+npm install ./polar-sh-sdk-{{ version }}.tgz
 ```
 
-## Quick Start
+## Upstream Polar examples
 
 Create an [organization access token](https://polar.sh/docs/integrate/oat) and use the client for
 the current API version:

@@ -21,6 +21,7 @@ from polar.credit_note.service import credit_note as credit_note_service
 from polar.customer.schemas.customer import CustomerUpdate
 from polar.customer.service import customer as customer_service
 from polar.dispute.repository import DisputeRepository
+from polar.enums import PaymentProcessor
 from polar.exceptions import PolarRequestValidationError
 from polar.invoice.service import invoice as invoice_service
 from polar.kit.address import AddressInput
@@ -73,6 +74,7 @@ from .components import (
 )
 from .forms import (
     TAX_REFUND_REASONS,
+    FullRefundForm,
     VATRefundForm,
     build_refund_form_class,
 )
@@ -829,7 +831,18 @@ async def refund(
         reason = RefundReason(data.get("reason", reason))
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid refund reason") from None
-    form_class = build_refund_form_class(request, reason)
+    payment = await PaymentRepository.from_session(session).get_succeeded_by_order(id)
+    full_only = payment is not None and payment.processor == PaymentProcessor.asaas
+    if full_only and (
+        reason in TAX_REFUND_REASONS or order.remaining_balance != order.total_amount
+    ):
+        await add_toast(
+            request, "Only full refunds are available for Asaas payments.", "error"
+        )
+        return
+    form_class = (
+        FullRefundForm if full_only else build_refund_form_class(request, reason)
+    )
     is_tax_refund = reason in TAX_REFUND_REASONS
     max_refundable = (
         order.refundable_tax_amount if is_tax_refund else order.refundable_amount
@@ -905,7 +918,10 @@ async def refund(
     with modal("Refund order", open=True):
         with tag.div(classes="flex flex-col gap-4"):
             with tag.p():
-                text(f"Maximum refundable amount: {max_refundable_display}")
+                if full_only:
+                    text("Only full refunds are available for Asaas payments.")
+                else:
+                    text(f"Maximum refundable amount: {max_refundable_display}")
             with form_class.render(
                 data=data,
                 hx_post=str(request.url_for("orders:refund", id=id)),

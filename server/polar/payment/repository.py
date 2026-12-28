@@ -15,6 +15,7 @@ from polar.kit.repository import (
     SortingClause,
 )
 from polar.models import Order, Payment, Transaction
+from polar.models.order import OrderBillingReasonInternal
 from polar.models.payment import (
     DUNNING_COUNTING_TRIGGERS,
     PaymentStatus,
@@ -33,6 +34,79 @@ class PaymentRepository(
 ):
     model = Payment
 
+    async def has_pending_asaas_subscription_payment(
+        self,
+        subscription_id: UUID,
+        *,
+        billing_reason: OrderBillingReasonInternal | None = None,
+    ) -> bool:
+        statement = (
+            self.get_base_statement()
+            .join(Payment.order)
+            .where(
+                Order.subscription_id == subscription_id,
+                Payment.processor == PaymentProcessor.asaas,
+                Payment.status == PaymentStatus.pending,
+            )
+        )
+        if billing_reason is not None:
+            statement = statement.where(Order.billing_reason == billing_reason)
+        return bool(await self.session.scalar(select(statement.exists())))
+
+    async def has_unresolved_or_paid_order(self, order_id: UUID) -> bool:
+        statement = self.get_base_statement().where(
+            Payment.order_id == order_id, Payment.status != PaymentStatus.failed
+        )
+        return bool(await self.session.scalar(select(statement.exists())))
+
+    async def claim_asaas_renewal(self, payment_id: UUID) -> bool:
+        attempt = await self.get_by_id(payment_id, for_update=True)
+        if (
+            attempt is None
+            or attempt.processor != PaymentProcessor.asaas
+            or attempt.status != PaymentStatus.pending
+            or attempt.processor_id != f"asaas:requested:{attempt.id}"
+        ):
+            return False
+        attempt.processor_id = f"asaas:submitted:{attempt.id}"
+        return True
+
+    async def claim_asaas_debit(self, payment_id: UUID, provider_id: str) -> bool:
+        attempt = await self.get_by_id(payment_id, for_update=True)
+        if (
+            attempt is None
+            or attempt.processor != PaymentProcessor.asaas
+            or not (
+                attempt.trigger == PaymentTrigger.subscription_cycle
+                or (
+                    attempt.trigger == PaymentTrigger.retry_customer
+                    and attempt.processor_metadata.get("charge_reference")
+                    and attempt.processor_id == provider_id
+                )
+            )
+            or attempt.status != PaymentStatus.pending
+            or attempt.processor_id
+            not in {f"asaas:submitted:{payment_id}", provider_id}
+            or attempt.processor_metadata.get("debit_submitted")
+        ):
+            return False
+        attempt.processor_id = provider_id
+        attempt.processor_metadata = {
+            **attempt.processor_metadata,
+            "debit_submitted": True,
+        }
+        return True
+
+    async def get_pending_asaas_renewal(self, order_id: UUID) -> Payment | None:
+        return await self.get_one_or_none(
+            self.get_base_statement().where(
+                Payment.order_id == order_id,
+                Payment.processor == PaymentProcessor.asaas,
+                Payment.status == PaymentStatus.pending,
+                Payment.checkout_id.is_(None),
+            )
+        )
+
     async def get_succeeded_without_transaction_ids(
         self, since: datetime, older_than: datetime, *, limit: int
     ) -> Sequence[UUID]:
@@ -40,6 +114,7 @@ class PaymentRepository(
             select(Payment.id)
             .where(
                 Payment.status == PaymentStatus.succeeded,
+                Payment.processor == PaymentProcessor.stripe,
                 Payment.created_at > since,
                 Payment.created_at < older_than,
                 ~select(Transaction.id)

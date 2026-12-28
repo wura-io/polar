@@ -1033,6 +1033,23 @@ export interface paths {
     patch: operations['customer_portal:orders:update']
     trace?: never
   }
+  '/v1/customer-portal/orders/{id}/pay-asaas': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Pay a sandbox renewal with the subscription card */
+    post: operations['customer_portal:orders:pay_asaas']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/customer-portal/orders/{id}/pay': {
     parameters: {
       query?: never
@@ -1644,6 +1661,23 @@ export interface paths {
      * @description Update a checkout session by client secret.
      */
     patch: operations['checkouts:client_update']
+    trace?: never
+  }
+  '/v1/checkouts/client/{client_secret}/card-challenge': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Client Card Challenge */
+    get: operations['checkouts:client_card_challenge']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
     trace?: never
   }
   '/v1/checkouts/client/{client_secret}/confirm': {
@@ -4037,6 +4071,23 @@ export interface paths {
     get: operations['meters:quantities']
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/integrations/asaas/webhook': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Integrations.Asaas.Webhook */
+    post: operations['integrations_asaas:integrations.asaas.webhook']
     delete?: never
     options?: never
     head?: never
@@ -16176,7 +16227,82 @@ export interface components {
     }
     CheckoutConfirm:
       | components['schemas']['CheckoutConfirmStripe']
+      | components['schemas']['CheckoutConfirmAsaas']
       | components['schemas']['CheckoutConfirmSharedPaymentToken']
+    /**
+     * CheckoutConfirmAsaas
+     * @description Confirm an Asaas sandbox checkout with a fictitious test card.
+     */
+    CheckoutConfirmAsaas: {
+      /**
+       * Custom Field Data
+       * @description Key-value object storing custom field values.
+       */
+      custom_field_data?: {
+        [key: string]: string | number | boolean | null
+      }
+      /**
+       * Product Id
+       * Format: uuid4
+       * @description ID of the product to checkout. Must be present in the checkout's product list.
+       */
+      product_id?: string
+      /**
+       * Amount
+       * @description Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       */
+      amount?: number
+      /**
+       * Seats
+       * @description Number of seats for seat-based pricing.
+       */
+      seats?: number
+      /**
+       * Units
+       * @description Number of units for unit-based pricing.
+       */
+      units?: number
+      /** Is Business Customer */
+      is_business_customer?: boolean
+      /** Customer Name */
+      customer_name?: string | null
+      /** Customer Email */
+      customer_email?: string | null
+      /** Customer Billing Name */
+      customer_billing_name?: string | null
+      /** @description Billing address of the customer. */
+      customer_billing_address?: components['schemas']['AddressInput']
+      /** Customer Tax Id */
+      customer_tax_id?: string | null
+      /** Locale */
+      locale?: string | null
+      /**
+       * Payment Method Type
+       * @description Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`.
+       */
+      payment_method_type?: string | null
+      /**
+       * Discount Code
+       * @description Discount code to apply to the checkout.
+       */
+      discount_code?: string | null
+      /**
+       * Allow Trial
+       * @description Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
+       * @constant
+       */
+      allow_trial?: false
+      /**
+       * Asaas Test Card
+       * @enum {string}
+       */
+      asaas_test_card: 'visa' | 'visa_declined'
+      /**
+       * Asaas Auto Renew
+       * @description Authorize automatic payments on the test card for future Asaas sandbox subscription invoices.
+       */
+      asaas_auto_renew?: boolean
+    }
     /**
      * CheckoutConfirmSharedPaymentToken
      * @description Confirm a checkout session using a Stripe shared payment token granted by an agent.
@@ -16666,10 +16792,10 @@ export interface components {
       trial_payment_setup_required?: boolean | null
       /**
        * Payment Processor
-       * @description Payment processor to use. Currently only Stripe is supported.
+       * @description Legacy field. Omit it to let the organization and checkout currency determine the payment processor. It cannot override that selection.
        * @constant
        */
-      payment_processor: 'stripe'
+      payment_processor?: 'stripe'
       /**
        * Label
        * @description Optional label to distinguish links internally
@@ -17712,6 +17838,11 @@ export interface components {
           )
         | null
       organization: components['schemas']['CheckoutOrganization']
+      /**
+       * Asaas Auto Renew Required
+       * @description Whether confirmation requires consent to automatic Asaas sandbox renewals.
+       */
+      asaas_auto_renew_required: boolean
       /** Attached Custom Fields */
       attached_custom_fields:
         | components['schemas']['AttachedCustomField'][]
@@ -17992,6 +18123,11 @@ export interface components {
           )
         | null
       organization: components['schemas']['CheckoutOrganization']
+      /**
+       * Asaas Auto Renew Required
+       * @description Whether confirmation requires consent to automatic Asaas sandbox renewals.
+       */
+      asaas_auto_renew_required: boolean
       /** Attached Custom Fields */
       attached_custom_fields:
         | components['schemas']['AttachedCustomField'][]
@@ -23096,6 +23232,11 @@ export interface components {
       | components['schemas']['CustomerOrderPayConfirmationToken']
       | components['schemas']['CustomerOrderPaySharedPaymentToken']
       | components['schemas']['CustomerOrderPayWithoutCredentials']
+    /** CustomerOrderPayAsaas */
+    CustomerOrderPayAsaas: {
+      /** Replacement */
+      replacement?: ('visa' | 'mastercard') | null
+    }
     /** CustomerOrderPayConfirmationToken */
     CustomerOrderPayConfirmationToken: {
       /**
@@ -53463,6 +53604,78 @@ export interface operations {
       }
     }
   }
+  'customer_portal:orders:pay_asaas': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The order ID. */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerOrderPayAsaas']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CustomerOrder']
+        }
+      }
+      /** @description Asaas renewal unavailable. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NotPermitted']
+        }
+      }
+      /** @description Order not found. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Payment already in progress. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentAlreadyInProgress']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Manual retry limit exceeded. */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ManualRetryLimitExceeded']
+        }
+      }
+    }
+  }
   'customer_portal:orders:pay': {
     parameters: {
       query?: never
@@ -55081,6 +55294,72 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CheckoutForbiddenError']
+        }
+      }
+      /** @description Checkout session not found. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description The checkout session is being processed. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CheckoutLocked']
+        }
+      }
+      /** @description The checkout session is expired. */
+      410: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ExpiredCheckoutError']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'checkouts:client_card_challenge': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The checkout session client secret. */
+        client_secret: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      303: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description The organization is not allowed to accept payments. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NotPermitted']
         }
       }
       /** @description Checkout session not found. */
@@ -62744,6 +63023,44 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'integrations_asaas:integrations.asaas.webhook': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NotPermitted']
         }
       }
     }
@@ -80498,6 +80815,9 @@ export const catalogMigrationStatusValues: ReadonlyArray<
 export const catalogStatusValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CatalogStatus']
 > = ['draft', 'live', 'archived']
+export const checkoutConfirmAsaasAsaas_test_cardValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CheckoutConfirmAsaas']['asaas_test_card']
+> = ['visa', 'visa_declined']
 export const checkoutCreatedEventNameValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CheckoutCreatedEvent']['name']
 > = ['checkout.created']
@@ -81317,6 +81637,9 @@ export const customerMeterSortPropertyValues: ReadonlyArray<
 export const customerOAuthPlatformValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CustomerOAuthPlatform']
 > = ['github', 'discord']
+export const customerOrderPayAsaasReplacementAnyOf0Values: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CustomerOrderPayAsaas']['replacement']
+> = ['visa', 'mastercard']
 export const customerOrderSortPropertyValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CustomerOrderSortProperty']
 > = [
