@@ -46,6 +46,7 @@ export const listProducts = (client: ClientBase) => {
       benefit_id?: string | string[] | null;
       visibility?: ProductVisibility[] | null;
       meter_id?: string | string[] | null;
+      custom_field_slug?: string | string[] | null;
       page?: number;
       limit?: number;
       sorting?: ProductSortProperty[] | null;
@@ -66,6 +67,7 @@ export const listProducts = (client: ClientBase) => {
       benefit_id: query?.benefit_id,
       visibility: query?.visibility,
       meter_id: query?.meter_id,
+      custom_field_slug: query?.custom_field_slug,
       page: query?.page ?? 1,
       limit: query?.limit ?? 10,
       sorting: query?.sorting ?? ["-created_at"],
@@ -105,6 +107,7 @@ export const iterListProducts = (client: ClientBase) => {
       benefit_id?: string | string[] | null;
       visibility?: ProductVisibility[] | null;
       meter_id?: string | string[] | null;
+      custom_field_slug?: string | string[] | null;
       page?: number;
       limit?: number;
       sorting?: ProductSortProperty[] | null;

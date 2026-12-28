@@ -26,6 +26,7 @@ from polar.v2027_01.outputs import (
     ListResourceWebhookEndpoint,
     WebhookDelivery,
     WebhookEndpoint,
+    WebhookEndpointWithSecret,
 )
 
 
@@ -132,9 +133,11 @@ class WebhooksSync(SyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[WebhookEndpointCreate],
-    ) -> WebhookEndpoint:
+    ) -> WebhookEndpointWithSecret:
         """
         Create a webhook endpoint.
+
+        Save the signing secret now. You can only retrieve it when creating the endpoint or rotating the secret.
 
         **Scopes**: `webhooks:write`
 
@@ -163,7 +166,7 @@ class WebhooksSync(SyncServiceBase):
         method_errors = {
             422: HTTPValidationError,
         }
-        return parse_response_json(response, WebhookEndpoint, method_errors)
+        return parse_response_json(response, WebhookEndpointWithSecret, method_errors)
 
     def get_webhook_endpoint(
         self,
@@ -300,9 +303,11 @@ class WebhooksSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
-    ) -> WebhookEndpoint:
+    ) -> WebhookEndpointWithSecret:
         """
         Regenerate a webhook endpoint secret.
+
+        Save the new signing secret now. You cannot retrieve it again.
 
         **Scopes**: `webhooks:write`
 
@@ -334,7 +339,7 @@ class WebhooksSync(SyncServiceBase):
             404: ResourceNotFound,
             422: HTTPValidationError,
         }
-        return parse_response_json(response, WebhookEndpoint, method_errors)
+        return parse_response_json(response, WebhookEndpointWithSecret, method_errors)
 
     def list_webhook_deliveries(
         self,
@@ -613,9 +618,11 @@ class WebhooksAsync(AsyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[WebhookEndpointCreate],
-    ) -> WebhookEndpoint:
+    ) -> WebhookEndpointWithSecret:
         """
         Create a webhook endpoint.
+
+        Save the signing secret now. You can only retrieve it when creating the endpoint or rotating the secret.
 
         **Scopes**: `webhooks:write`
 
@@ -644,7 +651,7 @@ class WebhooksAsync(AsyncServiceBase):
         method_errors = {
             422: HTTPValidationError,
         }
-        return parse_response_json(response, WebhookEndpoint, method_errors)
+        return parse_response_json(response, WebhookEndpointWithSecret, method_errors)
 
     async def get_webhook_endpoint(
         self,
@@ -781,9 +788,11 @@ class WebhooksAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
-    ) -> WebhookEndpoint:
+    ) -> WebhookEndpointWithSecret:
         """
         Regenerate a webhook endpoint secret.
+
+        Save the new signing secret now. You cannot retrieve it again.
 
         **Scopes**: `webhooks:write`
 
@@ -815,7 +824,7 @@ class WebhooksAsync(AsyncServiceBase):
             404: ResourceNotFound,
             422: HTTPValidationError,
         }
-        return parse_response_json(response, WebhookEndpoint, method_errors)
+        return parse_response_json(response, WebhookEndpointWithSecret, method_errors)
 
     async def list_webhook_deliveries(
         self,

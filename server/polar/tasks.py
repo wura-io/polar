@@ -18,6 +18,7 @@ from polar.eventstream import tasks as eventstream
 from polar.external_event import tasks as external_event
 from polar.feedback import tasks as feedback
 from polar.file import tasks as file
+from polar.integrations.asaas import tasks as asaas
 from polar.integrations.chargeback_stop import tasks as chargeback_stop
 from polar.integrations.payment_retry_alert import tasks as payment_retry_alert
 from polar.integrations.polar import tasks as polar_self
@@ -52,6 +53,7 @@ from polar.user import tasks as user
 from polar.webhook import tasks as webhook
 
 __all__ = [
+    "asaas",
     "auth",
     "backoffice_auth",
     "benefit",

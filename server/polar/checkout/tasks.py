@@ -7,6 +7,7 @@ from dramatiq import Retry
 
 from polar.config import settings
 from polar.exceptions import PolarTaskError
+from polar.integrations.asaas.reconciliation import reconcile_card
 from polar.kit.utils import utc_now
 from polar.logging import Logger
 from polar.models.checkout import CheckoutStatus
@@ -51,6 +52,20 @@ class PaymentMethodDoesNotExist(CheckoutTaskError):
         self.payment_method_id = payment_method_id
         message = f"The payment method with id {payment_method_id} does not exist."
         super().__init__(message)
+
+
+@actor(actor_name="checkout.verify_asaas_card", priority=TaskPriority.HIGH)
+async def verify_asaas_card(
+    checkout_id: Annotated[uuid.UUID, LoggableField],
+    customer_id: str,
+    payment_id: str | None,
+) -> None:
+    await reconcile_card(
+        SQLAlchemyMiddleware.get(),
+        checkout_id,
+        customer_id=customer_id,
+        payment_id=payment_id,
+    )
 
 
 @actor(actor_name="checkout.success", priority=TaskPriority.HIGH)

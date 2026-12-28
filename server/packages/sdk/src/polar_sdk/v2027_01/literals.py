@@ -9,6 +9,9 @@ ApiVersion: typing.TypeAlias = typing.Annotated[
     typing.Literal["2026-04", "2026-10", "2027-01"], _OPEN_ENUM
 ]
 """The API version that'll be used in event payloads."""
+AsaasTestCard: typing.TypeAlias = typing.Annotated[
+    typing.Literal["visa", "visa_declined"], _OPEN_ENUM
+]
 BenefitGrantSortProperty: typing.TypeAlias = typing.Annotated[
     typing.Literal[
         "created_at",
@@ -918,7 +921,7 @@ OrganizationStatus: typing.TypeAlias = typing.Annotated[
     _OPEN_ENUM,
 ]
 PaymentProcessor: typing.TypeAlias = typing.Annotated[
-    typing.Literal["stripe"], _OPEN_ENUM
+    typing.Literal["stripe", "asaas"], _OPEN_ENUM
 ]
 PaymentSortProperty: typing.TypeAlias = typing.Annotated[
     typing.Literal[
@@ -1226,6 +1229,9 @@ Status: typing.TypeAlias = typing.Annotated[
 ]
 SubType: typing.TypeAlias = typing.Annotated[
     typing.Literal["user", "organization"], _OPEN_ENUM
+]
+SubscriptionPendingUpdateScope: typing.TypeAlias = typing.Annotated[
+    typing.Literal["all", "migration", "changes"], _OPEN_ENUM
 ]
 SubscriptionProrationBehavior: typing.TypeAlias = typing.Annotated[
     typing.Literal["invoice", "prorate", "next_period", "reset"], _OPEN_ENUM

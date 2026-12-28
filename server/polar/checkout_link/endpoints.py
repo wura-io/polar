@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import Depends, Path, Query, Request
 from fastapi.datastructures import URL
 from fastapi.responses import RedirectResponse
+from polar_currency import PresentmentCurrency
 from pydantic import UUID4, BeforeValidator
 
 from polar.checkout import ip_geolocation
@@ -214,6 +215,9 @@ async def redirect(
         UUID4 | None, BeforeValidator(empty_str_to_none), Query()
     ] = None,
     amount: Annotated[EmptyStrToNone, Query()] = None,
+    currency: Annotated[
+        PresentmentCurrency | None, BeforeValidator(empty_str_to_none), Query()
+    ] = None,
     customer_email: Annotated[EmptyStrToNone, Query()] = None,
     customer_name: Annotated[EmptyStrToNone, Query()] = None,
     discount_code: Annotated[EmptyStrToNone, Query()] = None,
@@ -241,6 +245,7 @@ async def redirect(
     query_prefill: dict[str, str | UUID4 | dict[str, str] | None] = {
         "product_id": product_id,
         "amount": amount,
+        "currency": currency,
         "customer_email": customer_email,
         "customer_name": customer_name,
         "discount_code": discount_code,

@@ -35,6 +35,7 @@ from polar.discount.schemas import (
     DiscountRepeatDurationBase,
 )
 from polar.enums import PaymentProcessor, TaxBehavior
+from polar.exceptions import BadRequest
 from polar.kit.address import Address, AddressInput
 from polar.kit.catalog_reference import CatalogReference
 from polar.kit.email import EmailStrDNS
@@ -588,6 +589,16 @@ class CheckoutUpdatePublic(CheckoutUpdateBase):
 class CheckoutConfirmBase(CheckoutUpdatePublic): ...
 
 
+class CheckoutConfirmAsaas(CheckoutConfirmBase):
+    """Confirm an Asaas sandbox checkout with a fictitious test card."""
+
+    asaas_test_card: Literal["visa", "visa_declined"]
+    asaas_auto_renew: Omissible[Annotated[bool, Field(strict=True)]] = Field(
+        default=MISSING,
+        description="Authorize automatic payments on the test card for future Asaas sandbox subscription invoices.",
+    )
+
+
 class CheckoutConfirmStripe(CheckoutConfirmBase):
     """Confirm a checkout session using a Stripe confirmation token."""
 
@@ -617,6 +628,33 @@ class CheckoutConfirmSharedPaymentToken(CheckoutConfirmBase):
 
 
 def get_checkout_confirm_discriminator_value(v: Any) -> str:
+    # Reject raw credentials before a union validation error can echo the input.
+    if isinstance(v, dict) and any(
+        key.replace("_", "").lower()
+        in {
+            "creditcard",
+            "creditcardholderinfo",
+            "creditcardtoken",
+            "cardnumber",
+            "card",
+            "pan",
+            "ccv",
+            "cvv",
+            "cvc",
+            "threedsecure",
+            "deviceinfo",
+        }
+        for key in v
+    ):
+        raise BadRequest("Card details are not accepted on this endpoint.")
+    if isinstance(v, CheckoutConfirmAsaas):
+        return "asaas"
+    if isinstance(v, dict) and "asaas_test_card" in v:
+        if v["asaas_test_card"] not in ("visa", "visa_declined"):
+            raise BadRequest("Select an Asaas sandbox test card.")
+        if "confirmation_token_id" in v or "shared_payment_token_id" in v:
+            return "mixed_processors"
+        return "asaas"
     if isinstance(v, dict):
         shared_payment_token_id = v.get("shared_payment_token_id")
     else:
@@ -626,6 +664,7 @@ def get_checkout_confirm_discriminator_value(v: Any) -> str:
 
 CheckoutConfirm = Annotated[
     Annotated[CheckoutConfirmStripe, Tag("stripe")]
+    | Annotated[CheckoutConfirmAsaas, Tag("asaas")]
     | Annotated[CheckoutConfirmSharedPaymentToken, Tag("shared_payment_token")],
     Discriminator(get_checkout_confirm_discriminator_value),
     SetSchemaReference("CheckoutConfirm"),
@@ -805,6 +844,11 @@ class CheckoutBase(CustomFieldDataOutputMixin, TimestampedSchema, IDSchema):
 
     payment_processor_metadata: dict[str, str]
 
+    @field_validator("payment_processor_metadata")
+    @classmethod
+    def exclude_asaas_references(cls, metadata: dict[str, str]) -> dict[str, str]:
+        return {k: v for k, v in metadata.items() if not k.startswith("asaas_")}
+
     customer_billing_address_fields: Annotated[
         SkipJsonSchema[CheckoutCustomerBillingAddressFields], Version(up_to=V2026_10)
     ] = Field(
@@ -953,6 +997,13 @@ class CheckoutPublic(CheckoutBase):
     )
     discount: CheckoutDiscount | None
     organization: CheckoutOrganization
+    asaas_auto_renew_required: Annotated[
+        bool,
+        Version(starting_from=V2027_01),
+        Field(
+            description="Whether confirmation requires consent to automatic Asaas sandbox renewals."
+        ),
+    ]
     attached_custom_fields: list[AttachedCustomField] | None
     payment_method_types: Annotated[
         list[str],

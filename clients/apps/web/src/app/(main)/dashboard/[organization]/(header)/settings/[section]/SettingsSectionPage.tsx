@@ -12,6 +12,7 @@ import OrganizationDomainsSettings from '@/components/Settings/OrganizationDomai
 import OrganizationEmbedSettings from '@/components/Settings/OrganizationEmbedSettings'
 import OrganizationPaymentSettings from '@/components/Settings/OrganizationPaymentSettings'
 import OrganizationSubscriptionSettings from '@/components/Settings/OrganizationSubscriptionSettings'
+import PaymentProviders from '@/components/Settings/PaymentProviders'
 import {
   SETTINGS_SECTIONS,
   SettingsSectionSlug,
@@ -46,6 +47,12 @@ const SectionContent = ({
   readOnly: boolean
 }) => {
   switch (section) {
+    case 'payment-providers':
+      return readOnly ? (
+        <AccessRestricted message="You need permission to manage this organization to configure payment providers." />
+      ) : (
+        <PaymentProviders key={organization.id} organization={organization} />
+      )
     case 'payments':
       return (
         <OrganizationPaymentSettings
