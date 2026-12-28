@@ -10,21 +10,19 @@ WORKDIR /app
 
 FROM node-builder AS build-emails-bin
 
-COPY emails/pnpm-lock.yaml emails/package.json emails/pnpm-workspace.yaml ./
-RUN --mount=type=cache,target=/pnpm/store \
-  pnpm install --frozen-lockfile --store-dir=/pnpm/store
+COPY server/emails/pnpm-lock.yaml server/emails/package.json server/emails/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 
-COPY emails/src src/
-COPY emails/tsconfig.json emails/tsdown.config.mjs ./
+COPY server/emails/src src/
+COPY server/emails/tsconfig.json server/emails/tsdown.config.mjs ./
 RUN pnpm run build
 
 FROM node-builder AS build-backoffice
 
-COPY polar/backoffice/pnpm-lock.yaml polar/backoffice/package.json polar/backoffice/pnpm-workspace.yaml ./
-RUN --mount=type=cache,target=/pnpm/store \
-  pnpm install --frozen-lockfile --store-dir=/pnpm/store
+COPY server/polar/backoffice/pnpm-lock.yaml server/polar/backoffice/package.json server/polar/backoffice/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 
-COPY polar/backoffice/ .
+COPY server/polar/backoffice/ .
 RUN pnpm run build
 
 # Deployment builds refresh IPInfo; font URLs and checksums are version-pinned.
@@ -34,7 +32,7 @@ RUN apk add --no-cache ca-certificates curl
 RUN sed -i -e 's|^mozilla/emSign_ECC_Root_CA_-_G3.crt|!&|' /etc/ca-certificates.conf \
   && update-ca-certificates
 
-COPY --chmod=755 docker/download_cjk_fonts.sh /usr/local/bin/download-cjk-fonts
+COPY --chmod=755 server/docker/download_cjk_fonts.sh /usr/local/bin/download-cjk-fonts
 RUN download-cjk-fonts
 
 FROM --platform=$BUILDPLATFORM python:3.14.6-slim AS production
@@ -55,17 +53,15 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app/server
 
-RUN --mount=type=bind,source=uv.lock,target=uv.lock \
-  --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-  --mount=type=bind,source=packages,target=packages \
-  --mount=type=bind,source=services,target=services \
-  --mount=type=cache,target=/root/.cache/uv \
-  apt-get update \
+COPY server/uv.lock server/pyproject.toml ./
+COPY server/packages/ packages/
+COPY server/services/ services/
+RUN apt-get update \
   && apt-get install -y build-essential ca-certificates curl git libpq5 \
   && sed -i -e 's|^mozilla/emSign_ECC_Root_CA_-_G3.crt|!&|' \
     -e 's|^mozilla/Comodo_AAA_Services_root.crt|!&|' /etc/ca-certificates.conf \
   && update-ca-certificates \
-  && uv sync --no-group dev --frozen --no-editable --package event-mover --no-install-package polar \
+  && uv sync --no-cache --no-group dev --frozen --no-editable --package event-mover --no-install-package polar \
   && apt-get autoremove -y build-essential git \
   && rm -rf /var/lib/apt/lists/*
 
@@ -74,9 +70,9 @@ RUN --mount=type=bind,source=uv.lock,target=uv.lock \
 COPY --from=download-cjk-fonts /fonts/ /app/server/polar/invoice/fonts/
 COPY --from=build-emails-bin /app/bin/react-email-pkg /app/server/
 COPY --from=build-backoffice /app/static /app/server/polar/backoffice/static
-COPY . /app/server/
-RUN --mount=type=cache,target=/root/.cache/uv uv pip install --no-deps --editable .
-COPY --from=repo /security.txt /app/security.txt
+COPY server/ /app/server/
+RUN uv pip install --no-cache --no-deps --editable .
+COPY security.txt /app/security.txt
 
 ARG RELEASE_VERSION
 ENV RELEASE_VERSION=${RELEASE_VERSION} \

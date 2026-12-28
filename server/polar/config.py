@@ -864,6 +864,9 @@ class Settings(BaseSettings):
     def is_vercel(self) -> bool:
         return "VERCEL" in os.environ
 
+    def uses_frontend_proxy(self) -> bool:
+        return not self.is_vercel() and self.BASE_URL == f"{self.FRONTEND_BASE_URL}/api"
+
     def generate_external_url(self, path: str) -> str:
         return f"{self.BASE_URL}{path}"
 

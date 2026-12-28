@@ -4,6 +4,7 @@ import functools
 import json
 import re
 import traceback
+from urllib.parse import urlsplit
 
 import dramatiq
 import logfire
@@ -179,15 +180,20 @@ class RootPathMiddleware:
     rewritten by an alias (/api/v1) are left alone by the matcher.
     """
 
-    def __init__(self, app: ASGIApp, prefix: str) -> None:
+    def __init__(self, app: ASGIApp, prefix: str, origin: str | None = None) -> None:
         self.app = app
         self.prefix = prefix
+        self.origin = urlsplit(origin) if origin else None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in ("http", "websocket"):
             path = scope["path"]
             if path == self.prefix or path.startswith(f"{self.prefix}/"):
                 scope["root_path"] = self.prefix
+                if self.origin:
+                    # Next replaces Host with the private upstream on external rewrites.
+                    scope["scheme"] = self.origin.scheme
+                    MutableHeaders(scope=scope)["host"] = self.origin.netloc
         await self.app(scope, receive, send)
 
 
