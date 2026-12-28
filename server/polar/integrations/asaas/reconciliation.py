@@ -124,7 +124,7 @@ async def reconcile_adjustments(
                     session, order, pending, RefundStatus.canceled
                 )
     if refunded:
-        await refund_service.reconcile_asaas(session, order, payment, refunded)
+        await refund_service.reconcile_external(session, order, payment, refunded)
         if occurred_at and event_type in {
             "PAYMENT_REFUNDED",
             "PAYMENT_PARTIALLY_REFUNDED",

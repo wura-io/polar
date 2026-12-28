@@ -146,7 +146,7 @@ async def resolve_order(
                 ):
                     return None
             raise OrderDoesNotExist(order_id)
-        if order.payment_processor_metadata.get("processor") == "asaas":
+        if order.payment_processor_metadata.get("processor") in {"asaas", "abacatepay"}:
             raise UnresolvedPaymentError(object.id)
         return order
 

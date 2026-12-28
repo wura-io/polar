@@ -80,6 +80,7 @@ export default function PaymentProviders({
   const { processor, account_suffix, environment } = settings.data
   const active = processor === 'asaas'
   const abacate = processor === 'abacatepay'
+  const provider = abacate ? 'AbacatePay' : active ? 'Asaas' : null
   const sandbox = environment === 'sandbox'
   const cancel = () => {
     action.reset()
@@ -103,9 +104,11 @@ export default function PaymentProviders({
       >
         <Box alignItems="center" justifyContent="between" gap="m">
           <Text variant="heading-xs" as="h3">
-            {active ? 'Connected to Asaas' : 'No payment provider connected'}
+            {provider
+              ? `Connected to ${provider}`
+              : 'No payment provider connected'}
           </Text>
-          {active || abacate ? (
+          {provider ? (
             <Button
               size="sm"
               variant="secondary"
@@ -124,11 +127,11 @@ export default function PaymentProviders({
         {switching && (
           <Alert
             variant="warning"
-            title={`Disable ${abacate ? 'AbacatePay' : 'Asaas'} for this organization?`}
+            title={`Disable ${provider} for this organization?`}
             description="Unpaid checkouts will need a new link. Payments already submitted will still be verified. Renewals won't switch accounts."
             actions={[
               {
-                text: 'Disconnect Asaas',
+                text: `Disconnect ${provider}`,
                 loading: action.isPending,
                 onClick: () => action.mutate('disconnect'),
               },
@@ -245,7 +248,7 @@ export default function PaymentProviders({
               action.variables === 'test'
                 ? `Connected to Asaas account ending in ${action.data.account_suffix}.`
                 : action.variables === 'disconnect'
-                  ? 'Asaas disconnected. Only free purchases are available.'
+                  ? 'Payment provider disconnected. Only free purchases are available.'
                   : 'Asaas credentials saved.'
             }
           />

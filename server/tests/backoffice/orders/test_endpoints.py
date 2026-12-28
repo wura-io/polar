@@ -60,8 +60,12 @@ async def order(
 
 @pytest.mark.anyio
 class TestRefund:
-    async def test_asaas_full_refunds_only(
+    @pytest.mark.parametrize(
+        "processor", [PaymentProcessor.asaas, PaymentProcessor.abacatepay]
+    )
+    async def test_direct_full_refunds_only(
         self,
+        processor: PaymentProcessor,
         backoffice_client: httpx2.AsyncClient,
         order: Order,
         session: AsyncSession,
@@ -70,7 +74,7 @@ class TestRefund:
             order.id
         )
         assert payment is not None
-        payment.processor = PaymentProcessor.asaas
+        payment.processor = processor
         await session.flush()
         response = await backoffice_client.get(f"/orders/{order.id}/refund")
         assert response.status_code == 200

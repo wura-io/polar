@@ -2,6 +2,7 @@ import asyncio
 import base64
 import hmac
 import json
+from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 from uuid import UUID, uuid4
 
@@ -44,7 +45,10 @@ from polar.integrations.abacatepay.tasks import (
 from polar.integrations.abacatepay.webhooks import PUBLIC_KEY, Transparent
 from polar.kit.db.postgres import create_async_sessionmaker
 from polar.kit.encryption import get_key_provider
+from polar.metrics.repository import MetricDashboardRepository
+from polar.metrics.schemas import NetSalesParams
 from polar.models import Checkout, Organization, User, UserOrganization
+from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.checkout import CheckoutStatus
 from polar.models.dispute import DisputeStatus
 from polar.models.external_event import ExternalEventSource
@@ -65,13 +69,11 @@ from polar.version import V2027_01
 from polar.worker import RedisMiddleware, SQLAlchemyMiddleware
 from tests.fixtures.database import SaveFixture, save_fixture_factory
 from tests.fixtures.random_objects import (
-    create_account,
     create_checkout,
     create_checkout_link,
     create_customer,
     create_organization,
     create_product,
-    create_user,
 )
 from tests.integrations.abacatepay.fixtures import (
     CUSTOMER,
@@ -190,7 +192,6 @@ class TestAbacatePay:
             organization=organization,
             recurring_interval=None,
             prices=[(4700, "brl")],
-            is_tax_applicable=False,
         )
         organization.default_presentment_currency = PresentmentCurrency.brl
         await save_fixture(organization)
@@ -198,7 +199,7 @@ class TestAbacatePay:
         original = await checkout_service.checkout_link_create(session, link)
         url = f"/v1/organizations/{organization.id}/payment-providers/"
         assert (await client.post(url + "abacatepay/test")).status_code == 200
-        assert (await client.put(url, json={"processor": "stripe"})).status_code == 200
+        assert (await client.put(url, json={"processor": None})).status_code == 200
         http_mocks["GET", f"{BASE}/stores/get"].return_value = success(
             {"id": "store_replacement"}
         )
@@ -238,7 +239,6 @@ class TestAbacatePay:
             organization=organization,
             recurring_interval=interval,
             prices=[(4700, "brl")],
-            is_tax_applicable=False,
         )
         checkout = await checkout_service.create(
             session,
@@ -532,7 +532,12 @@ class TestAbacatePay:
         assert submitted.token is None
         data = json.loads(post.call_args.args[0].content)["data"]
         assert data["token"] == "ctok_test"
-        payment = {**PAYMENT, "metadata": data["metadata"]}
+        payment = {
+            **PAYMENT,
+            "metadata": data["metadata"],
+            "updatedAt": "2026-01-31T23:59:00Z",
+            "platformFee": 180,
+        }
         http_mocks["GET", f"{BASE}/transparents/list"] = Mock(
             return_value=page(payment)
         )
@@ -593,7 +598,9 @@ class TestAbacatePay:
         assert connection
         notification = Transparent.model_validate(payment)
         for status in ("PAID", "APPROVED"):
-            lookup.return_value = success({**payment, "status": status})
+            lookup.return_value = success(
+                {**payment, "status": status, "updatedAt": "2026-02-01T00:00:10Z"}
+            )
             await process(
                 session,
                 reference,
@@ -602,6 +609,18 @@ class TestAbacatePay:
                 event_type="transparent.completed",
             )
         assert row.payment.processor_metadata["status"] == "PAID"
+        assert row.payment.processor_id == f"abacatepay:{connection}:card_test"
+        report = MetricDashboardRepository.from_session(session)
+        filters = NetSalesParams(
+            organization_id=order.organization_id,
+            connection_id=connection,
+            start=datetime(2026, 1, 1, tzinfo=UTC),
+            end=datetime(2026, 2, 1, tzinfo=UTC),
+        )
+        assert not await report.net_sales(filters, AsaasEnvironment.production)
+        (sale,) = await report.net_sales(filters, AsaasEnvironment.sandbox)
+        assert sale["net_sales"] == 4700
+        assert sale["after_fees"] == 4520
         assert (
             len(
                 await PaymentRepository.from_session(session).get_all_by_order(order.id)
@@ -609,7 +628,9 @@ class TestAbacatePay:
             == 1
         )
         for index, status in enumerate(("UNDER_DISPUTE", resolution, resolution)):
-            lookup.return_value = success({**payment, "status": status})
+            lookup.return_value = success(
+                {**payment, "status": status, "updatedAt": "2026-02-05T00:00:00Z"}
+            )
             dispute_event = await external_event_service.enqueue(
                 session,
                 ExternalEventSource.abacatepay,
@@ -626,11 +647,19 @@ class TestAbacatePay:
             order.id
         )
         await session.refresh(order)
+        filters.start = filters.end
+        filters.end = datetime(2026, 3, 1, tzinfo=UTC)
+        adjustments = await report.net_sales(filters, AsaasEnvironment.sandbox)
         if expected == DisputeStatus.won:
             assert order.status == OrderStatus.paid
             assert not refunds
+            assert not adjustments
         else:
             assert order.refunded
+            (loss,) = adjustments
+            assert loss["refunds"] == 4700
+            assert loss["chargeback_losses"] == 0
+            assert loss["net_sales"] == -4700
             (refund,) = refunds
             assert refund.total_amount == order.total_amount
             assert refund.processor == PaymentProcessor.abacatepay
@@ -670,6 +699,7 @@ class TestAbacatePay:
                     "devMode": not settings.is_production(),
                     "id": f"card_{data['metadata']['polarAttemptId']}",
                     "metadata": data["metadata"],
+                    "updatedAt": datetime.now(UTC).isoformat(),
                 }
             )
 
@@ -759,6 +789,21 @@ class TestAbacatePay:
             await session.refresh(invoice)
             assert invoice.paid
             assert len(await orders.get_all_by_subscription(subscription.id)) == 2
+            filters = NetSalesParams(
+                organization_id=invoice.organization_id,
+                connection_id=purchase.abacatepay_connection_id,
+                start=first.created_at - timedelta(days=1),
+                end=datetime.now(UTC) + timedelta(days=1),
+            )
+            (sales,) = await MetricDashboardRepository.from_session(session).net_sales(
+                filters,
+                AsaasEnvironment.production
+                if settings.is_production()
+                else AsaasEnvironment.sandbox,
+            )
+            assert sales["net_sales"] == 9400
+            assert sales["gateway_fees"] is None
+            assert sales["after_fees"] is None
             assert post.call_count == (
                 3 if interval == SubscriptionRecurringInterval.month else 2
             )
@@ -782,8 +827,7 @@ async def test_concurrent_redelivery_after_worker_rollback(
     )
     async with sessions.begin() as setup:
         save = save_fixture_factory(setup)
-        account = await create_account(save, await create_user(save))
-        organization = await create_organization(save, account)
+        organization = await create_organization(save)
         await abacatepay_service.configure(
             setup,
             organization,
@@ -799,7 +843,6 @@ async def test_concurrent_redelivery_after_worker_rollback(
             organization=organization,
             recurring_interval=None,
             prices=[(4700, "brl")],
-            is_tax_applicable=False,
         )
         customer = await create_customer(
             save, organization=organization, stripe_customer_id=None
@@ -876,7 +919,6 @@ async def test_concurrent_redelivery_after_worker_rollback(
             merchant,
             paid,
             amount=paid.net_amount,
-            tax_amount=paid.tax_amount,
             reason=RefundReason.customer_request,
         )
     enqueue.assert_called_once_with("abacatepay.refund", refund.id)

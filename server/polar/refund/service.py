@@ -275,7 +275,11 @@ class RefundService:
             if not 0 < amount <= order.refundable_amount:
                 raise RefundAmountTooHigh(order)
             if amount != order.refundable_amount or amount != payment.amount:
-                provider = "Asaas" if payment.processor == PaymentProcessor.asaas else "AbacatePay"
+                provider = (
+                    "Asaas"
+                    if payment.processor == PaymentProcessor.asaas
+                    else "AbacatePay"
+                )
                 raise RefundsBlocked(
                     order, f"Only full refunds are available for {provider} payments."
                 )

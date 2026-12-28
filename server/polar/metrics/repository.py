@@ -16,7 +16,7 @@ from .schemas import NetSalesParams
 # Aggregate one row per effective movement, never a refund x dispute join.
 _PAYMENT_FACTS = """
 WITH sales AS (
-    SELECT p.id, p.organization_id, o.id AS order_id, s.started_at, o.subscription_id, p.currency, p.processor, a.id AS connection_id,
+    SELECT p.id, p.organization_id, o.id AS order_id, s.started_at, o.subscription_id, p.currency, p.processor, coalesce(a.id, b.id) AS connection_id,
            o.discount_amount AS discount,
            p.amount, p.confirmed_at,
            CASE WHEN p.processor_metadata->>'fee_amount' ~ '^[0-9]{1,18}$'
@@ -27,6 +27,9 @@ WITH sales AS (
              OR p.confirmed_at IS NULL
              OR (p.processor = 'asaas' AND (a.id IS NULL OR p.currency <> 'brl'
              OR (p.processor_id LIKE 'asaas:%' AND split_part(p.processor_id, ':', 2) <> a.id::text)))
+             OR (p.processor = 'abacatepay' AND (b.id IS NULL OR p.currency <> 'brl'
+                 OR b.id IS DISTINCT FROM c.abacatepay_connection_id
+                 OR p.processor_id NOT LIKE 'abacatepay:' || b.id::text || ':%'))
              OR count(*) OVER (PARTITION BY p.order_id) <> 1 AS invalid
     FROM payments p
     LEFT JOIN orders o ON o.id = p.order_id AND o.organization_id = p.organization_id AND o.deleted_at IS NULL
@@ -35,11 +38,14 @@ WITH sales AS (
         AND c.organization_id = p.organization_id
     LEFT JOIN asaas_connections a ON p.processor = 'asaas' AND a.id = c.asaas_connection_id
         AND a.organization_id = p.organization_id
+    LEFT JOIN abacatepay_attempts attempt ON p.processor = 'abacatepay' AND attempt.id = p.id
+    LEFT JOIN abacatepay_connections b ON b.id = attempt.connection_id AND b.organization_id = p.organization_id
     WHERE p.organization_id = ANY(CAST(:orgs AS uuid[])) AND p.deleted_at IS NULL AND p.status = 'succeeded'
         AND (a.id IS NULL OR a.environment = :environment)
+        AND (b.id IS NULL OR b.dev_mode = (:environment = 'sandbox'))
         AND (CAST(:products AS uuid[]) IS NULL OR o.product_id = ANY(CAST(:products AS uuid[])))
         AND (CAST(:customers AS uuid[]) IS NULL OR o.customer_id = ANY(CAST(:customers AS uuid[])))
-        AND (CAST(:connection AS uuid) IS NULL OR a.id = :connection)
+        AND (CAST(:connection AS uuid) IS NULL OR coalesce(a.id, b.id) = :connection)
 ), refunds_by_payment AS (
     SELECT p.id, CASE WHEN r.organization_id = p.organization_id THEN r.id END AS refund_id,
            r.amount, r.status, r.effective_at, r.reversed_at,
@@ -68,8 +74,8 @@ WITH sales AS (
         SELECT EXISTS (
             SELECT 1 FROM refunds_by_payment r WHERE r.id = p.id
               AND r.effective_at IS NOT NULL AND r.amount = d.amount
-              AND (r.dispute_id = d.id OR (p.processor = 'asaas' AND r.amount = p.amount
-                   AND r.processor_reason = 'external' AND r.dispute_id IS NULL))
+              AND (r.dispute_id = d.id OR (r.amount = p.amount AND r.dispute_id IS NULL
+                   AND (p.processor = 'abacatepay' OR (p.processor = 'asaas' AND r.processor_reason = 'external'))))
         ) AS covered
     ) overlap_check
 ), movements AS (

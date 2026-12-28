@@ -30,7 +30,7 @@ There is no gateway subscription, schedule, split or fallback account.
    for a fresh token. After a renewal decline, the authenticated buyer can
    retry the **same** invoice in the portal with its saved card. This does
    not replace an invalid saved card.
-   Switching to Stripe disables new debits on this connection; previously
+   Disconnecting the store disables new debits on this connection; previously
    submitted attempts still reconcile against the original store.
 
 The `2027-01` client confirmation accepts an `abacatepay` object with
@@ -110,10 +110,16 @@ is the [provider's success signal](https://docs.abacatepay.com/pages/pagamentos/
 when settlement is the first observation. `UNDER_DISPUTE` and `REFUNDED`
 are adjustments, not new sales.
 
+Net sales use the original checkout connection and environment. The payment
+key includes the connection ID; only the raw charge ID goes to AbacatePay.
+The approval or signed completion supplies the confirmation time. A later
+settlement does not move the sale. Missing fees remain unknown. A lost dispute
+covered by a full refund deducts the principal only once.
+
 ## Full refunds
 
-Use **Refund order** or `POST /v1/refunds/` with the entire original subtotal.
-Polar includes tax and rejects partial returns. The original store must be
+Use **Refund order** or `POST /v1/refunds/` with the full amount paid after
+discounts. Polar rejects partial returns. The original store must be
 enabled and its API key needs `REFUND:CREATE`. Refunding a subscription
 invoice does not cancel the subscription.
 

@@ -4,7 +4,15 @@ from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AliasPath, BaseModel, Field, SecretStr, StrictBool, ValidationError
+from pydantic import (
+    AliasPath,
+    AwareDatetime,
+    BaseModel,
+    Field,
+    SecretStr,
+    StrictBool,
+    ValidationError,
+)
 from starlette.datastructures import Headers, QueryParams
 
 from polar.exceptions import BadRequest, PolarError
@@ -27,6 +35,7 @@ class Reference(BaseModel):
 
 class Transparent(BaseModel):
     id: ChargeID
+    updatedAt: AwareDatetime | None = None
     amount: Amount
     currency: Literal["BRL"] = "BRL"
     devMode: StrictBool

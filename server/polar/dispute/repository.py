@@ -89,14 +89,14 @@ class DisputeRepository(
         )
         return await self.get_one_or_none(statement)
 
-    async def get_asaas_dispute(
-        self, payment_id: UUID, scoped_id: str, legacy_id: str
+    async def get_external_dispute(
+        self, payment: Payment, scoped_id: str, legacy_id: str
     ) -> Dispute | None:
         return await self.get_one_or_none(
             self.get_base_statement()
             .where(
-                Dispute.payment_id == payment_id,
-                Dispute.payment_processor == PaymentProcessor.asaas,
+                Dispute.payment_id == payment.id,
+                Dispute.payment_processor == payment.processor,
                 Dispute.payment_processor_id.in_([scoped_id, legacy_id]),
             )
             .options(*self.get_eager_options())

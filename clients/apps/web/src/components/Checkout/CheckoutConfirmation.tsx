@@ -278,7 +278,8 @@ export const CheckoutConfirmation = ({
                 {checkout.payment_processor === 'asaas'
                   ? t('checkout.form.asaasSandbox')
                   : checkout.payment_processor === 'abacatepay' &&
-                      checkout.payment_processor_metadata.environment === 'sandbox'
+                      checkout.payment_processor_metadata.environment ===
+                        'sandbox'
                     ? t('checkout.form.abacatePaySandbox')
                     : t('checkout.footer.sellerSupport')}
               </p>

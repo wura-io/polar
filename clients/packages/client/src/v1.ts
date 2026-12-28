@@ -7842,6 +7842,52 @@ export interface webhooks {
 }
 export interface components {
   schemas: {
+    /** AbacatePayCard */
+    AbacatePayCard: {
+      /**
+       * Token
+       * Format: password
+       */
+      token: string
+      /**
+       * Tax Id
+       * Format: password
+       */
+      tax_id: string
+      /**
+       * Cellphone
+       * Format: password
+       */
+      cellphone: string
+      /** Auto Renew */
+      auto_renew: boolean
+    }
+    /** AbacatePayCredentials */
+    AbacatePayCredentials: {
+      /**
+       * Api Key
+       * Format: password
+       */
+      api_key: string
+      /** Public Key */
+      public_key: string
+      /**
+       * Webhook Secret
+       * Format: password
+       */
+      webhook_secret: string
+      /** Off Session */
+      off_session: boolean
+    }
+    /** AbacatePaySettings */
+    AbacatePaySettings: {
+      /** Account Suffix */
+      account_suffix: string
+      /** Webhook Url */
+      webhook_url: string | null
+      /** Off Session */
+      off_session: boolean
+    }
     /** Address */
     Address: {
       /** Line1 */
@@ -14299,7 +14345,7 @@ export interface components {
       product_id?: string
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       * @description Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices.
        */
       amount?: number
       /**
@@ -14322,8 +14368,6 @@ export interface components {
       customer_billing_name?: string | null
       /** @description Billing address of the customer. */
       customer_billing_address?: components['schemas']['AddressInput']
-      /** Customer Tax Id */
-      customer_tax_id?: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -35759,6 +35803,17 @@ export interface components {
       totals?: {
         [key: string]: string
       }
+    }
+    /** ProviderError */
+    ProviderError: {
+      /**
+       * Error
+       * @example ProviderError
+       * @constant
+       */
+      error: 'ProviderError'
+      /** Detail */
+      detail: string
     }
     /**
      * RecurringInterval

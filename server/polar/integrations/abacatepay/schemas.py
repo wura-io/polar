@@ -121,12 +121,16 @@ class ChargeStatus(StrEnum):
 class Charge(BaseModel, frozen=True):
     id: ChargeID
     status: ChargeStatus
+    updated_at: AwareDatetime | None = None
+    fee: int | None = None
     saved_card: SavedCard | None = Field(default=None, exclude=True, repr=False)
 
 
 class CardPayment(BaseModel):
     id: ChargeID
     status: ChargeStatus
+    updatedAt: AwareDatetime | None = None
+    platformFee: int | None = Field(default=None, strict=True, ge=0)
     amount: Amount
     currency: Literal["BRL"]
     devMode: StrictBool

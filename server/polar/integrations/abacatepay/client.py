@@ -251,7 +251,13 @@ class AbacatePayClient:
                 customer_id=attempt.customer_id,
                 token=payment.cardToken,
             )
-        return Charge(id=payment.id, status=payment.status, saved_card=saved_card)
+        return Charge(
+            id=payment.id,
+            status=payment.status,
+            updated_at=payment.updatedAt,
+            fee=payment.platformFee,
+            saved_card=saved_card,
+        )
 
     async def refund(self, charge: Charge) -> None:
         if not charge.status.successful:

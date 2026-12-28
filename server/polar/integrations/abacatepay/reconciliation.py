@@ -175,6 +175,7 @@ async def lock_adjustment_order(session: AsyncSession, payment: Payment) -> Orde
         or order.checkout_id != payment.checkout_id
         or order.total_amount != payment.amount
         or order.currency != payment.currency
+        or not order.paid
     ):
         raise PolarTaskError("AbacatePay adjustment does not match the order")
     return order
@@ -208,8 +209,6 @@ async def submit_refund(
         or pending.currency != order.currency
         or pending.total_amount != payment.amount
         or pending.amount != order.refundable_amount
-        or pending.tax_amount != order.refundable_tax_amount
-        or pending.total_amount > order.remaining_balance
         or any(d.status != DisputeStatus.won for d in disputes)
     ):
         await refund_service.finish_request(
@@ -250,6 +249,17 @@ async def record_adjustment(
             await refund_service.reconcile_external(
                 session, order, payment, payment.amount
             )
+        if charge.updated_at is not None:
+            refunds = await RefundRepository.from_session(
+                session
+            ).get_succeeded_by_order(order.id)
+            for refund in refunds:
+                if (
+                    refund.payment_id == payment.id
+                    and refund.amount == payment.amount
+                    and refund.effective_at is None
+                ):
+                    refund.effective_at = charge.updated_at
     if disputed:
         status = {
             ChargeStatus.under_dispute: DisputeStatus.under_review,
@@ -264,6 +274,7 @@ async def record_adjustment(
             status=status,
             total=payment.amount,
             reason=None,
+            effective_at=charge.updated_at,
         )
 
 
@@ -370,9 +381,14 @@ async def process(
         customer_id=row.customer_id,
         renewal_consent=row.consented_at is not None,
     )
+    prefix = f"abacatepay:{row.connection_id}:"
     charge_id = (
-        payment.processor_id if payment.processor_id.startswith("card_") else None
+        payment.processor_id.removeprefix(prefix)
+        if payment.processor_id.startswith(prefix)
+        else None
     )
+    if payment.is_succeeded and not charge_id:
+        raise PolarTaskError("Invalid AbacatePay charge binding")
     if refund_id and (
         not payment.is_succeeded or not charge_id or not row.submitted_at
     ):
@@ -432,7 +448,7 @@ async def process(
 
     previous = payment.processor_metadata.get("status")
     if charge.status == ChargeStatus.pending:
-        if not payment.is_succeeded and payment.processor_id != charge.id:
+        if not payment.is_succeeded and not payment.processor_id.startswith(prefix):
             # Retry rolls back this worker's transaction. Keep the verified ID for
             # direct lookup even when the charge is not yet visible in the list.
             async with SQLAlchemyMiddleware.transaction() as independent:
@@ -441,7 +457,7 @@ async def process(
                 )
                 if pending is None or pending.status != PaymentStatus.pending:
                     raise PolarTaskError("Missing pending AbacatePay payment")
-                pending.processor_id = charge.id
+                pending.processor_id = prefix + charge.id
                 pending.processor_metadata = {"status": charge.status.value}
         raise Retry()
     if (
@@ -456,6 +472,25 @@ async def process(
         or previous == ChargeStatus.under_dispute
         or event_type in {"transparent.disputed", "transparent.lost"}
     )
+    # PAID is settlement, not the sale date. A delayed completion can supply
+    # the original approval time even after the provider reports a refund.
+    if charge.status != ChargeStatus.failed:
+        approved_at = (
+            event.updatedAt
+            if event is not None and event_type == "transparent.completed"
+            else None
+        )
+        if approved_at is None and charge.status == ChargeStatus.approved:
+            approved_at = charge.updated_at
+        if approved_at and (
+            payment.confirmed_at is None or approved_at < payment.confirmed_at
+        ):
+            payment.confirmed_at = approved_at
+        if charge.fee is not None and charge.status.successful:
+            payment.processor_metadata = {
+                **payment.processor_metadata,
+                "fee_amount": charge.fee,
+            }
     if payment.is_succeeded and (
         charge.status in {ChargeStatus.failed, ChargeStatus.approved}
         or (
@@ -470,7 +505,7 @@ async def process(
         raise PolarTaskError(
             "AbacatePay adjustment before fulfillment; review the original charge"
         )
-    payment.processor_id = charge.id
+    payment.processor_id = prefix + charge.id
     payment.processor_metadata = {
         **payment.processor_metadata,
         "status": charge.status.value,

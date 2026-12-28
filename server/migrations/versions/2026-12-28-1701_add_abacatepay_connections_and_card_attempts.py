@@ -1,7 +1,7 @@
 """add abacatepay connections and card attempts
 
 Revision ID: 00d935aa9446
-Revises: 01acc9b84269
+Revises: 0275e999e67b
 Create Date: 2026-12-28 13:51:21.412847
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "00d935aa9446"
-down_revision = "01acc9b84269"
+down_revision = "0275e999e67b"
 branch_labels: tuple[str] | None = None
 depends_on: tuple[str] | None = None
 

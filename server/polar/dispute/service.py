@@ -119,7 +119,7 @@ class DisputeService:
         )
         return await repository.get_one_or_none(statement)
 
-    async def reconcile_asaas(
+    async def reconcile_external(
         self,
         session: AsyncSession,
         order: Order,
@@ -133,8 +133,8 @@ class DisputeService:
     ) -> None:
         repository = DisputeRepository.from_session(session)
         scoped_id = f"{payment.id}:{processor_id}"
-        dispute = await repository.get_asaas_dispute(
-            payment.id, scoped_id, processor_id
+        dispute = await repository.get_external_dispute(
+            payment, scoped_id, processor_id
         )
         event: Literal[
             WebhookEventType.dispute_created, WebhookEventType.dispute_updated
@@ -142,7 +142,7 @@ class DisputeService:
         if dispute is None:
             dispute = await repository.create(
                 Dispute(
-                    payment_processor=PaymentProcessor.asaas,
+                    payment_processor=payment.processor,
                     payment_processor_id=scoped_id,
                     status=status,
                     amount=total,
@@ -155,7 +155,7 @@ class DisputeService:
             event = WebhookEventType.dispute_created
         else:
             if dispute.payment_id != payment.id or dispute.amount != total:
-                raise DisputeError("Inconsistent Asaas chargeback")
+                raise DisputeError("Inconsistent external chargeback")
             recovered = (
                 dispute.status == DisputeStatus.lost and status == DisputeStatus.won
             )

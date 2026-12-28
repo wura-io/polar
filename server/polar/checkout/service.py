@@ -685,6 +685,13 @@ class CheckoutService:
             ):
                 checkout.is_business_customer = True
 
+        if processor == PaymentProcessor.abacatepay:
+            checkout.payment_processor_metadata = (
+                await abacatepay_service.checkout_metadata(
+                    session, product.organization.id, connection_id
+                )
+            )
+
         # `None` locale would opt in to browser-based language detection.
         # If people haven't opted in to this yet, we hardcode the default locale
         # to `en-US` to keep the current behavior
@@ -998,6 +1005,13 @@ class CheckoutService:
                     key: value,
                 }
 
+        if processor == PaymentProcessor.abacatepay:
+            checkout.payment_processor_metadata = (
+                await abacatepay_service.checkout_metadata(
+                    session, checkout_link.organization.id, connection_id
+                )
+            )
+
         # Allow people setting locale on checkout links
         #
         # `None` locale would opt in to browser-based language detection.
@@ -1103,17 +1117,29 @@ class CheckoutService:
         self._set_final_price(checkout)
         if checkout.is_payment_form_required:
             if (
-                checkout.payment_processor != PaymentProcessor.asaas
-                or checkout.asaas_connection_id is None
+                checkout.payment_processor == PaymentProcessor.asaas
+                and checkout.asaas_connection_id
             ):
+                matches = isinstance(checkout_confirm, CheckoutConfirmAsaas)
+            elif (
+                checkout.payment_processor == PaymentProcessor.abacatepay
+                and checkout.abacatepay_connection_id
+            ):
+                matches = isinstance(checkout_confirm, CheckoutConfirmAbacatePay)
+            else:
                 raise PaymentNotReady(
                     "No direct payment connection supports this checkout."
                 )
-            if not isinstance(checkout_confirm, CheckoutConfirmAsaas):
+            if not matches:
                 raise NotPermitted("Confirmation does not match the payment processor.")
-        elif isinstance(checkout_confirm, CheckoutConfirmSharedPaymentToken) or (
-            isinstance(checkout_confirm, CheckoutConfirmStripe)
-            and checkout_confirm.confirmation_token_id is not MISSING
+        elif (
+            isinstance(checkout_confirm, CheckoutConfirmAbacatePay)
+            and checkout_confirm.abacatepay is not None
+            or isinstance(checkout_confirm, CheckoutConfirmSharedPaymentToken)
+            or (
+                isinstance(checkout_confirm, CheckoutConfirmStripe)
+                and checkout_confirm.confirmation_token_id is not MISSING
+            )
         ):
             raise NotPermitted("A free checkout does not accept a payment token.")
         errors: list[ValidationError] = []
@@ -1178,7 +1204,9 @@ class CheckoutService:
             auth_subject,
             checkout,
             checkout_confirm
-            if isinstance(checkout_confirm, CheckoutConfirmAsaas)
+            if isinstance(
+                checkout_confirm, (CheckoutConfirmAsaas, CheckoutConfirmAbacatePay)
+            )
             else None,
         )
         if not checkout.is_payment_form_required:
@@ -1208,7 +1236,7 @@ class CheckoutService:
         session: AsyncSession,
         auth_subject: AuthSubject[User | Anonymous],
         checkout: Checkout,
-        confirmation: CheckoutConfirmAsaas | None,
+        confirmation: CheckoutConfirmAsaas | CheckoutConfirmAbacatePay | None,
     ) -> bool:
         async with self._create_or_update_customer(session, auth_subject, checkout) as (
             customer,
@@ -1246,14 +1274,23 @@ class CheckoutService:
                 raise DiscountRedemptionLimitReached(checkout)
             if not checkout.is_payment_form_required:
                 return generate_session
+            if checkout.payment_method_type not in (None, "card"):
+                raise NotPermitted("This checkout only accepts card payments.")
+            if isinstance(confirmation, CheckoutConfirmAbacatePay):
+                await session.flush()
+                try:
+                    await abacatepay_service.confirm(
+                        session, checkout, confirmation.abacatepay
+                    )
+                except BadRequest as exc:
+                    raise PaymentError(checkout, None, exc.message) from None
+                return generate_session
             if confirmation is None or not checkout.supports_asaas_card:
                 raise PaymentError(
                     checkout,
                     None,
                     "This checkout does not support Asaas card payments.",
                 )
-            if checkout.payment_method_type not in (None, "card"):
-                raise NotPermitted("This checkout only accepts card payments.")
             auto_renew = confirmation.asaas_auto_renew is True
             if auto_renew != checkout.asaas_auto_renew_required:
                 raise PaymentError(
@@ -1337,14 +1374,8 @@ class CheckoutService:
             and checkout.is_payment_required
             and (
                 payment is None
-                or not payment.is_succeeded
-                or payment.checkout_id != checkout.id
-                or payment.processor != PaymentProcessor.abacatepay
                 or checkout.payment_processor_metadata.get("abacatepay_attempt")
                 != str(payment.id)
-                or payment.organization_id != checkout.organization_id
-                or payment.amount != checkout.total_amount
-                or payment.currency != checkout.currency
                 or (
                     product.is_recurring
                     and payment_method is None
@@ -1581,7 +1612,7 @@ class CheckoutService:
         if checkout.status != CheckoutStatus.confirmed:
             return checkout
 
-        # An Asaas charge can settle after the client disconnects. Only the
+        # A direct charge can settle after the client disconnects. Only the
         # verification job can resolve it; never reopen it for another charge.
         if checkout.payment_processor in (
             PaymentProcessor.asaas,

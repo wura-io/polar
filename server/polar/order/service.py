@@ -1590,6 +1590,20 @@ class OrderService:
     ) -> None:
         if payment_mode == PaymentMode.sync:
             raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+        if order.payment_processor_metadata.get("processor") == "abacatepay":
+            if (
+                plan_change
+                or order.billing_reason != OrderBillingReasonInternal.subscription_cycle
+            ):
+                raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+            try:
+                async with self.acquire_payment_lock(session, order):
+                    await abacatepay_service.queue_renewal(
+                        session, subscription, order, PaymentTrigger.subscription_cycle
+                    )
+                return
+            except NotPermitted:
+                pass
         if order.payment_processor_metadata.get("processor") == "asaas":
             if not plan_change and order.billing_reason not in {
                 OrderBillingReasonInternal.subscription_cycle,
@@ -1773,8 +1787,13 @@ class OrderService:
             or payment.organization_id != order.organization_id
             or payment.amount != order.due_amount
             or payment.currency != order.currency
-            or (order.payment_processor_metadata.get("processor") == "asaas")
-            != (payment.processor == PaymentProcessor.asaas)
+            or (
+                order.payment_processor_metadata.get("processor")
+                in {"asaas", "abacatepay"}
+                or payment.processor
+                in {PaymentProcessor.asaas, PaymentProcessor.abacatepay}
+            )
+            and order.payment_processor_metadata.get("processor") != payment.processor
         ):
             raise NotPermitted("Payment does not match this order.")
         previous_status = order.status
