@@ -4,6 +4,7 @@ import type {
   ListResourceOrder,
   MetadataQuery,
   Order,
+  OrderBillingReason,
   OrderCreate,
   OrderCreateExternal,
   OrderCreateExternalCustomer,
@@ -58,6 +59,8 @@ export const listOrders = <R extends References = NoConfig>(client: ClientBase) 
       checkout_id?: string | string[] | null;
       subscription_id?: string | string[] | null;
       status?: OrderStatus | OrderStatus[] | null;
+      billing_reason?: OrderBillingReason | OrderBillingReason[] | null;
+      custom_field_slug?: string | string[] | null;
       query?: string | null;
       created_after?: string | null;
       created_before?: string | null;
@@ -80,6 +83,8 @@ export const listOrders = <R extends References = NoConfig>(client: ClientBase) 
       checkout_id: query?.checkout_id,
       subscription_id: query?.subscription_id,
       status: query?.status,
+      billing_reason: query?.billing_reason,
+      custom_field_slug: query?.custom_field_slug,
       query: query?.query,
       created_after: query?.created_after,
       created_before: query?.created_before,
@@ -124,6 +129,8 @@ export const iterListOrders = <R extends References = NoConfig>(client: ClientBa
       checkout_id?: string | string[] | null;
       subscription_id?: string | string[] | null;
       status?: OrderStatus | OrderStatus[] | null;
+      billing_reason?: OrderBillingReason | OrderBillingReason[] | null;
+      custom_field_slug?: string | string[] | null;
       query?: string | null;
       created_after?: string | null;
       created_before?: string | null;

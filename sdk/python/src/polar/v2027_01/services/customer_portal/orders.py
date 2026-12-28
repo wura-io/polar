@@ -37,6 +37,7 @@ from polar.v2027_01.outputs import (
     CustomerOrderInvoice,
     CustomerOrderReceipt,
     ListResourceCustomerOrder,
+    PaymentRecoveryOrder,
 )
 
 
@@ -206,9 +207,9 @@ class OrdersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
-    ) -> CustomerOrder:
+    ) -> CustomerOrder | PaymentRecoveryOrder:
         """
-        Get an order by ID for the authenticated customer.
+        Get an order. Payment recovery tokens return only the amount, currency and payment status.
 
         Args:
             id: The order ID.
@@ -238,7 +239,9 @@ class OrdersSync(SyncServiceBase):
             404: ResourceNotFound,
             422: HTTPValidationError,
         }
-        return parse_response_json(response, CustomerOrder, method_errors)
+        return parse_response_json(
+            response, CustomerOrder | PaymentRecoveryOrder, method_errors
+        )
 
     def update(
         self,
@@ -291,7 +294,7 @@ class OrdersSync(SyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CustomerOrderPayPaymentMethod],
-    ) -> CustomerOrder: ...
+    ) -> CustomerOrder | PaymentRecoveryOrder: ...
 
     @typing.overload
     def pay(
@@ -301,7 +304,7 @@ class OrdersSync(SyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CustomerOrderPayConfirmationToken],
-    ) -> CustomerOrder: ...
+    ) -> CustomerOrder | PaymentRecoveryOrder: ...
 
     @typing.overload
     def pay(
@@ -311,7 +314,7 @@ class OrdersSync(SyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CustomerOrderPaySharedPaymentToken],
-    ) -> CustomerOrder: ...
+    ) -> CustomerOrder | PaymentRecoveryOrder: ...
 
     @typing.overload
     def pay(
@@ -321,7 +324,7 @@ class OrdersSync(SyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CustomerOrderPayWithoutCredentials],
-    ) -> CustomerOrder: ...
+    ) -> CustomerOrder | PaymentRecoveryOrder: ...
 
     def pay(
         self,
@@ -330,9 +333,12 @@ class OrdersSync(SyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Any,
-    ) -> CustomerOrder:
+    ) -> CustomerOrder | PaymentRecoveryOrder:
         """
-        Submit payment for an order for asynchronous settlement.
+        Submit payment for asynchronous settlement.
+
+        A payment recovery token accepts only a replacement shared_payment_token_id
+        and returns the same limited fields as the recovery order lookup.
 
         Args:
             id: The order ID.
@@ -372,7 +378,9 @@ class OrdersSync(SyncServiceBase):
             422: HTTPValidationError,
             429: ManualRetryLimitExceeded,
         }
-        return parse_response_json(response, CustomerOrder, method_errors)
+        return parse_response_json(
+            response, CustomerOrder | PaymentRecoveryOrder, method_errors
+        )
 
     def invoice(
         self,
@@ -664,9 +672,9 @@ class OrdersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
-    ) -> CustomerOrder:
+    ) -> CustomerOrder | PaymentRecoveryOrder:
         """
-        Get an order by ID for the authenticated customer.
+        Get an order. Payment recovery tokens return only the amount, currency and payment status.
 
         Args:
             id: The order ID.
@@ -696,7 +704,9 @@ class OrdersAsync(AsyncServiceBase):
             404: ResourceNotFound,
             422: HTTPValidationError,
         }
-        return parse_response_json(response, CustomerOrder, method_errors)
+        return parse_response_json(
+            response, CustomerOrder | PaymentRecoveryOrder, method_errors
+        )
 
     async def update(
         self,
@@ -749,7 +759,7 @@ class OrdersAsync(AsyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CustomerOrderPayPaymentMethod],
-    ) -> CustomerOrder: ...
+    ) -> CustomerOrder | PaymentRecoveryOrder: ...
 
     @typing.overload
     async def pay(
@@ -759,7 +769,7 @@ class OrdersAsync(AsyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CustomerOrderPayConfirmationToken],
-    ) -> CustomerOrder: ...
+    ) -> CustomerOrder | PaymentRecoveryOrder: ...
 
     @typing.overload
     async def pay(
@@ -769,7 +779,7 @@ class OrdersAsync(AsyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CustomerOrderPaySharedPaymentToken],
-    ) -> CustomerOrder: ...
+    ) -> CustomerOrder | PaymentRecoveryOrder: ...
 
     @typing.overload
     async def pay(
@@ -779,7 +789,7 @@ class OrdersAsync(AsyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CustomerOrderPayWithoutCredentials],
-    ) -> CustomerOrder: ...
+    ) -> CustomerOrder | PaymentRecoveryOrder: ...
 
     async def pay(
         self,
@@ -788,9 +798,12 @@ class OrdersAsync(AsyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Any,
-    ) -> CustomerOrder:
+    ) -> CustomerOrder | PaymentRecoveryOrder:
         """
-        Submit payment for an order for asynchronous settlement.
+        Submit payment for asynchronous settlement.
+
+        A payment recovery token accepts only a replacement shared_payment_token_id
+        and returns the same limited fields as the recovery order lookup.
 
         Args:
             id: The order ID.
@@ -830,7 +843,9 @@ class OrdersAsync(AsyncServiceBase):
             422: HTTPValidationError,
             429: ManualRetryLimitExceeded,
         }
-        return parse_response_json(response, CustomerOrder, method_errors)
+        return parse_response_json(
+            response, CustomerOrder | PaymentRecoveryOrder, method_errors
+        )
 
     async def invoice(
         self,
