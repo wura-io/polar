@@ -55,7 +55,7 @@ class TestVerifyWebhook:
             assert result.state == State.reversed
         assert all(r.method == "GET" for r in requests_sent)
 
-    def test_profile(self, account: Account) -> None:
+    def test_profile(self, mp_account: Account) -> None:
         headers = Headers(
             {
                 "x-request-id": "test-request",
@@ -75,7 +75,7 @@ class TestVerifyWebhook:
             }
         ).encode()
         event = verify_webhook(
-            account, SECRET, headers, QueryParams("data.id=profileabc"), body
+            mp_account, SECRET, headers, QueryParams("data.id=profileabc"), body
         )
         assert isinstance(event, ProfileEvent)
         assert event.id == "profileabc"
@@ -91,10 +91,12 @@ class TestVerifyWebhook:
             {"data": {"id": "ORD999", "version": 2}},
         ],
     )
-    def test_wrong_envelope(self, account: Account, change: dict[str, object]) -> None:
+    def test_wrong_envelope(
+        self, mp_account: Account, change: dict[str, object]
+    ) -> None:
         with pytest.raises(InvalidWebhook):
             verify_webhook(
-                account, SECRET, HEADERS, QUERY, json.dumps(EVENT | change).encode()
+                mp_account, SECRET, HEADERS, QUERY, json.dumps(EVENT | change).encode()
             )
 
     @pytest.mark.parametrize(
@@ -117,12 +119,16 @@ class TestVerifyWebhook:
         ],
     )
     def test_invalid_signature(
-        self, account: Account, headers: Headers, query: QueryParams
+        self, mp_account: Account, headers: Headers, query: QueryParams
     ) -> None:
         with pytest.raises(InvalidWebhook):
-            verify_webhook(account, SECRET, headers, query, json.dumps(EVENT).encode())
+            verify_webhook(
+                mp_account, SECRET, headers, query, json.dumps(EVENT).encode()
+            )
 
     @time_machine.travel(1797339901, tick=False)
-    def test_stale_signature(self, account: Account) -> None:
+    def test_stale_signature(self, mp_account: Account) -> None:
         with pytest.raises(InvalidWebhook):
-            verify_webhook(account, SECRET, HEADERS, QUERY, json.dumps(EVENT).encode())
+            verify_webhook(
+                mp_account, SECRET, HEADERS, QUERY, json.dumps(EVENT).encode()
+            )

@@ -16,20 +16,20 @@ from polar.integrations.mercadopago.schemas import (
 
 
 @pytest.fixture
-def account() -> Account:
+def mp_account() -> Account:
     return Account(seller_id="123", application_id="456", live_mode=False)
 
 
 @pytest.fixture
-def credentials(account: Account) -> Credentials:
-    return Credentials(account=account, access_token=SecretStr("APP_USR-sandbox"))
+def credentials(mp_account: Account) -> Credentials:
+    return Credentials(account=mp_account, access_token=SecretStr("APP_USR-sandbox"))
 
 
 @pytest.fixture
-def attempt(account: Account) -> Attempt:
+def attempt(mp_account: Account) -> Attempt:
     return Attempt(
         id=UUID("f4704d7e-1a3c-4572-a10b-5ee451d29480"),
-        account=account,
+        account=mp_account,
         created_at=datetime(2026, 12, 15, 13, tzinfo=UTC),
         amount=1001,
         currency="brl",

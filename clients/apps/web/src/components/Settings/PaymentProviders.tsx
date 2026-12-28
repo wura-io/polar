@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import AbacatePaySettings from './AbacatePaySettings'
 import AsaasCredentialFields from './AsaasCredentialFields'
+import MercadoPagoConnection from './MercadoPagoConnection'
 import { SettingsSection } from './SettingsGroup'
 
 const endpoint = '/v1/organizations/{id}/payment-providers/'
@@ -80,7 +81,8 @@ export default function PaymentProviders({
   const { processor, account_suffix, environment } = settings.data
   const active = processor === 'asaas'
   const abacate = processor === 'abacatepay'
-  const provider = abacate ? 'AbacatePay' : active ? 'Asaas' : null
+  const mercadoPago = processor === 'mercadopago'
+  const provider = mercadoPago ? 'Mercado Pago' : abacate ? 'AbacatePay' : active ? 'Asaas' : null
   const sandbox = environment === 'sandbox'
   const cancel = () => {
     action.reset()
@@ -143,9 +145,17 @@ export default function PaymentProviders({
       <AbacatePaySettings
         organizationId={organization.id}
         active={abacate}
-        disabled={active || switching || editing || action.isPending}
+        disabled={mercadoPago || active || switching || editing || action.isPending}
         sandbox={sandbox}
       />
+      {sandbox && !active && !abacate && (
+        <MercadoPagoConnection
+          key={processor}
+          organizationId={organization.id}
+          accountSuffix={mercadoPago ? account_suffix : null}
+          disabled={action.isPending || switching || editing}
+        />
+      )}
       <Box
         flexDirection="column"
         gap="l"
@@ -171,6 +181,7 @@ export default function PaymentProviders({
             : 'Asaas payments are not available in production yet.'}
         </Text>
         {sandbox &&
+          !mercadoPago &&
           (editing ? (
             <Box
               as="form"

@@ -1,9 +1,58 @@
 # Mercado Pago card adapter
 
-Phase 1 of Issue ([#29](https://github.com/wura-io/polar/issues/29)), native
-card purchases and subscriptions. This package is not registered with Polar.
-It submits one online order at a time to the seller's account. It does not
-schedule payments, create gateway subscriptions, split proceeds or grant access.
+Issue ([#29](https://github.com/wura-io/polar/issues/29)): native BRL credit
+card checkout and subscription renewals. **Sandbox only.** The organization
+is the seller and receives funds directly. Polar owns pricing, invoices,
+subscription cycles, dunning, fulfillment and outgoing events. Mercado Pago
+executes a single Orders payment. No gateway schedule, wallet, split or payout.
+
+## Rollout and configuration
+
+1. Apply Alembic revision `730893f942e0` before deploying the application.
+   The checkout FK is nullable and `NOT VALID` to avoid scanning existing
+   checkouts. It enforces new writes. Validate it separately after rollout.
+2. Deploy workers with `mercadopago.dispatch`, `mercadopago.reconcile` and
+   `mercadopago.webhook`, then deploy the API and web app. Don't enable a
+   seller while older workers can still consume payment messages.
+3. In the organization's payment provider settings, use a Brazilian test
+   seller's ID, application ID, public key and application access token.
+   The connection form supports the `APP_USR-<app>-...-<seller>` token
+   format verified in sandbox. Test checks the account, not card acceptance.
+   Saving selects Mercado Pago for new BRL sessions. To change providers,
+   disable the current BRL connection first. Rotation preserves the original
+   seller and application. A seller cannot be reused by another organization.
+4. Configure Orders and payment profile notifications at
+   `https://<api-host>/v1/integrations/mercadopago/webhook/<seller_id>`.
+   Enter the signing secret in the same settings form. Omitting it preserves
+   the previous secret. Without a secret the endpoint rejects deliveries;
+   the worker can still reconcile via authenticated reads.
+5. Only after commercial approval, add the exact `"application_id:seller_id"`
+   pair to the JSON array `POLAR_MERCADOPAGO_SANDBOX_AUTOMATIC_PAYMENTS` on
+   the API and workers. The default is empty. Start a new checkout after
+   enabling it. No trial setup, plan changes, card replacement, refunds or
+   dispute handling are enabled for this processor.
+
+Disabling a connection prevents new charges, including renewals. It does
+not migrate subscriptions or prevent reconciliation of submitted payments.
+Keep workers and credentials available until all open attempts are resolved.
+Never roll back by dropping historical billing data.
+
+## Data and trust boundaries
+
+Only users with organization management permission can configure credentials.
+The checkout receives the public key and a capability flag, not the access
+token, webhook secret, saved profile or seller credentials. The hosted
+fields send the card data directly to Mercado Pago. The cardholder's CPF is
+used by the browser SDK and isn't added to the Polar confirmation payload.
+Use API version `2027-01` for direct client confirmation; the hosted checkout
+selects the processor without gateway logic in the merchant application.
+
+`mercadopago_connections` encrypts credentials using Polar's key provider.
+`mercadopago_charges` binds a payment to a connection and Polar customer.
+The provider customer and order IDs support reconciliation. Card tokens
+and reusable profiles are encrypted with the payment, connection and
+customer IDs as context. Profile events carry a connection-scoped digest
+instead of the profile ID. Background jobs receive only local IDs.
 
 ## Account and browser boundary
 
@@ -27,7 +76,14 @@ schedule payments, create gateway subscriptions, split proceeds or grant access.
 
 ## Dispatch and recovery
 
-Persist an immutable `Attempt` **before** dispatch. Its UUID is both the
+The worker commits `claimed_at` and clears the encrypted card token in an
+independent transaction **before** dispatch. Replayed jobs only read the
+provider. A crash between that commit and the POST can leave no remote
+record. Escalate this case rather than assuming a failed payment. To
+recheck a pending payment, enqueue `mercadopago.reconcile` with its Polar
+payment UUID. Do not clear the claim or release the invoice lock manually.
+
+The persisted payment UUID is both the
 `X-Idempotency-Key` and `external_reference`. `created_at` is the time of
 the dispatch claim, not subscription creation. Supply positive integer BRL
 centavos, `currency="brl"` and a supported credit card brand. `charge` uses
@@ -94,9 +150,9 @@ and [profiles](https://www.mercadopago.com.br/developers/pt/docs/automatic-payme
 The HMAC covers the lowercased query `data.id`, request ID and timestamp, not
 the JSON. The adapter requires all three and allows five minutes of clock
 skew. Confirm signed profile IDs and retry timestamps on actual deliveries.
-Use events only to trigger authenticated reads. Phase 2 must resolve the
-binding, persist notifications before acknowledgment, deduplicate by binding,
-topic, resource and version, and serialize settlement by attempt.
+Events only trigger authenticated reads. Polar persists notifications before
+acknowledgment, deduplicates by connection, topic, resource and version,
+and serializes settlement by attempt.
 
 The unit suite uses `httpx2.MockTransport` and synthetic signatures.
 
@@ -121,5 +177,6 @@ Verify a lost purchase response and a single remote debit **before** MIT.
 Then check approval, pending and decline, two isolated sellers, actual webhook
 delivery and monthly/yearly invoices without buyer interaction. Test entities
 expire after three months; an accelerated invoice is not a calendar-year test.
-Polar routing, credential storage, checkout UI, durable claims, billing cycles,
-cancellation, dunning and fulfillment remain phase 2 work.
+The local Polar integration tests use PostgreSQL, real billing services and
+simulated Mercado Pago responses. Passing them does not establish commercial
+authorization, real webhook delivery or end-to-end sandbox acceptance.

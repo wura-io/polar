@@ -5,6 +5,7 @@ import { enums } from '@polar-sh/client'
 import { useTranslations, type AcceptedLocale } from '@polar-sh/i18n'
 import { AbacatePayCard, type Tokenize } from './AbacatePayCard'
 import { MandateText } from './MandateText'
+import { useMercadoPagoFields } from './MercadoPagoFields'
 import { Button } from './ui/Button'
 import CountryPicker from './ui/CountryPicker'
 import CountryStatePicker, {
@@ -798,7 +799,8 @@ const BaseCheckoutForm = ({
         </Form>
         <div>
           {checkout.payment_processor !== 'asaas' &&
-            checkout.payment_processor !== 'abacatepay' && (
+            checkout.payment_processor !== 'abacatepay' &&
+            checkout.payment_processor !== 'mercadopago' && (
               <MandateText
                 isPaymentRequired={checkout.is_payment_form_required}
                 isTrial={!!checkout.active_trial_interval}
@@ -833,7 +835,8 @@ interface CheckoutFormProps {
     data:
       | schemas['CheckoutConfirmStripe']
       | schemas['CheckoutConfirmAsaas']
-      | schemas['CheckoutConfirmAbacatePay'],
+      | schemas['CheckoutConfirmAbacatePay']
+      | schemas['CheckoutConfirmMercadoPago'],
     stripe: Stripe | null,
     elements: StripeElements | null,
   ) => Promise<schemas['CheckoutPublicConfirmed']>
@@ -950,6 +953,33 @@ const AbacatePayCheckoutForm = (props: CheckoutFormProps) => {
   )
 }
 
+const MercadoPagoCheckoutForm = (props: CheckoutFormProps) => {
+  const { checkout, confirm, locale } = props
+  const card = useMercadoPagoFields(checkout, locale || 'en')
+  return (
+    <BaseCheckoutForm
+      {...props}
+      confirm={async (data) =>
+        confirm(
+          {
+            ...data,
+            mercadopago_card: await card.tokenize(
+              data.customer_name ?? checkout.customer_name ?? '',
+            ),
+            mercadopago_auto_renew: card.consent,
+          },
+          null,
+          null,
+        )
+      }
+      isPaymentFormReady={card.ready}
+      isPaymentFormComplete={card.ready}
+    >
+      {card.content}
+    </BaseCheckoutForm>
+  )
+}
+
 const AsaasCheckoutForm = (props: CheckoutFormProps) => {
   const { checkout, confirm, locale } = props
   const t = useTranslations(locale || 'en')
@@ -1043,6 +1073,14 @@ const CheckoutForm = (props: CheckoutFormProps) => {
     return (
       <AbacatePayCheckoutForm
         key={`${props.checkout.id}:${props.checkout.product_id}:${props.checkout.total_amount}:${props.checkout.payment_processor_metadata.publishable_key}`}
+        {...props}
+      />
+    )
+  }
+  if (payment_processor === 'mercadopago') {
+    return (
+      <MercadoPagoCheckoutForm
+        key={`${props.checkout.id}:${props.checkout.product_id}:${props.checkout.total_amount}`}
         {...props}
       />
     )

@@ -27,9 +27,9 @@ EMAIL = "testuser123@testuser.com"
 
 
 @pytest.fixture
-def credentials(account: Account) -> Credentials:
+def credentials(mp_account: Account) -> Credentials:
     return Credentials(
-        account=account,
+        account=mp_account,
         access_token=SecretStr("APP_USR-sandbox"),
         automatic_payments_enabled=True,
     )

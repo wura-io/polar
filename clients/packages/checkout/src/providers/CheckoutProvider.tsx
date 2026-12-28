@@ -197,7 +197,8 @@ export interface CheckoutContextProps {
     data:
       | schemas['CheckoutConfirmStripe']
       | schemas['CheckoutConfirmAsaas']
-      | schemas['CheckoutConfirmAbacatePay'],
+      | schemas['CheckoutConfirmAbacatePay']
+      | schemas['CheckoutConfirmMercadoPago'],
   ) => Promise<Result<'checkouts:client_confirm'>>
   cancelPayment: () => Promise<Result<'checkouts:client_cancel_payment'>>
   client: Client
@@ -301,7 +302,8 @@ export const CheckoutProvider = ({
       data:
         | schemas['CheckoutConfirmStripe']
         | schemas['CheckoutConfirmAsaas']
-        | schemas['CheckoutConfirmAbacatePay'],
+        | schemas['CheckoutConfirmAbacatePay']
+        | schemas['CheckoutConfirmMercadoPago'],
     ) => {
       const result = await checkoutsClientConfirm(
         client,

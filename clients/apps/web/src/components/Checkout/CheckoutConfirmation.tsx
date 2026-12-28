@@ -281,7 +281,7 @@ export const CheckoutConfirmation = ({
                       checkout.payment_processor_metadata.environment ===
                         'sandbox'
                     ? t('checkout.form.abacatePaySandbox')
-                    : t('checkout.footer.sellerSupport')}
+                    : checkout.payment_processor === 'mercadopago' && checkout.payment_processor_metadata.mercadopago_live_mode === 'false' ? t('checkout.form.mercadoPagoSandbox') : t('checkout.footer.sellerSupport')}
               </p>
             </>
           )}

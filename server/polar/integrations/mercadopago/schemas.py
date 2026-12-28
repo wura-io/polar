@@ -1,6 +1,6 @@
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -8,11 +8,38 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ModelWrapValidatorHandler,
     RootModel,
     SecretStr,
     StrictBool,
     StrictInt,
+    ValidationError,
+    model_validator,
 )
+
+from polar.exceptions import BadRequest
+from polar.kit.schemas import Schema
+
+
+class MercadoPagoSettings(Schema):
+    seller_id: str = Field(pattern=r"^[0-9]+$")
+    application_id: str = Field(pattern=r"^[0-9]+$")
+    public_key: str = Field(
+        pattern=r"^(APP_USR|TEST)-[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+    )
+    access_token: SecretStr
+    webhook_secret: SecretStr | None = Field(None, min_length=16)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def validate_credentials(
+        cls, data: object, handler: ModelWrapValidatorHandler[Self]
+    ) -> Self:
+        try:
+            return handler(data)
+        except ValidationError:
+            raise BadRequest("Invalid Mercado Pago credentials.") from None
+
 
 type Brand = Literal["visa", "master", "amex", "hipercard", "elo"]
 type OrderID = Annotated[str, Field(pattern=r"^ORD[A-Z0-9]+$")]

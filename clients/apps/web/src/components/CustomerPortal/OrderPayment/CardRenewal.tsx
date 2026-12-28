@@ -24,10 +24,11 @@ export const CardRenewal = ({
   const [replacement, setReplacement] =
     useState<schemas['CustomerOrderPayAsaas']['replacement']>(null)
   const onSucceeded = useHandleOrderPaid(order, doneHref)
+  const mercadoPago = order.payment_processor_metadata.processor === 'mercadopago'
   const abacate = order.payment_processor_metadata.processor === 'abacatepay'
   const sandbox =
-    !abacate || order.payment_processor_metadata.environment !== 'production'
-  const { state, payAsaas, payAbacatePay, clearError } = useOrderPayment({
+    (!abacate && !mercadoPago) || order.payment_processor_metadata.environment !== 'production'
+  const { state, payAsaas, payAbacatePay, payMercadoPago, clearError } = useOrderPayment({
     api,
     orderId: order.id,
     onSucceeded,
@@ -39,12 +40,12 @@ export const CardRenewal = ({
       <OrderPaymentSummary order={order} />
       <OrderPaymentCard rowGap="l">
         <Text variant="heading-xs">
-          Renew with {abacate ? 'AbacatePay' : 'Asaas'}
+          Renew with {mercadoPago ? 'Mercado Pago' : abacate ? 'AbacatePay' : 'Asaas'}
           {sandbox && ' · Sandbox'}
         </Text>
         <Text color="muted">
           Pay this invoice with your subscription card.
-          {!abacate &&
+          {!abacate && !mercadoPago &&
             ' You can replace it with a test card for this and future invoices.'}{' '}
           {sandbox && 'No real money will move.'}
         </Text>
@@ -61,7 +62,7 @@ export const CardRenewal = ({
                 description={state.error}
               />
             )}
-            {!abacate && (
+            {!abacate && !mercadoPago && (
               <Box
                 flexDirection="column"
                 gap="s"
@@ -89,7 +90,7 @@ export const CardRenewal = ({
             )}
             <Button
               onClick={() =>
-                void (abacate ? payAbacatePay() : payAsaas(replacement))
+                void (mercadoPago ? payMercadoPago() : abacate ? payAbacatePay() : payAsaas(replacement))
               }
             >
               {replacement ? 'Save card and pay' : 'Pay'}{' '}

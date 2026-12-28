@@ -46,7 +46,7 @@ const getConfirmedState = async (
   }
   if (
     (order?.payment_processor_metadata?.processor === 'asaas' ||
-      order?.payment_processor_metadata?.processor === 'abacatepay') &&
+      order?.payment_processor_metadata?.processor === 'mercadopago' || order?.payment_processor_metadata?.processor === 'abacatepay') &&
     order.payment_processor_metadata.intent_status === 'requires_payment_method'
   ) {
     return { status: 'failed', error: PAYMENT_FAILED }
@@ -200,13 +200,13 @@ export const useOrderPayment = ({
     )
 
   const paySubscriptionCard = async (
-    processor: 'asaas' | 'abacatepay',
+    processor: 'asaas' | 'abacatepay' | 'mercadopago',
     replacement?: schemas['CustomerOrderPayAsaas']['replacement'],
   ) => {
     setState({ status: 'paying' })
     try {
       const { error, response } =
-        processor === 'abacatepay'
+        processor === 'mercadopago' ? await api.POST('/v1/customer-portal/orders/{id}/pay-mercadopago', {params:{path:{id:orderId}}}) : processor === 'abacatepay'
           ? await api.POST('/v1/customer-portal/orders/{id}/pay-abacatepay', {
               params: { path: { id: orderId } },
             })
@@ -228,5 +228,6 @@ export const useOrderPayment = ({
     replacement: schemas['CustomerOrderPayAsaas']['replacement'],
   ) => paySubscriptionCard('asaas', replacement)
   const payAbacatePay = () => paySubscriptionCard('abacatepay')
-  return { state, pay, payAsaas, payAbacatePay, confirmRedirect, clearError }
+  const payMercadoPago = () => paySubscriptionCard('mercadopago')
+  return { state, pay, payAsaas, payMercadoPago, payAbacatePay, confirmRedirect, clearError }
 }

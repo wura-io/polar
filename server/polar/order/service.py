@@ -53,6 +53,7 @@ from polar.exceptions import (
 )
 from polar.file.s3 import S3_SERVICES
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
+from polar.integrations.mercadopago.billing import queue_renewal as queue_mercadopago_renewal
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
 )
@@ -1487,13 +1488,15 @@ class OrderService:
             ):
                 raise NoPendingBillingEntries(subscription)
             processor_metadata["processor"] = str(origin.payment_processor)
+            if origin.payment_processor == PaymentProcessor.mercadopago:
+                processor_metadata["environment"] = "production" if origin.payment_processor_metadata.get("mercadopago_live_mode") == "true" else "sandbox"
             if origin.payment_processor == PaymentProcessor.abacatepay:
                 processor_metadata["environment"] = (
                     origin.payment_processor_metadata.get("environment", "sandbox")
                 )
             if (
                 origin.asaas_auto_renewal
-                or origin.payment_processor == PaymentProcessor.abacatepay
+                or origin.payment_processor in {PaymentProcessor.abacatepay, PaymentProcessor.mercadopago}
             ):
                 processor_metadata["renewal"] = "automatic"
 
@@ -1590,7 +1593,8 @@ class OrderService:
     ) -> None:
         if payment_mode == PaymentMode.sync:
             raise PaymentFailed(PaymentFailedReason.missing_payment_method)
-        if order.payment_processor_metadata.get("processor") == "abacatepay":
+        processor = order.payment_processor_metadata.get("processor")
+        if processor in {"abacatepay", "mercadopago"}:
             if (
                 plan_change
                 or order.billing_reason != OrderBillingReasonInternal.subscription_cycle
@@ -1598,9 +1602,12 @@ class OrderService:
                 raise PaymentFailed(PaymentFailedReason.missing_payment_method)
             try:
                 async with self.acquire_payment_lock(session, order):
-                    await abacatepay_service.queue_renewal(
-                        session, subscription, order, PaymentTrigger.subscription_cycle
-                    )
+                    if processor == "mercadopago":
+                        await queue_mercadopago_renewal(session, order, subscription, PaymentTrigger.subscription_cycle)
+                    else:
+                        await abacatepay_service.queue_renewal(
+                            session, subscription, order, PaymentTrigger.subscription_cycle
+                        )
                 return
             except NotPermitted:
                 pass
@@ -1789,9 +1796,9 @@ class OrderService:
             or payment.currency != order.currency
             or (
                 order.payment_processor_metadata.get("processor")
-                in {"asaas", "abacatepay"}
+                in {"asaas", "abacatepay", "mercadopago"}
                 or payment.processor
-                in {PaymentProcessor.asaas, PaymentProcessor.abacatepay}
+                in {PaymentProcessor.asaas, PaymentProcessor.abacatepay, PaymentProcessor.mercadopago}
             )
             and order.payment_processor_metadata.get("processor") != payment.processor
         ):
@@ -2494,7 +2501,7 @@ class OrderService:
         payment_repository = PaymentRepository.from_session(session)
         latest_payment = await payment_repository.get_latest_for_order(order.id)
 
-        if order.payment_processor_metadata.get("processor") in {"asaas", "abacatepay"}:
+        if order.payment_processor_metadata.get("processor") in {"asaas", "abacatepay", "mercadopago"}:
             next_retry_date = subscription.past_due_deadline
         elif latest_payment is not None and latest_payment.is_non_recoverable:
             log.info(
@@ -2697,7 +2704,7 @@ class OrderService:
                 order, update_dict={"next_payment_attempt_at": None}
             )
 
-        if order.payment_processor_metadata.get("processor") in {"asaas", "abacatepay"}:
+        if order.payment_processor_metadata.get("processor") in {"asaas", "abacatepay", "mercadopago"}:
             if order.payment_lock_acquired_at is not None:
                 return order
             deadline = order.subscription.past_due_deadline

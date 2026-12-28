@@ -362,6 +362,7 @@ class Settings(BaseSettings):
 
     ASAAS_LOCAL_MANUAL_RENEWALS: bool = False
     ASAAS_SANDBOX_AUTO_RENEWALS: bool = False
+    MERCADOPAGO_SANDBOX_AUTOMATIC_PAYMENTS: set[str] = set()
 
     @property
     def asaas_auto_renewals_enabled(self) -> bool:

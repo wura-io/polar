@@ -279,12 +279,16 @@ class MercadoPagoClient:
             if result.paging.total != 1 or len(result.data) != 1:
                 raise UncertainPayment()
             order_id = result.data[0].id
-        elif not re.fullmatch(r"ORD[A-Z0-9]+", order_id):
+        order = await self.read_order(order_id)
+        return self._verify_order(attempt, order)
+
+    async def read_order(self, order_id: str) -> Order:
+        if not re.fullmatch(r"ORD[A-Z0-9]+", order_id):
             raise BadRequest("Invalid Mercado Pago order ID.")
         order = await self._request(Order, f"/v1/orders/{order_id}")
         if order.id != order_id:
             raise UncertainPayment()
-        return self._verify_order(attempt, order)
+        return order
 
     def _verify_order(self, attempt: Attempt, order: Order) -> Order:
         if (

@@ -31,7 +31,7 @@ export const OrderPayment = (props: OrderPaymentProps) => {
   if (
     order.status === 'pending' &&
     (order.payment_processor_metadata.processor === 'asaas' ||
-      order.payment_processor_metadata.processor === 'abacatepay')
+      order.payment_processor_metadata.processor === 'mercadopago' || order.payment_processor_metadata.processor === 'abacatepay')
   ) {
     return <CardRenewal {...props} />
   }
