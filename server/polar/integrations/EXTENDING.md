@@ -181,9 +181,7 @@ operational identifiers with `LoggableField`. See
 If IDs can collide, design a reversible internal namespace or a separate
 mapping to the original remote ID. Use the same mapping for writes, lookups,
 webhooks, refunds and support tools. Never send a synthetic ID to the provider.
-Test two accounts that both return `42`. If the schema needs to change,
-ship additive migrations separately under
-[ADR-0006](../../../adr/0006-migration-and-backfill-safety.md).
+Test two accounts that both return `42`.
 
 ## 4. Route and confirm a checkout
 
