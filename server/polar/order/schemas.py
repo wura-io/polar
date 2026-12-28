@@ -180,14 +180,7 @@ class OrderCustomer(CustomerBase): ...
 
 
 class OrderUser(Schema):
-    id: UUID4 = Field(
-        validation_alias=AliasChoices(
-            # Validate from ORM model
-            "legacy_user_id",
-            # Validate from stored webhook payload
-            "id",
-        )
-    )
+    id: UUID4
     email: str | None = None
     public_name: str = Field(
         validation_alias=AliasChoices(
@@ -213,7 +206,7 @@ class OrderSubscription(SubscriptionBase, MetadataOutputMixin):
             # Validate from stored webhook payload
             "user_id",
             # Validate from ORM model
-            AliasPath("customer", "legacy_user_id"),
+            AliasPath("customer", "id"),
         ),
         deprecated="Use `customer_id`.",
     )
@@ -249,7 +242,7 @@ class Order(CustomFieldDataOutputMixin, MetadataOutputMixin, OrderBase):
             # Validate from stored webhook payload
             "user_id",
             # Validate from ORM model
-            AliasPath("customer", "legacy_user_id"),
+            AliasPath("customer", "id"),
         ),
         deprecated="Use `customer_id`.",
     )

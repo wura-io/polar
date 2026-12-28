@@ -30,7 +30,7 @@ class SubscriptionProductPrice(RecordModel):
         ForeignKey("product_prices.id", ondelete="restrict"),
         primary_key=True,
     )
-    amount: Mapped[int] = mapped_column("amount_v2", BigInteger, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     @declared_attr
     def product_price(cls) -> Mapped["ProductPrice"]:

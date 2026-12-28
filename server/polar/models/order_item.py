@@ -24,8 +24,8 @@ class OrderItem(RecordModel):
     __tablename__ = "order_items"
 
     label: Mapped[str] = mapped_column(String, nullable=False)
-    amount: Mapped[int] = mapped_column("amount_v2", BigInteger, nullable=False)
-    net_amount: Mapped[int] = mapped_column("net_amount_v2", BigInteger, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    net_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     proration: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     start_timestamp: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True), nullable=True

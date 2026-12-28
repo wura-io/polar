@@ -2013,7 +2013,6 @@ def _namespace_simple_complement_events(
 
 
 async def _simple_complement_seed_is_complete(session: AsyncSession) -> bool:
-    # The phase commits its events and deferred PostgreSQL fixtures together,
     namespaced_event_id = await session.scalar(
         select(EventModel.id)
         .where(
@@ -2023,27 +2022,7 @@ async def _simple_complement_seed_is_complete(session: AsyncSession) -> bool:
         )
         .limit(1)
     )
-    if namespaced_event_id is not None:
-        return True
-    if SIMPLE_COMPLEMENT_SEED_VERSION != "v1":
-        return False
-
-    acme = await session.scalar(
-        select(Organization).where(
-            Organization.platform_id.is_(None), Organization.slug == "acme-corp"
-        )
-    )
-    if acme is None:
-        return False
-
-    legacy_compass_customer_count = await session.scalar(
-        select(func.count(Customer.id)).where(
-            Customer.organization_id == acme.id,
-            Customer.email.like(r"compass\_%@acme-corp.com", escape="\\"),
-            Customer.deleted_at.is_(None),
-        )
-    )
-    return legacy_compass_customer_count == 18
+    return namespaced_event_id is not None
 
 
 async def _create_simple_complement_event_history(

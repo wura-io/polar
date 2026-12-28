@@ -116,7 +116,7 @@ class Payment(RecordModel):
     status: Mapped[PaymentStatus] = mapped_column(
         StringEnum(PaymentStatus), index=True, nullable=False
     )
-    amount: Mapped[int] = mapped_column("amount_v2", BigInteger, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     method: Mapped[str] = mapped_column(String, index=True, nullable=False)
     method_metadata: Mapped[dict[str, Any]] = mapped_column(

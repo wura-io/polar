@@ -199,9 +199,7 @@ class TestCreateFromDispute:
             amount=1000,
         )
 
-        refund = await refund_service.create_from_dispute(
-            session, dispute, "DISPUTE_BALANCE_TRANSACTION_ID"
-        )
+        refund = await refund_service.create_from_dispute(session, dispute)
         assert refund.status == RefundStatus.succeeded
         assert refund.reason == RefundReason.dispute_prevention
         assert refund.amount == dispute.amount
@@ -242,9 +240,7 @@ class TestCreateFromDispute:
         await save_fixture(order)
         dispute = await create_dispute(save_fixture, order, payment, amount=1000)
 
-        await refund_service.create_from_dispute(
-            session, dispute, "DISPUTE_BALANCE_TRANSACTION_ID"
-        )
+        await refund_service.create_from_dispute(session, dispute)
 
         customer_seat_service_mock.revoke_all_seats_for_order.assert_awaited_once()
         assert (
@@ -273,9 +269,7 @@ class TestCreateFromDispute:
             amount=1350,
         )
 
-        refund = await refund_service.create_from_dispute(
-            session, dispute, "DISPUTE_BALANCE_TRANSACTION_ID"
-        )
+        refund = await refund_service.create_from_dispute(session, dispute)
         assert refund.status == RefundStatus.succeeded
         assert refund.reason == RefundReason.dispute_prevention
         assert refund.amount == dispute.amount
@@ -583,9 +577,7 @@ class TestChargebackPreventionNotice:
         )
         dispute = await create_dispute(save_fixture, order, payment, amount=1000)
 
-        refund = await refund_service.create_from_dispute(
-            session, dispute, "DISPUTE_BALANCE_TRANSACTION_ID"
-        )
+        refund = await refund_service.create_from_dispute(session, dispute)
 
         notice_calls = _notice_calls(enqueue_job_mock)
         assert len(notice_calls) == 1

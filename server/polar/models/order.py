@@ -130,21 +130,15 @@ class Order(
     status: Mapped[OrderStatus] = mapped_column(
         String, nullable=False, default=OrderStatus.pending, index=True
     )
-    subtotal_amount: Mapped[int] = mapped_column(
-        "subtotal_amount_v2", BigInteger, nullable=False
-    )
-    discount_amount: Mapped[int] = mapped_column(
-        "discount_amount_v2", BigInteger, nullable=False, default=0
-    )
-    net_amount: Mapped[int] = mapped_column("net_amount_v2", BigInteger, nullable=False)
+    subtotal_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    discount_amount: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    net_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     billing_reason: Mapped[OrderBillingReasonInternal] = mapped_column(
         String, nullable=False, index=True
     )
 
-    refunded_amount: Mapped[int] = mapped_column(
-        "refunded_amount_v2", BigInteger, nullable=False, default=0
-    )
+    refunded_amount: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     billing_name: Mapped[str | None] = mapped_column(
         String, nullable=True, default=None
     )

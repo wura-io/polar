@@ -14,7 +14,6 @@ from .benefit import Benefit
 from .benefit_grant import BenefitGrant
 from .billing_entry import BillingEntry
 from .billing_interval import BillingInterval
-from .campaign import Campaign
 from .catalog import Catalog
 from .catalog_benefit import CatalogBenefit
 from .catalog_custom_field import CatalogCustomField
@@ -141,7 +140,6 @@ __all__ = [
     "BenefitGrant",
     "BillingEntry",
     "BillingInterval",
-    "Campaign",
     "Catalog",
     "CatalogBenefit",
     "CatalogCustomField",

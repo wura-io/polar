@@ -17,13 +17,13 @@ from .schemas import NetSalesParams
 _PAYMENT_FACTS = """
 WITH sales AS (
     SELECT p.id, p.organization_id, o.id AS order_id, s.started_at, o.subscription_id, p.currency, p.processor, a.id AS connection_id,
-           o.discount_amount_v2 AS discount,
-           p.amount_v2 AS amount, p.confirmed_at,
+           o.discount_amount AS discount,
+           p.amount, p.confirmed_at,
            CASE WHEN p.processor_metadata->>'fee_amount' ~ '^[0-9]{1,18}$'
                  AND coalesce(p.processor_metadata->>'fee_currency', p.currency) = p.currency
                 THEN (p.processor_metadata->>'fee_amount')::bigint END AS fee,
            o.id IS NULL OR o.status NOT IN ('paid', 'refunded', 'partially_refunded')
-             OR o.currency <> p.currency OR o.net_amount_v2 <> p.amount_v2
+             OR o.currency <> p.currency OR o.net_amount <> p.amount
              OR p.confirmed_at IS NULL
              OR (p.processor = 'asaas' AND (a.id IS NULL OR p.currency <> 'brl'
              OR (p.processor_id LIKE 'asaas:%' AND split_part(p.processor_id, ':', 2) <> a.id::text)))

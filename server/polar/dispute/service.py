@@ -34,7 +34,7 @@ from polar.worker import enqueue_job
 
 from .repository import DisputeRepository
 from .sorting import DisputeSortProperty
-from .stripe import get_dispute_balance_transaction, is_rapid_resolution_dispute
+from .stripe import is_rapid_resolution_dispute
 
 # Long enough for an RDR resolution or the
 # merchant's own reply to take the dispute out of scope.
@@ -262,12 +262,8 @@ class DisputeService:
         ):
             dispute.status = DisputeStatus.prevented
             if not was_closed:
-                balance_transaction = get_dispute_balance_transaction(stripe_dispute)
-                assert balance_transaction is not None
                 await session.flush()
-                await refund_service.create_from_dispute(
-                    session, dispute, balance_transaction.id
-                )
+                await refund_service.create_from_dispute(session, dispute)
                 await self._revoke(session, dispute)
         elif not was_closed:
             dispute.status = new_status

@@ -226,9 +226,6 @@ class Refund(MetadataMixin, RecordModel):
     )
     processor_reason: Mapped[str] = mapped_column(String, nullable=False)
     processor_receipt_number: Mapped[str | None] = mapped_column(String, nullable=True)
-    processor_balance_transaction_id: Mapped[str | None] = mapped_column(
-        String, nullable=True
-    )
 
     @hybrid_property
     def succeeded(self) -> bool:
@@ -264,10 +261,6 @@ class Refund(MetadataMixin, RecordModel):
         if stripe_refund.status:
             status = RefundStatus(stripe_refund.status)
 
-        balance_transaction_id: str | None = None
-        if stripe_refund.balance_transaction:
-            balance_transaction_id = str(stripe_refund.balance_transaction)
-
         return cls(
             status=status,
             reason=reason,
@@ -285,7 +278,6 @@ class Refund(MetadataMixin, RecordModel):
             processor_id=stripe_refund.id,
             processor_reason=stripe_reason,
             processor_receipt_number=stripe_refund.receipt_number,
-            processor_balance_transaction_id=balance_transaction_id,
         )
 
     @staticmethod
@@ -307,7 +299,3 @@ class Refund(MetadataMixin, RecordModel):
             stripe_refund.reason if stripe_refund.reason else "other"
         )
         self.processor_receipt_number = stripe_refund.receipt_number
-        if stripe_refund.balance_transaction:
-            self.processor_balance_transaction_id = str(
-                stripe_refund.balance_transaction
-            )

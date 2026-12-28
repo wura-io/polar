@@ -279,7 +279,7 @@ class TestUpsertFromStripe:
         assert dispute.payment == payment
 
         refund_service_mock.create_from_dispute.assert_awaited_once_with(
-            session, dispute, stripe_dispute_balance_transaction.id
+            session, dispute
         )
 
     async def test_update_closed_dispute(

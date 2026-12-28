@@ -467,7 +467,6 @@ class RefundService:
         self,
         session: AsyncSession,
         dispute: Dispute,
-        processor_balance_transaction_id: str,
     ) -> Refund:
         repository = RefundRepository.from_session(session)
 
@@ -500,7 +499,6 @@ class RefundService:
                 processor_id=dispute.payment_processor_id,
                 processor_receipt_number=None,
                 processor_reason="other",
-                processor_balance_transaction_id=processor_balance_transaction_id,
                 revoke_benefits=True,
             ),
             flush=True,

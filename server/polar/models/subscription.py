@@ -165,8 +165,8 @@ class Subscription(CustomFieldDataMixin, MetadataMixin, RecordModel):
         ),
     )
 
-    amount: Mapped[int] = mapped_column("amount_v2", BigInteger, nullable=False)
-    net_amount: Mapped[int] = mapped_column("net_amount_v2", BigInteger, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    net_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     recurring_interval: Mapped[SubscriptionRecurringInterval] = mapped_column(
         StringEnum(SubscriptionRecurringInterval), nullable=False, index=True
@@ -185,16 +185,6 @@ class Subscription(CustomFieldDataMixin, MetadataMixin, RecordModel):
     meter_interval_count: Mapped[int | None] = mapped_column(
         Integer, nullable=True, default=None
     )
-
-    legacy_stripe_subscription_id: Mapped[str | None] = mapped_column(
-        String, nullable=True, index=True, default=None
-    )
-    """
-    Original ID of the subscription in Stripe.
-
-    If set, indicates that the subscription was originally managed by Stripe Billing,
-    but has been migrated to be managed by Polar.
-    """
 
     status: Mapped[SubscriptionStatus] = mapped_column(
         StringEnum(SubscriptionStatus), nullable=False

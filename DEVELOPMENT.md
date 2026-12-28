@@ -46,29 +46,21 @@ PostgreSQL holds orders, usage, scheduled cycles and report evidence. Redis
 holds queues, locks and retries. Configure persistence and `noeviction`.
 Use private object storage for documents and a separate public file bucket.
 
-### Cutover and recovery
+### First installation
 
-1. Back up the database, encrypted records, keys, object storage and queue
-   configuration together. Restore to an isolated database and check that the
-   backup is readable. Don't give the rehearsal access to live providers.
-2. Ship schema changes separately from application changes per
-   [ADR-0006](adr/0006-migration-and-backfill-safety.md). Stop old producers,
-   workers and schedulers before the final trigger removal. Don't attach the
-   new worker to the old queue. Isolate old scheduled jobs, retries and outbox
-   rows. Reconcile outstanding operations with the provider before resuming.
-3. In `server/`, run `uv run task check_migrations`, `uv run alembic upgrade head`
-   and `uv run alembic check`. Revision `a6f8523e295d` removes the payout status
-   trigger and function. It has no automatic downgrade. The old tables and
-   columns aren't mapped or used by the application. Don't drop them during
-   this cutover.
-4. Start workers, then API and matching clients. Don't mix old checkout forms
-   or webhook consumers with the new contract. Check the worker health route
-   `/` on its private port and `/healthz` on the API. Verify a queued task
-   runs after restart and the scheduler heartbeat advances.
-5. If verification fails, stop new writes. Recover into an isolated environment
-   from the pre-cutover backup. Compare provider references with orders,
-   refunds and disputes before resuming. Never replay a payment or payout
-   to repair reporting. Don't restart old money-moving jobs.
+1. Point `POLAR_POSTGRES_DATABASE` at an empty PostgreSQL database. If you set
+   `POLAR_POSTGRES_URL_NON_POOLING`, it must point to the same database.
+   Use a separate Redis database for this installation.
+2. In `server/`, run `uv run alembic upgrade head` and `uv run alembic check`.
+   The initial revision creates the schema directly. It requires permission to
+   install `citext` and `pg_trgm`. Don't stamp or import an upstream database.
+3. Start the worker, API and clients. Check `/` on the worker's private port
+   and `/healthz` on the API. Verify that a queued task runs and the scheduler
+   heartbeat advances.
+
+For future changes, follow [ADR-0006](adr/0006-migration-and-backfill-safety.md).
+Test backups in isolation with access to the matching encryption keys and
+object storage, but without access to live providers.
 
 ### Configuration matrix
 
@@ -98,8 +90,7 @@ change them together with OAuth callbacks and webhook destinations.
 The default Compose infrastructure consists of PostgreSQL, Redis, MinIO and a
 one-shot bucket initializer. There is no separate analytics service or payout
 worker to size. Production costs still include compute, durable storage, backups,
-queue persistence, key operations, email and network traffic. Compare those
-items against the previous environment's invoices before claiming savings.
+queue persistence, key operations, email and network traffic.
 Local process memory isn't a production capacity estimate.
 
 Local acceptance on 2026-12-28 used PostgreSQL 15, Redis 8.2, MinIO, Python
@@ -115,7 +106,6 @@ A free confirmation generated one order and a PDF; confirming again returned
 `403 NotOpenCheckout`. A paid confirmation without a route returned
 `403 PaymentNotReady`, with no payment created. A second organization saw
 no matching orders or events and received `403` for both CSVs and the report.
-The database restore retained synthetic checkouts without the retired trigger.
 Card approval, renewals, refunds and disputes used simulated provider responses.
 
 Use the [sandbox checklist](server/polar/integrations/asaas/README.md) before

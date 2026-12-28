@@ -205,9 +205,7 @@ class ProductPrice(RecordModel):
 
 
 class ProductPriceFixed(ProductPrice):
-    price_amount: Mapped[int] = mapped_column(
-        "price_amount_v2", BigInteger, nullable=True
-    )
+    price_amount: Mapped[int] = mapped_column(BigInteger, nullable=True)
     amount_type: Mapped[Literal[ProductPriceAmountType.fixed]] = mapped_column(
         use_existing_column=True, default=ProductPriceAmountType.fixed
     )
@@ -226,15 +224,9 @@ class ProductPriceCustom(ProductPrice):
     amount_type: Mapped[Literal[ProductPriceAmountType.custom]] = mapped_column(
         use_existing_column=True, default=ProductPriceAmountType.custom
     )
-    minimum_amount: Mapped[int] = mapped_column(
-        "minimum_amount_v2", BigInteger, nullable=True
-    )
-    maximum_amount: Mapped[int | None] = mapped_column(
-        "maximum_amount_v2", BigInteger, nullable=True
-    )
-    preset_amount: Mapped[int | None] = mapped_column(
-        "preset_amount_v2", BigInteger, nullable=True
-    )
+    minimum_amount: Mapped[int] = mapped_column(BigInteger, nullable=True)
+    maximum_amount: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    preset_amount: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     __mapper_args__ = {
         "polymorphic_identity": ProductPriceAmountType.custom,
@@ -251,7 +243,7 @@ class MeteredPrice:
         String(3), nullable=False, use_existing_column=True
     )
     cap_amount: Mapped[int | None] = mapped_column(
-        "cap_amount_v2", BigInteger, use_existing_column=True, nullable=True
+        BigInteger, use_existing_column=True, nullable=True
     )
     meter_id: Mapped[UUID] = mapped_column(
         Uuid,

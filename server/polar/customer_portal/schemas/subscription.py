@@ -65,7 +65,7 @@ class CustomerSubscription(SubscriptionBase):
             # Validate from stored webhook payload
             "user_id",
             # Validate from ORM model
-            AliasPath("customer", "legacy_user_id"),
+            AliasPath("customer", "id"),
         ),
         deprecated="Use `customer_id`.",
     )

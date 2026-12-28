@@ -207,7 +207,7 @@ class Checkout(
         Boolean, nullable=False, default=False
     )
 
-    amount: Mapped[int] = mapped_column("amount_v2", BigInteger, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     seats: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     min_seats: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -217,12 +217,9 @@ class Checkout(
     min_units: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     max_units: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
-    net_amount: Mapped[int] = mapped_column("net_amount_v2", BigInteger, nullable=False)
+    net_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
-    # TODO: proper data migration to make it non-nullable
-    allow_trial: Mapped[bool | None] = mapped_column(
-        Boolean, nullable=True, default=True
-    )
+    allow_trial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     trial_end: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True), nullable=True, default=None
     )

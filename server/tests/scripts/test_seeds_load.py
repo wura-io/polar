@@ -6,8 +6,8 @@ from uuid import UUID
 import pytest
 import typer
 from pytest_mock import MockerFixture
-from sqlalchemy import delete, func, select
 from sqlalchemy import event as sqlalchemy_event
+from sqlalchemy import func, select
 from typer.testing import CliRunner
 
 from polar.config import settings
@@ -222,7 +222,7 @@ class TestSeedsLoad:
         with pytest.raises(RuntimeError, match="requires the simple seed"):
             await create_simple_complement_seed_data(session, redis)
 
-    async def test_create_seed_data_default_all_compatibility(
+    async def test_create_seed_data_runs_both_phases_once(
         self,
         session: AsyncSession,
         redis: Redis,
@@ -292,22 +292,3 @@ class TestSeedsLoad:
         with pytest.raises(typer.Exit) as exception_info:
             await create_seed_data(session, redis)
         assert exception_info.value.exit_code == 2
-
-        await session.execute(
-            delete(Event).where(
-                Event.external_id.startswith(SIMPLE_COMPLEMENT_EVENT_PREFIX)
-            )
-        )
-        await session.commit()
-
-        with pytest.raises(typer.Exit) as legacy_exception_info:
-            await create_seed_data(session, redis)
-        assert legacy_exception_info.value.exit_code == 2
-        assert (
-            await session.scalar(
-                select(func.count(Event.id)).where(
-                    Event.external_id.startswith(SIMPLE_COMPLEMENT_EVENT_PREFIX)
-                )
-            )
-            == 0
-        )

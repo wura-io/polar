@@ -137,10 +137,9 @@ def _add_organization_created_at_index(mapper: Mapper[Any], class_: type) -> Non
     )
 
 
-uuid_ossp = PGExtension(schema="public", signature="uuid-ossp")
 citext = PGExtension(schema="public", signature="citext")
 pg_trgm = PGExtension(schema="public", signature="pg_trgm")
 register_entities(
-    (uuid_ossp, citext, pg_trgm),
+    (citext, pg_trgm),
     entity_types=(PGExtension, PGFunction, PGTrigger),
 )
