@@ -39,6 +39,16 @@ export default {
       apply: 'Zastosuj',
       fieldRequired: 'To pole jest wymagane',
       addDiscountCode: 'Dodaj kod rabatowy',
+      asaasSandbox: 'Środowisko testowe Asaas · Karta testowa Visa',
+      asaasTestCard:
+        'Ten test wykorzystuje fikcyjną kartę i fikcyjne dane rozliczeniowe. Żadne pieniądze nie zostaną pobrane.',
+      asaasManualRenewal:
+        'W ramach testu dla tej subskrypcji zostanie zapisana fikcyjna karta. Żadne pieniądze nie zostaną pobrane. Potwierdź każde odnowienie w portalu klienta, w tym pierwszą płatność po okresie próbnym. Karta nie zostanie obciążona automatycznie.',
+      asaasAutoRenew:
+        'Do czasu anulowania subskrypcji zezwalam na automatyczne płatności tą kartą testową przy każdym odnowieniu, w tym na pierwszą płatność po ewentualnym okresie próbnym.',
+      asaasDecline: 'Symuluj odrzucenie karty',
+      asaasUnsupported:
+        'Ta strona nie obsługuje płatności kartą przez Asaas. Ustaw stałą cenę w BRL i włącz odnawianie subskrypcji.',
     },
     pricing: {
       subtotal: 'Suma częściowa',
@@ -336,5 +346,8 @@ export default {
         'Nie udało się przetworzyć metody płatności. Spróbuj ponownie.',
       unknown: 'Coś poszło nie tak.',
     },
+  },
+  refunds: {
+    asaasFullOnly: 'Płatności Asaas można zwracać tylko w całości.',
   },
 } as const

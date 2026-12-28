@@ -39,6 +39,16 @@ export default {
       fieldRequired: 'Ce champ est obligatoire',
       billingDetails: "Informations sur l'entreprise",
       addDiscountCode: 'Ajouter un code de réduction',
+      asaasSandbox: 'Environnement de test Asaas · Carte Visa de test',
+      asaasTestCard:
+        'Ce test utilise une carte et des informations de facturation fictives. Aucun montant ne sera débité.',
+      asaasManualRenewal:
+        'Ce test enregistre une carte fictive pour cet abonnement. Aucun montant réel ne sera débité. Confirmez chaque renouvellement dans le portail client, y compris le premier paiement après une période d’essai. Votre carte ne sera pas débitée automatiquement.',
+      asaasAutoRenew:
+        'J’autorise les paiements automatiques avec cette carte de test à chaque renouvellement, y compris le premier paiement après une éventuelle période d’essai, jusqu’à la résiliation de mon abonnement.',
+      asaasDecline: 'Simuler un refus de carte',
+      asaasUnsupported:
+        'Cette page ne prend pas en charge les paiements par carte via Asaas. Utilisez un prix fixe en BRL et activez les renouvellements pour les abonnements.',
     },
     pricing: {
       subtotal: 'Sous-total',
@@ -337,5 +347,9 @@ export default {
         'Impossible de traiter le moyen de paiement. Veuillez réessayer.',
       unknown: 'Une erreur s’est produite.',
     },
+  },
+  refunds: {
+    asaasFullOnly:
+      'Les paiements Asaas ne peuvent être remboursés qu’en totalité.',
   },
 } as const

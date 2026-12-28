@@ -27,13 +27,13 @@ import {
   ElementsConsumer,
   PaymentElement,
 } from '@stripe/react-stripe-js'
-import {
-  loadStripe,
+import type {
   Stripe,
   StripeElements,
   StripeElementsOptionsMode,
   StripePaymentElementChangeEvent,
 } from '@stripe/stripe-js'
+import { loadStripe } from '@stripe/stripe-js/pure'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   UseFormReturn,
@@ -896,14 +896,16 @@ const BaseCheckoutForm = ({
           </form>
         </Form>
         <div>
-          <MandateText
-            isPaymentRequired={checkout.is_payment_form_required}
-            isTrial={!!checkout.active_trial_interval}
-            isRecurring={!!interval}
-            hasTemporaryDiscount={isTemporaryDiscount(checkout.discount)}
-            buttonLabel={checkoutLabel}
-            locale={locale}
-          />
+          {checkout.payment_processor !== 'asaas' && (
+            <MandateText
+              isPaymentRequired={checkout.is_payment_form_required}
+              isTrial={!!checkout.active_trial_interval}
+              isRecurring={!!interval}
+              hasTemporaryDiscount={isTemporaryDiscount(checkout.discount)}
+              buttonLabel={checkoutLabel}
+              locale={locale}
+            />
+          )}
         </div>
       </div>
       <a
@@ -926,7 +928,7 @@ interface CheckoutFormProps {
     data: schemas['CheckoutUpdatePublic'],
   ) => Promise<schemas['CheckoutPublic']>
   confirm: (
-    data: schemas['CheckoutConfirmStripe'],
+    data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
     stripe: Stripe | null,
     elements: StripeElements | null,
   ) => Promise<schemas['CheckoutPublicConfirmed']>
@@ -1150,6 +1152,72 @@ const DummyCheckoutForm = (props: CheckoutFormProps) => {
   )
 }
 
+const AsaasCheckoutForm = (props: CheckoutFormProps) => {
+  const { checkout, confirm, locale } = props
+  const t = useTranslations(locale || 'en')
+  const [decline, setDecline] = useState(false)
+  const [consented, setConsented] = useState(false)
+  const recurring = checkout.product?.is_recurring
+  const automatic = recurring && checkout.asaas_auto_renew_required
+  const supported =
+    checkout.currency === 'brl' &&
+    (!recurring || checkout.payment_method_types.includes('card')) &&
+    checkout.product_price?.amount_type === 'fixed'
+
+  return (
+    <BaseCheckoutForm
+      {...props}
+      confirm={(data) =>
+        confirm(
+          {
+            ...data,
+            asaas_test_card: decline ? 'visa_declined' : 'visa',
+            ...(automatic && { asaas_auto_renew: consented }),
+          },
+          null,
+          null,
+        )
+      }
+      isPaymentFormReady={supported && (!automatic || consented)}
+      isPaymentFormComplete={supported && (!automatic || consented)}
+    >
+      {!supported ? (
+        <CheckoutBanner title={t('checkout.form.asaasUnsupported')} />
+      ) : checkout.is_payment_form_required ? (
+        <>
+          <CheckoutBanner
+            title={t('checkout.form.asaasSandbox')}
+            description={
+              recurring && !automatic
+                ? t('checkout.form.asaasManualRenewal')
+                : t('checkout.form.asaasTestCard')
+            }
+          />
+          {automatic && (
+            <label>
+              <Checkbox
+                required
+                checked={consented}
+                disabled={props.loading}
+                onCheckedChange={(value) => setConsented(value === true)}
+              />{' '}
+              {t('checkout.form.asaasAutoRenew')}
+            </label>
+          )}
+          <label>
+            <Checkbox
+              checked={decline}
+              disabled={props.loading}
+              onCheckedChange={(value) => setDecline(value === true)}
+            />{' '}
+            {t('checkout.form.asaasDecline')}
+          </label>
+        </>
+      ) : null}
+    </BaseCheckoutForm>
+  )
+}
+
 const CheckoutForm = (props: CheckoutFormProps) => {
   const {
     checkout: { payment_processor },
@@ -1157,6 +1225,14 @@ const CheckoutForm = (props: CheckoutFormProps) => {
 
   if (payment_processor === 'stripe') {
     return <StripeCheckoutForm {...props} />
+  }
+  if (payment_processor === 'asaas') {
+    return (
+      <AsaasCheckoutForm
+        key={`${props.checkout.id}:${props.checkout.product_id}:${props.checkout.asaas_auto_renew_required}`}
+        {...props}
+      />
+    )
   }
   return <DummyCheckoutForm {...props} />
 }

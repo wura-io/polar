@@ -28,7 +28,6 @@ import {
 
 export const listSeatsSeats = (client: ClientBase) => {
   /**
-   * **Scopes**: `customer_portal:read` `customer_portal:write`
    *
    * @param query - Query parameters
    * @param requestOptions - Request options

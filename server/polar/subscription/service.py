@@ -51,6 +51,7 @@ from polar.enums import (
     ProrationBehaviorSetting,
     SubscriptionPendingUpdateScope,
     SubscriptionProrationBehavior,
+    SubscriptionRecurringInterval,
     TaxBehavior,
 )
 from polar.event.service import event as event_service
@@ -73,11 +74,15 @@ from polar.event.system import (
     build_system_event,
 )
 from polar.exceptions import (
+    NotPermitted,
     PaymentNotReady,
     PolarError,
     PolarRequestValidationError,
     ResourceUnavailable,
     ValidationError,
+)
+from polar.integrations.asaas.service import (
+    asaas_connection as asaas_connection_service,
 )
 from polar.invoice.generator import format_date
 from polar.kit.db.postgres import AsyncReadSession, AsyncSession
@@ -138,6 +143,7 @@ from polar.organization.repository import (
     OrganizationRepository,
 )
 from polar.organization.resolver import get_payload_organization
+from polar.payment.repository import PaymentRepository
 from polar.product.guard import (
     is_custom_price,
     is_metered_price,
@@ -1376,6 +1382,21 @@ class SubscriptionService:
 
         return subscription, created
 
+    async def _check_pending_plan_payment(
+        self, session: AsyncReadSession, subscription: Subscription
+    ) -> None:
+        if (
+            subscription.currency == "brl"
+            and subscription.checkout_id is not None
+            and await PaymentRepository.from_session(
+                session
+            ).has_pending_asaas_subscription_payment(
+                subscription.id,
+                billing_reason=OrderBillingReasonInternal.subscription_update,
+            )
+        ):
+            raise SubscriptionLocked(subscription)
+
     async def cycle(
         self,
         session: AsyncSession,
@@ -1387,6 +1408,15 @@ class SubscriptionService:
     ) -> Subscription:
         if not subscription.billable:
             raise NotBillableSubscription(subscription)
+        try:
+            await self._check_pending_plan_payment(session, subscription)
+        except SubscriptionLocked:
+            if subscription.scheduler_locked_at is None:
+                raise
+            # Leave the scheduled cycle claimed until the invoice settles.
+            # The outcome releases it so the scheduler rechecks the new dates.
+            ctx.mark_unchanged()
+            return subscription
 
         # Defensive: capability may have flipped off between scheduler
         # pick-up and task execution.
@@ -2266,6 +2296,7 @@ class SubscriptionService:
         *,
         update: SubscriptionUpdate,
     ) -> Subscription:
+        await self._check_pending_plan_payment(session, subscription)
         proration_behavior = (
             update.proration_behavior
             if isinstance(
@@ -2681,6 +2712,26 @@ class SubscriptionService:
         catalog_migration: CatalogMigration | None = None,
     ) -> Subscription:
         previous_product = subscription.product
+        origin = await asaas_connection_service.get_subscription_origin(
+            session, subscription
+        )
+        if origin is not None:
+            await session.refresh(
+                subscription,
+                attribute_names=[
+                    "pending_update",
+                    "product_id",
+                    "status",
+                    "current_period_start",
+                    "current_period_end",
+                    "cancel_at_period_end",
+                    "ended_at",
+                ],
+                with_for_update={"of": Subscription},
+            )
+            if subscription.product_id != previous_product.id:
+                raise SubscriptionLocked(subscription)
+            await self._check_pending_plan_payment(session, subscription)
         previous_prices = [*subscription.prices]
 
         product, currency_prices = await self.validate_product_change(
@@ -2691,6 +2742,18 @@ class SubscriptionService:
             allowed_visibilities=allowed_visibilities,
         )
 
+        if origin is not None and (
+            product.recurring_interval
+            not in {
+                SubscriptionRecurringInterval.month,
+                SubscriptionRecurringInterval.year,
+            }
+            or len(currency_prices) != 1
+            or not all(
+                isinstance(price, ProductPriceFixed) for price in currency_prices
+            )
+        ):
+            raise NotPermitted("Asaas requires a fixed monthly or yearly plan.")
         old_has_seat_prices = any(is_seat_price(p) for p in previous_prices)
         new_has_seat_prices = any(is_seat_price(p) for p in currency_prices)
 
@@ -2757,6 +2820,50 @@ class SubscriptionService:
             )
             if catalog_migration is not None:
                 subscription_update.catalog_migration_id = catalog_migration.id
+            if (
+                origin is not None
+                and not was_trialing
+                and subscription_update.get_effective_proration_behavior().is_immediate()
+                and billing_entries
+            ):
+                if resolved_discount is not None or catalog_migration is not None:
+                    raise NotPermitted(
+                        "Change the discount or catalog separately from an Asaas invoice."
+                    )
+                if (
+                    subscription.status != SubscriptionStatus.active
+                    or subscription.cancel_at_period_end
+                    or subscription.ended_at is not None
+                    or subscription.pending_update is not None
+                    or subscription.current_period_end <= utc_now()
+                    or await OrderRepository.from_session(
+                        session
+                    ).get_pending_orders_for_subscription(subscription.id)
+                    or await BillingEntryRepository.from_session(
+                        session
+                    ).get_pending_by_subscription(subscription.id)
+                ):
+                    raise SubscriptionLocked(subscription)
+                subscription_update.proration_behavior = (
+                    subscription_update.get_effective_proration_behavior()
+                )
+                subscription.pending_update = (
+                    await subscription_update_repository.create(subscription_update)
+                )
+                for entry in billing_entries:
+                    entry.event = event
+                    session.add(entry)
+                await session.flush()
+                order = await self._create_subscription_update_order(
+                    session, subscription, pending_product=product
+                )
+                if order.paid:
+                    await self.apply_paid_plan_change(
+                        session, ctx, subscription, subscription_update, order
+                    )
+                else:
+                    ctx.mark_unchanged()
+                return subscription
             if proration_behavior == SubscriptionProrationBehavior.next_period:
                 subscription.pending_update = (
                     await subscription_update_repository.upsert(subscription_update)
@@ -2854,6 +2961,41 @@ class SubscriptionService:
 
             return subscription
 
+    async def apply_paid_plan_change(
+        self,
+        session: AsyncSession,
+        ctx: SubscriptionUpdateContext,
+        subscription: Subscription,
+        update: SubscriptionUpdateModel,
+        order: Order,
+    ) -> None:
+        ctx.set_previous_product(subscription.product)
+        update.subscription = subscription
+        update.product = order.product
+        update.discount = None
+        # A catalog edit between dispatch and settlement must not reprice
+        # the subscription.
+        prices = [
+            item.product_price
+            for item in order.items
+            if item.product_price is not None
+            and item.product_price.product_id == order.product_id
+        ]
+        update.apply_update(
+            invoiced_prices=PriceSet.from_prices(prices, order.currency)
+        )
+        subscription.pending_update = None
+        subscription.update_net_amount_from(order)
+        await session.flush()
+        ctx.record_billing_state(effective_at=update.applies_at)
+        ctx.add_event_metadata(
+            product_id=str(subscription.product_id),
+            proration_behavior=update.proration_behavior,
+        )
+        await self.enqueue_benefits_grants(
+            session, subscription, plan_change_id=update.id
+        )
+
     async def clear_pending_update(
         self,
         session: AsyncSession,
@@ -2864,6 +3006,7 @@ class SubscriptionService:
     ) -> Subscription:
         """Clear the pending update for a subscription, or the part `scope` names."""
         pending_update = subscription.pending_update
+        await self._check_pending_plan_payment(session, subscription)
         is_migration = (
             pending_update is not None
             and pending_update.catalog_migration_id is not None
@@ -3835,6 +3978,7 @@ class SubscriptionService:
         """
         if not subscription.can_cancel(immediately):
             raise AlreadyCanceledSubscription(subscription)
+        await self._check_pending_plan_payment(session, subscription)
 
         now = utc_now()
         subscription.canceled_at = now
@@ -4303,11 +4447,19 @@ class SubscriptionService:
                 proration_amount,
             ) = await self._collect_pending_prorations(session, subscription)
 
+        preview_product = None
+        if product is not None:
+            origin = await asaas_connection_service.get_subscription_origin(
+                session, subscription
+            )
+            if origin is not None:
+                preview_product = product
         preview = await self._build_preview(
             session,
             subscription,
             items,
             billing_reason=OrderBillingReasonInternal.subscription_update,
+            product=preview_product,
             discount=discount_after_update,
             base_amount=0,
             metered_amount=0,
@@ -4496,6 +4648,7 @@ class SubscriptionService:
         metered_amount: int,
         prorations: Sequence[SubscriptionChargePreviewProration],
         proration_amount: int,
+        product: Product | None = None,
     ) -> SubscriptionChargePreview:
         """Price ``items`` through the cycle's builder and read the resulting order."""
         order = await self._build_preview_order(
@@ -4504,6 +4657,7 @@ class SubscriptionService:
             items,
             billing_reason=billing_reason,
             discount=discount,
+            product=product,
         )
 
         return SubscriptionChargePreview(
@@ -4528,6 +4682,7 @@ class SubscriptionService:
         *,
         billing_reason: OrderBillingReasonInternal,
         discount: Discount | None,
+        product: Product | None = None,
     ) -> Order:
         """Non-locking and keyed on the subscription: a preview must not lock the
         balance, and repeated identical previews reuse the tax calculation."""
@@ -4541,6 +4696,7 @@ class SubscriptionService:
             lock_balance=False,
             discount=discount,
             reference=str(subscription.id),
+            product=product,
         )
 
     async def _after_subscription_updated(
@@ -4897,6 +5053,20 @@ class SubscriptionService:
         past_due: bool,
         notify_customer: bool = True,
     ) -> None:
+        if await asaas_connection_service.get_subscription_origin(
+            session, subscription
+        ):
+            # A scheduled cancellation can be undone. Only expire unused
+            # subscription credit when access actually ends.
+            entries = BillingEntryRepository.from_session(session)
+            await entries.lock_pending_by_subscription(subscription.id)
+            for entry in await entries.get_pending_by_subscription(subscription.id):
+                if (
+                    entry.type == BillingEntryType.proration
+                    and entry.direction == BillingEntryDirection.credit
+                ):
+                    await entries.soft_delete(entry)
+
         await self._send_webhook(
             session, subscription, WebhookEventType.subscription_revoked
         )
@@ -5599,9 +5769,16 @@ class SubscriptionService:
         untouched.
         """
         repository = SubscriptionRepository.from_session(session)
-        subscriptions = await repository.list_payable_by_customer(customer.id)
+        subscriptions = await repository.list_payable_by_customer(
+            customer.id, options=(joinedload(Subscription.payment_method),)
+        )
         if len(subscriptions) == 1:
             subscription = subscriptions[0]
+            if (
+                subscription.payment_method is not None
+                and subscription.payment_method.processor != payment_method.processor
+            ):
+                return
             subscription.payment_method = payment_method
             await repository.update(subscription)
 
@@ -5615,6 +5792,7 @@ class SubscriptionService:
         *,
         cutoff: datetime | None = None,
         period_start: datetime | None = None,
+        pending_product: Product | None = None,
     ) -> Order:
         from polar.order.service import order as order_service
 
@@ -5624,7 +5802,10 @@ class SubscriptionService:
             billing_reason,
             cutoff=cutoff,
             period_start=period_start,
-            payment_mode=PaymentMode.sync,
+            payment_mode=PaymentMode.sync
+            if pending_product is None
+            else PaymentMode.background,
+            product=pending_product,
         )
 
 

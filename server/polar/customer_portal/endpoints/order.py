@@ -1,10 +1,12 @@
 from textwrap import dedent
 from typing import Annotated
 
-from fastapi import Depends, Query, Response
+from fastapi import Depends, Query, Request, Response
 
-from polar.exceptions import PaymentNotReady, ResourceNotFound
+from polar.exceptions import NotPermitted, PaymentNotReady, ResourceNotFound
+from polar.integrations.asaas.renewal import request_renewal
 from polar.kit.db.postgres import AsyncSession
+from polar.kit.http import get_ip_address
 from polar.kit.pagination import ListResource, PaginationParamsQuery
 from polar.kit.sorting import Sorting, SortingGetter
 from polar.kit.versioning import version
@@ -20,6 +22,7 @@ from polar.order.service import (
     PaymentError,
 )
 from polar.postgres import get_db_session
+from polar.redis import Redis, get_redis
 from polar.routing import APIRouter
 from polar.version import V2027_01
 
@@ -29,6 +32,7 @@ from ..schemas.order import (
     CustomerOrderCreate,
     CustomerOrderInvoice,
     CustomerOrderPay,
+    CustomerOrderPayAsaas,
     CustomerOrderReceipt,
     CustomerOrderUpdate,
     CustomerPortalOrderListParams,
@@ -186,6 +190,53 @@ async def update(
         raise ResourceNotFound()
 
     return await customer_order_service.update(session, order, order_update)
+
+
+@router.post(
+    "/{id}/pay-asaas",
+    status_code=202,
+    summary="Pay a sandbox renewal with the subscription card",
+    response_model=CustomerOrder,
+    responses={
+        403: {
+            "description": "Asaas renewal unavailable.",
+            "model": NotPermitted.schema(),
+        },
+        404: OrderNotFound,
+        409: {
+            "description": "Payment already in progress.",
+            "model": PaymentAlreadyInProgress.schema(),
+        },
+        429: {
+            "description": "Manual retry limit exceeded.",
+            "model": ManualRetryLimitExceeded.schema(),
+        },
+    },
+    tags=[APITag.private],
+    openapi_extra=destructive(),
+)
+@version(starting_from=V2027_01)
+async def pay_asaas(
+    id: OrderID,
+    payment: CustomerOrderPayAsaas,
+    request: Request,
+    auth_subject: auth.CustomerPortalUnionBillingWrite,
+    session: AsyncSession = Depends(get_db_session),
+    redis: Redis = Depends(get_redis),
+) -> Order:
+    order = await customer_order_service.get_by_id(
+        session, auth_subject, id, for_update=True
+    )
+    if order is None:
+        raise ResourceNotFound()
+    await request_renewal(
+        session,
+        redis,
+        order,
+        buyer_ip=get_ip_address(request),
+        replacement=payment.replacement,
+    )
+    return order
 
 
 @router.patch(

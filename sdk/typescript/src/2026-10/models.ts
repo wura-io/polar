@@ -1,4 +1,4 @@
-import type { CustomFieldData, NoConfig, CatalogReference, References } from "../references";
+import type { CustomFieldData, NoConfig, References } from "../references";
 
 /**
  * AggregationFunction
@@ -919,7 +919,7 @@ export type OrganizationStatus =
 /**
  * PaymentProcessor
  */
-export type PaymentProcessor = "stripe";
+export type PaymentProcessor = "stripe" | "asaas";
 /**
  * PaymentSortProperty
  */
@@ -11403,7 +11403,7 @@ export interface CustomerSeat {
    */
   status: SeatStatus;
   /**
-   * The customer ID. When member_model_enabled is true, this is the billing customer (purchaser). When false, this is the seat member customer.
+   * The billing customer ID (purchaser).
    */
   customer_id: string | null;
   /**
@@ -11415,7 +11415,7 @@ export interface CustomerSeat {
    */
   member: Member | null;
   /**
-   * Email of the seat member (set when member_model_enabled is true)
+   * Email of the seat member
    */
   email: string | null;
   /**
@@ -11547,7 +11547,7 @@ export interface CustomerSession {
  */
 export interface CustomerSessionCustomerExternalIDCreate {
   /**
-   * ID of the member to create a session for. When not provided and the organization has `member_model_enabled`, the owner member of the customer will be used for individual customers.
+   * ID of the member to create a session for. When not provided, the owner member of the customer will be used for individual customers.
    */
   member_id?: string | null;
   /**
@@ -11569,7 +11569,7 @@ export interface CustomerSessionCustomerExternalIDCreate {
  */
 export interface CustomerSessionCustomerIDCreate {
   /**
-   * ID of the member to create a session for. When not provided and the organization has `member_model_enabled`, the owner member of the customer will be used for individual customers.
+   * ID of the member to create a session for. When not provided, the owner member of the customer will be used for individual customers.
    */
   member_id?: string | null;
   /**

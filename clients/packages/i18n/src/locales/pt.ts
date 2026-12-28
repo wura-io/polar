@@ -39,6 +39,16 @@ export default {
       fieldRequired: 'Este campo é obrigatório',
       billingDetails: 'Dados da empresa',
       addDiscountCode: 'Adicionar código de desconto',
+      asaasSandbox: 'Sandbox do Asaas · Cartão de teste Visa',
+      asaasTestCard:
+        'Este teste usa um cartão e dados de cobrança fictícios. Nenhum valor será cobrado.',
+      asaasManualRenewal:
+        'Este teste salva um cartão fictício para esta assinatura. Não haverá cobrança real. Confirme cada renovação no portal do cliente, inclusive o primeiro pagamento após o período de teste. O cartão não será cobrado automaticamente.',
+      asaasAutoRenew:
+        'Autorizo pagamentos automáticos neste cartão de teste a cada renovação, inclusive o primeiro pagamento após um período de teste, até que eu cancele a assinatura.',
+      asaasDecline: 'Simular cartão recusado',
+      asaasUnsupported:
+        'Este checkout não aceita pagamentos com cartão pelo Asaas. Use um preço fixo em BRL e, para assinaturas, habilite as renovações.',
     },
     pricing: {
       subtotal: 'Subtotal',
@@ -325,5 +335,9 @@ export default {
         'Não foi possível processar a forma de pagamento. Tente novamente.',
       unknown: 'Algo deu errado.',
     },
+  },
+  refunds: {
+    asaasFullOnly:
+      'Pagamentos pelo Asaas só podem ser estornados integralmente.',
   },
 } as const

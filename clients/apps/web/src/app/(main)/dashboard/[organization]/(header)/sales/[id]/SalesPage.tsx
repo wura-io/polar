@@ -243,7 +243,13 @@ const ClientPage: React.FC<ClientPageProps> = ({
         isLoading={paymentsLoading}
       />
 
-      <OrderRefundsSection order={order} />
+      <OrderRefundsSection
+        order={order}
+        paymentProcessor={
+          orderPayments.find((payment) => payment.status === 'succeeded')
+            ?.processor
+        }
+      />
 
       <OrderDisputesTable organization={organization} order={order} />
 

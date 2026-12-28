@@ -1,4 +1,4 @@
-{% if scope.generic %}import type { CustomFieldData, NoConfig, CatalogReference, References } from "../references";
+{% if scope.generic %}import type { {% if "CustomFieldData" in reference_helpers %}CustomFieldData, {% endif %}NoConfig, {% if "CatalogReference" in reference_helpers %}CatalogReference, {% endif %}References } from "../references";
 
 {% endif %}{% for enum in enums %}/**
  * {{ enum.description or enum.name }}

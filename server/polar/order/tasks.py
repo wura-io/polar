@@ -527,6 +527,11 @@ async def process_stale_payment_lock(
         log.info("SEPA debit still pending, keeping payment lock", order_id=order.id)
         return
 
+    attempt = await payment_repository.get_pending_asaas_renewal(order.id)
+    if attempt is not None:
+        enqueue_job("asaas.renewal", attempt.id)
+        return
+
     log.warning(
         "Releasing stale payment lock",
         order_id=order.id,

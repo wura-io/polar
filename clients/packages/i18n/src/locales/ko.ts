@@ -39,6 +39,16 @@ export default {
       fieldRequired: '필수 입력 항목입니다',
       billingDetails: '사업자 정보',
       addDiscountCode: '할인 코드 추가',
+      asaasSandbox: 'Asaas 샌드박스 · Visa 테스트 카드',
+      asaasTestCard:
+        '이 테스트에는 가상의 카드와 청구 정보가 사용됩니다. 실제로 결제되지 않습니다.',
+      asaasManualRenewal:
+        '이 구독에 가상 카드가 저장됩니다. 실제로 결제되지 않습니다. 체험 기간 후 첫 결제를 포함하여 갱신할 때마다 고객 포털에서 결제를 확인하세요. 카드로 자동 결제되지 않습니다.',
+      asaasAutoRenew:
+        '구독을 취소할 때까지 체험 기간이 있는 경우 해당 기간 종료 후 첫 결제를 포함하여 갱신할 때마다 이 테스트 카드로 자동 결제하는 데 동의합니다.',
+      asaasDecline: '카드 결제 거절 시뮬레이션',
+      asaasUnsupported:
+        '이 결제 페이지에서는 Asaas 카드 결제를 지원하지 않습니다. BRL로 고정 가격을 설정하고 구독의 경우 갱신을 활성화하세요.',
     },
     pricing: {
       subtotal: '소계',
@@ -319,5 +329,8 @@ export default {
       processingFailed: '결제 수단을 처리할 수 없습니다. 다시 시도해 주세요.',
       unknown: '문제가 발생했습니다.',
     },
+  },
+  refunds: {
+    asaasFullOnly: 'Asaas 결제는 전액만 환불할 수 있습니다.',
   },
 } as const

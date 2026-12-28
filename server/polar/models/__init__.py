@@ -3,6 +3,8 @@ from polar.kit.db.models import Model, TimestampedModel
 from .account import Account
 from .account_credit import AccountCredit
 from .agent import Agent
+from .asaas_card_token import AsaasCardToken
+from .asaas_connection import AsaasConnection
 from .authentication_session import AuthenticationSession
 from .backoffice_authentication_session import BackofficeAuthenticationSession
 from .backoffice_note import BackofficeNote
@@ -163,6 +165,8 @@ __all__ = [
     "Account",
     "AccountCredit",
     "Agent",
+    "AsaasCardToken",
+    "AsaasConnection",
     "AuthenticationSession",
     "BackofficeAuthenticationSession",
     "BackofficeNote",

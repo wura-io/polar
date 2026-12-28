@@ -147,6 +147,13 @@ class CheckoutLinkCreateProduct(CheckoutLinkCreateBase):
 class CheckoutLinkCreateProducts(CheckoutLinkCreateBase):
     """Schema to create a new checkout link."""
 
+    payment_processor: Literal[PaymentProcessor.stripe] = Field(
+        default_factory=lambda: PaymentProcessor.stripe,
+        description=(
+            "Legacy field. Omit it to let the organization and checkout currency "
+            "determine the payment processor. It cannot override that selection."
+        ),
+    )
     products: list[UUID4] = Field(
         description="List of products that will be available to select at checkout.",
         min_length=1,

@@ -210,7 +210,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "fr": {
     "checkout.footer.poweredBy": "Powered by",
@@ -423,7 +430,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "sv": {
     "checkout.footer.poweredBy": "Powered by",
@@ -636,7 +650,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "es": {
     "checkout.footer.poweredBy": "Powered by",
@@ -849,7 +870,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "de": {
     "checkout.footer.poweredBy": "Powered by",
@@ -1062,7 +1090,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "hu": {
     "checkout.footer.poweredBy": "Powered by",
@@ -1267,7 +1302,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "it": {
     "checkout.footer.poweredBy": "Powered by",
@@ -1472,7 +1514,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "ko": {
     "checkout.footer.poweredBy": "Powered by",
@@ -1677,7 +1726,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "pt": {
     "checkout.footer.poweredBy": "Powered by",
@@ -1882,7 +1938,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "pt-PT": {
     "checkout.footer.poweredBy": "Powered by",
@@ -2087,7 +2150,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "ja": {
     "checkout.footer.poweredBy": "Powered by",
@@ -2292,7 +2362,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "tr": {
     "checkout.footer.poweredBy": "Powered by",
@@ -2497,7 +2574,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "pl": {
     "checkout.footer.poweredBy": "Powered by",
@@ -2702,7 +2786,14 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   },
   "zh-TW": {
     "checkout.footer.poweredBy": "Powered by",
@@ -2907,6 +2998,13 @@
     "checkout.benefits.downloadables.sessionExpiredTitle": "Your session has expired",
     "checkout.benefits.downloadables.sessionExpiredDescription": "Sign in again to download your files.",
     "checkout.benefits.downloadables.signInAgain": "Sign in again",
-    "checkout.benefits.licenseKey.copyFailed": "Copy failed"
+    "checkout.benefits.licenseKey.copyFailed": "Copy failed",
+    "refunds.asaasFullOnly": "You can only refund the full amount of an Asaas payment.",
+    "checkout.form.asaasSandbox": "Asaas sandbox · Visa test card",
+    "checkout.form.asaasTestCard": "This test uses a fictitious card and billing details. No money will move.",
+    "checkout.form.asaasManualRenewal": "This test saves a fictitious card for this subscription. No money will move. Confirm each renewal in the customer portal, including the first payment after a trial. Your card will not be charged automatically.",
+    "checkout.form.asaasAutoRenew": "I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.",
+    "checkout.form.asaasDecline": "Simulate a declined card",
+    "checkout.form.asaasUnsupported": "This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions."
   }
 }

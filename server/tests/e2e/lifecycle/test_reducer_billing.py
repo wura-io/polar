@@ -197,7 +197,7 @@ class Scenario:
             if order["billing_reason"] == "subscription_cycle"
         ]
         latest = max(renewals, key=lambda order: order["created_at"])
-        return [
+        lines = [
             UsageLine(
                 plan=self.plans[item["product_price_id"]],
                 amount=item["amount"],
@@ -206,6 +206,9 @@ class Scenario:
             for item in latest["items"]
             if item["product_price_id"] in self.plans
         ]
+        # The orders API does not guarantee line order. Compare plans in scenario order.
+        plan_order = {name: i for i, name in enumerate(self.plans.values())}
+        return sorted(lines, key=lambda line: plan_order[line.plan])
 
 
 @pytest.fixture

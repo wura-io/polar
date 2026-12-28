@@ -15,7 +15,8 @@ vi.mock('@/hooks/queries/customerPortal', () => ({
 
 const mutateAsync = vi.fn()
 const getOrder = vi.fn()
-const api = { GET: getOrder } as unknown as Client
+const payAsaas = vi.fn()
+const api = { GET: getOrder, POST: payAsaas } as unknown as Client
 const onSucceeded = vi.fn()
 
 const payResponse = (metadata: Record<string, string> = {}) => ({
@@ -38,6 +39,7 @@ describe('useOrderPayment', () => {
     vi.useFakeTimers()
     mutateAsync.mockReset()
     getOrder.mockReset()
+    payAsaas.mockReset()
     onSucceeded.mockReset()
     vi.mocked(useCustomerOrderPay).mockReturnValue({
       mutateAsync,
@@ -71,6 +73,46 @@ describe('useOrderPayment', () => {
 
     expect(result.current.state.status).toBe('succeeded')
     expect(onSucceeded).toHaveBeenCalledOnce()
+  })
+
+  it('polls after a lost Asaas response without resubmitting the card', async () => {
+    payAsaas.mockRejectedValue(new Error('timeout'))
+    getOrder
+      .mockResolvedValueOnce(orderWithStatus('pending'))
+      .mockResolvedValue(orderWithStatus('paid'))
+    const { result } = renderPayment()
+    await act(() => result.current.payAsaas('mastercard'))
+    await advancePolls(2)
+    expect(payAsaas).toHaveBeenCalledExactlyOnceWith(
+      '/v1/customer-portal/orders/{id}/pay-asaas',
+      {
+        params: { path: { id: 'order-1' } },
+        body: { replacement: 'mastercard' },
+      },
+    )
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(onSucceeded).toHaveBeenCalledOnce()
+  })
+
+  it('resumes a pending renewal and allows card replacement after a decline', async () => {
+    getOrder.mockResolvedValue(
+      payResponse({
+        processor: 'asaas',
+        intent_status: 'requires_payment_method',
+      }),
+    )
+    const { result } = renderHook(() =>
+      useOrderPayment({
+        api,
+        orderId: 'order-1',
+        onSucceeded,
+        processing: true,
+      }),
+    )
+    await advancePolls(1)
+    expect(result.current.state.status).toBe('failed')
+    expect(payAsaas).not.toHaveBeenCalled()
+    expect(onSucceeded).not.toHaveBeenCalled()
   })
 
   it('handles the next action when the intent requires it', async () => {

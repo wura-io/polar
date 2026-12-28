@@ -47,8 +47,6 @@ class SeatsSync(SyncServiceBase):
         request_access_token: str | None = None,
     ) -> SeatsList:
         """
-        **Scopes**: `customer_portal:read` `customer_portal:write`
-
         Args:
             subscription_id: Subscription ID
             order_id: Order ID
@@ -314,8 +312,6 @@ class SeatsAsync(AsyncServiceBase):
         request_access_token: str | None = None,
     ) -> SeatsList:
         """
-        **Scopes**: `customer_portal:read` `customer_portal:write`
-
         Args:
             subscription_id: Subscription ID
             order_id: Order ID

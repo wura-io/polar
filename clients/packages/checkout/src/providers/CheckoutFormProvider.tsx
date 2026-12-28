@@ -63,7 +63,7 @@ export interface CheckoutFormContextProps {
     data: schemas['CheckoutUpdatePublic'],
   ) => Promise<schemas['CheckoutPublic']>
   confirm: (
-    data: schemas['CheckoutConfirmStripe'],
+    data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
     stripe: Stripe | null,
     elements: StripeElements | null,
   ) => Promise<schemas['CheckoutPublicConfirmed']>
@@ -218,10 +218,12 @@ export const CheckoutFormProvider = ({
 
   const _confirm = useCallback(
     async (
-      checkoutConfirmStripe: schemas['CheckoutConfirmStripe'],
+      confirmation:
+        | schemas['CheckoutConfirmStripe']
+        | schemas['CheckoutConfirmAsaas'],
     ): Promise<schemas['CheckoutPublicConfirmed']> => {
       await lastUpdateRef.current.catch(() => {})
-      const { ok, value, error } = await confirmOuter(checkoutConfirmStripe)
+      const { ok, value, error } = await confirmOuter(confirmation)
 
       if (ok) {
         return value
@@ -259,15 +261,24 @@ export const CheckoutFormProvider = ({
 
   const confirm = useCallback(
     async (
-      data: schemas['CheckoutConfirmStripe'],
+      data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
       stripe: Stripe | null,
       elements: StripeElements | null,
     ): Promise<schemas['CheckoutPublicConfirmed']> => {
       setLoading(true)
       setTrialUnavailable(false)
 
-      if (!checkout.is_payment_form_required) {
-        setLoadingLabel(t('checkout.loading.processingOrder'))
+      if (
+        !checkout.is_payment_form_required ||
+        checkout.payment_processor === 'asaas'
+      ) {
+        setLoadingLabel(
+          t(
+            checkout.is_payment_form_required
+              ? 'checkout.loading.processingPayment'
+              : 'checkout.loading.processingOrder',
+          ),
+        )
         try {
           const checkoutConfirmed = await _confirm(data)
           return checkoutConfirmed

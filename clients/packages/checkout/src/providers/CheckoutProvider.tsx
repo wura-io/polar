@@ -194,7 +194,7 @@ export interface CheckoutContextProps {
     data: schemas['CheckoutUpdatePublic'],
   ) => Promise<Result<'checkouts:client_update'>>
   confirm: (
-    data: schemas['CheckoutConfirmStripe'],
+    data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
   ) => Promise<Result<'checkouts:client_confirm'>>
   cancelPayment: () => Promise<Result<'checkouts:client_cancel_payment'>>
   client: Client
@@ -294,7 +294,9 @@ export const CheckoutProvider = ({
   )
 
   const confirm = useCallback(
-    async (data: schemas['CheckoutConfirmStripe']) => {
+    async (
+      data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
+    ) => {
       const result = await checkoutsClientConfirm(
         client,
         { client_secret: clientSecret },

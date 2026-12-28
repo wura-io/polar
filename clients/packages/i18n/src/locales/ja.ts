@@ -39,6 +39,16 @@ export default {
       optional: '任意',
       apply: '適用',
       fieldRequired: 'この項目は必須です',
+      asaasSandbox: 'Asaas サンドボックス · Visa テストカード',
+      asaasTestCard:
+        'このテストでは架空のカードと請求先情報を使用します。実際の請求は発生しません。',
+      asaasManualRenewal:
+        'このテストでは、このサブスクリプションに架空のカードを保存します。実際の請求は発生しません。トライアル終了後の初回支払いを含め、更新のたびにカスタマーポータルで支払いを確定してください。カードの自動決済は行われません。',
+      asaasAutoRenew:
+        '解約するまで、トライアル期間がある場合はその終了後の初回支払いを含め、更新のたびにこのテストカードで自動決済することに同意します。',
+      asaasDecline: 'カードの決済拒否をシミュレート',
+      asaasUnsupported:
+        'この決済ページでは Asaas のカード決済を利用できません。BRL で固定価格を設定し、サブスクリプションの場合は更新を有効にしてください。',
     },
     pricing: {
       subtotal: '小計',
@@ -327,5 +337,8 @@ export default {
         '支払い方法を処理できませんでした。もう一度お試しください。',
       unknown: '問題が発生しました。',
     },
+  },
+  refunds: {
+    asaasFullOnly: 'Asaas での支払いは全額返金のみ可能です。',
   },
 } as const

@@ -24,8 +24,6 @@ import CheckoutBenefits from './CheckoutBenefits'
 import CheckoutSeatInvitations from './CheckoutSeatInvitations'
 import { loadPolarStripe } from '@/utils/stripe'
 
-const stripePromise = loadPolarStripe()
-
 const isIntegrationError = (
   // oxlint-disable-next-line typescript/no-explicit-any
   err: any,
@@ -132,6 +130,9 @@ export const CheckoutConfirmation = ({
     [],
   )
   const [checkout, setCheckout] = useState(_checkout)
+  const [stripePromise] = useState(() =>
+    _checkout.payment_processor === 'stripe' ? loadPolarStripe() : null,
+  )
   const { status, organization } = checkout
   const requiresPayingAppAction =
     checkout.payment_processor_metadata.intent_next_action_type ===
@@ -165,6 +166,20 @@ export const CheckoutConfirmation = ({
 
     if (status === 'succeeded') {
       checkoutConfirmedRedirect(checkout, customerSessionToken)
+      return
+    }
+
+    if (
+      status === 'confirmed' &&
+      checkout.payment_processor === 'asaas' &&
+      checkout.payment_processor_metadata.intent_next_action_type ===
+        'card_challenge'
+    ) {
+      router.replace(
+        getServerURL(
+          `/v1/checkouts/client/${encodeURIComponent(checkout.client_secret)}/card-challenge`,
+        ),
+      )
       return
     }
 
@@ -260,7 +275,9 @@ export const CheckoutConfirmation = ({
                   />
                 )}
               <p className="dark:text-polar-500 text-center text-xs text-gray-500">
-                {t('checkout.footer.merchantOfRecord')}
+                {checkout.payment_processor === 'asaas'
+                  ? t('checkout.form.asaasSandbox')
+                  : t('checkout.footer.merchantOfRecord')}
               </p>
             </>
           )}

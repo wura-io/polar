@@ -181,7 +181,7 @@ const Checkout = ({
 
   const confirm = useCallback(
     async (
-      data: schemas['CheckoutConfirmStripe'],
+      data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
       stripe: Stripe | null,
       elements: StripeElements | null,
     ) => {

@@ -29,6 +29,13 @@
 </div>
 <hr />
 
+## Wura fork: Asaas sandbox
+
+This fork adds [Asaas card payments and subscriptions](server/polar/integrations/asaas/README.md)
+alongside Stripe. Each organization connects its own sandbox account. Use test
+cards only. The hosted Polar service and merchant-of-record terms described
+below do not apply to payments settled directly with Asaas.
+
 ## Polar: A billing platform for the intelligence era
 
 Turn usage into revenue. Polar is the financial layer for a new generation of intelligent software, built for AI startups that need to charge for tokens, agents, and compute without building billing infrastructure from scratch.

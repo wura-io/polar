@@ -39,6 +39,16 @@ export default {
       fieldRequired: 'Dit veld is verplicht',
       billingDetails: 'Bedrijfsgegevens',
       addDiscountCode: 'Kortingscode toevoegen',
+      asaasSandbox: 'Asaas-sandbox · Visa-testkaart',
+      asaasTestCard:
+        'Deze test gebruikt een fictieve kaart en fictieve factuurgegevens. Er wordt geen geld afgeschreven.',
+      asaasManualRenewal:
+        'Voor dit abonnement wordt een fictieve kaart opgeslagen. Er wordt geen echt geld afgeschreven. Bevestig elke verlenging in het klantenportaal, ook de eerste betaling na een proefperiode. Je kaart wordt niet automatisch belast.',
+      asaasAutoRenew:
+        'Ik geef toestemming voor automatische betalingen met deze testkaart bij elke verlenging, ook voor de eerste betaling na een eventuele proefperiode, totdat ik opzeg.',
+      asaasDecline: 'Een geweigerde kaart simuleren',
+      asaasUnsupported:
+        'Deze betaalpagina ondersteunt geen kaartbetalingen via Asaas. Gebruik een vaste prijs in BRL en schakel verlengingen in voor abonnementen.',
     },
     pricing: {
       subtotal: 'Subtotaal',
@@ -328,5 +338,8 @@ export default {
         'De betaalmethode kon niet worden verwerkt. Probeer het opnieuw.',
       unknown: 'Er is iets misgegaan.',
     },
+  },
+  refunds: {
+    asaasFullOnly: 'Je kunt een Asaas-betaling alleen volledig terugbetalen.',
   },
 } as const
