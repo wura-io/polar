@@ -482,7 +482,9 @@ describe("organization", () => {
 test("sends the SDK user agent", () => {
   const [, requestInit] = client.buildRequest("GET", "/v1/items/");
 
-  expect((requestInit.headers as Headers).get("User-Agent")).toBe("polar-sdk-typescript/1.9.0");
+  expect((requestInit.headers as Headers).get("User-Agent")).toBe(
+    "polar-sdk-typescript/1.10.0-beta.1",
+  );
 });
 
 describe("parseResponse", () => {

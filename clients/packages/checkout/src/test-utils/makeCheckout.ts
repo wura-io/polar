@@ -203,6 +203,7 @@ const defaults: ProductCheckoutPublic = {
   },
   attached_custom_fields: null,
   payment_method_types: ['card'],
+  asaas_auto_renew_required: false,
   ucp: { version: '2026-08-25', payment_handlers: {} },
 
   // ProductCheckoutMixin fields
