@@ -9,6 +9,10 @@ export type AggregationFunction = "count" | "sum" | "max" | "min" | "avg" | "uni
  */
 export type ApiVersion = "2026-04" | "2026-10" | "2027-01";
 /**
+ * AsaasTestCard
+ */
+export type AsaasTestCard = "visa" | "visa_declined";
+/**
  * BenefitGrantSortProperty
  */
 export type BenefitGrantSortProperty =
@@ -945,7 +949,7 @@ export type OrganizationStatus =
 /**
  * PaymentProcessor
  */
-export type PaymentProcessor = "stripe";
+export type PaymentProcessor = "stripe" | "asaas";
 /**
  * PaymentSortProperty
  */
@@ -1256,6 +1260,10 @@ export type Status = "granted" | "disabled";
  * SubType
  */
 export type SubType = "user" | "organization";
+/**
+ * SubscriptionPendingUpdateScope
+ */
+export type SubscriptionPendingUpdateScope = "all" | "migration" | "changes";
 /**
  * SubscriptionProrationBehavior
  */
@@ -6616,7 +6624,7 @@ export interface BenefitSlackSharedChannelProperties {
    */
   slack_integration_id: string;
   /**
-   * Template for the channel name. Supports placeholders: {customer_name}, {customer_email_local}, and {metadata.<key>} for any value stored in customer user metadata.
+   * The channel name template supports {customer_name}, {customer_email_local}, {customer_email_domain} (acme for admin@acme.com), and {metadata.<key>} for any value stored in customer user metadata.
    */
   channel_name_template: string;
   /**
@@ -7342,6 +7350,80 @@ export interface CheckoutBillingAddressFields {
 }
 
 /**
+ * Confirm an Asaas sandbox checkout with a fictitious test card.
+ */
+export interface CheckoutConfirmAsaas<R extends References = NoConfig> {
+  /**
+   * Key-value object storing custom field values.
+   */
+  custom_field_data?: CustomFieldData<R>;
+  /**
+   * ID of the product to checkout. Must be present in the checkout's product list.
+   */
+  product_id?: string;
+  /**
+   * Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+   */
+  amount?: number;
+  /**
+   * Number of seats for seat-based pricing.
+   */
+  seats?: number;
+  /**
+   * Number of units for unit-based pricing.
+   */
+  units?: number;
+  /**
+   * is_business_customer
+   */
+  is_business_customer?: boolean;
+  /**
+   * customer_name
+   */
+  customer_name?: string | null;
+  /**
+   * customer_email
+   */
+  customer_email?: string | null;
+  /**
+   * customer_billing_name
+   */
+  customer_billing_name?: string | null;
+  /**
+   * Billing address of the customer.
+   */
+  customer_billing_address?: AddressInput;
+  /**
+   * customer_tax_id
+   */
+  customer_tax_id?: string | null;
+  /**
+   * locale
+   */
+  locale?: string | null;
+  /**
+   * Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`.
+   */
+  payment_method_type?: string | null;
+  /**
+   * Discount code to apply to the checkout.
+   */
+  discount_code?: string | null;
+  /**
+   * Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
+   */
+  allow_trial?: false;
+  /**
+   * asaas_test_card
+   */
+  asaas_test_card: AsaasTestCard;
+  /**
+   * Authorize automatic payments on the test card for future Asaas sandbox subscription invoices.
+   */
+  asaas_auto_renew?: boolean;
+}
+
+/**
  * Confirm a checkout session using a Stripe shared payment token granted by an agent.
 
 Subscriptions require a recurring token matching the product's interval and
@@ -7823,9 +7905,9 @@ You can store up to **50 key-value pairs**.
    */
   trial_payment_setup_required?: boolean | null;
   /**
-   * Payment processor to use. Currently only Stripe is supported.
+   * Legacy field. Omit it to let the organization and checkout currency determine the payment processor. It cannot override that selection.
    */
-  payment_processor: "stripe";
+  payment_processor?: "stripe";
   /**
    * Optional label to distinguish links internally
    */
@@ -8762,6 +8844,10 @@ export interface CheckoutPublic {
    */
   organization: CheckoutOrganization;
   /**
+   * Whether confirmation requires consent to automatic Asaas sandbox renewals.
+   */
+  asaas_auto_renew_required: boolean;
+  /**
    * attached_custom_fields
    */
   attached_custom_fields: AttachedCustomField[] | null;
@@ -9017,6 +9103,10 @@ export interface CheckoutPublicConfirmed {
    * organization
    */
   organization: CheckoutOrganization;
+  /**
+   * Whether confirmation requires consent to automatic Asaas sandbox renewals.
+   */
+  asaas_auto_renew_required: boolean;
   /**
    * attached_custom_fields
    */
@@ -11529,6 +11619,10 @@ export interface CustomerOrder {
    */
   payment_processor_metadata: Record<string, string>;
   /**
+   * Payment method types to offer in the payment form.
+   */
+  payment_method_types: string[];
+  /**
    * Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds.
    */
   refundable_amount: number;
@@ -11586,6 +11680,10 @@ export interface CustomerOrderPayConfirmationToken {
    * confirmation_token_id
    */
   confirmation_token_id: string;
+  /**
+   * Where to send the customer back after authorizing the payment with their bank. Defaults to the order's payment confirmation page in the customer portal.
+   */
+  return_url?: string | null;
 }
 
 /**
@@ -11612,6 +11710,10 @@ export interface CustomerOrderPayPaymentMethod {
    * payment_method_id
    */
   payment_method_id: string;
+  /**
+   * Where to send the customer back after authorizing the payment with their bank. Defaults to the order's payment confirmation page in the customer portal.
+   */
+  return_url?: string | null;
 }
 
 /**
@@ -12459,7 +12561,7 @@ export interface CustomerSeat {
    */
   status: SeatStatus;
   /**
-   * The customer ID. When member_model_enabled is true, this is the billing customer (purchaser). When false, this is the seat member customer.
+   * The billing customer ID (purchaser).
    */
   customer_id: string | null;
   /**
@@ -12471,7 +12573,7 @@ export interface CustomerSeat {
    */
   member: Member | null;
   /**
-   * Email of the seat member (set when member_model_enabled is true)
+   * Email of the seat member
    */
   email: string | null;
   /**
@@ -12603,11 +12705,11 @@ export interface CustomerSession {
  */
 export interface CustomerSessionCustomerExternalIDCreate {
   /**
-   * ID of the member to create a session for. When not provided and the organization has `member_model_enabled`, the owner member of the customer will be used for individual customers. Can't be combined with `external_member_id`.
+   * ID of the member to create a session for. When not provided, the owner member of the customer will be used for individual customers. Don't pass `member_id` with `external_member_id`.
    */
   member_id?: string | null;
   /**
-   * External ID of the member to create a session for. Alternative to `member_id`. Can't be combined with it. Works with either `customer_id` or `external_customer_id`: the member must belong to that customer.
+   * External ID of the member to create a session for. Alternative to `member_id`. Don't pass `external_member_id` with `member_id`. You can use this field with either `customer_id` or `external_customer_id`. The member must belong to that customer.
    */
   external_member_id?: string | null;
   /**
@@ -12625,11 +12727,11 @@ export interface CustomerSessionCustomerExternalIDCreate {
  */
 export interface CustomerSessionCustomerIDCreate {
   /**
-   * ID of the member to create a session for. When not provided and the organization has `member_model_enabled`, the owner member of the customer will be used for individual customers. Can't be combined with `external_member_id`.
+   * ID of the member to create a session for. When not provided, the owner member of the customer will be used for individual customers. Don't pass `member_id` with `external_member_id`.
    */
   member_id?: string | null;
   /**
-   * External ID of the member to create a session for. Alternative to `member_id`. Can't be combined with it. Works with either `customer_id` or `external_customer_id`: the member must belong to that customer.
+   * External ID of the member to create a session for. Alternative to `member_id`. Don't pass `external_member_id` with `member_id`. You can use this field with either `customer_id` or `external_customer_id`. The member must belong to that customer.
    */
   external_member_id?: string | null;
   /**
@@ -15899,6 +16001,20 @@ export interface LLMMetadata {
 }
 
 /**
+ * LastAggregation
+ */
+export interface LastAggregation {
+  /**
+   * func
+   */
+  func?: "last";
+  /**
+   * property
+   */
+  property: string;
+}
+
+/**
  * LicenseKeyActivate
  */
 export interface LicenseKeyActivate {
@@ -17114,7 +17230,7 @@ export interface Meter {
   /**
    * The aggregation to apply on the filtered events to calculate the meter.
    */
-  aggregation: CountAggregation | PropertyAggregation | UniqueAggregation;
+  aggregation: CountAggregation | PropertyAggregation | UniqueAggregation | LastAggregation;
   /**
    * The ID of the organization owning the meter.
    */
@@ -17178,7 +17294,7 @@ You can store up to **50 key-value pairs**.
   /**
    * The aggregation to apply on the filtered events to calculate the meter.
    */
-  aggregation: CountAggregation | PropertyAggregation | UniqueAggregation;
+  aggregation: CountAggregation | PropertyAggregation | UniqueAggregation | LastAggregation;
   /**
    * The ID of the organization owning the meter. **Required unless you use an organization token.**
    */
@@ -17430,7 +17546,7 @@ You can store up to **50 key-value pairs**.
   /**
    * The aggregation to apply on the filtered events to calculate the meter.
    */
-  aggregation?: CountAggregation | PropertyAggregation | UniqueAggregation;
+  aggregation?: CountAggregation | PropertyAggregation | UniqueAggregation | LastAggregation;
   /**
    * Whether the meter is archived. Archived meters are no longer used for billing.
    */
@@ -20250,10 +20366,6 @@ export interface OrganizationFeatureSettings {
    */
   catalog_versioning_enabled?: boolean;
   /**
-   * If this organization's metered usage is billed from the reducer instead of the legacy billing entries.
-   */
-  reducer_billing_enabled?: boolean;
-  /**
    * If this organization can use unique aggregation meters with reducer billing.
    */
   reducer_unique_meters_enabled?: boolean;
@@ -20698,6 +20810,32 @@ export interface PaymentNotReady {
    * detail
    */
   detail: string;
+}
+
+/**
+ * Unpaid order details available with a payment recovery token.
+ */
+export interface PaymentRecoveryOrder {
+  /**
+   * type
+   */
+  type: "payment_recovery_order";
+  /**
+   * due_amount
+   */
+  due_amount: number;
+  /**
+   * currency
+   */
+  currency: string;
+  /**
+   * status
+   */
+  status: OrderStatus;
+  /**
+   * payment_processor_metadata
+   */
+  payment_processor_metadata: Record<string, string>;
 }
 
 /**
@@ -24857,6 +24995,14 @@ export interface SubscriptionUpdateClear {
    * Clear the pending subscription update. Set to null to remove scheduled changes.
    */
   pending_update: null;
+  /**
+   * Which part of the pending update to clear.
+
+* `all`: Clear the whole pending update.
+* `migration`: Clear only the product change a catalog migration scheduled. Seat, unit and discount changes stay scheduled.
+* `changes`: Clear the seat, unit and discount changes, and keep the product change a catalog migration scheduled.
+   */
+  scope?: SubscriptionPendingUpdateScope;
 }
 
 /**
@@ -25734,10 +25880,6 @@ export interface WebhookEndpoint {
    */
   format: WebhookFormat;
   /**
-   * The secret used to sign the webhook events.
-   */
-  secret: string;
-  /**
    * The organization ID associated with the webhook endpoint.
    */
   organization_id: string;
@@ -25813,6 +25955,64 @@ export interface WebhookEndpointUpdate {
    * Whether the webhook endpoint is enabled.
    */
   enabled?: boolean;
+}
+
+/**
+ * A webhook endpoint with its newly issued signing secret.
+ */
+export interface WebhookEndpointWithSecret {
+  /**
+   * An ID from your own system to reference this resource. It must be unique within the organization for this type of resource.
+   */
+  external_id: string | null;
+  /**
+   * Creation timestamp of the object.
+   */
+  created_at: string;
+  /**
+   * Last modification timestamp of the object.
+   */
+  modified_at: string | null;
+  /**
+   * The ID of the object.
+   */
+  id: string;
+  /**
+   * The URL where the webhook events will be sent.
+   */
+  url: string;
+  /**
+   * An optional name for the webhook endpoint to help organize and identify it.
+   */
+  name?: string | null;
+  /**
+   * The API version that'll be used in event payloads.
+   */
+  api_version: string;
+  /**
+   * The format of the webhook payload.
+   */
+  format: WebhookFormat;
+  /**
+   * The secret used to sign the webhook events.
+   */
+  secret: string;
+  /**
+   * The organization ID associated with the webhook endpoint.
+   */
+  organization_id: string;
+  /**
+   * The events that will trigger the webhook.
+   */
+  events: WebhookEventType[];
+  /**
+   * Whether the webhook endpoint is enabled and will receive events.
+   */
+  enabled: boolean;
+  /**
+   * Whether Polar signs deliveries to this endpoint with Standard Webhooks. False means Polar's original HMAC over the UTF-8 bytes of the full secret.
+   */
+  uses_standard_webhook_signature: boolean;
 }
 
 /**
@@ -25920,6 +26120,7 @@ export type BenefitPublic =
  */
 export type CheckoutConfirm<R extends References = NoConfig> =
   | CheckoutConfirmStripe<R>
+  | CheckoutConfirmAsaas<R>
   | CheckoutConfirmSharedPaymentToken<R>;
 /**
  * CheckoutCreate

@@ -1,5 +1,5 @@
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx2
 from pydantic import SecretStr
@@ -9,21 +9,78 @@ from polar.checkout.repository import CheckoutRepository
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest, NotPermitted
 from polar.kit.utils import utc_now
-from polar.models import AsaasCardToken, Checkout, Payment, PaymentMethod, Subscription
+from polar.models import (
+    AsaasCardToken,
+    Checkout,
+    Order,
+    Payment,
+    PaymentMethod,
+    Subscription,
+)
 from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.checkout import CheckoutStatus
+from polar.models.order import OrderBillingReasonInternal
+from polar.models.payment import PaymentStatus, PaymentTrigger
 from polar.models.product_price import ProductPriceAmountType
+from polar.payment.repository import PaymentRepository
 from polar.payment_method.repository import PaymentMethodRepository
 from polar.postgres import AsyncReadSession, AsyncSession
 from polar.subscription.repository import SubscriptionRepository
+from polar.worker import enqueue_job
 
-from .card import AsaasSandboxCards
+from .card import AsaasSandboxCards, valid_buyer_ip
 from .client import AsaasClientError
 from .repository import AsaasCardTokenRepository, AsaasConnectionRepository
 from .service import asaas_connection as asaas_connection_service
 
 
 class SubscriptionCardService:
+    async def queue_renewal(
+        self,
+        session: AsyncSession,
+        order: Order,
+        token: AsaasCardToken,
+        trigger: Literal[
+            PaymentTrigger.subscription_cycle, PaymentTrigger.retry_customer
+        ],
+    ) -> Payment:
+        """The caller holds the order's payment lock until settlement."""
+        order.payment_processor_metadata = {
+            "processor": "asaas",
+            "intent_status": "processing",
+        }
+        reference = uuid4()
+        metadata = {"payment_method_id": str(token.id)}
+        if order.billing_reason == OrderBillingReasonInternal.subscription_update:
+            assert order.subscription is not None
+            update = order.subscription.pending_update
+            if (
+                update is None
+                or not update.proration_behavior.is_immediate()
+                or update.product_id != order.product_id
+            ):
+                raise NotPermitted("No matching Asaas plan change.")
+            metadata["subscription_update_id"] = str(update.id)
+        attempt = await PaymentRepository.from_session(session).create(
+            Payment(
+                id=reference,
+                processor=PaymentProcessor.asaas,
+                processor_id=f"asaas:requested:{reference}",
+                processor_metadata=metadata,
+                status=PaymentStatus.pending,
+                trigger=trigger,
+                order=order,
+                organization=order.organization,
+                amount=order.due_amount,
+                currency=order.currency,
+                method="card",
+                method_metadata=token.payment_method.method_metadata,
+            ),
+            flush=True,
+        )
+        enqueue_job("asaas.renewal", reference)
+        return attempt
+
     async def replace(
         self,
         token: AsaasCardToken,
@@ -118,7 +175,7 @@ class SubscriptionCardService:
             return saved.payment_method
 
         ip = (checkout.customer_signals or {}).get("ip_address")
-        if not isinstance(ip, str) or not ip:
+        if not isinstance(ip, str) or not valid_buyer_ip(ip):
             raise BadRequest("Missing buyer IP address.")
         cards = AsaasSandboxCards(
             checkout.organization_id, SecretStr(await connection.get_api_key())
@@ -195,6 +252,16 @@ class SubscriptionCardService:
         )
         if saved is None or (method is not None and saved.id != method.id):
             raise NotPermitted("Asaas checkout card mismatch.")
+        if (
+            payment is not None
+            and checkout.payment_processor_metadata.get("asaas_submitted")
+            and any(
+                payment.method_metadata.get(field)
+                != saved.payment_method.method_metadata[field]
+                for field in ("brand", "last4")
+            )
+        ):
+            raise NotPermitted("Asaas payment card mismatch.")
         return saved.payment_method
 
     async def get_for_subscription(

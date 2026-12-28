@@ -11,8 +11,6 @@ from polar.auth.models import AuthSubject
 from polar.auth.permission import OrganizationPermission
 from polar.authz.service import assert_resource_permission, get_accessible_org_ids
 from polar.benefit.grant.service import benefit_grant as benefit_grant_service
-from polar.checkout.repository import CheckoutRepository
-from polar.config import settings
 from polar.customer_seat.service import seat_service as customer_seat_service
 from polar.dispute.repository import DisputeRepository
 from polar.enums import PaymentProcessor
@@ -20,6 +18,9 @@ from polar.event.service import event as event_service
 from polar.event.system import OrderRefundedMetadata, SystemEvent, build_system_event
 from polar.exceptions import PolarError, PolarRequestValidationError, ResourceNotFound
 from polar.integrations.asaas.repository import AsaasConnectionRepository
+from polar.integrations.asaas.service import (
+    asaas_connection as asaas_connection_service,
+)
 from polar.integrations.stripe.service import stripe as stripe_service
 from polar.integrations.stripe.utils import get_expandable_id
 from polar.kit.db.postgres import AsyncSession
@@ -36,7 +37,6 @@ from polar.models import (
     User,
 )
 from polar.models.asaas_connection import AsaasEnvironment
-from polar.models.checkout import CheckoutStatus
 from polar.models.dispute import DisputeAlertProcessor, DisputeStatus
 from polar.models.order import RefundAmountTooHigh
 from polar.models.refund import Refund, RefundFailureReason, RefundReason, RefundStatus
@@ -275,34 +275,18 @@ class RefundService:
             await OrderRepository.from_session(session).refresh_for_payment_update(
                 order
             )
-            if (
-                settings.is_production()
-                or order.refunds_blocked
-                or not order.paid
-                or order.checkout_id is None
-                or order.checkout_id != payment.checkout_id
-                or order.organization_id != payment.organization_id
-                or order.total_amount != payment.amount
-                or order.currency != "brl"
-                or payment.currency != order.currency
-                or payment.method != "card"
-                or is_subscription
-            ):
+            if order.refunds_blocked or not order.paid:
                 raise RefundsBlocked(order)
             connection = await AsaasConnectionRepository.from_session(
                 session
             ).get_active(order.organization_id, AsaasEnvironment.sandbox)
-            checkout = await CheckoutRepository.from_session(session).get_by_id(
-                order.checkout_id
+            checkout = await asaas_connection_service.get_refund_checkout(
+                session, order, payment
             )
             if (
                 connection is None
                 or checkout is None
                 or checkout.asaas_connection_id != connection.id
-                or checkout.organization_id != order.organization_id
-                or checkout.customer_id != order.customer_id
-                or checkout.status != CheckoutStatus.succeeded
-                or checkout.payment_processor != PaymentProcessor.asaas
             ):
                 raise RefundsBlocked(order)
             pending = await repository.get_pending_asaas(payment.id)
@@ -446,13 +430,14 @@ class RefundService:
                 order=order,
                 organization=order.organization,
                 customer=order.customer,
-                subscription=None,
+                subscription=order.subscription,
                 dispute=None,
                 pledge=None,
                 processor=PaymentProcessor.asaas,
                 processor_id=f"asaas:{payment.id}:{refunded_total}",
                 processor_reason="external",
-                revoke_benefits=delta == order.remaining_balance,
+                revoke_benefits=order.subscription_id is None
+                and delta == order.remaining_balance,
             ),
             flush=True,
         )

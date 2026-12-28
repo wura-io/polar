@@ -1,5 +1,6 @@
 import re
 from decimal import Decimal
+from ipaddress import IPv4Address
 from typing import Literal
 from uuid import UUID
 
@@ -15,6 +16,21 @@ from polar.logging import Logger
 from .client import SANDBOX_API_BASE_URL, AsaasClientError
 
 log: Logger = structlog.get_logger()
+
+CAPTURE_FAILURE_EVENTS = {
+    "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+    "PAYMENT_CREDIT_CARD_THREE_D_SECURE_CHALLENGE_FAILED",
+}
+
+
+def valid_buyer_ip(value: str | None) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        address = IPv4Address(value)
+    except ValueError:
+        return False
+    return not (address.is_unspecified or address.is_multicast or address.is_reserved)
 
 
 class AsaasCardDeclined(AsaasClientError):
@@ -54,6 +70,9 @@ class AsaasPayment(BaseModel):
     billingType: Literal["CREDIT_CARD"]
     status: str
     deleted: bool
+    threeDSecureChallengeUrl: SecretStr | None = Field(
+        default=None, exclude=True, repr=False
+    )
     creditCard: AsaasCard | None = None
     refunds: list[AsaasRefund] | None = None
     chargeback: AsaasChargeback | None = None
@@ -250,19 +269,17 @@ class AsaasSandboxCards:
         amount: int,
         test_card: Literal["visa", "visa_declined"],
         ip_address: str,
-    ) -> str | None:
+    ) -> AsaasPayment | None:
         existing = await self.find_payment(checkout_id)
         if existing is not None:
             existing.verify(checkout_id, customer_id, amount)
-            return existing.id
-        payment = await self._post_card(
+            return existing
+        return await self._post_card(
             checkout_id,
             customer_id,
             amount,
-            ip_address,
-            self._test_card(test_card, utc_now().year + 2),
+            {"remoteIp": ip_address, **self._test_card(test_card, utc_now().year + 2)},
         )
-        return payment.id if payment else None
 
     async def charge_token(
         self,
@@ -284,17 +301,47 @@ class AsaasSandboxCards:
             reference,
             customer_id,
             amount,
-            ip_address,
-            {"creditCardToken": token.get_secret_value()},
+            {"remoteIp": ip_address, "creditCardToken": token.get_secret_value()},
         )
+
+    async def create_pending(
+        self, reference: UUID, customer_id: str, amount: int
+    ) -> AsaasPayment | None:
+        return await self._post_card(reference, customer_id, amount, {})
+
+    async def pay_pending(self, charge: AsaasPayment, token: SecretStr) -> None:
+        if (
+            charge.status != "PENDING"
+            or charge.threeDSecureChallengeUrl is not None
+            or charge.deleted
+            or charge.creditCard is not None
+            or charge.refunds
+            or charge.chargeback is not None
+            or not token.get_secret_value().strip()
+        ):
+            raise AsaasClientError("Asaas charge is not payable.", 400)
+        try:
+            response = await self.client.post(
+                f"/payments/{charge.id}/payWithCreditCard",
+                json={"creditCardToken": token.get_secret_value()},
+            )
+        except httpx2.RequestError:
+            return
+        # An invalid state (including already paid) can also return HTTP 400.
+        if response.status_code == 400:
+            try:
+                code = response.json()["errors"][0]["code"]
+            except ValueError, KeyError, IndexError, TypeError:
+                return
+            if code == "invalid_creditCard":
+                raise AsaasCardDeclined()
 
     async def _post_card(
         self,
         reference: UUID,
         customer_id: str,
         amount: int,
-        ip_address: str,
-        credentials: dict[str, str] | dict[str, dict[str, str]],
+        credentials: dict[str, str | dict[str, str]],
     ) -> AsaasPayment | None:
         try:
             response = await self.client.post(
@@ -305,7 +352,6 @@ class AsaasSandboxCards:
                     "externalReference": str(reference),
                     "value": amount / 100,
                     "dueDate": utc_now().date().isoformat(),
-                    "remoteIp": ip_address,
                     **credentials,
                 },
             )

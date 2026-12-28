@@ -169,6 +169,20 @@ export const CheckoutConfirmation = ({
       return
     }
 
+    if (
+      status === 'confirmed' &&
+      checkout.payment_processor === 'asaas' &&
+      checkout.payment_processor_metadata.intent_next_action_type ===
+        'card_challenge'
+    ) {
+      router.replace(
+        getServerURL(
+          `/v1/checkouts/client/${encodeURIComponent(checkout.client_secret)}/card-challenge`,
+        ),
+      )
+      return
+    }
+
     checkoutEvents.on('checkout.updated', updateCheckout)
     return () => {
       checkoutEvents.off('checkout.updated', updateCheckout)
