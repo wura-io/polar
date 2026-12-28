@@ -167,10 +167,15 @@ and simulated charge lookups. A win kept the order paid; a loss recorded
 one full refund, even on replay. A separate refund event also reconciled
 without sending a refund request.
 
+In a separate end-to-end run, AbacatePay delivered `transparent.completed`
+and `transparent.refunded` from its v2 sandbox to a public HTTPS tunnel.
+Both requests returned HTTP 200. The worker handled both for the same
+connection, attempt and charge. The BRL 1.17 purchase produced one order,
+one payment and one full refund. The provider lookup confirmed `REFUNDED`.
+
 The [browser SDK](https://docs.abacatepay.com/pages/transparents/abacatepay-js)
 skips issuer 3DS in test mode. A simulated `THREE_DS_FAILED` blocked checkout
 confirmation until a fresh token was issued. [Saved-card charges](https://docs.abacatepay.com/pages/pagamentos/one-click-buy)
 do not repeat 3DS. This verifies the integration contract, not commercial
-approval for fixed monthly or annual renewals. The second store was simulated;
-provider delivery to a public HTTPS endpoint remains unverified.
+approval for fixed monthly or annual renewals. The second store was simulated.
 No production payments were tested.
