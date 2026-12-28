@@ -1,5 +1,6 @@
 import re
 from decimal import Decimal
+from ipaddress import IPv4Address
 from typing import Literal
 from uuid import UUID
 
@@ -16,6 +17,21 @@ from .client import SANDBOX_API_BASE_URL, AsaasClientError
 
 log: Logger = structlog.get_logger()
 
+CAPTURE_FAILURE_EVENTS = {
+    "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+    "PAYMENT_CREDIT_CARD_THREE_D_SECURE_CHALLENGE_FAILED",
+}
+
+
+def valid_buyer_ip(value: str | None) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        address = IPv4Address(value)
+    except ValueError:
+        return False
+    return not (address.is_unspecified or address.is_multicast or address.is_reserved)
+
 
 class AsaasCardDeclined(AsaasClientError):
     def __init__(self) -> None:
@@ -25,6 +41,10 @@ class AsaasCardDeclined(AsaasClientError):
 class AsaasCard(BaseModel):
     creditCardNumber: str = Field(pattern=r"^\d{4}$")
     creditCardBrand: str
+
+
+class AsaasTokenizedCard(AsaasCard):
+    creditCardToken: SecretStr = Field(min_length=1, exclude=True, repr=False)
 
 
 class AsaasRefund(BaseModel):
@@ -50,6 +70,9 @@ class AsaasPayment(BaseModel):
     billingType: Literal["CREDIT_CARD"]
     status: str
     deleted: bool
+    threeDSecureChallengeUrl: SecretStr | None = Field(
+        default=None, exclude=True, repr=False
+    )
     creditCard: AsaasCard | None = None
     refunds: list[AsaasRefund] | None = None
     chargeback: AsaasChargeback | None = None
@@ -116,7 +139,14 @@ class AsaasSandboxCards:
             )
             response.raise_for_status()
             matches = [response.json()]
-        if len(matches) != 1 or matches[0].get("externalReference") != reference:
+        if (
+            not isinstance(matches, list)
+            or len(matches) != 1
+            or not isinstance(matches[0], dict)
+            or matches[0].get("externalReference") != reference
+            or not isinstance(matches[0].get("id"), str)
+            or not matches[0]["id"].strip()
+        ):
             raise AsaasClientError("Ambiguous Asaas customer", status_code=502)
         return str(matches[0]["id"])
 
@@ -174,6 +204,63 @@ class AsaasSandboxCards:
             return False
         return True if response.is_success else None
 
+    @staticmethod
+    def _test_card(
+        test_card: Literal["visa", "visa_declined", "mastercard"], expiry_year: int
+    ) -> dict[str, dict[str, str]]:
+        # Official Asaas sandbox fixtures. The browser never sends a PAN or CVV.
+        number = {
+            "visa": "4539656048392220",
+            "visa_declined": "4916561358240741",
+            "mastercard": "5263837253278275",
+        }
+        return {
+            "creditCard": {
+                "holderName": "Cliente Teste Polar",
+                "number": number[test_card],
+                "expiryMonth": "12",
+                "expiryYear": str(expiry_year),
+                "ccv": "123",
+            },
+            "creditCardHolderInfo": {
+                "name": "Cliente Teste Polar",
+                "email": "polar-sandbox@example.com",
+                "cpfCnpj": "52998224725",
+                "postalCode": "01001000",
+                "addressNumber": "100",
+                "phone": "11900000000",
+            },
+        }
+
+    async def tokenize(
+        self,
+        *,
+        customer_id: str,
+        test_card: Literal["visa", "visa_declined", "mastercard"],
+        ip_address: str,
+        expiry_year: int,
+    ) -> AsaasTokenizedCard:
+        fixture = self._test_card(test_card, expiry_year)
+        try:
+            response = await self.client.post(
+                "/creditCard/tokenizeCreditCard",
+                json={"customer": customer_id, "remoteIp": ip_address, **fixture},
+            )
+            if response.status_code == 400:
+                raise AsaasCardDeclined()
+            response.raise_for_status()
+            card = AsaasTokenizedCard.model_validate_json(response.content)
+        except httpx2.HTTPError, ValidationError:
+            raise AsaasClientError("Unable to tokenize Asaas card.", 502) from None
+        if (
+            card.creditCardNumber != fixture["creditCard"]["number"][-4:]
+            or card.creditCardBrand.upper()
+            != ("MASTERCARD" if test_card == "mastercard" else "VISA")
+            or not card.creditCardToken.get_secret_value().strip()
+        ):
+            raise AsaasClientError("Invalid Asaas sandbox card.", 502)
+        return card
+
     async def charge(
         self,
         *,
@@ -182,39 +269,90 @@ class AsaasSandboxCards:
         amount: int,
         test_card: Literal["visa", "visa_declined"],
         ip_address: str,
-    ) -> str | None:
+    ) -> AsaasPayment | None:
         existing = await self.find_payment(checkout_id)
         if existing is not None:
             existing.verify(checkout_id, customer_id, amount)
-            return existing.id
-        today = utc_now().date()
-        # Official Asaas sandbox fixtures. The browser never sends a PAN or CVV.
-        number = {"visa": "4539656048392220", "visa_declined": "4916561358240741"}
+            return existing
+        return await self._post_card(
+            checkout_id,
+            customer_id,
+            amount,
+            {"remoteIp": ip_address, **self._test_card(test_card, utc_now().year + 2)},
+        )
+
+    async def charge_token(
+        self,
+        *,
+        reference: UUID,
+        customer_id: str,
+        amount: int,
+        token: SecretStr,
+        ip_address: str,
+    ) -> AsaasPayment | None:
+        """Dispatch once after the caller has durably claimed the attempt."""
+        if not ip_address or not token.get_secret_value() or amount <= 0:
+            raise AsaasClientError("Incomplete Asaas card payment.", 400)
+        existing = await self.find_payment(reference)
+        if existing is not None:
+            existing.verify(reference, customer_id, amount)
+            return existing
+        return await self._post_card(
+            reference,
+            customer_id,
+            amount,
+            {"remoteIp": ip_address, "creditCardToken": token.get_secret_value()},
+        )
+
+    async def create_pending(
+        self, reference: UUID, customer_id: str, amount: int
+    ) -> AsaasPayment | None:
+        return await self._post_card(reference, customer_id, amount, {})
+
+    async def pay_pending(self, charge: AsaasPayment, token: SecretStr) -> None:
+        if (
+            charge.status != "PENDING"
+            or charge.threeDSecureChallengeUrl is not None
+            or charge.deleted
+            or charge.creditCard is not None
+            or charge.refunds
+            or charge.chargeback is not None
+            or not token.get_secret_value().strip()
+        ):
+            raise AsaasClientError("Asaas charge is not payable.", 400)
+        try:
+            response = await self.client.post(
+                f"/payments/{charge.id}/payWithCreditCard",
+                json={"creditCardToken": token.get_secret_value()},
+            )
+        except httpx2.RequestError:
+            return
+        # An invalid state (including already paid) can also return HTTP 400.
+        if response.status_code == 400:
+            try:
+                code = response.json()["errors"][0]["code"]
+            except ValueError, KeyError, IndexError, TypeError:
+                return
+            if code == "invalid_creditCard":
+                raise AsaasCardDeclined()
+
+    async def _post_card(
+        self,
+        reference: UUID,
+        customer_id: str,
+        amount: int,
+        credentials: dict[str, str | dict[str, str]],
+    ) -> AsaasPayment | None:
         try:
             response = await self.client.post(
                 "/payments",
                 json={
                     "customer": customer_id,
                     "billingType": "CREDIT_CARD",
-                    "externalReference": str(checkout_id),
+                    "externalReference": str(reference),
                     "value": amount / 100,
-                    "dueDate": today.isoformat(),
-                    "remoteIp": ip_address,
-                    "creditCard": {
-                        "holderName": "Cliente Teste Polar",
-                        "number": number[test_card],
-                        "expiryMonth": "12",
-                        "expiryYear": str(today.year + 2),
-                        "ccv": "123",
-                    },
-                    "creditCardHolderInfo": {
-                        "name": "Cliente Teste Polar",
-                        "email": "polar-sandbox@example.com",
-                        "cpfCnpj": "52998224725",
-                        "postalCode": "01001000",
-                        "addressNumber": "100",
-                        "phone": "11900000000",
-                    },
+                    "dueDate": utc_now().date().isoformat(),
+                    **credentials,
                 },
             )
         except httpx2.RequestError:
@@ -231,5 +369,5 @@ class AsaasSandboxCards:
             payment = AsaasPayment.model_validate_json(response.content)
         except ValidationError:
             return None
-        payment.verify(checkout_id, customer_id, amount)
-        return payment.id
+        payment.verify(reference, customer_id, amount)
+        return payment

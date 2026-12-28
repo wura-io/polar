@@ -18,6 +18,8 @@ before relying on a field, status, permission or retry guarantee.
 | Account selection, errors, ambiguous requests | [API fundamentals](references/01-api-fundamentals.md) |
 | Buyer identity, card payment or token | [Customers and cards](references/02-customers-and-cards.md) |
 | Trial, renewal, dunning or cancellation | [Subscriptions](references/03-subscriptions.md) |
+| Card production gates, SDK contracts and release verification | [Card evidence](references/12-card-evidence.md) |
+| Reproduce live card deliveries, disputes and plan changes | [Card sandbox rehearsal](references/13-card-rehearsal.md) |
 | Incoming events or stuck payment | [Webhooks](references/04-webhooks.md) |
 | Return of funds or dispute | [Refunds and chargebacks](references/05-refunds-and-chargebacks.md) |
 | QR code or consent | [Pix](references/06-pix.md) |

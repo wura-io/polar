@@ -142,7 +142,7 @@ class SubscriptionUpdate(RecordModel):
             return SubscriptionProrationBehavior.invoice
         return self.proration_behavior
 
-    def apply_update(self) -> Subscription:
+    def apply_update(self, *, invoiced_prices: PriceSet | None = None) -> Subscription:
         """Apply the subscription update to the subscription and return the updated subscription."""
         subscription = self.subscription
 
@@ -151,7 +151,9 @@ class SubscriptionUpdate(RecordModel):
             # Resolve new product prices before updating the subscription to
             # avoid inconsistent states if PriceSet.from_product raises, e.g.
             # NoPricesForCurrencies.
-            new_prices = PriceSet.from_product(self.product, subscription.currency)
+            new_prices = invoiced_prices or PriceSet.from_product(
+                self.product, subscription.currency
+            )
             subscription_product_prices = [
                 SubscriptionProductPrice.from_price(
                     price, seats=subscription.seats, units=subscription.units

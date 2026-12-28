@@ -2,6 +2,7 @@ from typing import Annotated
 
 import structlog
 from fastapi import Depends, Header, Path, Query, Request
+from fastapi.responses import RedirectResponse
 from pydantic import UUID4
 from sqlalchemy.orm import joinedload
 from sse_starlette.sse import EventSourceResponse
@@ -11,6 +12,7 @@ from polar.authz.service import assert_resource_permission
 from polar.eventstream.endpoints import subscribe
 from polar.eventstream.service import Receivers
 from polar.exceptions import NotPermitted, PaymentNotReady, ResourceNotFound
+from polar.integrations.asaas.challenge import consume_challenge
 from polar.kit.http import get_ip_address
 from polar.kit.pagination import ListResource, PaginationParamsQuery
 from polar.kit.schemas import (
@@ -295,6 +297,32 @@ async def client_get(
 ) -> Checkout:
     """Get a checkout session by client secret."""
     return await checkout_service.get_public_by_client_secret(session, client_secret)
+
+
+@inner_router.get(
+    "/client/{client_secret}/card-challenge",
+    tags=[APITag.private],
+    response_class=RedirectResponse,
+    status_code=303,
+    responses={
+        403: CheckoutNotPermitted,
+        404: CheckoutNotFound,
+        409: CheckoutLockedError,
+        410: CheckoutExpired,
+    },
+)
+async def client_card_challenge(
+    client_secret: CheckoutClientSecret,
+    session: AsyncSession = Depends(get_db_session),
+) -> RedirectResponse:
+    checkout = await checkout_service.get_by_client_secret(
+        session, client_secret, for_update=True, nowait=False
+    )
+    return RedirectResponse(
+        await consume_challenge(checkout),
+        status_code=303,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
 
 
 @inner_router.patch(
