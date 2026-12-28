@@ -84,12 +84,21 @@ POLAR_ENV=testing POLAR_EMAIL_RENDERER_BINARY_PATH=/usr/bin/true \
   uv run pytest --confcutdir=tests/integrations/abacatepay tests/integrations/abacatepay
 ```
 
-The tests use synthetic HTTP responses, signed local payloads and simulated
-claims. No sandbox credentials were available. Before integration, use only
-fictitious customers and test keys on two enabled stores. Verify activation,
-then lose the first POST response and recover one charge and its `cardToken`
-by API before testing saved-card debits. Check refusals, cross-store isolation,
-real webhook delivery and replay. Test mode does not exercise issuer 3DS.
+The automated tests use synthetic HTTP responses, signed local payloads and
+simulated claims. A separate sandbox run on one store used `abacatepay.js` in
+Chrome, a fictitious buyer and the prefilled test card:
+
+1. A BRL 1.00 purchase was approved. The adapter retained no reusable token.
+2. For BRL 2.00, the test discarded HTTP 200 before parsing the response and
+   raised a read timeout. Listing by metadata found one match. The detail
+   request recovered the approved charge and `cardToken`. Replaying the
+   attempt returned the same charge without another POST.
+3. After closing the browser, the recovered card paid BRL 3.00. The final
+   listing showed one distinct charge per attempt, with three POSTs in total.
+
+The timeout and dispatch claim were simulated, not a real worker crash.
+Cross-store isolation, declines and webhook delivery still need sandbox checks.
+Test mode does not exercise issuer 3DS or establish approval for recurring use.
 
 Phase 2 owns organization bindings, encrypted credentials and saved cards,
 consent records, the browser form, durable dispatch and event deduplication,
