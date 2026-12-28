@@ -20,6 +20,7 @@ from polar.feedback import tasks as feedback
 from polar.file import tasks as file
 from polar.integrations.abacatepay import tasks as abacatepay
 from polar.integrations.asaas import tasks as asaas
+from polar.integrations.mercadopago import tasks as mercadopago
 from polar.integrations.resend import tasks as resend
 from polar.license_key import tasks as license_key
 from polar.member_session import tasks as member_session
@@ -67,6 +68,7 @@ __all__ = [
     "invariants",
     "license_key",
     "member_session",
+    "mercadopago",
     "notifications",
     "oauth2",
     "order",

@@ -438,6 +438,14 @@ async def process_stale_payment_lock(
         enqueue_job("asaas.renewal", attempt.id)
         return
 
+    if order.payment_processor_metadata.get("processor") == "mercadopago":
+        attempt = await payment_repository.get_pending_renewal(
+            order.id, PaymentProcessor.mercadopago
+        )
+        if attempt is not None:
+            enqueue_job("mercadopago.dispatch", attempt.id)
+            return
+
     log.warning(
         "Releasing stale payment lock",
         order_id=order.id,

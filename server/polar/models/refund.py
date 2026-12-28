@@ -130,6 +130,7 @@ class RefundFailureReason(StrEnum):
 
 class Refund(MetadataMixin, RecordModel):
     __tablename__ = "refunds"
+    idempotency_key: Mapped[UUID | None] = mapped_column(Uuid)
     effective_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     reversed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     # Positive amount returned by the gateway, not principal returned to the buyer.

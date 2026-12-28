@@ -386,6 +386,15 @@ class OrderRepository(
             order, with_for_update={"of": Order, "key_share": True}
         )
 
+    async def lock_for_refund(self, order_id: UUID) -> Order:
+        return await self.get_one(
+            self.get_base_statement()
+            .where(Order.id == order_id)
+            .options(*self.get_eager_options())
+            .with_for_update(of=Order, key_share=True)
+            .execution_options(populate_existing=True)
+        )
+
     async def release_payment_lock(self, order: Order) -> Order:
         """Release a payment lock for an order."""
         statement = (

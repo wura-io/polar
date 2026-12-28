@@ -8,6 +8,9 @@ from polar.config import settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest, NotPermitted, PolarError, ResourceNotFound
 from polar.integrations.asaas.repository import AsaasConnectionRepository
+from polar.integrations.mercadopago.repository import (
+    ConnectionRepository as MercadoPagoConnectionRepository,
+)
 from polar.kit.utils import utc_now
 from polar.models import (
     AbacatePayAttempt,
@@ -82,7 +85,9 @@ class AbacatePayService:
             )
             if locked is None:
                 raise ResourceNotFound()
-            if await AsaasConnectionRepository.from_session(session).get_active(
+            if await MercadoPagoConnectionRepository.from_session(session).active(
+                organization.id
+            ) or await AsaasConnectionRepository.from_session(session).get_active(
                 organization.id,
                 AsaasEnvironment.sandbox if dev_mode else AsaasEnvironment.production,
             ):

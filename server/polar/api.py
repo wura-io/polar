@@ -37,6 +37,7 @@ from polar.integrations.github.endpoints import router as github_router
 from polar.integrations.github_repository_benefit.endpoints import (
     router as github_repository_benefit_router,
 )
+from polar.integrations.mercadopago.endpoints import router as mercadopago_router
 from polar.integrations.plain.endpoints import router as plain_router
 from polar.integrations.resend.endpoints import router as resend_router
 from polar.integrations.slack.endpoints import router as slack_router
@@ -109,6 +110,7 @@ router.include_router(oauth2_router)
 router.include_router(meter_router)
 router.include_router(abacatepay_router)
 router.include_router(asaas_webhook_router)
+router.include_router(mercadopago_router)
 # /benefits
 router.include_router(benefits_router)
 # /notifications

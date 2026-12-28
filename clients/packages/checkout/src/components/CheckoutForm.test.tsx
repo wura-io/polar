@@ -1,6 +1,6 @@
 import type { Client, schemas } from '@polar-sh/client'
 import type { ThemingPresetProps } from '@polar-sh/ui/hooks/theming'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { useForm } from 'react-hook-form'
@@ -243,6 +243,88 @@ describe('CheckoutForm', () => {
       expect(card.destroy).toHaveBeenCalledOnce()
     },
   )
+
+  it('sends only the Mercado Pago token and brand with explicit renewal consent', async () => {
+    const unmount = vi.fn()
+    const ready: (() => void)[] = []
+    const create = vi.fn(() => ({
+      mount(id: string) {
+        expect(document.getElementById(id)).toBeInstanceOf(HTMLDivElement)
+      },
+      on(event: string, listener: () => void) {
+        if (event === 'ready') ready.push(listener)
+      },
+      unmount,
+    }))
+    const createCardToken = vi.fn(async () => ({
+      id: 'single-use',
+      first_six_digits: '000000',
+      last_four_digits: '1111',
+    }))
+    vi.stubGlobal(
+      'MercadoPago',
+      class {
+        fields = { create, createCardToken }
+        getPaymentMethods = async () => ({
+          results: [{ id: 'visa', payment_type_id: 'credit_card' }],
+        })
+      },
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const checkout = createCheckout({
+      payment_processor: 'mercadopago',
+      currency: 'brl',
+      product: recurringProduct,
+      payment_processor_metadata: { mercadopago_public_key: 'public' },
+      payment_method_types: ['card'],
+      is_payment_setup_required: true,
+    })
+    const confirm = vi.fn(defaultProps.confirm)
+    const view = render(
+      <FormWrapper
+        checkout={checkout}
+        {...defaultProps}
+        confirm={confirm}
+        defaultValues={{
+          customer_email: 'buyer@example.com',
+          customer_name: 'Test Buyer',
+          customer_billing_address: { country: 'BR' },
+        }}
+        locale="en"
+      />,
+    )
+    const submit = screen.getByRole('button', { name: 'Subscribe now' })
+    expect(submit).toBeDisabled()
+    fireEvent.change(await screen.findByLabelText('Cardholder CPF'), {
+      target: { value: '12345678909' },
+    })
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /I authorize this seller/ }),
+    )
+    await waitFor(() => expect(ready).toHaveLength(3))
+    act(() => ready.slice(0, 2).forEach((notify) => notify()))
+    expect(submit).toBeDisabled()
+    act(() => ready[2]())
+    expect(submit).toBeEnabled()
+    await act(async () => {
+      fireEvent.click(submit)
+    })
+    expect(create).toHaveBeenCalledTimes(3)
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        mercadopago_card: { token: 'single-use', payment_method_id: 'visa' },
+        mercadopago_auto_renew: true,
+      }),
+      null,
+      null,
+    )
+    expect(JSON.stringify(confirm.mock.calls)).not.toContain('12345678909')
+    expect(mockLoadStripe).not.toHaveBeenCalled()
+    view.unmount()
+    expect(unmount).toHaveBeenCalledTimes(3)
+  })
 
   it('requires fresh consent to charge the sandbox card on renewal', async () => {
     const checkout = createCheckout({

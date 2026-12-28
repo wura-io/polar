@@ -24,30 +24,39 @@ import {
   FormLabel,
   FormMessage,
 } from '@polar-sh/ui/components/ui/form'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from '../Toast/use-toast'
 import { RefundReasonDisplay } from './utils'
 
 interface RefundModalProps {
   order: schemas['Order']
+  partial?: boolean
   hide: () => void
 }
 
-export const RefundModal = ({ order, hide }: RefundModalProps) => {
+export const RefundModal = ({
+  order,
+  partial = false,
+  hide,
+}: RefundModalProps) => {
   const t = useTranslations(DEFAULT_LOCALE)
   const maximumRefundAmount = order.refundable_amount
+  const [requestId] = useState(() => crypto.randomUUID())
 
   const form = useForm<schemas['RefundCreate']>({
     defaultValues: {
       amount: maximumRefundAmount,
       order_id: order.id,
+      idempotency_key: requestId,
       reason: 'customer_request',
-      revoke_benefits: !order.subscription_id,
+      revoke_benefits: !partial && !order.subscription_id,
     },
   })
 
   const canRefund =
-    maximumRefundAmount > 0 && maximumRefundAmount === order.net_amount
+    maximumRefundAmount > 0 &&
+    (partial || maximumRefundAmount === order.net_amount)
 
   const createRefund = useCreateRefund()
 
@@ -61,7 +70,8 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
       return
     }
 
-    createRefund.mutateAsync(refund).then((result) => {
+    if (createRefund.isPending) return
+    await createRefund.mutateAsync(refund).then((result) => {
       const { data, error } = result
       if (error) {
         toast({
@@ -91,7 +101,7 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
         </Text>
       </InlineModalHeader>
       <Box flexDirection="column" gap="3xl" px="3xl" pb="5xl">
-        <Text color="muted">{t('refunds.fullOnly')}</Text>
+        {!partial && <Text color="muted">{t('refunds.fullOnly')}</Text>}
 
         <Form {...form}>
           <Box
@@ -107,7 +117,7 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
                 rules={{
                   required: 'Amount is required',
                   min: {
-                    value: 0.01,
+                    value: 1,
                     message: 'Amount must be greater than 0',
                   },
                   max: {
@@ -125,7 +135,7 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
                         placeholder={0}
                         currency={order.currency}
                         {...field}
-                        disabled
+                        disabled={!partial}
                       />
                     </FormControl>
                     <FormMessage />
@@ -194,7 +204,7 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
             >
               <Button
                 type="submit"
-                disabled={!canRefund}
+                disabled={!canRefund || createRefund.isPending}
                 loading={createRefund.isPending}
               >
                 Refund Order

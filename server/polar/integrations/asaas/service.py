@@ -15,6 +15,8 @@ from polar.external_event.service import external_event as external_event_servic
 from polar.integrations.abacatepay.repository import (
     ConnectionRepository as AbacatePayConnectionRepository,
 )
+from polar.integrations.mercadopago.repository import ConnectionRepository
+from polar.integrations.mercadopago.service import describe as describe_mercadopago
 from polar.kit.crypto import generate_token
 from polar.models import (
     AsaasConnection,
@@ -78,6 +80,10 @@ class AsaasConnectionService:
                 environment=self.environment,
                 account_suffix=abacate.store_id[-6:],
             )
+
+        mp = await ConnectionRepository.from_session(session).active(organization_id)
+        if mp:
+            return describe_mercadopago(mp.seller_id)
         active = await AsaasConnectionRepository.from_session(session).get_active(
             organization_id, self.environment
         )
@@ -108,6 +114,8 @@ class AsaasConnectionService:
         data: PaymentProviderUpdate,
     ) -> PaymentProviderSettings:
         key = data.api_key
+        if data.processor == PaymentProcessor.mercadopago:
+            raise BadRequest("Use the Mercado Pago connection endpoint.")
         secret = data.webhook_secret
         if data.processor == PaymentProcessor.abacatepay:
             raise BadRequest("Use the AbacatePay connection settings.")
@@ -137,6 +145,11 @@ class AsaasConnectionService:
         )
         if locked is None:
             raise ResourceNotFound()
+        mp = await ConnectionRepository.from_session(session).active(organization.id)
+        if mp:
+            if key is not None:
+                raise ConnectionConflict()
+            mp.enabled = False
         repo = AsaasConnectionRepository.from_session(session)
         abacate = await AbacatePayConnectionRepository.from_session(session).active(
             organization.id
@@ -239,6 +252,9 @@ class AsaasConnectionService:
         )
         if abacate:
             return PaymentProcessor.abacatepay, abacate.id
+        mp = await ConnectionRepository.from_session(session).active(organization_id)
+        if mp:
+            return PaymentProcessor.mercadopago, mp.id
         connection = await AsaasConnectionRepository.from_session(session).get_active(
             organization_id, self.environment
         )
@@ -259,6 +275,7 @@ class AsaasConnectionService:
         if origin is None or origin.payment_processor not in (
             PaymentProcessor.asaas,
             PaymentProcessor.abacatepay,
+            PaymentProcessor.mercadopago,
         ):
             return None
         if (
@@ -268,6 +285,8 @@ class AsaasConnectionService:
             or (
                 origin.asaas_connection_id
                 if origin.payment_processor == PaymentProcessor.asaas
+                else origin.mercadopago_connection_id
+                if origin.payment_processor == PaymentProcessor.mercadopago
                 else origin.abacatepay_connection_id
             )
             is None

@@ -23,6 +23,7 @@ from polar.v2027_01.errors import (
 from polar.v2027_01.inputs import (
     CheckoutConfirmAbacatePay,
     CheckoutConfirmAsaas,
+    CheckoutConfirmMercadoPago,
     CheckoutConfirmSharedPaymentToken,
     CheckoutConfirmStripe,
     CheckoutProductsCreate,
@@ -454,6 +455,16 @@ class CheckoutsSync(SyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CheckoutConfirmAsaas],
+    ) -> CheckoutPublicConfirmed: ...
+
+    @typing.overload
+    def client_confirm(
+        self,
+        client_secret: str,
+        *,
+        request_timeout: RequestTimeout | None = None,
+        request_access_token: str | None = None,
+        **kwargs: typing.Unpack[CheckoutConfirmMercadoPago],
     ) -> CheckoutPublicConfirmed: ...
 
     @typing.overload
@@ -933,6 +944,16 @@ class CheckoutsAsync(AsyncServiceBase):
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
         **kwargs: typing.Unpack[CheckoutConfirmAsaas],
+    ) -> CheckoutPublicConfirmed: ...
+
+    @typing.overload
+    async def client_confirm(
+        self,
+        client_secret: str,
+        *,
+        request_timeout: RequestTimeout | None = None,
+        request_access_token: str | None = None,
+        **kwargs: typing.Unpack[CheckoutConfirmMercadoPago],
     ) -> CheckoutPublicConfirmed: ...
 
     @typing.overload

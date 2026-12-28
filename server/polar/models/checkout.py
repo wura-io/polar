@@ -173,6 +173,9 @@ class Checkout(
     asaas_connection_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("asaas_connections.id", ondelete="restrict"), nullable=True
     )
+    mercadopago_connection_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("mercadopago_connections.id", ondelete="restrict")
+    )
     status: Mapped[CheckoutStatus] = mapped_column(
         String, nullable=False, default=CheckoutStatus.open, index=True
     )
@@ -513,9 +516,41 @@ class Checkout(
         )
 
     @property
+    def supports_mercadopago_card(self) -> bool:
+        return (
+            self.payment_processor == PaymentProcessor.mercadopago
+            and self.currency == "brl"
+            and self.mercadopago_connection_id is not None
+            and bool(self.payment_processor_metadata.get("mercadopago_public_key"))
+            and self.product is not None
+            and self.product_price is not None
+            and self.product_price.amount_type == ProductPriceAmountType.fixed
+            and self.subscription_id is None
+            and not self.has_metered_prices
+            and (
+                not self.product.is_recurring
+                or (
+                    self.product.recurring_interval
+                    in {RecurringInterval.month, RecurringInterval.year}
+                    and self.is_payment_required
+                    and self.is_payment_setup_required
+                    and self.payment_processor_metadata.get("mercadopago_automatic")
+                    == "true"
+                )
+            )
+        )
+
+    @property
     def payment_method_types(self) -> list[str]:
         if self.payment_processor == PaymentProcessor.abacatepay:
             return ["card"] if self.supports_abacatepay_card else []
+
+        if self.payment_processor == PaymentProcessor.mercadopago:
+            return (
+                ["card"]
+                if self.is_payment_required and self.supports_mercadopago_card
+                else []
+            )
         if self.payment_processor == PaymentProcessor.asaas:
             return (
                 ["card"]

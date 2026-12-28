@@ -82,6 +82,7 @@ from polar.exceptions import (
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
 )
+from polar.integrations.mercadopago.billing import subscription_origin
 from polar.invoice.generator import format_date
 from polar.kit.db.postgres import AsyncReadSession, AsyncSession
 from polar.kit.metadata import MetadataQuery, apply_metadata_clause
@@ -2703,6 +2704,10 @@ class SubscriptionService:
         catalog_migration: CatalogMigration | None = None,
     ) -> Subscription:
         previous_product = subscription.product
+        if await subscription_origin(session, subscription):
+            raise NotPermitted(
+                "Plan changes are not available for Mercado Pago subscriptions."
+            )
         origin = await asaas_connection_service.get_subscription_origin(
             session, subscription
         )

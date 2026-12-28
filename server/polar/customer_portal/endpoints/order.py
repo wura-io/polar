@@ -7,6 +7,7 @@ from polar.config import settings
 from polar.exceptions import NotPermitted, PaymentNotReady, ResourceNotFound
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.renewal import request_renewal
+from polar.integrations.mercadopago.billing import queue_renewal
 from polar.kit.db.postgres import AsyncSession
 from polar.kit.http import get_ip_address
 from polar.kit.pagination import ListResource, PaginationParamsQuery
@@ -195,6 +196,50 @@ async def update(
         raise ResourceNotFound()
 
     return await customer_order_service.update(session, order, order_update)
+
+
+@router.post(
+    "/{id}/pay-mercadopago",
+    status_code=202,
+    response_model=CustomerOrder,
+    tags=[APITag.private],
+    openapi_extra=destructive(),
+    responses={
+        403: {"model": NotPermitted.schema()},
+        404: OrderNotFound,
+        409: {"model": PaymentAlreadyInProgress.schema()},
+        429: {"model": ManualRetryLimitExceeded.schema()},
+    },
+)
+@version(starting_from=V2027_01)
+async def pay_mercadopago(
+    id: OrderID,
+    auth_subject: auth.CustomerPortalUnionBillingWrite,
+    session: AsyncSession = Depends(get_db_session),
+) -> Order:
+    order = await customer_order_service.get_by_id(
+        session, auth_subject, id, for_update=True
+    )
+    if order is None:
+        raise ResourceNotFound()
+    if (
+        order.subscription is None
+        or order.payment_processor_metadata.get("processor") != "mercadopago"
+        or order.payment_processor_metadata.get("intent_status")
+        != "requires_payment_method"
+    ):
+        raise NotPermitted()
+    async with order_service.acquire_payment_lock(session, order):
+        payments = PaymentRepository.from_session(session)
+        if (
+            await payments.count_customer_retry_payments_for_order(order.id)
+            >= settings.CUSTOMER_RETRY_MAX_ATTEMPTS
+        ):
+            raise ManualRetryLimitExceeded(order)
+        await queue_renewal(
+            session, order, order.subscription, PaymentTrigger.retry_customer
+        )
+    return order
 
 
 @router.post(

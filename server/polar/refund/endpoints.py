@@ -62,7 +62,7 @@ async def list(
             "model": RefundedAlready.schema(),
         },
         409: {
-            "description": "A refund request is already pending.",
+            "description": "A request is pending or the key was used for a different refund.",
             "model": RefundPendingCreation.schema(),
         },
     },
@@ -72,7 +72,7 @@ async def create(
     auth_subject: auth.RefundsWrite,
     session: AsyncSession = Depends(get_db_session),
 ) -> Refund:
-    """Request a full refund of a payment on its original Asaas connection."""
+    """Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount."""
     return await refund_service.user_create(
         session,
         auth_subject,

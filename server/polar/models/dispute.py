@@ -186,8 +186,11 @@ class Dispute(RecordModel):
     def merchant_evidence_due_by(self) -> datetime | None:
         # Merchants send evidence to Polar, which needs time to review it before
         # the processor's deadline.
-        if self.evidence_due_by is None:
-            return None
+        if (
+            self.evidence_due_by is None
+            or self.payment_processor == PaymentProcessor.mercadopago
+        ):
+            return self.evidence_due_by
         return self.evidence_due_by - EVIDENCE_REVIEW_MARGIN
 
     @property

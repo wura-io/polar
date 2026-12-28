@@ -10,7 +10,9 @@ from pydantic import (
     Discriminator,
     Field,
     IPvAnyAddress,
+    ModelWrapValidatorHandler,
     Tag,
+    ValidationError,
     computed_field,
     field_validator,
     model_validator,
@@ -37,6 +39,7 @@ from polar.discount.schemas import (
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest
 from polar.integrations.abacatepay.schemas import AbacatePayCard
+from polar.integrations.mercadopago.schemas import CardToken
 from polar.kit.address import Address, AddressInput
 from polar.kit.catalog_reference import CatalogReference
 from polar.kit.email import EmailStrDNS
@@ -593,6 +596,23 @@ class CheckoutConfirmAbacatePay(CheckoutConfirmBase):
     abacatepay: AbacatePayCard | None
 
 
+class CheckoutConfirmMercadoPago(CheckoutConfirmBase):
+    """Confirm using a single-use credit card token from MercadoPago.js Fields."""
+
+    mercadopago_card: CardToken | None
+    mercadopago_auto_renew: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def validate_token(
+        cls, data: object, handler: ModelWrapValidatorHandler[Self]
+    ) -> Self:
+        try:
+            return handler(data)
+        except ValidationError:
+            raise BadRequest("Invalid Mercado Pago confirmation.") from None
+
+
 class CheckoutConfirmAsaas(CheckoutConfirmBase):
     """Confirm an Asaas sandbox checkout with a fictitious test card."""
 
@@ -652,6 +672,20 @@ def get_checkout_confirm_discriminator_value(v: Any) -> str:
         for key in v
     ):
         raise BadRequest("Card details are not accepted on this endpoint.")
+    if isinstance(v, CheckoutConfirmMercadoPago):
+        return "mercadopago"
+    if isinstance(v, dict) and (
+        "mercadopago_card" in v or "mercadopago_auto_renew" in v
+    ):
+        if {
+            "asaas_test_card",
+            "asaas_auto_renew",
+            "confirmation_token_id",
+            "shared_payment_token_id",
+            "abacatepay",
+        }.intersection(v):
+            raise BadRequest("Use only the selected payment processor.")
+        return "mercadopago"
     if isinstance(v, CheckoutConfirmAbacatePay):
         return "abacatepay"
     if isinstance(v, dict) and "abacatepay" in v:
@@ -682,6 +716,7 @@ CheckoutConfirm = Annotated[
     Annotated[CheckoutConfirmStripe, Tag("stripe")]
     | Annotated[CheckoutConfirmAbacatePay, Tag("abacatepay")]
     | Annotated[CheckoutConfirmAsaas, Tag("asaas")]
+    | Annotated[CheckoutConfirmMercadoPago, Tag("mercadopago")]
     | Annotated[CheckoutConfirmSharedPaymentToken, Tag("shared_payment_token")],
     Discriminator(get_checkout_confirm_discriminator_value),
     SetSchemaReference("CheckoutConfirm"),

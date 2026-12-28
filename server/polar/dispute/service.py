@@ -130,6 +130,7 @@ class DisputeService:
         total: int,
         reason: str | None,
         effective_at: datetime | None = None,
+        evidence_due_by: datetime | None = None,
     ) -> None:
         repository = DisputeRepository.from_session(session)
         scoped_id = f"{payment.id}:{processor_id}"
@@ -148,6 +149,7 @@ class DisputeService:
                     amount=total,
                     currency=payment.currency,
                     reason=reason,
+                    evidence_due_by=evidence_due_by,
                     payment=payment,
                     order=order,
                 )
@@ -159,6 +161,13 @@ class DisputeService:
             recovered = (
                 dispute.status == DisputeStatus.lost and status == DisputeStatus.won
             )
+            if (
+                recovered
+                and dispute.lost_at is not None
+                and effective_at is not None
+                and effective_at < dispute.lost_at
+            ):
+                return
             if dispute.status == status == DisputeStatus.lost and not dispute.lost_at:
                 dispute.lost_at = effective_at
             if (
@@ -169,13 +178,16 @@ class DisputeService:
                 and effective_at >= dispute.lost_at
             ):
                 dispute.recovered_at = effective_at
-            if (dispute.closed and not recovered) or dispute.status == status:
+            if dispute.closed and not recovered:
                 return
             if (
                 dispute.status == DisputeStatus.under_review
                 and status == DisputeStatus.needs_response
             ):
                 return
+            if dispute.status == status and dispute.evidence_due_by == evidence_due_by:
+                return
+            dispute.evidence_due_by = evidence_due_by
             dispute.status = status
             if (
                 recovered
@@ -189,8 +201,14 @@ class DisputeService:
             dispute.lost_at = effective_at
         # Asaas can report a completed refund alongside the loss. Refunding an
         # order does not stop its subscription from renewing.
-        if status == DisputeStatus.lost and (
-            order.subscription_id is not None or not order.refunded
+        if (
+            (
+                status == DisputeStatus.won
+                and payment.processor == PaymentProcessor.mercadopago
+                and order.subscription_id is not None
+            )
+            or status == DisputeStatus.lost
+            and (order.subscription_id is not None or not order.refunded)
         ):
             await self._revoke(session, dispute)
         await self._send_webhook(session, dispute, event)

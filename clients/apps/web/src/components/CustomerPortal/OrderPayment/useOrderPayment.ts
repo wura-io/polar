@@ -46,6 +46,7 @@ const getConfirmedState = async (
   }
   if (
     (order?.payment_processor_metadata?.processor === 'asaas' ||
+      order?.payment_processor_metadata?.processor === 'mercadopago' ||
       order?.payment_processor_metadata?.processor === 'abacatepay') &&
     order.payment_processor_metadata.intent_status === 'requires_payment_method'
   ) {
@@ -200,20 +201,24 @@ export const useOrderPayment = ({
     )
 
   const paySubscriptionCard = async (
-    processor: 'asaas' | 'abacatepay',
+    processor: 'asaas' | 'abacatepay' | 'mercadopago',
     replacement?: schemas['CustomerOrderPayAsaas']['replacement'],
   ) => {
     setState({ status: 'paying' })
     try {
       const { error, response } =
-        processor === 'abacatepay'
-          ? await api.POST('/v1/customer-portal/orders/{id}/pay-abacatepay', {
+        processor === 'mercadopago'
+          ? await api.POST('/v1/customer-portal/orders/{id}/pay-mercadopago', {
               params: { path: { id: orderId } },
             })
-          : await api.POST('/v1/customer-portal/orders/{id}/pay-asaas', {
-              params: { path: { id: orderId } },
-              body: { replacement },
-            })
+          : processor === 'abacatepay'
+            ? await api.POST('/v1/customer-portal/orders/{id}/pay-abacatepay', {
+                params: { path: { id: orderId } },
+              })
+            : await api.POST('/v1/customer-portal/orders/{id}/pay-asaas', {
+                params: { path: { id: orderId } },
+                body: { replacement },
+              })
       if (error && response.status !== 409 && response.status < 500) {
         fail(extractApiErrorMessage(error, PAYMENT_FAILED))
         return
@@ -228,5 +233,14 @@ export const useOrderPayment = ({
     replacement: schemas['CustomerOrderPayAsaas']['replacement'],
   ) => paySubscriptionCard('asaas', replacement)
   const payAbacatePay = () => paySubscriptionCard('abacatepay')
-  return { state, pay, payAsaas, payAbacatePay, confirmRedirect, clearError }
+  const payMercadoPago = () => paySubscriptionCard('mercadopago')
+  return {
+    state,
+    pay,
+    payAsaas,
+    payMercadoPago,
+    payAbacatePay,
+    confirmRedirect,
+    clearError,
+  }
 }

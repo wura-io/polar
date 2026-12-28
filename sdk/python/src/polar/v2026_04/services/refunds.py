@@ -167,7 +167,7 @@ class RefundsSync(SyncServiceBase):
         **kwargs: typing.Unpack[RefundCreate],
     ) -> Refund:
         """
-        Request a full refund of a payment on its original Asaas connection.
+        Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.
 
         **Scopes**: `refunds:write`
 
@@ -179,7 +179,7 @@ class RefundsSync(SyncServiceBase):
 
         Raises:
             RefundedAlready: Order is already fully refunded.
-            RefundPendingCreation: A refund request is already pending.
+            RefundPendingCreation: A request is pending or the key was used for a different refund.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -345,7 +345,7 @@ class RefundsAsync(AsyncServiceBase):
         **kwargs: typing.Unpack[RefundCreate],
     ) -> Refund:
         """
-        Request a full refund of a payment on its original Asaas connection.
+        Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.
 
         **Scopes**: `refunds:write`
 
@@ -357,7 +357,7 @@ class RefundsAsync(AsyncServiceBase):
 
         Raises:
             RefundedAlready: Order is already fully refunded.
-            RefundPendingCreation: A refund request is already pending.
+            RefundPendingCreation: A request is pending or the key was used for a different refund.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.

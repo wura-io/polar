@@ -39,6 +39,17 @@ export default {
       abacatePayLoadFailed:
         'The secure card form could not load. Refresh the page to try again.',
       asaasSandbox: 'Asaas sandbox · Visa test card',
+      mercadoPagoSandbox: 'Mercado Pago sandbox - use a test credit card only.',
+      mercadoPagoUnavailable: 'Mercado Pago is unavailable for this purchase.',
+      mercadoPagoConsent:
+        'I authorize this seller to save my card with Mercado Pago and charge it on each renewal until I cancel.',
+      mercadoPagoNumber: 'Credit card number',
+      mercadoPagoExpiry: 'Expiration date',
+      mercadoPagoSecurity: 'Security code',
+      mercadoPagoDocument: 'Cardholder CPF',
+      mercadoPagoError: 'Check the card details and CPF, then try again.',
+      mercadoPagoLoadingError:
+        'Could not load the secure card fields. Reload this page to retry.',
       asaasTestCard:
         'This test uses a fictitious card and billing details. No money will move.',
       asaasManualRenewal:

@@ -57,6 +57,7 @@ from .license_key import LicenseKey
 from .license_key_activation import LicenseKeyActivation
 from .member import Member, MemberRole
 from .member_session import MemberSession
+from .mercadopago import MercadoPagoCharge, MercadoPagoConnection
 from .meter import Meter
 from .meter_reducer import MeterReducer
 from .metric_dashboard import MetricDashboard
@@ -188,6 +189,8 @@ __all__ = [
     "Member",
     "MemberRole",
     "MemberSession",
+    "MercadoPagoCharge",
+    "MercadoPagoConnection",
     "Meter",
     "MeterReducer",
     "MetricDashboard",

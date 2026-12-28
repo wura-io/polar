@@ -219,7 +219,7 @@ class CustomerOrderService:
     ) -> Order:
         if not order.is_payable_by_customer or order.payment_processor_metadata.get(
             "processor"
-        ) in {"asaas", "abacatepay"}:
+        ) in {"asaas", "abacatepay", "mercadopago"}:
             raise OrderNotEligibleForRetry(order)
         if order.subscription and order.subscription.payment_method_id:
             pinned = await PaymentMethodRepository.from_session(session).get_by_id(
@@ -228,6 +228,7 @@ class CustomerOrderService:
             if pinned is not None and pinned.processor in (
                 PaymentProcessor.asaas,
                 PaymentProcessor.abacatepay,
+                PaymentProcessor.mercadopago,
             ):
                 raise OrderNotEligibleForRetry(order)
         if order.status == OrderStatus.draft:

@@ -66,7 +66,8 @@ export interface CheckoutFormContextProps {
     data:
       | schemas['CheckoutConfirmStripe']
       | schemas['CheckoutConfirmAsaas']
-      | schemas['CheckoutConfirmAbacatePay'],
+      | schemas['CheckoutConfirmAbacatePay']
+      | schemas['CheckoutConfirmMercadoPago'],
     stripe: Stripe | null,
     elements: StripeElements | null,
   ) => Promise<schemas['CheckoutPublicConfirmed']>
@@ -224,7 +225,8 @@ export const CheckoutFormProvider = ({
       confirmation:
         | schemas['CheckoutConfirmStripe']
         | schemas['CheckoutConfirmAsaas']
-        | schemas['CheckoutConfirmAbacatePay'],
+        | schemas['CheckoutConfirmAbacatePay']
+        | schemas['CheckoutConfirmMercadoPago'],
     ): Promise<schemas['CheckoutPublicConfirmed']> => {
       await lastUpdateRef.current.catch(() => {})
       const { ok, value, error } = await confirmOuter(confirmation)
@@ -268,7 +270,8 @@ export const CheckoutFormProvider = ({
       data:
         | schemas['CheckoutConfirmStripe']
         | schemas['CheckoutConfirmAsaas']
-        | schemas['CheckoutConfirmAbacatePay'],
+        | schemas['CheckoutConfirmAbacatePay']
+        | schemas['CheckoutConfirmMercadoPago'],
       stripe: Stripe | null,
       elements: StripeElements | null,
     ): Promise<schemas['CheckoutPublicConfirmed']> => {
@@ -278,7 +281,8 @@ export const CheckoutFormProvider = ({
       if (
         !checkout.is_payment_form_required ||
         checkout.payment_processor === 'asaas' ||
-        checkout.payment_processor === 'abacatepay'
+        checkout.payment_processor === 'abacatepay' ||
+        checkout.payment_processor === 'mercadopago'
       ) {
         setLoadingLabel(
           t(

@@ -17,6 +17,7 @@ class PaymentProcessor(StrEnum):
     stripe = "stripe"
     asaas = "asaas"
     abacatepay = "abacatepay"
+    mercadopago = "mercadopago"
 
 
 class RecurringInterval(StrEnum):

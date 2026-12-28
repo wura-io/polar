@@ -848,7 +848,7 @@ export class RefundedAlready extends PolarClientError<RefundedAlreadyModel> {
   }
 }
 /**
- * A refund request is already pending.
+ * A request is pending or the key was used for a different refund.
  */
 export class RefundPendingCreation extends PolarClientError<RefundPendingCreationModel> {
   constructor(
