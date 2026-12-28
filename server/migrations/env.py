@@ -10,6 +10,55 @@ from polar.models import Model
 
 # Columns removed from the models but still in the database until dropped by hand.
 UNMAPPED_COLUMNS: set[tuple[str, str]] = {
+    ("users", "account_id"),
+    ("organizations", "account_id"),
+    ("support_cases", "organization_review_id"),
+    ("organizations", "next_review_threshold"),
+    ("organizations", "initially_reviewed_at"),
+    ("organizations", "ai_onboarding_completed_at"),
+    ("organizations", "onboarding_resubmission_requested_at"),
+    ("organizations", "snooze_count"),
+    ("organizations", "snoozed_until"),
+    ("organizations", "snooze_type"),
+    ("organizations", "default_tax_behavior"),
+    ("products", "is_tax_applicable"),
+    ("products", "tax_code"),
+    ("benefits", "is_tax_applicable"),
+    ("subscriptions", "tax_exempted"),
+    ("orders", "tax_amount_v2"),
+    ("orders", "refunded_tax_amount_v2"),
+    ("orders", "applied_balance_amount_v2"),
+    ("orders", "platform_fee_amount_v2"),
+    ("order_items", "tax_amount_v2"),
+    ("disputes", "tax_amount"),
+    ("refunds", "tax_amount"),
+    ("refunds", "tax_transaction_processor_id"),
+    ("refunds", "pledge_id"),
+    ("credit_notes", "tax_amount"),
+    ("credit_note_items", "tax_amount"),
+    ("credit_note_items", "tax_details"),
+    ("users", "identity_verification_id"),
+    ("users", "identity_verification_status"),
+    ("checkouts", "customer_tax_id"),
+    ("checkouts", "tax_amount_v2"),
+    ("checkouts", "tax_processor"),
+    ("checkouts", "tax_behavior"),
+    ("checkouts", "tax_processor_id"),
+    ("checkouts", "tax_breakdown"),
+    ("orders", "tax_id"),
+    ("orders", "tax_behavior"),
+    ("orders", "tax_breakdown"),
+    ("orders", "tax_processor"),
+    ("orders", "tax_calculation_processor_id"),
+    ("orders", "tax_transaction_processor_id"),
+    ("orders", "platform_fee_currency"),
+    ("credit_notes", "tax_id"),
+    ("subscriptions", "tax_behavior"),
+    ("product_prices", "tax_behavior"),
+    ("customers", "tax_id"),
+    ("organizations", "payout_account_id"),
+    ("organizations", "total_balance"),
+    ("payments", "wallet_id"),
     ("customer_meters", "consumed_units"),
     ("customer_meters", "credited_units"),
     ("customer_meters", "balance"),
@@ -19,7 +68,28 @@ UNMAPPED_COLUMNS: set[tuple[str, str]] = {
 }
 # Tables whose model is gone but which are dropped in a later migration, once
 # no running code uses them.
-UNMAPPED_TABLES: set[str] = {"subscription_bulk_updates"}
+UNMAPPED_TABLES: set[str] = {
+    "subscription_bulk_updates",
+    "account_credits",
+    "accounts",
+    "issue_rewards",
+    "pledges",
+    "transactions",
+    "organization_reviews",
+    "organization_agent_reviews",
+    "organization_review_feedback",
+    "organization_risk_signals",
+    "chargeback_stop_alert_decisions",
+    "payment_retry_alert_decisions",
+    "merchant_migration_records",
+    "merchant_migrations",
+    "processor_transactions",
+    "payout_accounts",
+    "payout_attempts",
+    "payouts",
+    "wallet_transactions",
+    "wallets",
+}
 
 
 def include_object(object, name, type_, reflected, compare_to):
@@ -27,10 +97,12 @@ def include_object(object, name, type_, reflected, compare_to):
         return False
     if type_ == "index" and object.table.name in UNMAPPED_TABLES:
         return False
+    if type_ == "index" and object.table.name == "orders" and name == "ix_total_amount":
+        return False
     if type_ == "column" and (object.table.name, name) in UNMAPPED_COLUMNS:
         return False
     if (
-        type_ in ("index", "foreign_key_constraint")
+        type_ in ("index", "foreign_key_constraint", "unique_constraint")
         and reflected
         and compare_to is None
         and any(
