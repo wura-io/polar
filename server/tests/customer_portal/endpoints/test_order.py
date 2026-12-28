@@ -194,12 +194,14 @@ class TestOrderAccess:
         path = f"/v1/customer-portal/orders/{uuid.uuid4()}"
         assert (await client.get(path)).status_code == 401
         assert (await client.patch(f"{path}/pay", json={})).status_code == 401
+        assert (await client.post(f"{path}/pay-asaas", json={})).status_code == 401
 
     @pytest.mark.auth(MEMBER_AUTH_SUBJECT)
     async def test_non_billing_member(self, client: AsyncClient) -> None:
         path = f"/v1/customer-portal/orders/{uuid.uuid4()}"
         assert (await client.get(path)).status_code == 403
         assert (await client.patch(f"{path}/pay", json={})).status_code == 403
+        assert (await client.post(f"{path}/pay-asaas", json={})).status_code == 403
 
 
 @pytest.mark.anyio

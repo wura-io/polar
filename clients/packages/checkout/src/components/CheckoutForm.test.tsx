@@ -148,6 +148,75 @@ const recurringProduct = {
 }
 
 describe('CheckoutForm', () => {
+  it('requires fresh consent to charge the sandbox card on renewal', async () => {
+    const checkout = createCheckout({
+      payment_processor: 'asaas',
+      currency: 'brl',
+      product: recurringProduct,
+      asaas_auto_renew_required: true,
+      is_payment_setup_required: true,
+    })
+    const confirm = vi.fn(defaultProps.confirm)
+    render(
+      <FormWrapper
+        checkout={checkout}
+        {...defaultProps}
+        confirm={confirm}
+        defaultValues={{
+          customer_email: 'buyer@example.com',
+          customer_name: 'Test Buyer',
+          customer_billing_address: { country: 'BR' },
+        }}
+        locale="en"
+      />,
+    )
+    const submit = screen.getByRole('button', { name: 'Subscribe now' })
+    expect(submit).toBeDisabled()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /I authorize automatic/ }),
+    )
+    expect(submit).toBeEnabled()
+    await act(async () => {
+      fireEvent.click(submit)
+    })
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        asaas_auto_renew: true,
+        asaas_test_card: 'visa',
+      }),
+      null,
+      null,
+    )
+    expect(mockLoadStripe).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])(
+    'respects the server gate for manual Asaas renewals (%s)',
+    (enabled) => {
+      const checkout = createCheckout({
+        payment_processor: 'asaas',
+        currency: 'brl',
+        product: recurringProduct,
+        payment_method_types: enabled ? ['card'] : [],
+        is_payment_form_required: true,
+      })
+      render(<FormWrapper checkout={checkout} {...defaultProps} locale="en" />)
+      if (enabled) {
+        expect(
+          screen.getByText(/Confirm each renewal in the customer portal/),
+        ).toBeInTheDocument()
+      } else {
+        expect(
+          screen.getByText(/does not support Asaas card payments/),
+        ).toBeInTheDocument()
+        expect(
+          screen.queryByText(/Simulate a declined card/),
+        ).not.toBeInTheDocument()
+      }
+      expect(mockLoadStripe).not.toHaveBeenCalled()
+    },
+  )
+
   it('offers test cards without mounting Stripe Elements on an Asaas checkout', () => {
     const checkout = createCheckout({
       payment_processor: 'asaas',

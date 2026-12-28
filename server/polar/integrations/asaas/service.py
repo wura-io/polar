@@ -4,20 +4,36 @@ from uuid import UUID
 from pydantic import SecretStr
 from sqlalchemy.exc import IntegrityError
 
+from polar.checkout.repository import CheckoutRepository
 from polar.config import settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest, NotPermitted, PolarError, ResourceNotFound
 from polar.external_event.service import external_event as external_event_service
 from polar.kit.crypto import generate_token
-from polar.models import AsaasConnection, Checkout, Organization
+from polar.models import (
+    AsaasConnection,
+    Checkout,
+    Order,
+    Organization,
+    Payment,
+    Subscription,
+)
 from polar.models.asaas_connection import AsaasEnvironment
+from polar.models.checkout import CheckoutStatus
 from polar.models.external_event import ExternalEventSource
+from polar.models.order import OrderBillingReasonInternal
 from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncReadSession, AsyncSession
 
 from .client import verify_account
 from .repository import AsaasConnectionRepository
 from .schemas import AsaasNotification, PaymentProviderSettings, PaymentProviderUpdate
+
+SUBSCRIPTION_INVOICE_REASONS = {
+    OrderBillingReasonInternal.subscription_cycle,
+    OrderBillingReasonInternal.subscription_cycle_after_trial,
+    OrderBillingReasonInternal.subscription_update,
+}
 
 
 class ConnectionConflict(PolarError):
@@ -186,6 +202,79 @@ class AsaasConnectionService:
         if self.environment != AsaasEnvironment.sandbox:
             raise BadRequest("Asaas card processing is only available in sandbox.")
         return PaymentProcessor.asaas, connection.id
+
+    async def get_subscription_origin(
+        self, session: AsyncReadSession, subscription: Subscription
+    ) -> Checkout | None:
+        if subscription.currency != "brl" or subscription.checkout_id is None:
+            return None
+        origin = await CheckoutRepository.from_session(session).get_by_id(
+            subscription.checkout_id, include_deleted=True
+        )
+        if origin is None or origin.payment_processor != PaymentProcessor.asaas:
+            return None
+        if (
+            origin.organization_id != subscription.organization_id
+            or origin.customer_id != subscription.customer_id
+            or origin.currency != subscription.currency
+            or origin.asaas_connection_id is None
+        ):
+            raise NotPermitted("Invalid Asaas subscription checkout.")
+        return origin
+
+    async def get_refund_checkout(
+        self, session: AsyncReadSession, order: Order, payment: Payment
+    ) -> Checkout | None:
+        if (
+            self.environment != AsaasEnvironment.sandbox
+            or payment.processor != PaymentProcessor.asaas
+            or not payment.is_succeeded
+            or payment.method != "card"
+            or payment.order_id != order.id
+            or payment.checkout_id != order.checkout_id
+            or payment.organization_id != order.organization_id
+            or payment.amount != order.total_amount
+            or payment.currency != order.currency
+            or order.currency != "brl"
+        ):
+            return None
+        origin = order.checkout_id
+        if order.subscription_id is not None:
+            subscription = order.subscription
+            if (
+                subscription is None
+                or subscription.organization_id != order.organization_id
+                or subscription.customer_id != order.customer_id
+                or (origin is not None and origin != subscription.checkout_id)
+                or (
+                    origin is None
+                    and order.billing_reason not in SUBSCRIPTION_INVOICE_REASONS
+                )
+            ):
+                return None
+            origin = subscription.checkout_id
+        if origin is None:
+            return None
+        checkouts = CheckoutRepository.from_session(session)
+        checkout = await checkouts.get_by_id(
+            origin, options=checkouts.get_eager_options()
+        )
+        if (
+            checkout is None
+            or checkout.organization_id != order.organization_id
+            or checkout.customer_id != order.customer_id
+            or checkout.currency != order.currency
+            or checkout.status != CheckoutStatus.succeeded
+            or checkout.payment_processor != PaymentProcessor.asaas
+            or checkout.asaas_connection_id is None
+        ):
+            return None
+        if payment.checkout_id is not None and (
+            not checkout.has_asaas_card_payment
+            or checkout.total_amount != payment.amount
+        ):
+            return None
+        return checkout
 
     async def get_checkout_key(
         self, session: AsyncReadSession, checkout: Checkout, *, reconcile: bool = False

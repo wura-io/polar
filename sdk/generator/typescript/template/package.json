@@ -1,7 +1,7 @@
 {
   "name": "@polar-sh/sdk",
   "version": "{{ version }}",
-  "description": "Polar SDK — A billing platform for the intelligence era",
+  "description": "Wura fork of the Polar SDK with Asaas sandbox checkout support",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -119,7 +119,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/polarsource/polar.git",
+    "url": "git+https://github.com/wura-io/polar.git",
     "directory": "sdk/typescript"
   }
 }

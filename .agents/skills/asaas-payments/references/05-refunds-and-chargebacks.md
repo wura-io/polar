@@ -12,6 +12,17 @@
   Block old unsent partial jobs, but keep reconciling submitted and external
   refunds, including partial returns. Stripe still supports partial refunds.
 - Use Polar `POST /v1/refunds/` with existing permissions and tax allocation.
+  For an initial subscription payment, renewal or immediate plan invoice,
+  use `revoke_benefits=false`. Verify the subscription ID on the refund. A
+  refund does not unwind a plan change, end renewal or remove access. Request
+  cancellation or revocation separately. One-time benefits can still be
+  revoked upon success. See the [two-way rehearsal](13-card-rehearsal.md#immediate-plan-changes-and-subscription-refunds-2026-12-26).
+- For a cycle or update invoice without a checkout ID, verify the originating
+  subscription checkout, pinned account and customer. Look up the provider
+  charge by the payment attempt UUID, or the original `charge_reference`
+  when a buyer recovered an existing failed debit. Never refund the initial
+  checkout instead.
+- For all requests:
   Reserve the request before dispatch. Serialize per payment; include pending
   amounts in the safety check. Send the gross amount explicitly: omitting
   `value` may request a full refund. Never forward a merchant's private comment.
@@ -28,3 +39,9 @@
 - A dispute is not a refund. Verify `chargeback.payment` and amount. Follow
   `DisputeService.reconcile_asaas`; do not concede through Stripe. Distinguish
   `DISPUTE_LOST` awaiting finalization from `DONE`, and `REVERSED` from a loss.
+- The [live sandbox rehearsal](13-card-rehearsal.md) showed a loss with **both**
+  `chargeback.status=DONE` and a `DONE` entry in `refunds`. Reconcile the
+  returned amount once, not once per field. Keep the dispute. A refunded
+  one-time order may have already revoked access; a refunded subscription
+  order does not stop renewal. On a lost dispute invoke the subscription
+  revocation path even if the order is fully refunded.
