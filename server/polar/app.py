@@ -257,7 +257,14 @@ def create_app(
     if not settings.is_development() and not settings.is_testing():
         app.add_middleware(HSTSMiddleware)
     app.add_middleware(CacheControlMiddleware)
-    app.add_middleware(PathRewriteMiddleware, pattern=r"^/api/v1", replacement="/v1")
+    if settings.uses_frontend_proxy():
+        app.add_middleware(
+            RootPathMiddleware, prefix="/api", origin=settings.FRONTEND_BASE_URL
+        )
+    else:
+        app.add_middleware(
+            PathRewriteMiddleware, pattern=r"^/api/v1", replacement="/v1"
+        )
     app.add_middleware(SigningKeysMiddleware)
     if settings.is_vercel():
         # The app origin mounts the API at /api (api.* hosts serve it

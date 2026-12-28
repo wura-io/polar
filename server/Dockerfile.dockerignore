@@ -1,0 +1,16 @@
+*
+!security.txt
+!server
+server/tests
+server/benchmarks
+server/load_tests
+server/emails/bin
+server/ip-geolocation.mmdb
+**/.env*
+**/.jwks.json
+**/.jkws.json
+**/.venv
+**/node_modules
+**/__pycache__
+**/.*_cache
+**/.DS_Store

@@ -29,6 +29,33 @@ def test_security_txt() -> None:
     )
 
 
+def test_frontend_proxy_uses_public_urls(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.setattr(settings, "FRONTEND_BASE_URL", "https://billing.example.org")
+    monkeypatch.setattr(settings, "BASE_URL", "https://billing.example.org/api")
+    router = APIRouter()
+
+    @router.get("/v1/items/")
+    async def items() -> list[str]:
+        return []
+
+    client = TestClient(
+        create_app(api_router=router),
+        base_url="http://api.internal:10000",
+        follow_redirects=False,
+    )
+    redirect = client.get("/api/v1/items?limit=1")
+    assert (
+        redirect.headers["location"]
+        == "https://billing.example.org/api/v1/items/?limit=1"
+    )
+    assert client.get("/api/v1/items/").json() == []
+    assert client.get("/v1/items/").json() == []
+    assert client.get("/api/openapi.json").json()["servers"] == [
+        {"url": "https://billing.example.org/api"}
+    ]
+
+
 class TestSigningKeysStartup:
     def test_requests_use_loaded_keys(
         self,

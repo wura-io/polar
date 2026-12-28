@@ -1,0 +1,31 @@
+FROM node:24.23.0-slim AS build
+WORKDIR /app/clients
+RUN corepack enable
+COPY clients/package.json clients/pnpm-lock.yaml clients/pnpm-workspace.yaml ./
+COPY clients/apps/web/package.json apps/web/
+COPY clients/packages/ packages/
+RUN pnpm --filter 'web...' install --frozen-lockfile --ignore-scripts
+
+COPY clients/apps/web/ apps/web/
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_FRONTEND_BASE_URL
+ARG NEXT_PUBLIC_ENVIRONMENT
+ARG NEXT_PUBLIC_VERCEL_ENV
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
+ARG POLAR_API_URL
+ARG S3_PUBLIC_IMAGES_BUCKET_HOSTNAME
+ARG S3_UPLOAD_ORIGINS
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    POLAR_STANDALONE=1 \
+    POLAR_SKIP_DTS=1 \
+    POLAR_CHECKOUT_EMBED_SCRIPT_ALLOWED_ORIGINS=$NEXT_PUBLIC_FRONTEND_BASE_URL
+RUN CI=true pnpm --filter 'web...' run build
+
+FROM node:24.23.0-slim
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0
+COPY --from=build --chown=node:node /app/clients/apps/web/.next/standalone/ ./
+COPY --from=build /app/clients/apps/web/public/ apps/web/public/
+COPY --from=build /app/clients/apps/web/.next/static/ apps/web/.next/static/
+USER node
+CMD ["node", "apps/web/server.js"]

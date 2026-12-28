@@ -23,9 +23,14 @@ const POLAR_AUTH_COOKIE_KEY =
 const defaultFrontendHostname = process.env.NEXT_PUBLIC_FRONTEND_BASE_URL
   ? new URL(process.env.NEXT_PUBLIC_FRONTEND_BASE_URL).hostname
   : 'polar.sh'
+const proxyAPI =
+  process.env.POLAR_API_URL &&
+  process.env.NEXT_PUBLIC_API_URL ===
+    `${process.env.NEXT_PUBLIC_FRONTEND_BASE_URL}/api`
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(process.env.POLAR_STANDALONE === '1' && { output: 'standalone' }),
   allowedDevOrigins: ['127.0.0.1', '*.taildbff7b.ts.net'],
   reactStrictMode: true,
   reactCompiler: true,
@@ -108,6 +113,15 @@ const nextConfig = {
         },
       ],
       afterFiles: [
+        ...(proxyAPI
+          ? [
+              {
+                // A repeated path parameter drops the trailing slash on collection routes.
+                source: '/api/:path(.*)',
+                destination: `${process.env.POLAR_API_URL}/api/:path*`,
+              },
+            ]
+          : []),
         {
           source: '/.well-known/security.txt',
           destination: `${process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000'}/.well-known/security.txt`,
