@@ -1,5 +1,5 @@
 from typing import Literal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from dramatiq import Retry
 from sqlalchemy.orm import joinedload
@@ -12,23 +12,49 @@ from polar.models import Order, Payment, Subscription
 from polar.models.checkout import CheckoutStatus
 from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
+from polar.models.subscription import SubscriptionStatus
 from polar.order.repository import OrderRepository
 from polar.order.service import ManualRetryLimitExceeded, PaymentAlreadyInProgress
 from polar.order.service import order as order_service
 from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
 from polar.redis import Redis
+from polar.subscription.repository import (
+    SubscriptionRepository,
+    SubscriptionUpdateRepository,
+)
+from polar.subscription.service import SubscriptionUpdateContext
+from polar.subscription.service import subscription as subscription_service
 from polar.worker import SQLAlchemyMiddleware, enqueue_job
 
-from .card import AsaasCardDeclined, AsaasSandboxCards
+from .card import (
+    CAPTURE_FAILURE_EVENTS,
+    AsaasCardDeclined,
+    AsaasPayment,
+    AsaasSandboxCards,
+    valid_buyer_ip,
+)
 from .reconciliation import reconcile_adjustments, record_settlement
+from .service import SUBSCRIPTION_INVOICE_REASONS
 from .service import asaas_connection as asaas_connection_service
 from .subscription_card import subscription_card as subscription_card_service
 
-RENEWAL_REASONS = {
-    OrderBillingReasonInternal.subscription_cycle,
-    OrderBillingReasonInternal.subscription_cycle_after_trial,
-}
+
+async def verified_subscription_charge(
+    cards: AsaasSandboxCards,
+    attempt: Payment,
+    customer_id: str,
+    provider_id: str | None,
+) -> AsaasPayment:
+    original = attempt.processor_metadata.get("charge_reference")
+    reference = UUID(original) if original else attempt.id
+    charge = await cards.find_payment(reference, payment_id=provider_id)
+    if charge is None:
+        raise Retry()
+    charge.verify(reference, customer_id, attempt.amount)
+    if provider_id is not None and charge.id != provider_id:
+        raise PolarTaskError("Asaas renewal payment mismatch")
+    return charge
 
 
 async def request_renewal(
@@ -41,8 +67,13 @@ async def request_renewal(
 ) -> Payment:
     if (
         not buyer_ip
+        or not valid_buyer_ip(buyer_ip)
         or order.status != OrderStatus.pending
-        or order.billing_reason not in RENEWAL_REASONS
+        or order.billing_reason
+        not in {
+            OrderBillingReasonInternal.subscription_cycle,
+            OrderBillingReasonInternal.subscription_cycle_after_trial,
+        }
         or order.subscription_id is None
         or order.subscription is None
         or not order.organization.can_renew_subscriptions
@@ -94,32 +125,189 @@ async def request_renewal(
                 test_card=replacement,
                 buyer_ip=buyer_ip,
             )
-        order.payment_processor_metadata = {
-            "processor": "asaas",
-            "intent_status": "processing",
-        }
-        reference = uuid4()
-        attempt = await payments.create(
-            Payment(
-                id=reference,
-                processor=PaymentProcessor.asaas,
-                processor_id=f"asaas:requested:{reference}",
-                processor_metadata={"payment_method_id": str(token.id)},
-                status=PaymentStatus.pending,
-                trigger=PaymentTrigger.retry_customer,
-                order=order,
-                organization=order.organization,
-                amount=order.due_amount,
-                currency=order.currency,
-                method="card",
-                method_metadata=token.payment_method.method_metadata,
-            ),
-            flush=True,
+        previous = await payments.get_latest_for_order(order.id)
+        if previous is not None:
+            await session.refresh(
+                previous, attribute_names=["status", "processor_metadata"]
+            )
+        attempt = await subscription_card_service.queue_renewal(
+            session, order, token, PaymentTrigger.retry_customer
         )
+        if (
+            previous is not None
+            and previous.processor == PaymentProcessor.asaas
+            and previous.is_failed
+            and previous.processor_metadata.get("pending_charge")
+        ):
+            attempt.processor_id = previous.processor_metadata["pending_charge"]
+            attempt.processor_metadata = {
+                **attempt.processor_metadata,
+                "charge_reference": previous.processor_metadata["charge_reference"],
+            }
         # Never put the device IP in the task payload or payment metadata.
-        await redis.set(f"asaas:buyer:{reference}", buyer_ip, ex=120)
-        enqueue_job("asaas.renewal", reference)
+        await redis.set(f"asaas:buyer:{attempt.id}", buyer_ip, ex=120)
         return attempt
+
+
+async def _fail_renewal(
+    session: AsyncSession,
+    order: Order,
+    attempt: Payment,
+    reason: str,
+    *,
+    pending: AsaasPayment | None = None,
+) -> None:
+    attempt.status = PaymentStatus.failed
+    attempt.decline_reason = reason
+    order.payment_processor_metadata = {
+        "processor": "asaas",
+        "intent_status": "requires_payment_method",
+    }
+    if pending is not None:
+        # A rejected capture can leave the invoice payable. Keep it for portal
+        # recovery instead of opening a second charge for the same order.
+        attempt.processor_id = f"asaas:failed:{attempt.id}"
+        attempt.processor_metadata = {
+            **attempt.processor_metadata,
+            "pending_charge": pending.id,
+            "charge_reference": str(pending.externalReference),
+        }
+    await session.flush()
+    if order.billing_reason == OrderBillingReasonInternal.subscription_update:
+        # A declined upgrade must not put the customer's paid plan into dunning.
+        assert order.subscription is not None
+        update = order.subscription.pending_update
+        if (
+            update is None
+            or str(update.id) != attempt.processor_metadata["subscription_update_id"]
+        ):
+            raise PolarTaskError("Asaas plan change mismatch")
+        await SubscriptionUpdateRepository.from_session(session).soft_delete(update)
+        order.subscription.pending_update = None
+        if order.subscription.scheduler_locked_at is not None:
+            await SubscriptionRepository.from_session(session).release_scheduler_lock(
+                order.subscription
+            )
+        await order_service.handle_payment_failure(session, order, skip_dunning=True)
+        await order_service.void(session, order)
+        return
+    await order_service.handle_payment_failure(
+        session,
+        order,
+        skip_dunning=order.next_payment_attempt_at is not None
+        or (
+            reason == "asaas_authorization_expired"
+            and attempt.trigger == PaymentTrigger.retry_customer
+        ),
+    )
+
+
+async def _dispatch_two_step(
+    session: AsyncSession,
+    order: Order,
+    attempt: Payment,
+    customer_id: str,
+    charge: AsaasPayment | None,
+    redis: Redis,
+) -> None:
+    subscription = order.subscription
+    assert subscription is not None
+    assert subscription.checkout is not None
+    checkout = subscription.checkout
+    await session.refresh(
+        subscription,
+        attribute_names=[
+            "status",
+            "ended_at",
+            "cancel_at_period_end",
+            "payment_method_id",
+            "checkout_id",
+            "past_due_at",
+        ],
+        with_for_update=True,
+    )
+    if attempt.trigger == PaymentTrigger.retry_customer:
+        deadline = subscription.past_due_deadline
+        authorized = (
+            charge is not None
+            and bool(await redis.get(f"asaas:buyer:{attempt.id}"))
+            and subscription.billable
+            and (deadline is None or deadline > utc_now())
+        )
+    else:
+        authorized = (
+            checkout.asaas_auto_renewal
+            and subscription.status == SubscriptionStatus.active
+            and not subscription.cancel_at_period_end
+        )
+    if (
+        not authorized
+        or subscription.checkout_id != checkout.id
+        or not order.organization.can_renew_subscriptions
+        or subscription.ended_at is not None
+        or str(subscription.payment_method_id)
+        != attempt.processor_metadata["payment_method_id"]
+    ):
+        await _fail_renewal(
+            session, order, attempt, "asaas_authorization_expired", pending=charge
+        )
+        return
+    try:
+        token = await subscription_card_service.get_for_subscription(
+            session,
+            subscription.id,
+            organization_id=order.organization_id,
+            customer_id=order.customer_id,
+        )
+    except NotPermitted:
+        await _fail_renewal(
+            session, order, attempt, "asaas_card_unavailable", pending=charge
+        )
+        return
+    if (
+        token.asaas_customer_id != customer_id
+        or token.payment_method.method_metadata != attempt.method_metadata
+    ):
+        raise PolarTaskError("Asaas renewal card changed")
+    key = await asaas_connection_service.get_checkout_key(session, checkout)
+    cards = AsaasSandboxCards(order.organization_id, key)
+    async with cards.client:
+        if await cards.customer(order.customer_id, create=False) != customer_id:
+            raise PolarTaskError("Asaas renewal customer mismatch")
+        if charge is None:
+            if await cards.find_payment(attempt.id) is not None:
+                raise PolarTaskError("Unexpected Asaas payment before creation")
+            async with SQLAlchemyMiddleware.transaction() as claim:
+                if not await PaymentRepository.from_session(claim).claim_asaas_renewal(
+                    attempt.id
+                ):
+                    raise Retry()
+            try:
+                created = await cards.create_pending(
+                    attempt.id, customer_id, attempt.amount
+                )
+            except AsaasCardDeclined:
+                await _fail_renewal(session, order, attempt, "asaas_creation_rejected")
+                return
+            if created is not None:
+                attempt.processor_id = created.id
+        else:
+            secret = await token.get_token()
+            # A pending charge after a lost debit response is not a new authorization.
+            async with SQLAlchemyMiddleware.transaction() as claim:
+                if not await PaymentRepository.from_session(claim).claim_asaas_debit(
+                    attempt.id, charge.id
+                ):
+                    raise Retry()
+            try:
+                await cards.pay_pending(charge, secret)
+            except AsaasCardDeclined:
+                await session.refresh(attempt)
+                attempt.processor_metadata = {
+                    **attempt.processor_metadata,
+                    "debit_refused": True,
+                }
+    enqueue_job("asaas.renewal", attempt.id, delay=5000)
 
 
 async def process_renewal(
@@ -129,6 +317,7 @@ async def process_renewal(
     *,
     connection_id: UUID | None = None,
     provider_id: str | None = None,
+    event_type: str | None = None,
 ) -> None:
     payments = PaymentRepository.from_session(session)
     attempt = await payments.get_by_id(reference)
@@ -151,13 +340,15 @@ async def process_renewal(
     await session.refresh(attempt)
     if (
         order is None
-        or order.billing_reason not in RENEWAL_REASONS
+        or order.billing_reason not in SUBSCRIPTION_INVOICE_REASONS
+        or order.invoice_number is None
         or order.subscription is None
         or order.subscription.checkout is None
         or order.organization_id != attempt.organization_id
         or order.subscription.organization_id != order.organization_id
         or order.subscription.customer_id != order.customer_id
         or order.total_amount != attempt.amount
+        or attempt.amount <= 0
         or attempt.currency != order.currency
         or order.currency != "brl"
     ):
@@ -186,6 +377,42 @@ async def process_renewal(
     ):
         raise PolarTaskError("Asaas renewal no longer matches the locked order")
 
+    update = None
+    if (
+        not attempt.is_succeeded
+        and order.billing_reason == OrderBillingReasonInternal.subscription_update
+    ):
+        subscriptions = SubscriptionRepository.from_session(session)
+        subscription = await subscriptions.get_by_id(
+            order.subscription.id,
+            options=subscriptions.get_eager_options(),
+            for_update=True,
+        )
+        assert subscription is not None
+        update = subscription.pending_update
+        if (
+            update is None
+            or not update.proration_behavior.is_immediate()
+            or str(update.id)
+            != attempt.processor_metadata.get("subscription_update_id")
+            or update.product_id != order.product_id
+            or order.product is None
+            or order.product.organization_id != order.organization_id
+            or attempt.trigger != PaymentTrigger.subscription_cycle
+        ):
+            raise PolarTaskError("Asaas plan change mismatch")
+        if not any(
+            item.product_price is not None
+            and item.product_price.product_id == update.product_id
+            and item.product_price.price_currency == order.currency
+            for item in order.items
+        ):
+            raise PolarTaskError("Missing Asaas invoice price")
+
+    automatic = attempt.trigger == PaymentTrigger.subscription_cycle
+    if requested and automatic:
+        await _dispatch_two_step(session, order, attempt, customer_id, None, redis)
+        return
     if requested:
         raw_ip = await redis.get(f"asaas:buyer:{reference}")
         buyer_ip = raw_ip.decode("ascii") if isinstance(raw_ip, bytes) else raw_ip
@@ -197,14 +424,7 @@ async def process_renewal(
             or str(order.subscription.payment_method_id)
             != attempt.processor_metadata["payment_method_id"]
         ):
-            attempt.status = PaymentStatus.failed
-            order.payment_processor_metadata = {
-                "processor": "asaas",
-                "intent_status": "requires_payment_method",
-            }
-            await order_service.handle_payment_failure(
-                session, order, skip_dunning=True
-            )
+            await _fail_renewal(session, order, attempt, "asaas_authorization_expired")
             return
         token = await subscription_card_service.get_for_subscription(
             session,
@@ -237,18 +457,7 @@ async def process_renewal(
                     ip_address=buyer_ip,
                 )
             except AsaasCardDeclined:
-                attempt.status = PaymentStatus.failed
-                order.payment_processor_metadata = {
-                    "processor": "asaas",
-                    "intent_status": "requires_payment_method",
-                }
-                attempt.decline_reason = "asaas_card_declined"
-                await session.flush()
-                await order_service.handle_payment_failure(
-                    session,
-                    order,
-                    skip_dunning=order.next_payment_attempt_at is not None,
-                )
+                await _fail_renewal(session, order, attempt, "asaas_card_declined")
                 return
             if accepted is not None:
                 attempt.processor_id = accepted.id
@@ -259,30 +468,47 @@ async def process_renewal(
             if provider_id is not None and provider_id != attempt.processor_id:
                 raise PolarTaskError("Asaas renewal payment mismatch")
             provider_id = attempt.processor_id
-        charge = await cards.find_payment(attempt.id, payment_id=provider_id)
-    if charge is None:
-        raise Retry()
-    charge.verify(attempt.id, customer_id, attempt.amount)
-    if provider_id is not None and charge.id != provider_id:
-        raise PolarTaskError("Asaas renewal payment mismatch")
+        original = attempt.processor_metadata.get("charge_reference")
+        charge = await verified_subscription_charge(
+            cards, attempt, customer_id, provider_id
+        )
     if attempt.is_succeeded:
         record_settlement(attempt, charge)
         await reconcile_adjustments(session, attempt, charge)
         return
     if charge.status in {"REPROVED_BY_RISK_ANALYSIS", "CANCELED", "CANCELLED"}:
         attempt.processor_id = charge.id
-        attempt.status = PaymentStatus.failed
-        order.payment_processor_metadata = {
-            "processor": "asaas",
-            "intent_status": "requires_payment_method",
-        }
-        attempt.decline_reason = "asaas_card_rejected"
-        await session.flush()
-        await order_service.handle_payment_failure(
-            session,
-            order,
-            skip_dunning=order.next_payment_attempt_at is not None,
+        await _fail_renewal(session, order, attempt, "asaas_card_rejected")
+        return
+    # A recovered charge shares the original payment reference. A delayed
+    # refusal cannot identify which of the two debits it belongs to.
+    if (
+        event_type in CAPTURE_FAILURE_EVENTS
+        and not original
+        and (not automatic or attempt.processor_metadata.get("debit_submitted"))
+        and charge.status in {"PENDING", "OVERDUE"}
+    ):
+        await _fail_renewal(
+            session, order, attempt, "asaas_card_declined", pending=charge
         )
+        return
+    if charge.threeDSecureChallengeUrl is not None:
+        # A challenge is neither authorization to debit nor proof of capture.
+        raise Retry()
+    if (automatic or original) and charge.status in {"PENDING", "OVERDUE"}:
+        if attempt.processor_metadata.get("debit_submitted"):
+            if attempt.processor_metadata.get("debit_refused"):
+                await _fail_renewal(
+                    session, order, attempt, "asaas_card_declined", pending=charge
+                )
+                return
+            raise Retry()
+        if connection_id is None:
+            if charge.status != "PENDING":
+                raise PolarTaskError("Overdue Asaas charge requires reconciliation")
+            await _dispatch_two_step(
+                session, order, attempt, customer_id, charge, redis
+            )
         return
     if charge.status not in {"CONFIRMED", "RECEIVED"}:
         raise Retry()
@@ -302,4 +528,15 @@ async def process_renewal(
     }
     record_settlement(attempt, charge)
     await session.flush()
+    if update is not None:
+        async with SubscriptionUpdateContext(
+            session, order.subscription, subscription_service
+        ) as ctx:
+            await subscription_service.apply_paid_plan_change(
+                session, ctx, order.subscription, update, order
+            )
+        if order.subscription.scheduler_locked_at is not None:
+            await SubscriptionRepository.from_session(session).release_scheduler_lock(
+                order.subscription
+            )
     await order_service.handle_payment(session, order, attempt)

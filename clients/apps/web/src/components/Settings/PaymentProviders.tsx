@@ -156,7 +156,7 @@ export default function PaymentProviders({
         <Text color="muted" variant="caption">
           {active && `Account ending in ${account_suffix}. `}
           {sandbox
-            ? 'One-time BRL card payments only. Use test cards. No money will move.'
+            ? 'Use test cards for BRL payments. Recurring payments require server-side enablement. No money will move.'
             : 'Asaas payments are not available in production yet.'}
         </Text>
         {sandbox &&

@@ -17,8 +17,10 @@ from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
 from polar.refund.repository import RefundRepository
 from polar.refund.service import refund as refund_service
+from polar.worker import enqueue_job
 
-from .card import AsaasPayment, AsaasSandboxCards
+from .card import CAPTURE_FAILURE_EVENTS, AsaasPayment, AsaasSandboxCards
+from .challenge import record_challenge
 from .service import asaas_connection as asaas_connection_service
 
 CHARGEBACK_STATUSES = {
@@ -231,6 +233,10 @@ async def reconcile_card(
 
     if (
         charge.deleted
+        or (
+            event_type in CAPTURE_FAILURE_EVENTS
+            and charge.status in {"PENDING", "OVERDUE", "AUTHORIZED"}
+        )
         or charge.refunded_amount == checkout.total_amount
         or charge.status
         in {
@@ -243,6 +249,18 @@ async def reconcile_card(
         # A persisted charge owns this reference, so a retry needs a new checkout.
         await checkout_service.handle_failure(session, checkout, reopen=False)
         return
+    if charge.threeDSecureChallengeUrl is not None:
+        if await record_challenge(checkout, charge):
+            # Commit the action before polling again; raising Retry rolls it back.
+            enqueue_job(
+                "checkout.verify_asaas_card",
+                checkout.id,
+                charge.customer,
+                charge.id,
+                delay=5000,
+            )
+            return
+        raise Retry()
     if charge.status in {"PENDING", "AWAITING_RISK_ANALYSIS", "AUTHORIZED"}:
         if connection_id is None or event_type in {
             "PAYMENT_CONFIRMED",
@@ -255,9 +273,13 @@ async def reconcile_card(
     if charge.status not in {"CONFIRMED", "RECEIVED"} or charge.creditCard is None:
         raise PolarTaskError("Asaas card payment not confirmed")
 
-    if not expected_id:
+    if not expected_id or "asaas_challenge" in metadata:
         checkout.payment_processor_metadata = {
-            **metadata,
+            **{
+                k: v
+                for k, v in metadata.items()
+                if k not in {"asaas_challenge", "intent_next_action_type"}
+            },
             "asaas_payment_id": charge.id,
         }
     payment = await payments.create(
