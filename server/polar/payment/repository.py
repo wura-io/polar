@@ -15,6 +15,7 @@ from polar.kit.repository import (
     SortingClause,
 )
 from polar.models import Order, Payment, Transaction
+from polar.models.order import OrderBillingReasonInternal
 from polar.models.payment import (
     DUNNING_COUNTING_TRIGGERS,
     PaymentStatus,
@@ -34,7 +35,10 @@ class PaymentRepository(
     model = Payment
 
     async def has_pending_asaas_subscription_payment(
-        self, subscription_id: UUID
+        self,
+        subscription_id: UUID,
+        *,
+        billing_reason: OrderBillingReasonInternal | None = None,
     ) -> bool:
         statement = (
             self.get_base_statement()
@@ -45,6 +49,8 @@ class PaymentRepository(
                 Payment.status == PaymentStatus.pending,
             )
         )
+        if billing_reason is not None:
+            statement = statement.where(Order.billing_reason == billing_reason)
         return bool(await self.session.scalar(select(statement.exists())))
 
     async def has_unresolved_or_paid_order(self, order_id: UUID) -> bool:

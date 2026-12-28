@@ -76,6 +76,25 @@ numbers, one active grant and no balance use. Immediate cancellation revoked the
 grant. This did not test inbound webhook delivery, refusal, portal recovery or
 production authorization.
 
+### Declined renewal and card replacement
+
+`TestRenewal.test_declined_renewal_recovery` exercises the authenticated portal
+endpoint with simulated Asaas responses. A rejected automatic debit and a
+successful customer retry produce two local attempts against one charge and
+one invoice. The webhook references the first attempt. The next Polar cycle
+uses the replacement token without tokenizing again.
+
+**Hybrid rehearsal (2026-12-25):** The declined Visa failed at tokenization,
+before any subscription. A valid Visa started the trial. Only the first
+`payWithCreditCard` response was simulated (no outbound debit). The actual
+pending charge, portal retry, subsequent automatic charge and Asaas reads
+were real sandbox operations. The sandbox returned the saved Visa token for
+the Mastercard fixture, so Polar rejected replacement with 403. An explicit
+saved-card retry paid the original charge. Asaas reported Visa on both paid
+cycles. The same grant was restored, then revoked on immediate cancellation.
+Neither a real off-session refusal nor a successful switch to Mastercard has
+been verified. See the [replay procedure](09-sandbox-validation.md#card-recovery).
+
 ## Local manual renewal rehearsal
 
 Deploy the token schema, renewal worker and portal before the initial payment

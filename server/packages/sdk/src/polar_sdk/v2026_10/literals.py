@@ -897,7 +897,7 @@ OrganizationStatus: typing.TypeAlias = typing.Annotated[
     _OPEN_ENUM,
 ]
 PaymentProcessor: typing.TypeAlias = typing.Annotated[
-    typing.Literal["stripe"], _OPEN_ENUM
+    typing.Literal["stripe", "asaas"], _OPEN_ENUM
 ]
 PaymentSortProperty: typing.TypeAlias = typing.Annotated[
     typing.Literal[

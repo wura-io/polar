@@ -207,7 +207,7 @@ describe('CheckoutForm', () => {
         ).toBeInTheDocument()
       } else {
         expect(
-          screen.getByText(/one-time, fixed price in BRL/),
+          screen.getByText(/does not support Asaas card payments/),
         ).toBeInTheDocument()
         expect(
           screen.queryByText(/Simulate a declined card/),

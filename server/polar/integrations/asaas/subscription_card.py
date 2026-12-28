@@ -19,6 +19,7 @@ from polar.models import (
 )
 from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.checkout import CheckoutStatus
+from polar.models.order import OrderBillingReasonInternal
 from polar.models.payment import PaymentStatus, PaymentTrigger
 from polar.models.product_price import ProductPriceAmountType
 from polar.payment.repository import PaymentRepository
@@ -27,7 +28,7 @@ from polar.postgres import AsyncReadSession, AsyncSession
 from polar.subscription.repository import SubscriptionRepository
 from polar.worker import enqueue_job
 
-from .card import AsaasSandboxCards
+from .card import AsaasSandboxCards, valid_buyer_ip
 from .client import AsaasClientError
 from .repository import AsaasCardTokenRepository, AsaasConnectionRepository
 from .service import asaas_connection as asaas_connection_service
@@ -49,12 +50,23 @@ class SubscriptionCardService:
             "intent_status": "processing",
         }
         reference = uuid4()
+        metadata = {"payment_method_id": str(token.id)}
+        if order.billing_reason == OrderBillingReasonInternal.subscription_update:
+            assert order.subscription is not None
+            update = order.subscription.pending_update
+            if (
+                update is None
+                or not update.proration_behavior.is_immediate()
+                or update.product_id != order.product_id
+            ):
+                raise NotPermitted("No matching Asaas plan change.")
+            metadata["subscription_update_id"] = str(update.id)
         attempt = await PaymentRepository.from_session(session).create(
             Payment(
                 id=reference,
                 processor=PaymentProcessor.asaas,
                 processor_id=f"asaas:requested:{reference}",
-                processor_metadata={"payment_method_id": str(token.id)},
+                processor_metadata=metadata,
                 status=PaymentStatus.pending,
                 trigger=trigger,
                 order=order,
@@ -163,7 +175,7 @@ class SubscriptionCardService:
             return saved.payment_method
 
         ip = (checkout.customer_signals or {}).get("ip_address")
-        if not isinstance(ip, str) or not ip:
+        if not isinstance(ip, str) or not valid_buyer_ip(ip):
             raise BadRequest("Missing buyer IP address.")
         cards = AsaasSandboxCards(
             checkout.organization_id, SecretStr(await connection.get_api_key())
