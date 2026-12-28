@@ -5,6 +5,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import joinedload
 
 from polar.authz.types import AccessibleOrganizationID
+from polar.enums import PaymentProcessor
 from polar.kit.repository import (
     Options,
     RepositoryBase,
@@ -26,6 +27,31 @@ class RefundRepository(
     RepositoryBase[Refund],
 ):
     model = Refund
+
+    async def get_pending_asaas(self, payment_id: UUID) -> Refund | None:
+        statement = (
+            self.get_base_statement()
+            .where(
+                Refund.payment_id == payment_id,
+                Refund.processor == PaymentProcessor.asaas,
+                Refund.status == RefundStatus.pending,
+            )
+            .options(joinedload(Refund.dispute), joinedload(Refund.organization))
+            .execution_options(populate_existing=True)
+        )
+        return await self.get_one_or_none(statement)
+
+    async def claim_asaas_request(self, refund_id: UUID) -> bool:
+        refund = await self.get_by_id(refund_id, for_update=True)
+        if (
+            refund is None
+            or refund.processor != PaymentProcessor.asaas
+            or refund.status != RefundStatus.pending
+            or refund.processor_reason != "requested"
+        ):
+            return False
+        refund.processor_reason = "submitted"
+        return True
 
     async def get_for_reversal(
         self, refund_id: UUID, *, options: Options = ()

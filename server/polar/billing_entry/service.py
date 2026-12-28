@@ -9,6 +9,7 @@ from typing import cast
 import structlog
 from babel.dates import format_date
 from babel.numbers import format_decimal
+from sqlalchemy.orm import joinedload
 
 from polar.billing_interval.service import billing_interval as billing_interval_service
 from polar.billing_interval.types import MeterCharge, MeterChargeLine
@@ -76,7 +77,7 @@ class BillingEntryService:
         repository = BillingEntryRepository.from_session(session)
         await repository.lock_pending_by_subscription(subscription.id)
 
-        item_entries_map: dict[OrderItem, uuid.UUID] = {}
+        item_entries_map: dict[OrderItem, tuple[uuid.UUID, int]] = {}
         async for line_item, entry_id in line_items:
             order_item = OrderItem(
                 id=uuid.uuid4(),
@@ -89,11 +90,37 @@ class BillingEntryService:
                 end_timestamp=line_item.end_timestamp,
                 product_price=line_item.price,
             )
-            item_entries_map[order_item] = entry_id
+            item_entries_map[order_item] = entry_id, line_item.amount
 
         yield list(item_entries_map.keys())
 
-        for order_item, entry_id in item_entries_map.items():
+        for order_item, (entry_id, original_amount) in item_entries_map.items():
+            if order_item.proration and original_amount < order_item.amount <= 0:
+                # A capped proration stays on this subscription, never in a
+                # customer-wide balance that another processor could spend.
+                entry = await repository.get_by_id(
+                    entry_id, options=(joinedload(BillingEntry.event),)
+                )
+                assert entry is not None
+                assert entry.type == BillingEntryType.proration
+                assert entry.direction == BillingEntryDirection.credit
+                assert entry.amount == -original_amount
+                assert order_item.product_price is not None
+                entry.amount = -order_item.amount
+                await repository.create(
+                    BillingEntry(
+                        subscription=subscription,
+                        customer=subscription.customer,
+                        product_price=order_item.product_price,
+                        event=entry.event,
+                        type=entry.type,
+                        direction=entry.direction,
+                        currency=entry.currency,
+                        amount=order_item.amount - original_amount,
+                        start_timestamp=entry.start_timestamp,
+                        end_timestamp=entry.end_timestamp,
+                    )
+                )
             await repository.update_order_item_id([entry_id], order_item.id)
 
     @contextlib.asynccontextmanager

@@ -53,8 +53,19 @@ from polar.event.system import (
     build_system_event,
 )
 from polar.eventstream.service import publish as eventstream_publish
-from polar.exceptions import PolarError, PolarRequestValidationError, ValidationError
+from polar.exceptions import (
+    NotPermitted,
+    PolarError,
+    PolarRequestValidationError,
+    ValidationError,
+)
 from polar.file.s3 import S3_SERVICES
+from polar.integrations.asaas.service import (
+    asaas_connection as asaas_connection_service,
+)
+from polar.integrations.asaas.subscription_card import (
+    subscription_card as asaas_subscription_card_service,
+)
 from polar.integrations.stripe.service import (
     STRIPE_METADATA_PAYMENT_TRIGGER,
     STRIPE_METADATA_SHARED_PAYMENT_TOKEN,
@@ -1697,8 +1708,7 @@ class OrderService:
         explicitly requested one (which must belong to the customer), else the
         customer's default. Raises PaymentFailed if none is usable.
 
-        Shared payment tokens are excluded: their limit is reserved for the
-        subscription renewals they were granted for.
+        Subscription-scoped methods cannot pay unrelated orders.
         """
         repository = PaymentMethodRepository.from_session(session)
         if payment_method_id is not None:
@@ -1708,7 +1718,7 @@ class OrderService:
             if (
                 payment_method is None
                 or payment_method.customer_id != customer.id
-                or payment_method.is_shared_payment_token
+                or not payment_method.is_customer_reusable
             ):
                 raise PaymentFailed(PaymentFailedReason.missing_payment_method)
             return payment_method
@@ -1748,6 +1758,7 @@ class OrderService:
         reducer_cutoff: datetime | None = None,
         period_start: datetime | None = None,
         payment_mode: PaymentMode = PaymentMode.background,
+        product: Product | None = None,
     ) -> Order:
         """
         Create an order for a subscription based on its pending billing entries.
@@ -1799,6 +1810,7 @@ class OrderService:
                 list(items),
                 billing_reason,
                 payment_mode=payment_mode,
+                product=product,
             )
 
     async def build_subscription_order(
@@ -1831,6 +1843,23 @@ class OrderService:
         ):
             discount = None
 
+        origin = await asaas_connection_service.get_subscription_origin(
+            session, subscription
+        )
+        processor_metadata: dict[str, str] = {}
+        if origin is not None:
+            # A duplicate cycle job may see only the previous invoice's
+            # carried credit. It must wait for a new cycle debit.
+            if (
+                lock_balance
+                and billing_reason != OrderBillingReasonInternal.subscription_update
+                and all(item.proration and item.amount <= 0 for item in items)
+            ):
+                raise NoPendingBillingEntries(subscription)
+            processor_metadata["processor"] = "asaas"
+            if origin.asaas_auto_renewal:
+                processor_metadata["renewal"] = "automatic"
+
         amounts = await compute_order_amounts(
             items,
             reference=reference or str(order_id),
@@ -1845,11 +1874,16 @@ class OrderService:
                 else subscription.organization.default_tax_behavior
             ),
             tax_exempted=subscription.tax_exempted,
+            defer_excess_proration=origin is not None,
         )
         total_amount = amounts.total_amount
 
-        customer_balance = await wallet_service.get_billing_wallet_balance(
-            session, customer, subscription.currency, for_update=lock_balance
+        customer_balance = (
+            0
+            if origin is not None
+            else await wallet_service.get_billing_wallet_balance(
+                session, customer, subscription.currency, for_update=lock_balance
+            )
         )
         applied_balance_amount = apply_wallet_balance(total_amount, customer_balance)
 
@@ -1861,6 +1895,7 @@ class OrderService:
             tax_amount=amounts.tax_amount,
             net_amount=amounts.net_amount,
             applied_balance_amount=applied_balance_amount,
+            payment_processor_metadata=processor_metadata,
             currency=subscription.currency,
             billing_reason=billing_reason,
             billing_name=customer.billing_name,
@@ -1901,7 +1936,14 @@ class OrderService:
             items,
             billing_reason,
             lock_balance=True,
-            discount=subscription.discount,
+            discount=(
+                None
+                if billing_reason == OrderBillingReasonInternal.subscription_update
+                and product is not None
+                and subscription.pending_update is not None
+                and subscription.pending_update.discount_unset
+                else subscription.discount
+            ),
             product=product,
         )
         balance_change = (
@@ -1917,9 +1959,18 @@ class OrderService:
         repository = OrderRepository.from_session(session)
         order = await repository.create(order, flush=True)
 
-        subscription.update_net_amount_from(order)
+        plan_change = (
+            billing_reason == OrderBillingReasonInternal.subscription_update
+            and product is not None
+            and order.payment_processor_metadata.get("processor") == "asaas"
+        )
+        if not plan_change:
+            subscription.update_net_amount_from(order)
 
         # Impact customer's balance
+        asaas = order.payment_processor_metadata.get("processor") == "asaas"
+        if asaas and balance_change != 0:
+            raise NotPermitted("Asaas orders cannot apply a Polar wallet balance.")
         if balance_change != 0:
             await wallet_service.create_balance_transaction(
                 session,
@@ -1944,6 +1995,42 @@ class OrderService:
                 session, order, subscription.organization
             )
             await self._on_order_updated(session, order, previous_status)
+        elif asaas:
+            if payment_mode == PaymentMode.sync or (
+                not plan_change
+                and billing_reason
+                not in {
+                    OrderBillingReasonInternal.subscription_cycle,
+                    OrderBillingReasonInternal.subscription_cycle_after_trial,
+                }
+            ):
+                raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+            if (
+                order.payment_processor_metadata.get("renewal") == "automatic"
+                and subscription.organization.can_renew_subscriptions
+                and subscription.status == SubscriptionStatus.active
+                and not subscription.cancel_at_period_end
+                and subscription.ended_at is None
+            ):
+                try:
+                    token = await asaas_subscription_card_service.get_for_subscription(
+                        session,
+                        subscription.id,
+                        organization_id=order.organization_id,
+                        customer_id=order.customer_id,
+                    )
+                except NotPermitted:
+                    pass
+                else:
+                    async with self.acquire_payment_lock(session, order):
+                        await asaas_subscription_card_service.queue_renewal(
+                            session, order, token, PaymentTrigger.subscription_cycle
+                        )
+                    return order
+            if plan_change:
+                raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+            order = await self.handle_payment_failure(session, order)
+            await self._on_order_updated(session, order, OrderStatus.pending)
         # Sync mode, attempt payment immediately and raise if it fails
         elif payment_mode == PaymentMode.sync:
             payment_method_id = (
@@ -2145,9 +2232,12 @@ class OrderService:
             raise PaymentAlreadyInProgress(order)
 
         if (
-            payment_method.processor == PaymentProcessor.stripe
-            and order.due_amount < get_minimum_currency_amount(order.currency)
+            payment_method.processor != PaymentProcessor.stripe
+            or order.payment_processor_metadata.get("processor") == "asaas"
         ):
+            raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+
+        if order.due_amount < get_minimum_currency_amount(order.currency):
             # Under the currency minimum, mark it as paid
             repository = OrderRepository.from_session(session)
             previous_status = order.status
@@ -2522,7 +2612,7 @@ class OrderService:
             )
             if (
                 saved_payment_method is None
-                or saved_payment_method.is_shared_payment_token
+                or not saved_payment_method.is_customer_reusable
             ):
                 raise NotExistingPaymentMethod(payment_method_id)
 
@@ -2777,7 +2867,7 @@ class OrderService:
             }
 
         # Balance the order in the ledger
-        if payment is not None:
+        if payment is not None and payment.processor == PaymentProcessor.stripe:
             enqueue_job(
                 "order.balance", order_id=order.id, charge_id=payment.processor_id
             )
@@ -3422,8 +3512,12 @@ class OrderService:
         )
 
         # Reduce positive customer balance
-        customer_balance = await wallet_service.get_billing_wallet_balance(
-            session, order.customer, order.currency, for_update=True
+        customer_balance = (
+            0
+            if order.payment_processor_metadata.get("processor") == "asaas"
+            else await wallet_service.get_billing_wallet_balance(
+                session, order.customer, order.currency, for_update=True
+            )
         )
         if customer_balance > 0:
             reduction_amount = min(customer_balance, order.due_amount)
@@ -3793,7 +3887,9 @@ class OrderService:
         payment_repository = PaymentRepository.from_session(session)
         latest_payment = await payment_repository.get_latest_for_order(order.id)
 
-        if latest_payment is not None and latest_payment.is_non_recoverable:
+        if order.payment_processor_metadata.get("processor") == "asaas":
+            next_retry_date = subscription.past_due_deadline
+        elif latest_payment is not None and latest_payment.is_non_recoverable:
             log.info(
                 "Non-recoverable decline code detected, "
                 "scheduling retry at past_due_deadline",
@@ -3973,6 +4069,9 @@ class OrderService:
         for order in orders:
             assert order.subscription is not None
 
+            if order.payment_processor_metadata.get("processor") == "asaas":
+                continue
+
             log.info(
                 "Scheduling dunning retry after payment method update",
                 order_id=order.id,
@@ -4030,6 +4129,14 @@ class OrderService:
             return await repository.update(
                 order, update_dict={"next_payment_attempt_at": None}
             )
+
+        if order.payment_processor_metadata.get("processor") == "asaas":
+            if order.payment_lock_acquired_at is not None:
+                return order
+            deadline = order.subscription.past_due_deadline
+            if deadline is None or utc_now() <= deadline:
+                return order
+            return await self.handle_payment_failure(session, order)
 
         payment_method_repository = PaymentMethodRepository.from_session(session)
         if (
