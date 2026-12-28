@@ -17,7 +17,13 @@ import {
 import FormattedDateTime from '@polar-sh/ui/components/atoms/FormattedDateTime'
 import { OrderSection } from './OrderSection'
 
-export const OrderRefundsSection = ({ order }: { order: schemas['Order'] }) => {
+export const OrderRefundsSection = ({
+  order,
+  paymentProcessor,
+}: {
+  order: schemas['Order']
+  paymentProcessor: schemas['PaymentProcessor'] | undefined
+}) => {
   const { data: refunds, isLoading } = useRefunds(order.id)
   const {
     isShown: isRefundModalShown,
@@ -29,7 +35,12 @@ export const OrderRefundsSection = ({ order }: { order: schemas['Order'] }) => {
     return null
   }
 
-  const canRefund = (order.refunded_amount ?? 0) < (order.net_amount ?? 0)
+  const fullOnly = paymentProcessor === 'asaas'
+  const canRefund =
+    paymentProcessor !== undefined &&
+    order.refunded_amount < order.net_amount &&
+    (!fullOnly ||
+      (order.refunded_amount === 0 && order.refunded_tax_amount === 0))
 
   return (
     <OrderSection
@@ -100,7 +111,13 @@ export const OrderRefundsSection = ({ order }: { order: schemas['Order'] }) => {
       <InlineModal
         isShown={isRefundModalShown}
         hide={hideRefundModal}
-        modalContent={<RefundModal order={order} hide={hideRefundModal} />}
+        modalContent={
+          <RefundModal
+            order={order}
+            hide={hideRefundModal}
+            fullOnly={fullOnly}
+          />
+        }
       />
     </OrderSection>
   )

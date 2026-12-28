@@ -27,7 +27,7 @@ from sqlalchemy.orm import Mapped, Mapper, declared_attr, mapped_column, relatio
 from polar.checkout.payment_methods import get_payment_method_types, get_payment_mode
 from polar.config import settings
 from polar.custom_field.data import CustomFieldDataMixin
-from polar.enums import PaymentProcessor, TaxBehavior, TaxProcessor
+from polar.enums import PaymentProcessor, RecurringInterval, TaxBehavior, TaxProcessor
 from polar.kit.address import (
     CITY_REQUIRED_COUNTRIES,
     POSTAL_CODE_REQUIRED_COUNTRIES,
@@ -466,9 +466,57 @@ class Checkout(
         return (
             self.currency == "brl"
             and self.product is not None
-            and not self.product.is_recurring
             and self.product_price is not None
             and self.product_price.amount_type == ProductPriceAmountType.fixed
+            and (
+                not self.product.is_recurring
+                or (
+                    (
+                        settings.asaas_auto_renewals_enabled
+                        or (
+                            settings.ASAAS_LOCAL_MANUAL_RENEWALS
+                            and (settings.is_development() or settings.is_testing())
+                        )
+                    )
+                    and self.subscription_id is None
+                    and self.product.recurring_interval
+                    in {RecurringInterval.month, RecurringInterval.year}
+                    and self.is_payment_setup_required
+                    and not self.has_metered_prices
+                )
+            )
+        )
+
+    @property
+    def asaas_auto_renew_required(self) -> bool:
+        return (
+            settings.asaas_auto_renewals_enabled
+            and self.payment_processor == PaymentProcessor.asaas
+            and self.product is not None
+            and self.product.is_recurring
+            and self.supports_asaas_card
+        )
+
+    @property
+    def asaas_auto_renewal(self) -> bool:
+        return (
+            settings.asaas_auto_renewals_enabled
+            and self.payment_processor == PaymentProcessor.asaas
+            and self.payment_processor_metadata.get("asaas_auto_renew") == "true"
+        )
+
+    @property
+    def has_asaas_card_payment(self) -> bool:
+        # A local feature toggle must not strand a submitted payment or its refunds.
+        return (
+            self.payment_processor == PaymentProcessor.asaas
+            and self.currency == "brl"
+            and self.is_payment_required
+            and (
+                self.payment_processor_metadata.get("asaas_submitted") == "true"
+                if self.should_save_payment_method
+                else self.supports_asaas_card
+            )
         )
 
     @property
@@ -476,7 +524,7 @@ class Checkout(
         if self.payment_processor == PaymentProcessor.asaas:
             return (
                 ["card"]
-                if self.is_payment_required and self.supports_asaas_card
+                if self.is_payment_form_required and self.supports_asaas_card
                 else []
             )
         return get_payment_method_types(

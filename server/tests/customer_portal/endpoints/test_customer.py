@@ -5,11 +5,12 @@ from httpx2 import AsyncClient
 from pytest_mock import MockerFixture
 
 from polar.customer_email_update.service import TOKEN_PREFIX
+from polar.enums import PaymentProcessor
 from polar.integrations.stripe.service import StripeService
 from polar.kit.address import Address, CountryAlpha2
 from polar.kit.crypto import generate_token_hash_pair
 from polar.kit.versioning import APIVersion
-from polar.models import Customer, Organization, Product
+from polar.models import Customer, Organization, PaymentMethod, Product
 from polar.models.customer_email_verification import CustomerEmailVerification
 from polar.models.payment_method import SHARED_PAYMENT_TOKEN_TYPE
 from polar.models.subscription import SubscriptionStatus
@@ -147,18 +148,27 @@ async def organization_allow_email_change(
 
 
 @pytest.mark.anyio
-class TestSharedPaymentToken:
-    @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
-    async def test_not_listed(
-        self, client: AsyncClient, save_fixture: SaveFixture, customer: Customer
-    ) -> None:
-        await create_payment_method(
+class TestSubscriptionScopedPaymentMethod:
+    @pytest.fixture(params=[PaymentProcessor.stripe, PaymentProcessor.asaas])
+    async def scoped_method(
+        self,
+        request: pytest.FixtureRequest,
+        save_fixture: SaveFixture,
+        customer: Customer,
+    ) -> PaymentMethod:
+        return await create_payment_method(
             save_fixture,
             customer,
-            processor_id="spt_123",
-            type=SHARED_PAYMENT_TOKEN_TYPE,
+            processor=request.param,
+            type=SHARED_PAYMENT_TOKEN_TYPE
+            if request.param == PaymentProcessor.stripe
+            else "card",
         )
 
+    @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
+    async def test_not_listed(
+        self, client: AsyncClient, scoped_method: PaymentMethod
+    ) -> None:
         response = await client.get("/v1/customer-portal/customers/me/payment-methods")
 
         assert response.status_code == 200
@@ -166,20 +176,24 @@ class TestSharedPaymentToken:
 
     @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
     async def test_not_deletable(
-        self, client: AsyncClient, save_fixture: SaveFixture, customer: Customer
+        self, client: AsyncClient, scoped_method: PaymentMethod
     ) -> None:
-        payment_method = await create_payment_method(
-            save_fixture,
-            customer,
-            processor_id="spt_123",
-            type=SHARED_PAYMENT_TOKEN_TYPE,
-        )
-
         response = await client.delete(
-            f"/v1/customer-portal/customers/me/payment-methods/{payment_method.id}"
+            f"/v1/customer-portal/customers/me/payment-methods/{scoped_method.id}"
         )
 
         assert response.status_code == 404
+
+    @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
+    @pytest.mark.keep_session_state
+    async def test_cannot_be_default(
+        self, client: AsyncClient, scoped_method: PaymentMethod
+    ) -> None:
+        response = await client.patch(
+            "/v1/customer-portal/customers/me",
+            json={"default_payment_method_id": str(scoped_method.id)},
+        )
+        assert response.status_code == 422
 
 
 @pytest.mark.anyio
@@ -416,25 +430,6 @@ class TestUpdateDefaultPaymentMethod:
             "/v1/customer-portal/customers/me",
             json={"default_payment_method_id": str(other_payment_method.id)},
         )
-        assert response.status_code == 422
-
-    @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
-    @pytest.mark.keep_session_state
-    async def test_shared_payment_token(
-        self, client: AsyncClient, save_fixture: SaveFixture, customer: Customer
-    ) -> None:
-        payment_method = await create_payment_method(
-            save_fixture,
-            customer,
-            processor_id="spt_123",
-            type=SHARED_PAYMENT_TOKEN_TYPE,
-        )
-
-        response = await client.patch(
-            "/v1/customer-portal/customers/me",
-            json={"default_payment_method_id": str(payment_method.id)},
-        )
-
         assert response.status_code == 422
 
     @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)

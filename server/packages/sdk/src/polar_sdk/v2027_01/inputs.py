@@ -7,6 +7,7 @@ import typing_extensions
 from polar_sdk.base import _Discriminator
 from polar_sdk.v2027_01.literals import (
     ApiVersion,
+    AsaasTestCard,
     BenefitVisibility,
     CountryAlpha2Input,
     CustomerCancellationReason,
@@ -29,6 +30,7 @@ from polar_sdk.v2027_01.literals import (
     Reason,
     RecurringInterval,
     Role,
+    SubscriptionPendingUpdateScope,
     SubscriptionProrationBehavior,
     SubType,
     TaxBehaviorOption,
@@ -665,6 +667,54 @@ You can store up to **50 key-value pairs**."""
     properties: typing.NotRequired[BenefitSlackSharedChannelCreateProperties]
 
 
+class CheckoutConfirmAsaas(typing.TypedDict):
+    """Confirm an Asaas sandbox checkout with a fictitious test card."""
+
+    custom_field_data: typing.NotRequired[dict[str, str | int | bool | None]]
+    """Key-value object storing custom field values."""
+
+    product_id: typing.NotRequired[str]
+    """ID of the product to checkout. Must be present in the checkout's product list."""
+
+    amount: typing.NotRequired[int]
+    """Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices. """
+
+    seats: typing.NotRequired[int]
+    """Number of seats for seat-based pricing."""
+
+    units: typing.NotRequired[int]
+    """Number of units for unit-based pricing."""
+
+    is_business_customer: typing.NotRequired[bool]
+
+    customer_name: typing.NotRequired[str | None]
+
+    customer_email: typing.NotRequired[str | None]
+
+    customer_billing_name: typing.NotRequired[str | None]
+
+    customer_billing_address: typing.NotRequired[AddressInput]
+    """Billing address of the customer."""
+
+    customer_tax_id: typing.NotRequired[str | None]
+
+    locale: typing.NotRequired[str | None]
+
+    payment_method_type: typing.NotRequired[str | None]
+    """Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`."""
+
+    discount_code: typing.NotRequired[str | None]
+    """Discount code to apply to the checkout."""
+
+    allow_trial: typing.NotRequired[typing.Literal[False]]
+    """Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."""
+
+    asaas_test_card: AsaasTestCard
+
+    asaas_auto_renew: typing.NotRequired[bool]
+    """Authorize automatic payments on the test card for future Asaas sandbox subscription invoices."""
+
+
 class CheckoutConfirmSharedPaymentToken(typing.TypedDict):
     """Confirm a checkout session using a Stripe shared payment token granted by an agent.
 
@@ -786,8 +836,8 @@ You can store up to **50 key-value pairs**."""
     trial_payment_setup_required: typing.NotRequired[bool | None]
     """Whether customers must provide a payment method to start a trial. If `false`, customers can start a trial without entering payment details. If `null`, the product's setting is used."""
 
-    payment_processor: typing.Literal["stripe"]
-    """Payment processor to use. Currently only Stripe is supported."""
+    payment_processor: typing.NotRequired[typing.Literal["stripe"]]
+    """Legacy field. Omit it to let the organization and checkout currency determine the payment processor. It cannot override that selection."""
 
     label: typing.NotRequired[str | None]
     """Optional label to distinguish links internally"""
@@ -1811,6 +1861,9 @@ class CustomerOrderPayConfirmationToken(typing.TypedDict):
 
     confirmation_token_id: str
 
+    return_url: typing.NotRequired[str | None]
+    """Where to send the customer back after authorizing the payment with their bank. Defaults to the order's payment confirmation page in the customer portal."""
+
 
 class CustomerOrderPayPaymentMethod(typing.TypedDict):
     billing_name: typing.NotRequired[str | None]
@@ -1826,6 +1879,9 @@ class CustomerOrderPayPaymentMethod(typing.TypedDict):
     """Discount code to apply to the draft order. Set to null to remove it."""
 
     payment_method_id: str
+
+    return_url: typing.NotRequired[str | None]
+    """Where to send the customer back after authorizing the payment with their bank. Defaults to the order's payment confirmation page in the customer portal."""
 
 
 class CustomerOrderPaySharedPaymentToken(typing.TypedDict):
@@ -1980,10 +2036,10 @@ class CustomerSessionCustomerExternalIDCreate(typing.TypedDict):
     """Schema for creating a customer session using an external customer ID."""
 
     member_id: typing.NotRequired[str | None]
-    """ID of the member to create a session for. When not provided and the organization has `member_model_enabled`, the owner member of the customer will be used for individual customers. Can't be combined with `external_member_id`."""
+    """ID of the member to create a session for. When not provided, the owner member of the customer will be used for individual customers. Don't pass `member_id` with `external_member_id`."""
 
     external_member_id: typing.NotRequired[str | None]
-    """External ID of the member to create a session for. Alternative to `member_id`. Can't be combined with it. Works with either `customer_id` or `external_customer_id`: the member must belong to that customer."""
+    """External ID of the member to create a session for. Alternative to `member_id`. Don't pass `external_member_id` with `member_id`. You can use this field with either `customer_id` or `external_customer_id`. The member must belong to that customer."""
 
     return_url: typing.NotRequired[str | None]
     """When set, a back button will be shown in the customer portal to return to this URL."""
@@ -1996,10 +2052,10 @@ class CustomerSessionCustomerIDCreate(typing.TypedDict):
     """Schema for creating a customer session using a customer ID."""
 
     member_id: typing.NotRequired[str | None]
-    """ID of the member to create a session for. When not provided and the organization has `member_model_enabled`, the owner member of the customer will be used for individual customers. Can't be combined with `external_member_id`."""
+    """ID of the member to create a session for. When not provided, the owner member of the customer will be used for individual customers. Don't pass `member_id` with `external_member_id`."""
 
     external_member_id: typing.NotRequired[str | None]
-    """External ID of the member to create a session for. Alternative to `member_id`. Can't be combined with it. Works with either `customer_id` or `external_customer_id`: the member must belong to that customer."""
+    """External ID of the member to create a session for. Alternative to `member_id`. Don't pass `external_member_id` with `member_id`. You can use this field with either `customer_id` or `external_customer_id`. The member must belong to that customer."""
 
     return_url: typing.NotRequired[str | None]
     """When set, a back button will be shown in the customer portal to return to this URL."""
@@ -2529,6 +2585,12 @@ class LLMMetadata(typing.TypedDict):
     """The total number of LLM tokens used for the event."""
 
 
+class LastAggregation(typing.TypedDict):
+    func: typing.NotRequired[typing.Literal["last"]]
+
+    property: str
+
+
 class LicenseKeyActivate(typing.TypedDict):
     key: str
 
@@ -2691,12 +2753,13 @@ You can store up to **50 key-value pairs**."""
     """The filter to apply on events that'll be used to calculate the meter."""
 
     aggregation: typing.Annotated[
-        CountAggregation | PropertyAggregation | UniqueAggregation,
+        CountAggregation | PropertyAggregation | UniqueAggregation | LastAggregation,
         _Discriminator(
             "func",
             (
                 ("avg", PropertyAggregation),
                 ("count", CountAggregation),
+                ("last", LastAggregation),
                 ("max", PropertyAggregation),
                 ("min", PropertyAggregation),
                 ("sum", PropertyAggregation),
@@ -2744,12 +2807,16 @@ You can store up to **50 key-value pairs**."""
 
     aggregation: typing.NotRequired[
         typing.Annotated[
-            CountAggregation | PropertyAggregation | UniqueAggregation,
+            CountAggregation
+            | PropertyAggregation
+            | UniqueAggregation
+            | LastAggregation,
             _Discriminator(
                 "func",
                 (
                     ("avg", PropertyAggregation),
                     ("count", CountAggregation),
+                    ("last", LastAggregation),
                     ("max", PropertyAggregation),
                     ("min", PropertyAggregation),
                     ("sum", PropertyAggregation),
@@ -4347,6 +4414,13 @@ class SubscriptionUpdateClear(typing.TypedDict):
     pending_update: None
     """Clear the pending subscription update. Set to null to remove scheduled changes."""
 
+    scope: typing.NotRequired[SubscriptionPendingUpdateScope]
+    """Which part of the pending update to clear.
+
+* `all`: Clear the whole pending update.
+* `migration`: Clear only the product change a catalog migration scheduled. Seat, unit and discount changes stay scheduled.
+* `changes`: Clear the seat, unit and discount changes, and keep the product change a catalog migration scheduled."""
+
 
 class SubscriptionUpdateSeats(typing.TypedDict):
     seats: int
@@ -4483,7 +4557,7 @@ BenefitCreate: typing.TypeAlias = typing.Annotated[
 ]
 
 CheckoutConfirm: typing.TypeAlias = (
-    CheckoutConfirmStripe | CheckoutConfirmSharedPaymentToken
+    CheckoutConfirmStripe | CheckoutConfirmAsaas | CheckoutConfirmSharedPaymentToken
 )
 
 CheckoutCreate: typing.TypeAlias = (

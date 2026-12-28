@@ -30,6 +30,7 @@ from polar.v2027_01.inputs import (
     OrderUpdate,
 )
 from polar.v2027_01.literals import (
+    OrderBillingReason,
     OrderExportColumn,
     OrderSortProperty,
     OrderStatus,
@@ -59,6 +60,10 @@ class OrdersSync(SyncServiceBase):
         checkout_id: str | builtins.list[str] | None = None,
         subscription_id: str | builtins.list[str] | None = None,
         status: OrderStatus | builtins.list[OrderStatus] | None = None,
+        billing_reason: OrderBillingReason
+        | builtins.list[OrderBillingReason]
+        | None = None,
+        custom_field_slug: str | builtins.list[str] | None = None,
         query: str | None = None,
         created_after: str | None = None,
         created_before: str | None = None,
@@ -85,6 +90,8 @@ class OrdersSync(SyncServiceBase):
             checkout_id: Filter by checkout ID.
             subscription_id: Filter by subscription ID.
             status: Filter by order status.
+            billing_reason: Filter by billing reason.
+            custom_field_slug: Only include orders with a value for one of these custom fields.
             query: Filter by customer name, email or external ID, invoice number, or an order, customer, subscription or checkout ID.
             created_after: Only include orders created after this date
             created_before: Only include orders created before this date
@@ -117,6 +124,8 @@ class OrdersSync(SyncServiceBase):
                 "checkout_id": checkout_id,
                 "subscription_id": subscription_id,
                 "status": status,
+                "billing_reason": billing_reason,
+                "custom_field_slug": custom_field_slug,
                 "query": query,
                 "created_after": created_after,
                 "created_before": created_before,
@@ -149,6 +158,10 @@ class OrdersSync(SyncServiceBase):
         checkout_id: str | builtins.list[str] | None = None,
         subscription_id: str | builtins.list[str] | None = None,
         status: OrderStatus | builtins.list[OrderStatus] | None = None,
+        billing_reason: OrderBillingReason
+        | builtins.list[OrderBillingReason]
+        | None = None,
+        custom_field_slug: str | builtins.list[str] | None = None,
         query: str | None = None,
         created_after: str | None = None,
         created_before: str | None = None,
@@ -175,6 +188,8 @@ class OrdersSync(SyncServiceBase):
             checkout_id: Filter by checkout ID.
             subscription_id: Filter by subscription ID.
             status: Filter by order status.
+            billing_reason: Filter by billing reason.
+            custom_field_slug: Only include orders with a value for one of these custom fields.
             query: Filter by customer name, email or external ID, invoice number, or an order, customer, subscription or checkout ID.
             created_after: Only include orders created after this date
             created_before: Only include orders created before this date
@@ -207,6 +222,8 @@ class OrdersSync(SyncServiceBase):
                 checkout_id=checkout_id,
                 subscription_id=subscription_id,
                 status=status,
+                billing_reason=billing_reason,
+                custom_field_slug=custom_field_slug,
                 query=query,
                 created_after=created_after,
                 created_before=created_before,
@@ -661,6 +678,10 @@ class OrdersAsync(AsyncServiceBase):
         checkout_id: str | builtins.list[str] | None = None,
         subscription_id: str | builtins.list[str] | None = None,
         status: OrderStatus | builtins.list[OrderStatus] | None = None,
+        billing_reason: OrderBillingReason
+        | builtins.list[OrderBillingReason]
+        | None = None,
+        custom_field_slug: str | builtins.list[str] | None = None,
         query: str | None = None,
         created_after: str | None = None,
         created_before: str | None = None,
@@ -687,6 +708,8 @@ class OrdersAsync(AsyncServiceBase):
             checkout_id: Filter by checkout ID.
             subscription_id: Filter by subscription ID.
             status: Filter by order status.
+            billing_reason: Filter by billing reason.
+            custom_field_slug: Only include orders with a value for one of these custom fields.
             query: Filter by customer name, email or external ID, invoice number, or an order, customer, subscription or checkout ID.
             created_after: Only include orders created after this date
             created_before: Only include orders created before this date
@@ -719,6 +742,8 @@ class OrdersAsync(AsyncServiceBase):
                 "checkout_id": checkout_id,
                 "subscription_id": subscription_id,
                 "status": status,
+                "billing_reason": billing_reason,
+                "custom_field_slug": custom_field_slug,
                 "query": query,
                 "created_after": created_after,
                 "created_before": created_before,
@@ -751,6 +776,10 @@ class OrdersAsync(AsyncServiceBase):
         checkout_id: str | builtins.list[str] | None = None,
         subscription_id: str | builtins.list[str] | None = None,
         status: OrderStatus | builtins.list[OrderStatus] | None = None,
+        billing_reason: OrderBillingReason
+        | builtins.list[OrderBillingReason]
+        | None = None,
+        custom_field_slug: str | builtins.list[str] | None = None,
         query: str | None = None,
         created_after: str | None = None,
         created_before: str | None = None,
@@ -777,6 +806,8 @@ class OrdersAsync(AsyncServiceBase):
             checkout_id: Filter by checkout ID.
             subscription_id: Filter by subscription ID.
             status: Filter by order status.
+            billing_reason: Filter by billing reason.
+            custom_field_slug: Only include orders with a value for one of these custom fields.
             query: Filter by customer name, email or external ID, invoice number, or an order, customer, subscription or checkout ID.
             created_after: Only include orders created after this date
             created_before: Only include orders created before this date
@@ -809,6 +840,8 @@ class OrdersAsync(AsyncServiceBase):
                 checkout_id=checkout_id,
                 subscription_id=subscription_id,
                 status=status,
+                billing_reason=billing_reason,
+                custom_field_slug=custom_field_slug,
                 query=query,
                 created_after=created_after,
                 created_before=created_before,
