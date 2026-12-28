@@ -512,6 +512,7 @@ class Checkout(
             self.payment_processor == PaymentProcessor.asaas
             and self.currency == "brl"
             and self.is_payment_required
+            and "asaas_dispatch_before" not in self.payment_processor_metadata
             and (
                 self.payment_processor_metadata.get("asaas_submitted") == "true"
                 if self.should_save_payment_method

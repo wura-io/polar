@@ -65,7 +65,6 @@ from polar.integrations.asaas.card import (
     AsaasSandboxCards,
     valid_buyer_ip,
 )
-from polar.integrations.asaas.challenge import record_challenge
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
 )
@@ -1677,51 +1676,31 @@ class CheckoutService:
                         **checkout.payment_processor_metadata,
                         "asaas_auto_renew": "true",
                     }
-                if checkout.is_payment_required:
-                    checkout.payment_processor_metadata = {
-                        **checkout.payment_processor_metadata,
-                        "asaas_dispatch_before": str(int(utc_now().timestamp()) + 120),
-                    }
-                    enqueue_job("asaas.initial_payment", checkout.id)
-                else:
+                if not checkout.is_payment_required:
                     enqueue_job(
                         "checkout.success",
                         checkout_id=checkout.id,
                         payment_method_id=method.id,
                     )
-                return generate_session
-            if not checkout.is_payment_required:
-                return generate_session
-            ip = (checkout.customer_signals or {}).get("ip_address")
-            if not ip:
-                raise PaymentError(checkout, None, "Missing buyer IP address.")
-            key = await asaas_connection_service.get_checkout_key(session, checkout)
-            cards = AsaasSandboxCards(checkout.organization_id, key)
-            try:
-                async with cards.client:
-                    customer_id = await cards.customer(customer.id)
-                    charge = await cards.charge(
-                        checkout_id=checkout.id,
-                        customer_id=customer_id,
-                        amount=checkout.total_amount,
-                        test_card=confirmation.asaas_test_card,
-                        ip_address=ip,
-                    )
-            except AsaasCardDeclined as exc:
-                raise PaymentError(checkout, None, exc.message) from None
-            except httpx2.HTTPError:
-                raise PaymentNotReady() from None
-            checkout.payment_method_type = "card"
-            checkout.payment_processor_metadata = {"asaas_customer_id": customer_id}
-            if charge is not None:
-                checkout.payment_processor_metadata["asaas_payment_id"] = charge.id
-                await record_challenge(checkout, charge)
-            enqueue_job(
-                "checkout.verify_asaas_card",
-                checkout_id=checkout.id,
-                customer_id=customer_id,
-                payment_id=charge.id if charge else None,
-            )
+            elif checkout.is_payment_required:
+                key = await asaas_connection_service.get_checkout_key(session, checkout)
+                cards = AsaasSandboxCards(checkout.organization_id, key)
+                try:
+                    async with cards.client:
+                        customer_id = await cards.customer(customer.id)
+                except httpx2.HTTPError:
+                    raise PaymentNotReady() from None
+                checkout.payment_method_type = "card"
+                checkout.payment_processor_metadata = {
+                    "asaas_customer_id": customer_id,
+                    "asaas_test_card": confirmation.asaas_test_card,
+                }
+            if checkout.is_payment_required:
+                checkout.payment_processor_metadata = {
+                    **checkout.payment_processor_metadata,
+                    "asaas_dispatch_before": str(int(utc_now().timestamp()) + 120),
+                }
+                enqueue_job("asaas.initial_payment", checkout.id)
             return generate_session
 
     async def _validate_shared_payment_token(

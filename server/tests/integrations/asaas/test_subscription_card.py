@@ -896,6 +896,16 @@ class TestRenewal:
         assert order.paid
         assert order.invoice_number == "INV-1"
         assert order.payment_lock_acquired_at is None
+        if scenario == "webhook":
+            with pytest.raises(Retry):
+                await process_renewal(
+                    session,
+                    redis,
+                    attempt.id,
+                    connection_id=checkout.asaas_connection_id,
+                    provider_id="pay_cycle",
+                    event_type="PAYMENT_REFUNDED",
+                )
         await renewal(attempt.id)
         create.assert_called_once()
         pay.assert_called_once()

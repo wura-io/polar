@@ -60,6 +60,7 @@ async def initial_payment(checkout_id: Annotated[UUID, LoggableField]) -> None:
             return
         metadata = checkout.payment_processor_metadata.copy()
         deadline = metadata.pop("asaas_dispatch_before", None)
+        test_card = metadata.pop("asaas_test_card", None)
         if deadline is not None:
             checkout.payment_processor_metadata = {
                 **metadata,
@@ -77,32 +78,53 @@ async def initial_payment(checkout_id: Annotated[UUID, LoggableField]) -> None:
     if checkout is None or checkout.status != CheckoutStatus.confirmed:
         return
     ip = (checkout.customer_signals or {}).get("ip_address")
-    token = await AsaasCardTokenRepository.from_session(session).get_for_checkout(
-        checkout, AsaasEnvironment.sandbox
-    )
+    customer_id = checkout.payment_processor_metadata.get("asaas_customer_id")
     if (
-        not checkout.should_save_payment_method
-        or not checkout.supports_asaas_card
+        not checkout.supports_asaas_card
         or not checkout.has_asaas_card_payment
         or checkout.customer_id is None
+        or not customer_id
+        or not checkout.organization.can_accept_payments
         or not isinstance(ip, str)
         or not valid_buyer_ip(ip)
-        or token is None
         or utc_now().timestamp() >= int(deadline)
     ):
         await checkout_service.handle_failure(session, checkout, reopen=False)
         return
-    key = await asaas_connection_service.get_checkout_key(session, checkout)
+    try:
+        key = await asaas_connection_service.get_checkout_key(session, checkout)
+    except BadRequest:
+        await checkout_service.handle_failure(session, checkout, reopen=False)
+        return
     cards = AsaasSandboxCards(checkout.organization_id, key)
     async with cards.client:
         try:
-            payment = await cards.charge_token(
-                reference=checkout.id,
-                customer_id=token.asaas_customer_id,
-                amount=checkout.total_amount,
-                token=await token.get_token(),
-                ip_address=ip,
-            )
+            if checkout.should_save_payment_method:
+                token = await AsaasCardTokenRepository.from_session(
+                    session
+                ).get_for_checkout(checkout, AsaasEnvironment.sandbox)
+                if token is None:
+                    await checkout_service.handle_failure(
+                        session, checkout, reopen=False
+                    )
+                    return
+                payment = await cards.charge_token(
+                    reference=checkout.id,
+                    customer_id=customer_id,
+                    amount=checkout.total_amount,
+                    token=await token.get_token(),
+                    ip_address=ip,
+                )
+            elif test_card == "visa" or test_card == "visa_declined":
+                payment = await cards.charge(
+                    checkout_id=checkout.id,
+                    customer_id=customer_id,
+                    amount=checkout.total_amount,
+                    test_card=test_card,
+                    ip_address=ip,
+                )
+            else:
+                raise PolarTaskError("Missing Asaas sandbox card selector")
         except AsaasCardDeclined:
             await checkout_service.handle_failure(session, checkout, reopen=False)
             return
@@ -115,7 +137,7 @@ async def initial_payment(checkout_id: Annotated[UUID, LoggableField]) -> None:
     enqueue_job(
         "checkout.verify_asaas_card",
         checkout_id=checkout.id,
-        customer_id=token.asaas_customer_id,
+        customer_id=customer_id,
         payment_id=payment.id if payment else None,
     )
 

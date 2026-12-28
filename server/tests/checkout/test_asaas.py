@@ -628,6 +628,7 @@ class TestAsaasCheckout:
             "success",
             "decline",
             "timeout",
+            "crash_after_charge",
             "mismatch",
             "risk",
             "recurring",
@@ -708,25 +709,52 @@ class TestAsaasCheckout:
         if scenario == "timeout":
             post.side_effect = httpx2.ReadTimeout("uncertain")
         orders = OrderRepository.from_session(session)
-        if scenario == "ambiguous":
-            with pytest.raises(AsaasClientError, match="Ambiguous"):
-                await checkout_service.confirm(
-                    session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
-                )
-            post.assert_not_called()
-            assert await orders.get_earliest_by_checkout_id(checkout.id) is None
-            return
-        if scenario == "decline":
-            with pytest.raises(PaymentError):
-                await checkout_service.confirm(
-                    session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
-                )
-            assert checkout.status == CheckoutStatus.open
-            assert await orders.get_earliest_by_checkout_id(checkout.id) is None
-            return
         await checkout_service.confirm(
             session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
         )
+        await session.flush()
+        post.assert_not_called()
+        public = CheckoutPublic.model_validate(checkout)
+        assert public.status == CheckoutStatus.confirmed
+        assert not public.payment_processor_metadata
+        worker_session = mocker.patch.object(
+            SQLAlchemyMiddleware,
+            "get_async_session",
+            side_effect=async_sessionmaker(
+                bind=await session.connection(),
+                join_transaction_mode="create_savepoint",
+                expire_on_commit=False,
+            ),
+        )
+        if scenario == "ambiguous":
+            with pytest.raises(AsaasClientError, match="Ambiguous"):
+                await initial_payment(checkout.id)
+            post.assert_not_called()
+            assert await orders.get_earliest_by_checkout_id(checkout.id) is None
+            return
+        if scenario == "crash_after_charge":
+            queue = mocker.patch(
+                "polar.integrations.asaas.tasks.enqueue_job",
+                side_effect=RuntimeError("queue unavailable"),
+            )
+            with pytest.raises(RuntimeError, match="queue unavailable"):
+                await initial_payment(checkout.id)
+            mocker.stop(queue)
+            await initial_payment(checkout.id)
+            post.assert_called_once()
+            order = await orders.get_earliest_by_checkout_id(checkout.id)
+            assert order is not None
+            assert order.status == OrderStatus.paid
+            return
+        await initial_payment(checkout.id)
+        await session.refresh(checkout, ["status", "payment_processor_metadata"])
+        if scenario == "decline":
+            assert checkout.status == CheckoutStatus.failed
+            await initial_payment(checkout.id)
+            post.assert_called_once()
+            assert await orders.get_earliest_by_checkout_id(checkout.id) is None
+            return
+        mocker.stop(worker_session)
         assert checkout.status == CheckoutStatus.confirmed
         assert not CheckoutPublic.model_validate(checkout).payment_processor_metadata
         await checkout_service.cancel_payment(session, checkout)
@@ -763,7 +791,7 @@ class TestAsaasCheckout:
                 ),
             )
             with pytest.raises(Retry):
-                await verify_asaas_card(checkout.id, "cus_test", payment_id)
+                await initial_payment(checkout.id)
             mocker.stop(worker_session)
             assert await orders.get_earliest_by_checkout_id(checkout.id) is None
         webhook = mocker.spy(order_service, "send_webhook")

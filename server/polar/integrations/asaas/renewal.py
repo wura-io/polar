@@ -34,7 +34,11 @@ from .card import (
     AsaasSandboxCards,
     valid_buyer_ip,
 )
-from .reconciliation import reconcile_adjustments, record_settlement
+from .reconciliation import (
+    check_adjustment_visibility,
+    reconcile_adjustments,
+    record_settlement,
+)
 from .service import SUBSCRIPTION_INVOICE_REASONS
 from .service import asaas_connection as asaas_connection_service
 from .subscription_card import subscription_card as subscription_card_service
@@ -472,6 +476,7 @@ async def process_renewal(
         charge = await verified_subscription_charge(
             cards, attempt, customer_id, provider_id
         )
+    check_adjustment_visibility(charge, event_type)
     if attempt.is_succeeded:
         record_settlement(attempt, charge)
         await reconcile_adjustments(session, attempt, charge)

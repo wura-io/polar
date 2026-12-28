@@ -160,6 +160,28 @@ async def verified_charge(
     return charge
 
 
+def check_adjustment_visibility(charge: AsaasPayment, event_type: str | None) -> None:
+    # Notifications can precede visibility of the adjustment in the read API.
+    if (
+        event_type == "PAYMENT_REFUNDED"
+        and charge.refunded_amount < charge.value * 100
+        and charge.chargeback is None
+    ):
+        raise Retry()
+    if event_type == "PAYMENT_PARTIALLY_REFUNDED" and not charge.refunded_amount:
+        raise Retry()
+    if (
+        event_type
+        in {
+            "PAYMENT_CHARGEBACK_REQUESTED",
+            "PAYMENT_CHARGEBACK_DISPUTE",
+            "PAYMENT_AWAITING_CHARGEBACK_REVERSAL",
+        }
+        and charge.chargeback is None
+    ):
+        raise Retry()
+
+
 async def reconcile_card(
     session: AsyncSession,
     checkout_id: UUID,
@@ -194,26 +216,7 @@ async def reconcile_card(
     async with cards.client:
         charge = await verified_charge(cards, checkout, payment_id, customer_id)
 
-    # Notifications can precede visibility of the adjustment in the read API.
-    if (
-        event_type == "PAYMENT_REFUNDED"
-        and charge.refunded_amount < checkout.total_amount
-        and charge.chargeback is None
-    ):
-        raise Retry()
-    if event_type == "PAYMENT_PARTIALLY_REFUNDED" and not charge.refunded_amount:
-        raise Retry()
-    if (
-        event_type
-        in {
-            "PAYMENT_CHARGEBACK_REQUESTED",
-            "PAYMENT_CHARGEBACK_DISPUTE",
-            "PAYMENT_AWAITING_CHARGEBACK_REVERSAL",
-        }
-        and charge.chargeback is None
-    ):
-        raise Retry()
-
+    check_adjustment_visibility(charge, event_type)
     payments = PaymentRepository.from_session(session)
     if settled:
         payment = await payments.get_by_processor_id(PaymentProcessor.asaas, charge.id)
