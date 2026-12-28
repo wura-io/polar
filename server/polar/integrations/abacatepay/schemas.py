@@ -19,6 +19,7 @@ from pydantic import (
 from stdnum.br import cnpj, cpf
 
 from polar.exceptions import BadRequest
+from polar.kit.schemas import Schema
 
 type Amount = Annotated[int, Field(strict=True, ge=100)]
 type ChargeID = Annotated[str, Field(pattern=r"^card_[A-Za-z0-9_-]+$")]
@@ -156,3 +157,40 @@ class Installment(BaseModel):
 
 class Quote(BaseModel):
     installments: list[Installment]
+
+
+class AbacatePayCredentials(Schema, extra="forbid"):
+    api_key: SecretStr
+    public_key: str = Field(pattern=r"^pk_[a-zA-Z0-9_-]+$", max_length=255)
+    webhook_secret: SecretStr
+    off_session: StrictBool
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def validate_credentials(
+        cls, data: object, handler: ModelWrapValidatorHandler[Self]
+    ) -> Self:
+        try:
+            credentials = handler(data)
+        except ValidationError:
+            raise BadRequest("Invalid AbacatePay credentials.") from None
+        secret = credentials.webhook_secret.get_secret_value()
+        if not re.fullmatch(r"[!-~]{32,255}", secret) or secret.startswith(
+            ("abc_", "pk_")
+        ):
+            raise BadRequest(
+                "Use a separate webhook secret of 32 to 255 printable ASCII characters without spaces."
+            )
+        return credentials
+
+
+class AbacatePaySettings(Schema):
+    account_suffix: str
+    webhook_url: str | None
+    off_session: bool
+
+
+class AbacatePayCard(BrowserToken):
+    tax_id: SecretStr = Field(repr=False)
+    cellphone: SecretStr = Field(repr=False)
+    auto_renew: StrictBool

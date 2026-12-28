@@ -103,10 +103,15 @@ class PaymentRepository(
         return True
 
     async def get_pending_asaas_renewal(self, order_id: UUID) -> Payment | None:
+        return await self.get_pending_renewal(order_id, PaymentProcessor.asaas)
+
+    async def get_pending_renewal(
+        self, order_id: UUID, processor: PaymentProcessor
+    ) -> Payment | None:
         return await self.get_one_or_none(
             self.get_base_statement().where(
                 Payment.order_id == order_id,
-                Payment.processor == PaymentProcessor.asaas,
+                Payment.processor == processor,
                 Payment.status == PaymentStatus.pending,
                 Payment.checkout_id.is_(None),
             )

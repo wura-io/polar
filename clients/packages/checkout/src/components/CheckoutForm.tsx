@@ -3,6 +3,7 @@
 import type { schemas } from '@polar-sh/client'
 import { enums } from '@polar-sh/client'
 import { useTranslations, type AcceptedLocale } from '@polar-sh/i18n'
+import { AbacatePayCard, type Tokenize } from './AbacatePayCard'
 import { MandateText } from './MandateText'
 import { Button } from './ui/Button'
 import CountryPicker from './ui/CountryPicker'
@@ -42,6 +43,7 @@ import { isDisplayedField, isRequiredField } from '../utils/address'
 import { isTemporaryDiscount } from '../utils/discount'
 import {
   isShownToBuyer,
+  shownToBuyer,
   useCheckoutForm,
 } from '../providers/CheckoutFormProvider'
 import CustomFieldInput from './CustomFieldInput'
@@ -795,16 +797,17 @@ const BaseCheckoutForm = ({
           </form>
         </Form>
         <div>
-          {checkout.payment_processor !== 'asaas' && (
-            <MandateText
-              isPaymentRequired={checkout.is_payment_form_required}
-              isTrial={!!checkout.active_trial_interval}
-              isRecurring={!!interval}
-              hasTemporaryDiscount={isTemporaryDiscount(checkout.discount)}
-              buttonLabel={checkoutLabel}
-              locale={locale}
-            />
-          )}
+          {checkout.payment_processor !== 'asaas' &&
+            checkout.payment_processor !== 'abacatepay' && (
+              <MandateText
+                isPaymentRequired={checkout.is_payment_form_required}
+                isTrial={!!checkout.active_trial_interval}
+                isRecurring={!!interval}
+                hasTemporaryDiscount={isTemporaryDiscount(checkout.discount)}
+                buttonLabel={checkoutLabel}
+                locale={locale}
+              />
+            )}
         </div>
       </div>
       <a
@@ -827,7 +830,10 @@ interface CheckoutFormProps {
     data: schemas['CheckoutUpdatePublic'],
   ) => Promise<schemas['CheckoutPublic']>
   confirm: (
-    data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
+    data:
+      | schemas['CheckoutConfirmStripe']
+      | schemas['CheckoutConfirmAsaas']
+      | schemas['CheckoutConfirmAbacatePay'],
     stripe: Stripe | null,
     elements: StripeElements | null,
   ) => Promise<schemas['CheckoutPublicConfirmed']>
@@ -857,6 +863,87 @@ const DummyCheckoutForm = (props: CheckoutFormProps) => {
       update={async () => checkout}
       disabled={disabled ?? true}
     />
+  )
+}
+
+const AbacatePayCheckoutForm = (props: CheckoutFormProps) => {
+  const { checkout, confirm, locale = 'en' } = props
+  const t = useTranslations(locale)
+  const tokenize = useRef<Tokenize | null>(null)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>(
+    'loading',
+  )
+  const [consent, setConsent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const recurring = !!checkout.product?.is_recurring
+  const free = !checkout.is_payment_form_required && !recurring
+  const publicKey = checkout.payment_processor_metadata.publishable_key
+  const supported =
+    checkout.payment_method_types.includes('card') && !!publicKey
+  const ready =
+    free || (supported && status === 'ready' && (!recurring || consent))
+
+  return (
+    <BaseCheckoutForm
+      {...props}
+      loading={props.loading || busy}
+      isPaymentFormReady={ready && !busy}
+      isPaymentFormComplete={ready}
+      confirm={async (data) => {
+        if (free) return confirm({ ...data, abacatepay: null }, null, null)
+        setBusy(true)
+        try {
+          if (!ready || !tokenize.current) throw new Error('Card not ready')
+          const card = await tokenize.current(
+            data.customer_name || checkout.customer_name || '',
+            data.customer_email || checkout.customer_email || '',
+          )
+          return confirm(
+            { ...data, abacatepay: { ...card, auto_renew: consent } },
+            null,
+            null,
+          )
+        } catch {
+          const message = t('checkout.form.abacatePayFailed')
+          props.form.setError('root', { message })
+          throw shownToBuyer(new Error(message))
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      {!free &&
+        (!supported || status === 'failed' ? (
+          <CheckoutBanner
+            title={t(
+              status === 'failed'
+                ? 'checkout.form.abacatePayLoadFailed'
+                : 'checkout.form.abacatePayUnavailable',
+            )}
+          />
+        ) : (
+          <>
+            <AbacatePayCard
+              publicKey={publicKey}
+              amount={checkout.total_amount}
+              tokenizeRef={tokenize}
+              setStatus={setStatus}
+              locale={locale}
+            />
+            {recurring && (
+              <label>
+                <Checkbox
+                  required
+                  checked={consent}
+                  disabled={props.loading || busy}
+                  onCheckedChange={(checked) => setConsent(checked === true)}
+                />{' '}
+                {t('checkout.form.abacatePayConsent')}
+              </label>
+            )}
+          </>
+        ))}
+    </BaseCheckoutForm>
   )
 }
 
@@ -947,6 +1034,14 @@ const CheckoutForm = (props: CheckoutFormProps) => {
           <CheckoutBanner title={t('checkout.form.paymentUnavailable')} />
         )}
       </BaseCheckoutForm>
+    )
+  }
+  if (payment_processor === 'abacatepay') {
+    return (
+      <AbacatePayCheckoutForm
+        key={`${props.checkout.id}:${props.checkout.product_id}:${props.checkout.total_amount}:${props.checkout.payment_processor_metadata.publishable_key}`}
+        {...props}
+      />
     )
   }
   if (payment_processor === 'asaas') {

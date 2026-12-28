@@ -23,6 +23,7 @@ from polar.checkout.guard import has_product_checkout
 from polar.checkout.legacy_schemas import CheckoutProductPriceUpdateMixin
 from polar.checkout.schemas import (
     CheckoutConfirm,
+    CheckoutConfirmAbacatePay,
     CheckoutConfirmAsaas,
     CheckoutConfirmBase,
     CheckoutConfirmSharedPaymentToken,
@@ -51,6 +52,7 @@ from polar.event.system import (
     build_checkout_event,
 )
 from polar.exceptions import (
+    BadRequest,
     NotPermitted,
     PaymentNotReady,
     PolarError,
@@ -58,6 +60,7 @@ from polar.exceptions import (
     ResourceNotFound,
     ValidationError,
 )
+from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.card import (
     AsaasCardDeclined,
     AsaasSandboxCards,
@@ -603,7 +606,12 @@ class CheckoutService:
         )
         checkout = Checkout(
             payment_processor=processor,
-            asaas_connection_id=connection_id,
+            asaas_connection_id=connection_id
+            if processor == PaymentProcessor.asaas
+            else None,
+            abacatepay_connection_id=connection_id
+            if processor == PaymentProcessor.abacatepay
+            else None,
             client_secret=generate_token(prefix=CHECKOUT_CLIENT_SECRET_PREFIX),
             amount=amount,
             currency=currency,
@@ -909,7 +917,12 @@ class CheckoutService:
             embed_origin=embed_origin,
             customer_ip_address=ip_address,
             payment_processor=processor,
-            asaas_connection_id=connection_id,
+            asaas_connection_id=connection_id
+            if processor == PaymentProcessor.asaas
+            else None,
+            abacatepay_connection_id=connection_id
+            if processor == PaymentProcessor.abacatepay
+            else None,
             success_url=checkout_link.success_url,
             return_url=checkout_link.return_url,
             user_metadata=checkout_link.user_metadata,
@@ -1319,6 +1332,29 @@ class CheckoutService:
             )
 
         product = checkout.product
+        if (
+            checkout.payment_processor == PaymentProcessor.abacatepay
+            and checkout.is_payment_required
+            and (
+                payment is None
+                or not payment.is_succeeded
+                or payment.checkout_id != checkout.id
+                or payment.processor != PaymentProcessor.abacatepay
+                or payment.organization_id != checkout.organization_id
+                or payment.amount != checkout.total_amount
+                or payment.currency != checkout.currency
+                or (
+                    product.is_recurring
+                    and (
+                        payment_method is None
+                        or payment_method.id != payment.id
+                        or payment_method.customer_id != checkout.customer_id
+                        or payment_method.processor != payment.processor
+                    )
+                )
+            )
+        ):
+            raise NotPermitted("Invalid AbacatePay fulfillment.")
         subscription: Subscription | None = None
         order: Order | None = None
         if product.is_recurring:
@@ -1540,7 +1576,10 @@ class CheckoutService:
 
         # An Asaas charge can settle after the client disconnects. Only the
         # verification job can resolve it; never reopen it for another charge.
-        if checkout.payment_processor == PaymentProcessor.asaas:
+        if checkout.payment_processor in (
+            PaymentProcessor.asaas,
+            PaymentProcessor.abacatepay,
+        ):
             return checkout
 
         raise PaymentNotReady("No direct payment connection supports this checkout.")
@@ -2532,6 +2571,7 @@ class CheckoutService:
         checkout = await self._update_ip_country(session, checkout, ip_country)
 
         exclude = {
+            "abacatepay",
             "asaas_test_card",
             "asaas_auto_renew",
             "product_id",

@@ -142,6 +142,84 @@ const recurringProduct = {
 }
 
 describe('CheckoutForm', () => {
+  it('tokenizes the server amount with AbacatePay only after renewal consent', async () => {
+    const card = {
+      mount: vi.fn(async () => {}),
+      tokenize: vi.fn(async () => ({ token: 'ctok_test' })),
+      destroy: vi.fn(),
+    }
+    const create = vi.fn(() => card)
+    vi.stubGlobal('AbacatePay', { create })
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const checkout = createCheckout({
+      payment_processor: 'abacatepay',
+      payment_processor_metadata: { publishable_key: 'pk_test' },
+      currency: 'brl',
+      payment_method_types: ['card'],
+      product: recurringProduct,
+      is_payment_setup_required: true,
+      total_amount: 4700,
+    })
+    const confirm = vi.fn(defaultProps.confirm)
+    const { unmount } = render(
+      <FormWrapper
+        checkout={checkout}
+        {...defaultProps}
+        confirm={confirm}
+        defaultValues={{
+          customer_email: 'buyer@example.com',
+          customer_name: 'Test Buyer',
+          customer_billing_address: { country: 'BR' },
+        }}
+        locale="en"
+      />,
+    )
+    await act(async () => {})
+    expect(create).toHaveBeenCalledWith({
+      publicKey: 'pk_test',
+      amount: 4700,
+      locale: 'en',
+    })
+    const submit = screen.getByRole('button', { name: 'Subscribe now' })
+    fireEvent.change(screen.getByLabelText('CPF or CNPJ'), {
+      target: { value: '529.982.247-25' },
+    })
+    fireEvent.change(screen.getByLabelText('Brazilian mobile number'), {
+      target: { value: '11999999999' },
+    })
+    expect(submit).toBeDisabled()
+    expect(card.tokenize).not.toHaveBeenCalled()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /authorize this merchant/ }),
+    )
+    await act(async () => {
+      fireEvent.click(submit)
+    })
+    expect(card.tokenize).toHaveBeenCalledWith({
+      name: 'Test Buyer',
+      email: 'buyer@example.com',
+      taxId: '52998224725',
+      cellphone: '11999999999',
+    })
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        abacatepay: {
+          token: 'ctok_test',
+          tax_id: '52998224725',
+          cellphone: '11999999999',
+          auto_renew: true,
+        },
+      }),
+      null,
+      null,
+    )
+    expect(mockLoadStripe).not.toHaveBeenCalled()
+    unmount()
+    expect(card.destroy).toHaveBeenCalledOnce()
+  })
+
   it('requires fresh consent to charge the sandbox card on renewal', async () => {
     const checkout = createCheckout({
       payment_processor: 'asaas',

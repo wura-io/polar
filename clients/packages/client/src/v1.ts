@@ -1033,6 +1033,23 @@ export interface paths {
     patch: operations['customer_portal:orders:update']
     trace?: never
   }
+  '/v1/customer-portal/orders/{id}/pay-abacatepay': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Pay Abacatepay */
+    post: operations['customer_portal:orders:pay_abacatepay']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/customer-portal/orders/{id}/pay-asaas': {
     parameters: {
       query?: never
@@ -3536,6 +3553,67 @@ export interface paths {
     get: operations['meters:quantities']
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/organizations/{id}/payment-providers/abacatepay': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Abacatepay Connection
+     * @description **Scopes**: `organizations:read` `organizations:write`
+     */
+    get: operations['integrations_abacatepay:get_abacatepay_connection']
+    /**
+     * Update Abacatepay Connection
+     * @description **Scopes**: `organizations:write`
+     */
+    put: operations['integrations_abacatepay:update_abacatepay_connection']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/organizations/{id}/payment-providers/abacatepay/test': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Verify Abacatepay Connection
+     * @description **Scopes**: `organizations:write`
+     */
+    post: operations['integrations_abacatepay:verify_abacatepay_connection']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/integrations/abacatepay/webhook/{connection_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Integrations.Abacatepay.Webhook */
+    post: operations['integrations_abacatepay:integrations.abacatepay.webhook']
     delete?: never
     options?: never
     head?: never
@@ -14198,8 +14276,74 @@ export interface components {
     }
     CheckoutConfirm:
       | components['schemas']['CheckoutConfirmStripe']
+      | components['schemas']['CheckoutConfirmAbacatePay']
       | components['schemas']['CheckoutConfirmAsaas']
       | components['schemas']['CheckoutConfirmSharedPaymentToken']
+    /**
+     * CheckoutConfirmAbacatePay
+     * @description Confirm with a single-use token from the hosted AbacatePay card form.
+     */
+    CheckoutConfirmAbacatePay: {
+      /**
+       * Custom Field Data
+       * @description Key-value object storing custom field values.
+       */
+      custom_field_data?: {
+        [key: string]: string | number | boolean | null
+      }
+      /**
+       * Product Id
+       * Format: uuid4
+       * @description ID of the product to checkout. Must be present in the checkout's product list.
+       */
+      product_id?: string
+      /**
+       * Amount
+       * @description Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       */
+      amount?: number
+      /**
+       * Seats
+       * @description Number of seats for seat-based pricing.
+       */
+      seats?: number
+      /**
+       * Units
+       * @description Number of units for unit-based pricing.
+       */
+      units?: number
+      /** Is Business Customer */
+      is_business_customer?: boolean
+      /** Customer Name */
+      customer_name?: string | null
+      /** Customer Email */
+      customer_email?: string | null
+      /** Customer Billing Name */
+      customer_billing_name?: string | null
+      /** @description Billing address of the customer. */
+      customer_billing_address?: components['schemas']['AddressInput']
+      /** Customer Tax Id */
+      customer_tax_id?: string | null
+      /** Locale */
+      locale?: string | null
+      /**
+       * Payment Method Type
+       * @description Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`.
+       */
+      payment_method_type?: string | null
+      /**
+       * Discount Code
+       * @description Discount code to apply to the checkout.
+       */
+      discount_code?: string | null
+      /**
+       * Allow Trial
+       * @description Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
+       * @constant
+       */
+      allow_trial?: false
+      abacatepay: components['schemas']['AbacatePayCard'] | null
+    }
     /**
      * CheckoutConfirmAsaas
      * @description Confirm an Asaas sandbox checkout with a fictitious test card.
@@ -33584,7 +33728,7 @@ export interface components {
      * PaymentProcessor
      * @enum {string}
      */
-    PaymentProcessor: 'stripe' | 'asaas'
+    PaymentProcessor: 'stripe' | 'asaas' | 'abacatepay'
     /** PaymentProviderSettings */
     PaymentProviderSettings: {
       processor: components['schemas']['PaymentProcessor'] | null
@@ -47857,6 +48001,74 @@ export interface operations {
       }
     }
   }
+  'customer_portal:orders:pay_abacatepay': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The order ID. */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CustomerOrder']
+        }
+      }
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NotPermitted']
+        }
+      }
+      /** @description Order not found. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentAlreadyInProgress']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ManualRetryLimitExceeded']
+        }
+      }
+    }
+  }
   'customer_portal:orders:pay_asaas': {
     parameters: {
       query?: never
@@ -56123,6 +56335,194 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'integrations_abacatepay:get_abacatepay_connection': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AbacatePaySettings'] | null
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'integrations_abacatepay:update_abacatepay_connection': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AbacatePayCredentials']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AbacatePaySettings']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ConnectionConflict']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProviderError']
+        }
+      }
+    }
+  }
+  'integrations_abacatepay:verify_abacatepay_connection': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json':
+          | components['schemas']['AbacatePayCredentials']
+          | null
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AbacatePaySettings']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ConnectionConflict']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProviderError']
+        }
+      }
+    }
+  }
+  'integrations_abacatepay:integrations.abacatepay.webhook': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        connection_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
         }
       }
       /** @description Validation Error */
@@ -72983,7 +73383,7 @@ export const outdatedSubscriptionOutcomeValues: ReadonlyArray<
 ]
 export const paymentProcessorValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PaymentProcessor']
-> = ['stripe', 'asaas']
+> = ['stripe', 'asaas', 'abacatepay']
 export const paymentSortPropertyValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PaymentSortProperty']
 > = [

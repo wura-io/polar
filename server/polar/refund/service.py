@@ -231,6 +231,10 @@ class RefundService:
         payment = await payment_repository.get_succeeded_by_order(order.id)
         if payment is None:
             raise RefundUnknownPayment(order.id, payment_type="order")
+        if payment.processor == PaymentProcessor.abacatepay:
+            raise RefundsBlocked(
+                order, "Request the refund in the original AbacatePay store."
+            )
         repository = RefundRepository.from_session(session)
         if payment.processor == PaymentProcessor.asaas:
             await OrderRepository.from_session(session).refresh_for_payment_update(
@@ -316,7 +320,7 @@ class RefundService:
             await self._revoke_benefits(session, refund)
         await self._on_updated(session, refund)
 
-    async def reconcile_asaas(
+    async def reconcile_external(
         self, session: AsyncSession, order: Order, payment: Payment, refunded_total: int
     ) -> None:
         # Asaas has no stable refund ID. Apply only the increase in the sum of

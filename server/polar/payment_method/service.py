@@ -347,7 +347,10 @@ class PaymentMethodService:
         payment_method: PaymentMethod,
     ) -> PaymentMethod | None:
         repository = PaymentMethodRepository.from_session(session)
-        if payment_method.processor == PaymentProcessor.asaas:
+        if payment_method.processor in (
+            PaymentProcessor.asaas,
+            PaymentProcessor.abacatepay,
+        ):
             return None
         alternative_methods = await repository.list_by_customer(
             payment_method.customer_id,

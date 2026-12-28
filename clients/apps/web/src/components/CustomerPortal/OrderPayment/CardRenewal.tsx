@@ -12,7 +12,7 @@ import { OrderPaymentSummary } from './OrderPaymentSummary'
 import { useHandleOrderPaid } from './useHandleOrderPaid'
 import { useOrderPayment } from './useOrderPayment'
 
-export const AsaasRenewal = ({
+export const CardRenewal = ({
   api,
   order,
   doneHref,
@@ -24,7 +24,8 @@ export const AsaasRenewal = ({
   const [replacement, setReplacement] =
     useState<schemas['CustomerOrderPayAsaas']['replacement']>(null)
   const onSucceeded = useHandleOrderPaid(order, doneHref)
-  const { state, payAsaas, clearError } = useOrderPayment({
+  const abacate = order.payment_processor_metadata.processor === 'abacatepay'
+  const { state, payAsaas, payAbacatePay, clearError } = useOrderPayment({
     api,
     orderId: order.id,
     onSucceeded,
@@ -35,10 +36,14 @@ export const AsaasRenewal = ({
     <Box flexDirection="column" rowGap="xl">
       <OrderPaymentSummary order={order} />
       <OrderPaymentCard rowGap="l">
-        <Text variant="heading-xs">Renew with Asaas · Sandbox</Text>
+        <Text variant="heading-xs">
+          Renew with {abacate ? 'AbacatePay' : 'Asaas'} · Sandbox
+        </Text>
         <Text color="muted">
-          Pay this invoice with your subscription card, or replace it with a
-          test card for this and future invoices. No real money will move.
+          Pay this invoice with your subscription card.
+          {!abacate &&
+            ' You can replace it with a test card for this and future invoices.'}{' '}
+          No real money will move.
         </Text>
         {state.status === 'unconfirmed' ? (
           <UnconfirmedPaymentAlert />
@@ -53,31 +58,37 @@ export const AsaasRenewal = ({
                 description={state.error}
               />
             )}
-            <Box
-              flexDirection="column"
-              gap="s"
-              role="group"
-              aria-label="Subscription card"
+            {!abacate && (
+              <Box
+                flexDirection="column"
+                gap="s"
+                role="group"
+                aria-label="Subscription card"
+              >
+                {([null, 'visa', 'mastercard'] as const).map((card) => (
+                  <Button
+                    key={card ?? 'saved'}
+                    variant={replacement === card ? 'default' : 'secondary'}
+                    aria-pressed={replacement === card}
+                    onClick={() => {
+                      clearError()
+                      setReplacement(card)
+                    }}
+                  >
+                    {card === null
+                      ? 'Use saved card'
+                      : card === 'visa'
+                        ? 'Replace with Visa ending in 2220'
+                        : 'Replace with Mastercard ending in 8275'}
+                  </Button>
+                ))}
+              </Box>
+            )}
+            <Button
+              onClick={() =>
+                void (abacate ? payAbacatePay() : payAsaas(replacement))
+              }
             >
-              {([null, 'visa', 'mastercard'] as const).map((card) => (
-                <Button
-                  key={card ?? 'saved'}
-                  variant={replacement === card ? 'default' : 'secondary'}
-                  aria-pressed={replacement === card}
-                  onClick={() => {
-                    clearError()
-                    setReplacement(card)
-                  }}
-                >
-                  {card === null
-                    ? 'Use saved card'
-                    : card === 'visa'
-                      ? 'Replace with Visa ending in 2220'
-                      : 'Replace with Mastercard ending in 8275'}
-                </Button>
-              ))}
-            </Box>
-            <Button onClick={() => void payAsaas(replacement)}>
               {replacement ? 'Save card and pay' : 'Pay'}{' '}
               {formatCurrency('compact')(order.due_amount, order.currency)}
             </Button>

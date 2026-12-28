@@ -36,6 +36,7 @@ from polar.discount.schemas import (
 )
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest
+from polar.integrations.abacatepay.schemas import AbacatePayCard
 from polar.kit.address import Address, AddressInput
 from polar.kit.catalog_reference import CatalogReference
 from polar.kit.email import EmailStrDNS
@@ -586,6 +587,12 @@ class CheckoutUpdatePublic(CheckoutUpdateBase):
 class CheckoutConfirmBase(CheckoutUpdatePublic): ...
 
 
+class CheckoutConfirmAbacatePay(CheckoutConfirmBase):
+    """Confirm with a single-use token from the hosted AbacatePay card form."""
+
+    abacatepay: AbacatePayCard | None
+
+
 class CheckoutConfirmAsaas(CheckoutConfirmBase):
     """Confirm an Asaas sandbox checkout with a fictitious test card."""
 
@@ -633,6 +640,7 @@ def get_checkout_confirm_discriminator_value(v: Any) -> str:
             "creditcardholderinfo",
             "creditcardtoken",
             "cardnumber",
+            "cardtoken",
             "card",
             "pan",
             "ccv",
@@ -644,6 +652,17 @@ def get_checkout_confirm_discriminator_value(v: Any) -> str:
         for key in v
     ):
         raise BadRequest("Card details are not accepted on this endpoint.")
+    if isinstance(v, CheckoutConfirmAbacatePay):
+        return "abacatepay"
+    if isinstance(v, dict) and "abacatepay" in v:
+        if {
+            "asaas_test_card",
+            "asaas_auto_renew",
+            "confirmation_token_id",
+            "shared_payment_token_id",
+        }.intersection(v):
+            raise BadRequest("Use only the selected payment processor.")
+        return "abacatepay"
     if isinstance(v, CheckoutConfirmAsaas):
         return "asaas"
     if isinstance(v, dict) and "asaas_test_card" in v:
@@ -661,6 +680,7 @@ def get_checkout_confirm_discriminator_value(v: Any) -> str:
 
 CheckoutConfirm = Annotated[
     Annotated[CheckoutConfirmStripe, Tag("stripe")]
+    | Annotated[CheckoutConfirmAbacatePay, Tag("abacatepay")]
     | Annotated[CheckoutConfirmAsaas, Tag("asaas")]
     | Annotated[CheckoutConfirmSharedPaymentToken, Tag("shared_payment_token")],
     Discriminator(get_checkout_confirm_discriminator_value),
@@ -826,8 +846,12 @@ class CheckoutBase(CustomFieldDataOutputMixin, TimestampedSchema, IDSchema):
 
     @field_validator("payment_processor_metadata")
     @classmethod
-    def exclude_asaas_references(cls, metadata: dict[str, str]) -> dict[str, str]:
-        return {k: v for k, v in metadata.items() if not k.startswith("asaas_")}
+    def exclude_provider_references(cls, metadata: dict[str, str]) -> dict[str, str]:
+        return {
+            k: v
+            for k, v in metadata.items()
+            if not k.startswith(("asaas_", "abacatepay_"))
+        }
 
     customer_billing_address_fields: Annotated[
         SkipJsonSchema[CheckoutCustomerBillingAddressFields], Version(up_to=V2026_10)

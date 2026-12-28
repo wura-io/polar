@@ -150,7 +150,7 @@ async def reconcile_adjustments(
         total = int(chargeback.value * 100)
         if chargeback.payment != charge.id or total > payment.amount or status is None:
             raise PolarTaskError("Invalid Asaas chargeback")
-        await dispute_service.reconcile_asaas(
+        await dispute_service.reconcile_external(
             session,
             order,
             payment,

@@ -7,6 +7,7 @@ from dramatiq import Retry
 from sqlalchemy.orm import joinedload, selectinload
 
 from polar.config import settings
+from polar.enums import PaymentProcessor
 from polar.exceptions import PolarTaskError
 from polar.kit.utils import utc_now
 from polar.logging import Logger
@@ -426,6 +427,12 @@ async def process_stale_payment_lock(
         log.info("SEPA debit still pending, keeping payment lock", order_id=order.id)
         return
 
+    attempt = await payment_repository.get_pending_renewal(
+        order.id, PaymentProcessor.abacatepay
+    )
+    if attempt is not None:
+        enqueue_job("abacatepay.renewal", attempt.id)
+        return
     attempt = await payment_repository.get_pending_asaas_renewal(order.id)
     if attempt is not None:
         enqueue_job("asaas.renewal", attempt.id)

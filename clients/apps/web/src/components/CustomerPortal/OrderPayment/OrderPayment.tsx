@@ -14,7 +14,7 @@ import { useTheme } from 'next-themes'
 import Link from 'next/link'
 import { useState } from 'react'
 import { PortalText } from '../PortalPrimitives'
-import { AsaasRenewal } from './AsaasRenewal'
+import { CardRenewal } from './CardRenewal'
 import { OrderPaymentCard } from './OrderPaymentCard'
 import { OrderPaymentForm } from './OrderPaymentForm'
 import { OrderPaymentSummary } from './OrderPaymentSummary'
@@ -30,9 +30,10 @@ export const OrderPayment = (props: OrderPaymentProps) => {
   const { order } = props
   if (
     order.status === 'pending' &&
-    order.payment_processor_metadata.processor === 'asaas'
+    (order.payment_processor_metadata.processor === 'asaas' ||
+      order.payment_processor_metadata.processor === 'abacatepay')
   ) {
-    return <AsaasRenewal {...props} />
+    return <CardRenewal {...props} />
   }
   return <StripeOrderPayment {...props} />
 }

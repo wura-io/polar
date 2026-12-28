@@ -12,6 +12,9 @@ from polar.config import settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest, NotPermitted, PolarError, ResourceNotFound
 from polar.external_event.service import external_event as external_event_service
+from polar.integrations.abacatepay.repository import (
+    ConnectionRepository as AbacatePayConnectionRepository,
+)
 from polar.kit.crypto import generate_token
 from polar.models import (
     AsaasConnection,
@@ -66,6 +69,15 @@ class AsaasConnectionService:
     async def get_settings(
         self, session: AsyncReadSession, organization_id: UUID
     ) -> PaymentProviderSettings:
+        abacate = await AbacatePayConnectionRepository.from_session(session).active(
+            organization_id
+        )
+        if abacate:
+            return PaymentProviderSettings(
+                processor=PaymentProcessor.abacatepay,
+                environment=self.environment,
+                account_suffix=abacate.store_id[-6:],
+            )
         active = await AsaasConnectionRepository.from_session(session).get_active(
             organization_id, self.environment
         )
@@ -97,6 +109,8 @@ class AsaasConnectionService:
     ) -> PaymentProviderSettings:
         key = data.api_key
         secret = data.webhook_secret
+        if data.processor == PaymentProcessor.abacatepay:
+            raise BadRequest("Use the AbacatePay connection settings.")
         if secret is not None:
             token = secret.get_secret_value()
             if (
@@ -124,6 +138,14 @@ class AsaasConnectionService:
         if locked is None:
             raise ResourceNotFound()
         repo = AsaasConnectionRepository.from_session(session)
+        abacate = await AbacatePayConnectionRepository.from_session(session).active(
+            organization.id
+        )
+        if abacate:
+            if key is not None:
+                raise BadRequest("Disable AbacatePay before switching to Asaas.")
+            abacate.enabled = False
+            await session.flush()
         active = await repo.get_active(organization.id, self.environment)
         if key is None:
             if active:
@@ -212,6 +234,13 @@ class AsaasConnectionService:
     ) -> tuple[PaymentProcessor | Literal["unconfigured"], UUID | None]:
         if currency != "brl":
             return "unconfigured", None
+        abacate = await AbacatePayConnectionRepository.from_session(session).active(
+            organization_id
+        )
+        if abacate:
+            if not abacate.dev_mode:
+                raise BadRequest("AbacatePay cards are only available in sandbox.")
+            return PaymentProcessor.abacatepay, abacate.id
         connection = await AsaasConnectionRepository.from_session(session).get_active(
             organization_id, self.environment
         )
@@ -229,15 +258,23 @@ class AsaasConnectionService:
         origin = await CheckoutRepository.from_session(session).get_by_id(
             subscription.checkout_id, include_deleted=True
         )
-        if origin is None or origin.payment_processor != PaymentProcessor.asaas:
+        if origin is None or origin.payment_processor not in (
+            PaymentProcessor.asaas,
+            PaymentProcessor.abacatepay,
+        ):
             return None
         if (
             origin.organization_id != subscription.organization_id
             or origin.customer_id != subscription.customer_id
             or origin.currency != subscription.currency
-            or origin.asaas_connection_id is None
+            or (
+                origin.asaas_connection_id
+                if origin.payment_processor == PaymentProcessor.asaas
+                else origin.abacatepay_connection_id
+            )
+            is None
         ):
-            raise NotPermitted("Invalid Asaas subscription checkout.")
+            raise NotPermitted("Invalid subscription checkout binding.")
         return origin
 
     async def get_refund_checkout(

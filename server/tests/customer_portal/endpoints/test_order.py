@@ -176,6 +176,7 @@ class TestOrderAccess:
         assert (await client.get(path)).status_code == 401
         assert (await client.patch(f"{path}/pay", json={})).status_code == 401
         assert (await client.post(f"{path}/pay-asaas", json={})).status_code == 401
+        assert (await client.post(f"{path}/pay-abacatepay")).status_code == 401
 
     @pytest.mark.auth(MEMBER_AUTH_SUBJECT)
     async def test_non_billing_member(self, client: AsyncClient) -> None:
@@ -183,22 +184,25 @@ class TestOrderAccess:
         assert (await client.get(path)).status_code == 403
         assert (await client.patch(f"{path}/pay", json={})).status_code == 403
         assert (await client.post(f"{path}/pay-asaas", json={})).status_code == 403
+        assert (await client.post(f"{path}/pay-abacatepay")).status_code == 403
 
 
 @pytest.mark.anyio
 @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
 @pytest.mark.api_version(V2027_01)
 class TestPayOrder:
-    async def test_stripe_retry_cannot_replace_an_asaas_card(
+    @pytest.mark.parametrize(
+        "processor", [PaymentProcessor.asaas, PaymentProcessor.abacatepay]
+    )
+    async def test_stripe_retry_cannot_replace_a_direct_card(
         self,
+        processor: PaymentProcessor,
         client: AsyncClient,
         save_fixture: SaveFixture,
         product: Product,
         customer: Customer,
     ) -> None:
-        card = await create_payment_method(
-            save_fixture, customer, processor=PaymentProcessor.asaas
-        )
+        card = await create_payment_method(save_fixture, customer, processor=processor)
         subscription = await create_subscription(
             save_fixture, customer=customer, product=product, payment_method=card
         )

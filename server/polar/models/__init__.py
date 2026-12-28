@@ -1,5 +1,6 @@
 from polar.kit.db.models import Model, TimestampedModel
 
+from .abacatepay import AbacatePayAttempt, AbacatePayConnection
 from .agent import Agent
 from .asaas_card_token import AsaasCardToken
 from .asaas_connection import AsaasConnection
@@ -126,6 +127,8 @@ from .webhook_endpoint import WebhookEndpoint
 from .webhook_event import WebhookEvent
 
 __all__ = [
+    "AbacatePayAttempt",
+    "AbacatePayConnection",
     "Agent",
     "AsaasCardToken",
     "AsaasConnection",

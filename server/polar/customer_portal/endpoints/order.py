@@ -3,7 +3,9 @@ from typing import Annotated
 
 from fastapi import Depends, Query, Request, Response
 
+from polar.config import settings
 from polar.exceptions import NotPermitted, PaymentNotReady, ResourceNotFound
+from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.renewal import request_renewal
 from polar.kit.db.postgres import AsyncSession
 from polar.kit.http import get_ip_address
@@ -11,6 +13,7 @@ from polar.kit.pagination import ListResource, PaginationParamsQuery
 from polar.kit.sorting import Sorting, SortingGetter
 from polar.kit.versioning import version
 from polar.models import Order, PaymentRecoverySession
+from polar.models.payment import PaymentTrigger
 from polar.openapi import APITag, destructive
 from polar.order.schemas import OrderID
 from polar.order.service import (
@@ -21,6 +24,8 @@ from polar.order.service import (
     PaymentAlreadyInProgress,
     PaymentError,
 )
+from polar.order.service import order as order_service
+from polar.payment.repository import PaymentRepository
 from polar.postgres import get_db_session
 from polar.redis import Redis, get_redis
 from polar.routing import APIRouter
@@ -190,6 +195,48 @@ async def update(
         raise ResourceNotFound()
 
     return await customer_order_service.update(session, order, order_update)
+
+
+@router.post(
+    "/{id}/pay-abacatepay",
+    status_code=202,
+    response_model=CustomerOrder,
+    responses={
+        403: {"model": NotPermitted.schema()},
+        404: OrderNotFound,
+        409: {"model": PaymentAlreadyInProgress.schema()},
+        429: {"model": ManualRetryLimitExceeded.schema()},
+    },
+    tags=[APITag.private],
+    openapi_extra=destructive(),
+)
+@version(starting_from=V2027_01)
+async def pay_abacatepay(
+    id: OrderID,
+    auth_subject: auth.CustomerPortalUnionBillingWrite,
+    session: AsyncSession = Depends(get_db_session),
+) -> Order:
+    order = await customer_order_service.get_by_id(
+        session, auth_subject, id, for_update=True
+    )
+    if order is None:
+        raise ResourceNotFound()
+    if (
+        order.subscription is None
+        or order.payment_processor_metadata.get("processor") != "abacatepay"
+    ):
+        raise NotPermitted()
+    async with order_service.acquire_payment_lock(session, order):
+        payments = PaymentRepository.from_session(session)
+        if (
+            await payments.count_customer_retry_payments_for_order(id)
+            >= settings.CUSTOMER_RETRY_MAX_ATTEMPTS
+        ):
+            raise ManualRetryLimitExceeded(order)
+        await abacatepay_service.queue_renewal(
+            session, order.subscription, order, PaymentTrigger.retry_customer
+        )
+    return order
 
 
 @router.post(

@@ -29,6 +29,7 @@ from polar.eventstream.endpoints import router as stream_router
 from polar.federation_policy.endpoints import router as federation_policy_router
 from polar.feedback.endpoints import router as feedback_router
 from polar.file.endpoints import router as files_router
+from polar.integrations.abacatepay.endpoints import router as abacatepay_router
 from polar.integrations.asaas.endpoints import router as payment_providers_router
 from polar.integrations.asaas.endpoints import webhook_router as asaas_webhook_router
 from polar.integrations.discord.endpoints import router as discord_router
@@ -106,6 +107,7 @@ router.include_router(discount_router)
 router.include_router(oauth2_router)
 # /meters
 router.include_router(meter_router)
+router.include_router(abacatepay_router)
 router.include_router(asaas_webhook_router)
 # /benefits
 router.include_router(benefits_router)

@@ -7,6 +7,7 @@ import { Alert, Button, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import AbacatePaySettings from './AbacatePaySettings'
 import AsaasCredentialFields from './AsaasCredentialFields'
 import { SettingsSection } from './SettingsGroup'
 
@@ -78,6 +79,7 @@ export default function PaymentProviders({
 
   const { processor, account_suffix, environment } = settings.data
   const active = processor === 'asaas'
+  const abacate = processor === 'abacatepay'
   const sandbox = environment === 'sandbox'
   const cancel = () => {
     action.reset()
@@ -103,7 +105,7 @@ export default function PaymentProviders({
           <Text variant="heading-xs" as="h3">
             {active ? 'Connected to Asaas' : 'No payment provider connected'}
           </Text>
-          {active ? (
+          {active || abacate ? (
             <Button
               size="sm"
               variant="secondary"
@@ -122,8 +124,8 @@ export default function PaymentProviders({
         {switching && (
           <Alert
             variant="warning"
-            title="Disable Asaas for this organization?"
-            description="Unpaid Asaas checkouts will need a new link. Payments already submitted will still be verified."
+            title={`Disable ${abacate ? 'AbacatePay' : 'Asaas'} for this organization?`}
+            description="Unpaid checkouts will need a new link. Payments already submitted will still be verified. Renewals won't switch accounts."
             actions={[
               {
                 text: 'Disconnect Asaas',
@@ -135,6 +137,12 @@ export default function PaymentProviders({
           />
         )}
       </Box>
+      <AbacatePaySettings
+        organizationId={organization.id}
+        active={abacate}
+        disabled={active || switching || editing || action.isPending}
+        sandbox={sandbox}
+      />
       <Box
         flexDirection="column"
         gap="l"
@@ -215,7 +223,7 @@ export default function PaymentProviders({
               )}
               <Button
                 variant={active ? 'secondary' : 'default'}
-                disabled={action.isPending || switching}
+                disabled={action.isPending || switching || abacate}
                 onClick={() => {
                   action.reset()
                   setEditing(true)

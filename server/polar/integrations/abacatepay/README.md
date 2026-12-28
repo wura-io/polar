@@ -1,9 +1,40 @@
 # AbacatePay transparent cards
 
-Phase 1 of Issue ([#30](https://github.com/wura-io/polar/issues/30)) is an internal
-adapter, not a checkout option. The merchant receives the funds. Polar supplies
+**Sandbox only.** Issue ([#30](https://github.com/wura-io/polar/issues/30))
+connects the merchant's test store to Polar checkout. The merchant receives the funds. Polar supplies
 the final BRL amount (integer cents, minimum 100) and decides when to charge.
 There is no gateway subscription, schedule, split or fallback account.
+
+## Test the integration
+
+1. Use a dedicated test database and queue. Apply the migration with
+   `uv run alembic upgrade head` from `server/`. Before enabling a store, verify
+   the API, web checkout and workers are updated and the workers recognize
+   `abacatepay.initial_payment`, `abacatepay.renewal` and `abacatepay.webhook`.
+   Use the same encryption key on the API and workers (`POLAR_AWS_KMS_KEY_ID`
+   in sandbox, `POLAR_ENCRYPTION_LOCAL_KEY` in development).
+2. In the organization's payment provider settings, connect AbacatePay with
+   the test API and public keys from **the same store**. Use a separate webhook
+   secret (32-255 printable ASCII characters without spaces). Test API access,
+   then save. The test does not verify the public key or enable card payments.
+3. Register the displayed, connection-specific webhook URL in that store.
+   Subscribe to `transparent.completed`, `transparent.refunded`,
+   `transparent.disputed` and `transparent.lost`. Configure the same secret.
+   Use a public HTTPS API base URL, and keep webhook secrets out of logs.
+4. Open a fixed-price BRL checkout or link with a fictitious buyer. Use only
+   test cards. For a paid monthly or yearly subscription, enable test renewals
+   in the store settings and authorize them in checkout. Trials, metered
+   prices and card setup without an initial payment are not supported.
+5. After a decline, the authenticated buyer can retry the **same** invoice
+   in the portal with its saved card. This does not replace an invalid card.
+   Switching to Stripe disables new debits on this connection; previously
+   submitted attempts still reconcile against the original store. Request
+   refunds in AbacatePay, not through Polar. Only verified full refunds and
+   dispute transitions on fulfilled payments are reconciled automatically.
+
+The `2027-01` client confirmation accepts an `abacatepay` object with
+`token`, `tax_id`, `cellphone` and `auto_renew`. A free one-time checkout uses
+`abacatepay: null`. Checkout creation and link inputs are unchanged.
 
 ## Account and card access
 
@@ -84,8 +115,11 @@ POLAR_ENV=testing POLAR_EMAIL_RENDERER_BINARY_PATH=/usr/bin/true \
   uv run pytest --confcutdir=tests/integrations/abacatepay tests/integrations/abacatepay
 ```
 
-The automated tests use synthetic HTTP responses, signed local payloads and
-simulated claims. A separate sandbox run on one store used `abacatepay.js` in
+For the Polar lifecycle tests, run `uv run pytest tests/checkout/test_abacatepay.py`
+with the usual PostgreSQL and Redis fixtures. They exercise encrypted attempts,
+store isolation, deactivation, duplicate confirmations, lost responses, webhook
+replays, adjustments, cancellation, renewal and recovery with mocked HTTP.
+A separate adapter sandbox run on one store used `abacatepay.js` in
 Chrome, a fictitious buyer and the prefilled test card:
 
 1. A BRL 1.00 purchase was approved. The adapter retained no reusable token.
@@ -100,7 +134,5 @@ The timeout and dispatch claim were simulated, not a real worker crash.
 Cross-store isolation, declines and webhook delivery still need sandbox checks.
 Test mode does not exercise issuer 3DS or establish approval for recurring use.
 
-Phase 2 owns organization bindings, encrypted credentials and saved cards,
-consent records, the browser form, durable dispatch and event deduplication,
-order locks, fulfillment, cancellation, recovery and end-to-end billing tests.
-No public API, SDK or shared Polar model is changed here.
+The full dashboard-to-worker flow has not been verified against live sandbox
+deliveries from two independent stores. Production is disabled.
