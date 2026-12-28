@@ -505,8 +505,14 @@ class TestAbacatePay:
         lookup.assert_called_once()
 
     @pytest.mark.parametrize("interval", [None])
+    @pytest.mark.parametrize(
+        ("resolution", "expected"),
+        [("PAID", DisputeStatus.won), ("REFUNDED", DisputeStatus.lost)],
+    )
     async def test_lost_response_pending_webhook_and_settlement(
         self,
+        resolution: str,
+        expected: DisputeStatus,
         mocker: MockerFixture,
         purchase: Checkout,
         client: httpx2.AsyncClient,
@@ -602,7 +608,7 @@ class TestAbacatePay:
             )
             == 1
         )
-        for index, status in enumerate(("UNDER_DISPUTE", "REFUNDED", "REFUNDED")):
+        for index, status in enumerate(("UNDER_DISPUTE", resolution, resolution)):
             lookup.return_value = success({**payment, "status": status})
             dispute_event = await external_event_service.enqueue(
                 session,
@@ -615,12 +621,19 @@ class TestAbacatePay:
         (dispute,) = await DisputeRepository.from_session(session).get_all_by_order(
             order.id
         )
-        assert dispute.status == DisputeStatus.lost
-        (refund,) = await RefundRepository.from_session(session).get_all_by_order(
+        assert dispute.status == expected
+        refunds = await RefundRepository.from_session(session).get_all_by_order(
             order.id
         )
-        assert refund.total_amount == order.total_amount
-        assert refund.processor == PaymentProcessor.abacatepay
+        await session.refresh(order)
+        if expected == DisputeStatus.won:
+            assert order.status == OrderStatus.paid
+            assert not refunds
+        else:
+            assert order.refunded
+            (refund,) = refunds
+            assert refund.total_amount == order.total_amount
+            assert refund.processor == PaymentProcessor.abacatepay
         post.assert_called_once()
 
     @pytest.mark.parametrize(

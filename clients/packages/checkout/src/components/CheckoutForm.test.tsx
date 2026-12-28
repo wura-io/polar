@@ -143,7 +143,7 @@ const recurringProduct = {
 
 describe('CheckoutForm', () => {
   it.each(['production', 'sandbox'])(
-    'tokenizes the server amount with AbacatePay only after renewal consent (%s)',
+    'requires renewal consent and successful AbacatePay authentication before confirming (%s)',
     async (environment) => {
       const card = {
         mount: vi.fn(async () => {}),
@@ -199,6 +199,24 @@ describe('CheckoutForm', () => {
       fireEvent.click(
         screen.getByRole('checkbox', { name: /authorize this merchant/ }),
       )
+      let failChallenge!: () => void
+      card.tokenize.mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            failChallenge = () => reject({ code: 'THREE_DS_FAILED' })
+          }),
+      )
+      await act(async () => {
+        fireEvent.click(submit)
+      })
+      expect(card.tokenize).toHaveBeenCalledOnce()
+      expect(submit).toBeDisabled()
+      expect(confirm).not.toHaveBeenCalled()
+      await act(async () => {
+        failChallenge()
+      })
+      expect(confirm).not.toHaveBeenCalled()
+      expect(submit).toBeEnabled()
       await act(async () => {
         fireEvent.click(submit)
       })

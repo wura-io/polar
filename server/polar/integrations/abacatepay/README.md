@@ -156,7 +156,21 @@ each produced two paid orders. A separate local replay used a signed fixture,
 Redis, Dramatiq and a real sandbox charge lookup. Duplicate deliveries produced
 one handled event, one successful payment and one paid order.
 
-Refund and dispute responses and the second store were simulated. Provider
-delivery to a public HTTPS endpoint and isolation across two independent
-sandbox accounts remain unverified. Test mode does not exercise issuer 3DS
-or establish approval for recurring use. No production payments were tested.
+The refund worker returned the BRL 1.10 one-time purchase in the same sandbox
+store. The API returned HTTP 200 (`COMPLETE`), then the charge lookup returned
+`REFUNDED`. Three worker invocations produced one refund POST, one successful
+Polar refund and an order with exactly 110 cents refunded.
+
+AbacatePay [does not simulate disputes](https://docs.abacatepay.com/pages/notificacoes/webhooks).
+Local tests used signed [card event examples](https://docs.abacatepay.com/pages/webhooks/events/transparent)
+and simulated charge lookups. A win kept the order paid; a loss recorded
+one full refund, even on replay. A separate refund event also reconciled
+without sending a refund request.
+
+The [browser SDK](https://docs.abacatepay.com/pages/transparents/abacatepay-js)
+skips issuer 3DS in test mode. A simulated `THREE_DS_FAILED` blocked checkout
+confirmation until a fresh token was issued. [Saved-card charges](https://docs.abacatepay.com/pages/pagamentos/one-click-buy)
+do not repeat 3DS. This verifies the integration contract, not commercial
+approval for fixed monthly or annual renewals. The second store was simulated;
+provider delivery to a public HTTPS endpoint remains unverified.
+No production payments were tested.
