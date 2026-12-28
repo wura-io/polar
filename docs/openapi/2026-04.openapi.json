@@ -65489,7 +65489,8 @@
         "type": "string",
         "enum": [
           "stripe",
-          "asaas"
+          "asaas",
+          "abacatepay"
         ],
         "title": "PaymentProcessor"
       },

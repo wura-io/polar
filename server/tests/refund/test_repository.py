@@ -34,6 +34,6 @@ class TestClaimAsaasRequest:
             processor_reason="requested",
         )
         repository = RefundRepository.from_session(session)
-        assert await repository.claim_asaas_request(refund.id)
+        assert await repository.claim_request(refund.id, PaymentProcessor.asaas)
         await session.flush()
-        assert not await repository.claim_asaas_request(refund.id)
+        assert not await repository.claim_request(refund.id, PaymentProcessor.asaas)

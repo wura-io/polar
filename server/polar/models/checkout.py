@@ -167,6 +167,9 @@ class Checkout(
     payment_processor: Mapped[PaymentProcessor | Literal["unconfigured"]] = (
         mapped_column(String, nullable=False, default="unconfigured", index=True)
     )
+    abacatepay_connection_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("abacatepay_connections.id", ondelete="restrict")
+    )
     asaas_connection_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("asaas_connections.id", ondelete="restrict"), nullable=True
     )
@@ -427,6 +430,30 @@ class Checkout(
         return self.is_payment_required or self.is_payment_setup_required
 
     @property
+    def supports_abacatepay_card(self) -> bool:
+        return (
+            self.payment_processor == PaymentProcessor.abacatepay
+            and self.abacatepay_connection_id is not None
+            and self.currency == "brl"
+            and self.product is not None
+            and self.product_price is not None
+            and self.product_price.amount_type == ProductPriceAmountType.fixed
+            and self.is_payment_required
+            and self.total_amount >= 100
+            and self.subscription_id is None
+            and not self.has_metered_prices
+            and (
+                not self.product.is_recurring
+                or (
+                    self.payment_processor_metadata.get("off_session") == "true"
+                    and self.product.recurring_interval
+                    in {RecurringInterval.month, RecurringInterval.year}
+                    and self.product.recurring_interval_count == 1
+                )
+            )
+        )
+
+    @property
     def supports_asaas_card(self) -> bool:
         return (
             self.currency == "brl"
@@ -487,6 +514,8 @@ class Checkout(
 
     @property
     def payment_method_types(self) -> list[str]:
+        if self.payment_processor == PaymentProcessor.abacatepay:
+            return ["card"] if self.supports_abacatepay_card else []
         if self.payment_processor == PaymentProcessor.asaas:
             return (
                 ["card"]

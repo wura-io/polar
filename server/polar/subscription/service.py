@@ -2744,7 +2744,9 @@ class SubscriptionService:
                 isinstance(price, ProductPriceFixed) for price in currency_prices
             )
         ):
-            raise NotPermitted("Asaas requires a fixed monthly or yearly plan.")
+            raise NotPermitted(
+                "This payment provider requires a fixed monthly or yearly plan."
+            )
         old_has_seat_prices = any(is_seat_price(p) for p in previous_prices)
         new_has_seat_prices = any(is_seat_price(p) for p in currency_prices)
 
@@ -2819,7 +2821,7 @@ class SubscriptionService:
             ):
                 if resolved_discount is not None or catalog_migration is not None:
                     raise NotPermitted(
-                        "Change the discount or catalog separately from an Asaas invoice."
+                        "Change the discount or catalog separately from the invoice."
                     )
                 if (
                     subscription.status != SubscriptionStatus.active

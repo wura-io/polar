@@ -36,7 +36,7 @@ export const OrderRefundsSection = ({
   }
 
   const canRefund =
-    paymentProcessor === 'asaas' &&
+    (paymentProcessor === 'asaas' || paymentProcessor === 'abacatepay') &&
     order.refunded_amount === 0 &&
     order.net_amount > 0
 

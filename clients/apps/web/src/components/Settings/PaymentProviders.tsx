@@ -7,6 +7,7 @@ import { Alert, Button, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import AbacatePaySettings from './AbacatePaySettings'
 import AsaasCredentialFields from './AsaasCredentialFields'
 import { SettingsSection } from './SettingsGroup'
 
@@ -78,6 +79,8 @@ export default function PaymentProviders({
 
   const { processor, account_suffix, environment } = settings.data
   const active = processor === 'asaas'
+  const abacate = processor === 'abacatepay'
+  const provider = abacate ? 'AbacatePay' : active ? 'Asaas' : null
   const sandbox = environment === 'sandbox'
   const cancel = () => {
     action.reset()
@@ -101,9 +104,11 @@ export default function PaymentProviders({
       >
         <Box alignItems="center" justifyContent="between" gap="m">
           <Text variant="heading-xs" as="h3">
-            {active ? 'Connected to Asaas' : 'No payment provider connected'}
+            {provider
+              ? `Connected to ${provider}`
+              : 'No payment provider connected'}
           </Text>
-          {active ? (
+          {provider ? (
             <Button
               size="sm"
               variant="secondary"
@@ -122,11 +127,11 @@ export default function PaymentProviders({
         {switching && (
           <Alert
             variant="warning"
-            title="Disable Asaas for this organization?"
-            description="Unpaid Asaas checkouts will need a new link. Payments already submitted will still be verified."
+            title={`Disable ${provider} for this organization?`}
+            description="Unpaid checkouts will need a new link. Payments already submitted will still be verified. Renewals won't switch accounts."
             actions={[
               {
-                text: 'Disconnect Asaas',
+                text: `Disconnect ${provider}`,
                 loading: action.isPending,
                 onClick: () => action.mutate('disconnect'),
               },
@@ -135,6 +140,12 @@ export default function PaymentProviders({
           />
         )}
       </Box>
+      <AbacatePaySettings
+        organizationId={organization.id}
+        active={abacate}
+        disabled={active || switching || editing || action.isPending}
+        sandbox={sandbox}
+      />
       <Box
         flexDirection="column"
         gap="l"
@@ -215,7 +226,7 @@ export default function PaymentProviders({
               )}
               <Button
                 variant={active ? 'secondary' : 'default'}
-                disabled={action.isPending || switching}
+                disabled={action.isPending || switching || abacate}
                 onClick={() => {
                   action.reset()
                   setEditing(true)
@@ -237,7 +248,7 @@ export default function PaymentProviders({
               action.variables === 'test'
                 ? `Connected to Asaas account ending in ${action.data.account_suffix}.`
                 : action.variables === 'disconnect'
-                  ? 'Asaas disconnected. Only free purchases are available.'
+                  ? 'Payment provider disconnected. Only free purchases are available.'
                   : 'Asaas credentials saved.'
             }
           />

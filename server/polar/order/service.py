@@ -52,6 +52,7 @@ from polar.exceptions import (
     ValidationError,
 )
 from polar.file.s3 import S3_SERVICES
+from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
 )
@@ -1485,8 +1486,15 @@ class OrderService:
                 and all(item.proration and item.amount <= 0 for item in items)
             ):
                 raise NoPendingBillingEntries(subscription)
-            processor_metadata["processor"] = "asaas"
-            if origin.asaas_auto_renewal:
+            processor_metadata["processor"] = str(origin.payment_processor)
+            if origin.payment_processor == PaymentProcessor.abacatepay:
+                processor_metadata["environment"] = (
+                    origin.payment_processor_metadata.get("environment", "sandbox")
+                )
+            if (
+                origin.asaas_auto_renewal
+                or origin.payment_processor == PaymentProcessor.abacatepay
+            ):
                 processor_metadata["renewal"] = "automatic"
 
         amounts = compute_order_amounts(
@@ -1582,6 +1590,20 @@ class OrderService:
     ) -> None:
         if payment_mode == PaymentMode.sync:
             raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+        if order.payment_processor_metadata.get("processor") == "abacatepay":
+            if (
+                plan_change
+                or order.billing_reason != OrderBillingReasonInternal.subscription_cycle
+            ):
+                raise PaymentFailed(PaymentFailedReason.missing_payment_method)
+            try:
+                async with self.acquire_payment_lock(session, order):
+                    await abacatepay_service.queue_renewal(
+                        session, subscription, order, PaymentTrigger.subscription_cycle
+                    )
+                return
+            except NotPermitted:
+                pass
         if order.payment_processor_metadata.get("processor") == "asaas":
             if not plan_change and order.billing_reason not in {
                 OrderBillingReasonInternal.subscription_cycle,
@@ -1765,8 +1787,13 @@ class OrderService:
             or payment.organization_id != order.organization_id
             or payment.amount != order.due_amount
             or payment.currency != order.currency
-            or (order.payment_processor_metadata.get("processor") == "asaas")
-            != (payment.processor == PaymentProcessor.asaas)
+            or (
+                order.payment_processor_metadata.get("processor")
+                in {"asaas", "abacatepay"}
+                or payment.processor
+                in {PaymentProcessor.asaas, PaymentProcessor.abacatepay}
+            )
+            and order.payment_processor_metadata.get("processor") != payment.processor
         ):
             raise NotPermitted("Payment does not match this order.")
         previous_status = order.status
@@ -2467,7 +2494,7 @@ class OrderService:
         payment_repository = PaymentRepository.from_session(session)
         latest_payment = await payment_repository.get_latest_for_order(order.id)
 
-        if order.payment_processor_metadata.get("processor") == "asaas":
+        if order.payment_processor_metadata.get("processor") in {"asaas", "abacatepay"}:
             next_retry_date = subscription.past_due_deadline
         elif latest_payment is not None and latest_payment.is_non_recoverable:
             log.info(
@@ -2670,7 +2697,7 @@ class OrderService:
                 order, update_dict={"next_payment_attempt_at": None}
             )
 
-        if order.payment_processor_metadata.get("processor") == "asaas":
+        if order.payment_processor_metadata.get("processor") in {"asaas", "abacatepay"}:
             if order.payment_lock_acquired_at is not None:
                 return order
             deadline = order.subscription.past_due_deadline

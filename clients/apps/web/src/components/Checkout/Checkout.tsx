@@ -180,7 +180,10 @@ const Checkout = ({
 
   const confirm = useCallback(
     async (
-      data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
+      data:
+        | schemas['CheckoutConfirmStripe']
+        | schemas['CheckoutConfirmAsaas']
+        | schemas['CheckoutConfirmAbacatePay'],
       stripe: Stripe | null,
       elements: StripeElements | null,
     ) => {

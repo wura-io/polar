@@ -20,6 +20,7 @@ from polar.kit.extensions.sqlalchemy.types import StringEnum
 
 
 class ExternalEventSource(StrEnum):
+    abacatepay = "abacatepay"
     asaas = "asaas"
     stripe = "stripe"
     polar = "polar"
@@ -51,6 +52,10 @@ class ExternalEvent(RecordModel):
     __mapper_args__ = {
         "polymorphic_on": "source",
     }
+
+
+class AbacatePayEvent(ExternalEvent):
+    __mapper_args__ = {"polymorphic_identity": ExternalEventSource.abacatepay}
 
 
 class AsaasEvent(ExternalEvent):

@@ -43,7 +43,7 @@ const createDeferred = <T,>(): Deferred<T> => {
 
 const errorsShownToBuyer = new WeakSet<object>()
 
-const shownToBuyer = (error: object) => {
+export const shownToBuyer = (error: object) => {
   errorsShownToBuyer.add(error)
   return error
 }
@@ -63,7 +63,10 @@ export interface CheckoutFormContextProps {
     data: schemas['CheckoutUpdatePublic'],
   ) => Promise<schemas['CheckoutPublic']>
   confirm: (
-    data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
+    data:
+      | schemas['CheckoutConfirmStripe']
+      | schemas['CheckoutConfirmAsaas']
+      | schemas['CheckoutConfirmAbacatePay'],
     stripe: Stripe | null,
     elements: StripeElements | null,
   ) => Promise<schemas['CheckoutPublicConfirmed']>
@@ -220,7 +223,8 @@ export const CheckoutFormProvider = ({
     async (
       confirmation:
         | schemas['CheckoutConfirmStripe']
-        | schemas['CheckoutConfirmAsaas'],
+        | schemas['CheckoutConfirmAsaas']
+        | schemas['CheckoutConfirmAbacatePay'],
     ): Promise<schemas['CheckoutPublicConfirmed']> => {
       await lastUpdateRef.current.catch(() => {})
       const { ok, value, error } = await confirmOuter(confirmation)
@@ -261,7 +265,10 @@ export const CheckoutFormProvider = ({
 
   const confirm = useCallback(
     async (
-      data: schemas['CheckoutConfirmStripe'] | schemas['CheckoutConfirmAsaas'],
+      data:
+        | schemas['CheckoutConfirmStripe']
+        | schemas['CheckoutConfirmAsaas']
+        | schemas['CheckoutConfirmAbacatePay'],
       stripe: Stripe | null,
       elements: StripeElements | null,
     ): Promise<schemas['CheckoutPublicConfirmed']> => {
@@ -270,7 +277,8 @@ export const CheckoutFormProvider = ({
 
       if (
         !checkout.is_payment_form_required ||
-        checkout.payment_processor === 'asaas'
+        checkout.payment_processor === 'asaas' ||
+        checkout.payment_processor === 'abacatepay'
       ) {
         setLoadingLabel(
           t(

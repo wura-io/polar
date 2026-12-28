@@ -99,7 +99,6 @@ To check a diff against these ADRs, run the `adr-check` skill.
 - [ADR-0003: One request or task is one transaction](0003-request-scoped-unit-of-work.md) · Backend · Accepted
 - [ADR-0004: Frontend UI is authored with Orbit Box and design tokens](0004-orbit-box-design-system.md) · Frontend · Accepted
 - [ADR-0005: Authorization is AuthSubject plus scopes](0005-auth-subject-and-scopes.md) · Backend · Accepted
-- [ADR-0006: Migrations and backfills are deploy-safe by construction](0006-migration-and-backfill-safety.md) · Backend · Accepted
 - [ADR-0007: No default in output schemas](0007-no-default-in-output-schemas.md) · Backend · Accepted
 - [ADR-0008: Encrypt secrets at rest](0008-encrypt-secrets-at-rest.md) · Backend · Accepted
 - [ADR-0009: Use bare boolean expressions in SQLAlchemy predicates](0009-use-bare-boolean-expressions-in-sqlalchemy-predicates.md) · Backend · Accepted

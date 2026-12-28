@@ -222,7 +222,7 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
 
     payment = request.payment
     order = await lock_payment_order(session, payment)
-    pending = await refunds.get_pending_asaas(payment.id)
+    pending = await refunds.get_pending_request(payment)
     if pending is None or pending.id != request.id:
         return
     checkout = await asaas_connection_service.get_refund_checkout(
@@ -246,7 +246,7 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
     except BadRequest:
         if submitted:
             raise
-        await refund_service.finish_asaas_request(
+        await refund_service.finish_request(
             session, order, pending, RefundStatus.failed
         )
         return
@@ -287,23 +287,23 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
                 for item in charge.refunds or ()
             )
         ):
-            await refund_service.finish_asaas_request(
+            await refund_service.finish_request(
                 session, order, pending, RefundStatus.failed
             )
             return
 
         # The claim must survive a timeout or rollback after the provider receives the POST.
         async with SQLAlchemyMiddleware.transaction() as claim_session:
-            claimed = await RefundRepository.from_session(
-                claim_session
-            ).claim_asaas_request(refund_id)
+            claimed = await RefundRepository.from_session(claim_session).claim_request(
+                refund_id, PaymentProcessor.asaas
+            )
         if not claimed:
             raise Retry()
         accepted = await cards.request_refund(
             charge, pending.total_amount, pending.processor_id
         )
         if accepted is False:
-            await refund_service.finish_asaas_request(
+            await refund_service.finish_request(
                 session, order, pending, RefundStatus.failed
             )
             return

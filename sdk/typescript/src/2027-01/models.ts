@@ -944,7 +944,7 @@ export type OrganizationStatus =
 /**
  * PaymentProcessor
  */
-export type PaymentProcessor = "stripe" | "asaas";
+export type PaymentProcessor = "stripe" | "asaas" | "abacatepay";
 /**
  * PaymentSortProperty
  */
@@ -1968,6 +1968,28 @@ export type WebhookEventType =
  * WebhookFormat
  */
 export type WebhookFormat = "raw" | "discord" | "slack" | "mcp";
+
+/**
+ * AbacatePayCard
+ */
+export interface AbacatePayCard {
+  /**
+   * token
+   */
+  token: string;
+  /**
+   * tax_id
+   */
+  tax_id: string;
+  /**
+   * cellphone
+   */
+  cellphone: string;
+  /**
+   * auto_renew
+   */
+  auto_renew: boolean;
+}
 
 /**
  * Address
@@ -6698,6 +6720,72 @@ export interface CheckoutBillingAddressFields {
    * line2
    */
   line2: BillingAddressFieldMode;
+}
+
+/**
+ * Confirm with a single-use token from the hosted AbacatePay card form.
+ */
+export interface CheckoutConfirmAbacatePay<R extends References = NoConfig> {
+  /**
+   * Key-value object storing custom field values.
+   */
+  custom_field_data?: CustomFieldData<R>;
+  /**
+   * ID of the product to checkout. Must be present in the checkout's product list.
+   */
+  product_id?: string;
+  /**
+   * Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices.
+   */
+  amount?: number;
+  /**
+   * Number of seats for seat-based pricing.
+   */
+  seats?: number;
+  /**
+   * Number of units for unit-based pricing.
+   */
+  units?: number;
+  /**
+   * is_business_customer
+   */
+  is_business_customer?: boolean;
+  /**
+   * customer_name
+   */
+  customer_name?: string | null;
+  /**
+   * customer_email
+   */
+  customer_email?: string | null;
+  /**
+   * customer_billing_name
+   */
+  customer_billing_name?: string | null;
+  /**
+   * Billing address of the customer.
+   */
+  customer_billing_address?: AddressInput;
+  /**
+   * locale
+   */
+  locale?: string | null;
+  /**
+   * Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`.
+   */
+  payment_method_type?: string | null;
+  /**
+   * Discount code to apply to the checkout.
+   */
+  discount_code?: string | null;
+  /**
+   * Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
+   */
+  allow_trial?: false;
+  /**
+   * abacatepay
+   */
+  abacatepay: AbacatePayCard | null;
 }
 
 /**
@@ -25153,6 +25241,7 @@ export type BenefitPublic =
  */
 export type CheckoutConfirm<R extends References = NoConfig> =
   | CheckoutConfirmStripe<R>
+  | CheckoutConfirmAbacatePay<R>
   | CheckoutConfirmAsaas<R>
   | CheckoutConfirmSharedPaymentToken<R>;
 /**

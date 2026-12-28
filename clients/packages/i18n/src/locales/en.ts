@@ -1,6 +1,6 @@
 export default {
   refunds: {
-    asaasFullOnly: 'You can only refund the full amount of an Asaas payment.',
+    fullOnly: 'You can only refund the full amount of this payment.',
   },
   checkout: {
     footer: {
@@ -27,6 +27,17 @@ export default {
       buyerTermsLink: 'Buyer Terms',
     },
     form: {
+      abacatePaySandbox: 'AbacatePay sandbox · Test cards only',
+      abacatePayDocument: 'CPF or CNPJ',
+      abacatePayPhone: 'Brazilian mobile number',
+      abacatePayConsent:
+        'I authorize this merchant to save my card and charge it for each subscription renewal until I cancel.',
+      abacatePayUnavailable:
+        'AbacatePay cannot process this checkout. Contact the merchant.',
+      abacatePayFailed:
+        'Check your card, CPF or CNPJ, and mobile number, then try again.',
+      abacatePayLoadFailed:
+        'The secure card form could not load. Refresh the page to try again.',
       asaasSandbox: 'Asaas sandbox · Visa test card',
       asaasTestCard:
         'This test uses a fictitious card and billing details. No money will move.',

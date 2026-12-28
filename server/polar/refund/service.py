@@ -17,6 +17,10 @@ from polar.enums import PaymentProcessor
 from polar.event.service import event as event_service
 from polar.event.system import OrderRefundedMetadata, SystemEvent, build_system_event
 from polar.exceptions import PolarError, PolarRequestValidationError, ResourceNotFound
+from polar.integrations.abacatepay.repository import (
+    AttemptRepository,
+    ConnectionRepository,
+)
 from polar.integrations.asaas.repository import AsaasConnectionRepository
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
@@ -232,25 +236,35 @@ class RefundService:
         if payment is None:
             raise RefundUnknownPayment(order.id, payment_type="order")
         repository = RefundRepository.from_session(session)
-        if payment.processor == PaymentProcessor.asaas:
+        if payment.processor in {PaymentProcessor.asaas, PaymentProcessor.abacatepay}:
             await OrderRepository.from_session(session).refresh_for_payment_update(
                 order
             )
             if order.refunds_blocked or not order.paid:
                 raise RefundsBlocked(order)
-            connection = await AsaasConnectionRepository.from_session(
-                session
-            ).get_active(order.organization_id, AsaasEnvironment.sandbox)
-            checkout = await asaas_connection_service.get_refund_checkout(
-                session, order, payment
-            )
-            if (
-                connection is None
-                or checkout is None
-                or checkout.asaas_connection_id != connection.id
-            ):
-                raise RefundsBlocked(order)
-            pending = await repository.get_pending_asaas(payment.id)
+            if payment.processor == PaymentProcessor.asaas:
+                connection = await AsaasConnectionRepository.from_session(
+                    session
+                ).get_active(order.organization_id, AsaasEnvironment.sandbox)
+                checkout = await asaas_connection_service.get_refund_checkout(
+                    session, order, payment
+                )
+                if (
+                    connection is None
+                    or checkout is None
+                    or checkout.asaas_connection_id != connection.id
+                ):
+                    raise RefundsBlocked(order)
+            else:
+                attempt = await AttemptRepository.from_session(session).get(payment.id)
+                if attempt is None or attempt.customer_id != order.customer_id:
+                    raise RefundsBlocked(order)
+                store = await ConnectionRepository.from_session(session).pinned(
+                    order.organization_id, attempt.connection_id
+                )
+                if not store or not store.enabled:
+                    raise RefundsBlocked(order)
+            pending = await repository.get_pending_request(payment)
             if pending is not None:
                 raise RefundPendingCreation(pending.id)
             disputes = await DisputeRepository.from_session(session).get_all_by_order(
@@ -261,8 +275,13 @@ class RefundService:
             if not 0 < amount <= order.refundable_amount:
                 raise RefundAmountTooHigh(order)
             if amount != order.refundable_amount or amount != payment.amount:
+                provider = (
+                    "Asaas"
+                    if payment.processor == PaymentProcessor.asaas
+                    else "AbacatePay"
+                )
                 raise RefundsBlocked(
-                    order, "Only full refunds are available for Asaas payments."
+                    order, f"Only full refunds are available for {provider} payments."
                 )
         else:
             raise RefundsBlocked(
@@ -291,11 +310,14 @@ class RefundService:
         refund.processor_reason = "requested"
         refund = await repository.create(refund, flush=True)
         await self._on_created(session, refund)
-        enqueue_job("asaas.refund", refund.id)
+        if payment.processor == PaymentProcessor.asaas:
+            enqueue_job("asaas.refund", refund.id)
+        else:
+            enqueue_job("abacatepay.refund", refund.id)
 
         return refund
 
-    async def finish_asaas_request(
+    async def finish_request(
         self,
         session: AsyncSession,
         order: Order,
@@ -316,7 +338,7 @@ class RefundService:
             await self._revoke_benefits(session, refund)
         await self._on_updated(session, refund)
 
-    async def reconcile_asaas(
+    async def reconcile_external(
         self, session: AsyncSession, order: Order, payment: Payment, refunded_total: int
     ) -> None:
         # Asaas has no stable refund ID. Apply only the increase in the sum of
@@ -338,8 +360,8 @@ class RefundService:
                 customer=order.customer,
                 subscription=order.subscription,
                 dispute=None,
-                processor=PaymentProcessor.asaas,
-                processor_id=f"asaas:{payment.id}:{refunded_total}",
+                processor=payment.processor,
+                processor_id=f"{payment.processor}:{payment.id}:{refunded_total}",
                 processor_reason="external",
                 revoke_benefits=order.subscription_id is None
                 and delta == order.refundable_amount,
@@ -518,7 +540,7 @@ class RefundService:
 
         if refund.succeeded:
             await self._on_succeeded(session, refund)
-        if refund.processor != PaymentProcessor.asaas or refund.succeeded:
+        if refund.processor == PaymentProcessor.stripe or refund.succeeded:
             await self._revoke_benefits(session, refund)
 
     async def _revoke_benefits(self, session: AsyncSession, refund: Refund) -> None:

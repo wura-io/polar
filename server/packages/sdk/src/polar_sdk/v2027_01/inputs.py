@@ -41,6 +41,16 @@ from polar_sdk.v2027_01.literals import (
 )
 
 
+class AbacatePayCard(typing.TypedDict):
+    token: str
+
+    tax_id: str
+
+    cellphone: str
+
+    auto_renew: bool
+
+
 class AddressInput(typing.TypedDict):
     line1: typing.NotRequired[str | None]
 
@@ -664,6 +674,49 @@ You can store up to **50 key-value pairs**."""
     type: typing.Literal["slack_shared_channel"]
 
     properties: typing.NotRequired[BenefitSlackSharedChannelCreateProperties]
+
+
+class CheckoutConfirmAbacatePay(typing.TypedDict):
+    """Confirm with a single-use token from the hosted AbacatePay card form."""
+
+    custom_field_data: typing.NotRequired[dict[str, str | int | bool | None]]
+    """Key-value object storing custom field values."""
+
+    product_id: typing.NotRequired[str]
+    """ID of the product to checkout. Must be present in the checkout's product list."""
+
+    amount: typing.NotRequired[int]
+    """Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices. """
+
+    seats: typing.NotRequired[int]
+    """Number of seats for seat-based pricing."""
+
+    units: typing.NotRequired[int]
+    """Number of units for unit-based pricing."""
+
+    is_business_customer: typing.NotRequired[bool]
+
+    customer_name: typing.NotRequired[str | None]
+
+    customer_email: typing.NotRequired[str | None]
+
+    customer_billing_name: typing.NotRequired[str | None]
+
+    customer_billing_address: typing.NotRequired[AddressInput]
+    """Billing address of the customer."""
+
+    locale: typing.NotRequired[str | None]
+
+    payment_method_type: typing.NotRequired[str | None]
+    """Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`."""
+
+    discount_code: typing.NotRequired[str | None]
+    """Discount code to apply to the checkout."""
+
+    allow_trial: typing.NotRequired[typing.Literal[False]]
+    """Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."""
+
+    abacatepay: AbacatePayCard | None
 
 
 class CheckoutConfirmAsaas(typing.TypedDict):
@@ -4487,7 +4540,10 @@ BenefitCreate: typing.TypeAlias = typing.Annotated[
 ]
 
 CheckoutConfirm: typing.TypeAlias = (
-    CheckoutConfirmStripe | CheckoutConfirmAsaas | CheckoutConfirmSharedPaymentToken
+    CheckoutConfirmStripe
+    | CheckoutConfirmAbacatePay
+    | CheckoutConfirmAsaas
+    | CheckoutConfirmSharedPaymentToken
 )
 
 CheckoutCreate: typing.TypeAlias = (

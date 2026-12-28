@@ -720,14 +720,17 @@ async def refund(
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid refund reason") from None
     payment = await PaymentRepository.from_session(session).get_succeeded_by_order(id)
-    if payment is None or payment.processor != PaymentProcessor.asaas:
+    if payment is None or payment.processor not in {
+        PaymentProcessor.asaas,
+        PaymentProcessor.abacatepay,
+    }:
         await add_toast(
             request, "No direct payment connection for this refund.", "error"
         )
         return
     if order.refundable_amount != order.total_amount:
         await add_toast(
-            request, "Only full refunds are available for Asaas payments.", "error"
+            request, "Only full refunds are available for direct payments.", "error"
         )
         return
     max_refundable = order.refundable_amount
@@ -769,7 +772,7 @@ async def refund(
     with modal("Refund order", open=True):
         with tag.div(classes="flex flex-col gap-4"):
             with tag.p():
-                text("Only full refunds are available for Asaas payments.")
+                text("Only full refunds are available for direct payments.")
             with FullRefundForm.render(
                 data=data,
                 hx_post=str(request.url_for("orders:refund", id=id)),

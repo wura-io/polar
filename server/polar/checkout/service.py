@@ -23,6 +23,7 @@ from polar.checkout.guard import has_product_checkout
 from polar.checkout.legacy_schemas import CheckoutProductPriceUpdateMixin
 from polar.checkout.schemas import (
     CheckoutConfirm,
+    CheckoutConfirmAbacatePay,
     CheckoutConfirmAsaas,
     CheckoutConfirmBase,
     CheckoutConfirmSharedPaymentToken,
@@ -51,6 +52,7 @@ from polar.event.system import (
     build_checkout_event,
 )
 from polar.exceptions import (
+    BadRequest,
     NotPermitted,
     PaymentNotReady,
     PolarError,
@@ -58,6 +60,7 @@ from polar.exceptions import (
     ResourceNotFound,
     ValidationError,
 )
+from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.card import (
     AsaasCardDeclined,
     AsaasSandboxCards,
@@ -603,7 +606,12 @@ class CheckoutService:
         )
         checkout = Checkout(
             payment_processor=processor,
-            asaas_connection_id=connection_id,
+            asaas_connection_id=connection_id
+            if processor == PaymentProcessor.asaas
+            else None,
+            abacatepay_connection_id=connection_id
+            if processor == PaymentProcessor.abacatepay
+            else None,
             client_secret=generate_token(prefix=CHECKOUT_CLIENT_SECRET_PREFIX),
             amount=amount,
             currency=currency,
@@ -676,6 +684,13 @@ class CheckoutService:
                 and checkout.customer.billing_address.has_address()
             ):
                 checkout.is_business_customer = True
+
+        if processor == PaymentProcessor.abacatepay:
+            checkout.payment_processor_metadata = (
+                await abacatepay_service.checkout_metadata(
+                    session, product.organization.id, connection_id
+                )
+            )
 
         # `None` locale would opt in to browser-based language detection.
         # If people haven't opted in to this yet, we hardcode the default locale
@@ -909,7 +924,12 @@ class CheckoutService:
             embed_origin=embed_origin,
             customer_ip_address=ip_address,
             payment_processor=processor,
-            asaas_connection_id=connection_id,
+            asaas_connection_id=connection_id
+            if processor == PaymentProcessor.asaas
+            else None,
+            abacatepay_connection_id=connection_id
+            if processor == PaymentProcessor.abacatepay
+            else None,
             success_url=checkout_link.success_url,
             return_url=checkout_link.return_url,
             user_metadata=checkout_link.user_metadata,
@@ -984,6 +1004,13 @@ class CheckoutService:
                     **(checkout.user_metadata or {}),
                     key: value,
                 }
+
+        if processor == PaymentProcessor.abacatepay:
+            checkout.payment_processor_metadata = (
+                await abacatepay_service.checkout_metadata(
+                    session, checkout_link.organization.id, connection_id
+                )
+            )
 
         # Allow people setting locale on checkout links
         #
@@ -1090,17 +1117,29 @@ class CheckoutService:
         self._set_final_price(checkout)
         if checkout.is_payment_form_required:
             if (
-                checkout.payment_processor != PaymentProcessor.asaas
-                or checkout.asaas_connection_id is None
+                checkout.payment_processor == PaymentProcessor.asaas
+                and checkout.asaas_connection_id
             ):
+                matches = isinstance(checkout_confirm, CheckoutConfirmAsaas)
+            elif (
+                checkout.payment_processor == PaymentProcessor.abacatepay
+                and checkout.abacatepay_connection_id
+            ):
+                matches = isinstance(checkout_confirm, CheckoutConfirmAbacatePay)
+            else:
                 raise PaymentNotReady(
                     "No direct payment connection supports this checkout."
                 )
-            if not isinstance(checkout_confirm, CheckoutConfirmAsaas):
+            if not matches:
                 raise NotPermitted("Confirmation does not match the payment processor.")
-        elif isinstance(checkout_confirm, CheckoutConfirmSharedPaymentToken) or (
-            isinstance(checkout_confirm, CheckoutConfirmStripe)
-            and checkout_confirm.confirmation_token_id is not MISSING
+        elif (
+            isinstance(checkout_confirm, CheckoutConfirmAbacatePay)
+            and checkout_confirm.abacatepay is not None
+            or isinstance(checkout_confirm, CheckoutConfirmSharedPaymentToken)
+            or (
+                isinstance(checkout_confirm, CheckoutConfirmStripe)
+                and checkout_confirm.confirmation_token_id is not MISSING
+            )
         ):
             raise NotPermitted("A free checkout does not accept a payment token.")
         errors: list[ValidationError] = []
@@ -1165,7 +1204,9 @@ class CheckoutService:
             auth_subject,
             checkout,
             checkout_confirm
-            if isinstance(checkout_confirm, CheckoutConfirmAsaas)
+            if isinstance(
+                checkout_confirm, (CheckoutConfirmAsaas, CheckoutConfirmAbacatePay)
+            )
             else None,
         )
         if not checkout.is_payment_form_required:
@@ -1195,7 +1236,7 @@ class CheckoutService:
         session: AsyncSession,
         auth_subject: AuthSubject[User | Anonymous],
         checkout: Checkout,
-        confirmation: CheckoutConfirmAsaas | None,
+        confirmation: CheckoutConfirmAsaas | CheckoutConfirmAbacatePay | None,
     ) -> bool:
         async with self._create_or_update_customer(session, auth_subject, checkout) as (
             customer,
@@ -1233,14 +1274,23 @@ class CheckoutService:
                 raise DiscountRedemptionLimitReached(checkout)
             if not checkout.is_payment_form_required:
                 return generate_session
+            if checkout.payment_method_type not in (None, "card"):
+                raise NotPermitted("This checkout only accepts card payments.")
+            if isinstance(confirmation, CheckoutConfirmAbacatePay):
+                await session.flush()
+                try:
+                    await abacatepay_service.confirm(
+                        session, checkout, confirmation.abacatepay
+                    )
+                except BadRequest as exc:
+                    raise PaymentError(checkout, None, exc.message) from None
+                return generate_session
             if confirmation is None or not checkout.supports_asaas_card:
                 raise PaymentError(
                     checkout,
                     None,
                     "This checkout does not support Asaas card payments.",
                 )
-            if checkout.payment_method_type not in (None, "card"):
-                raise NotPermitted("This checkout only accepts card payments.")
             auto_renew = confirmation.asaas_auto_renew is True
             if auto_renew != checkout.asaas_auto_renew_required:
                 raise PaymentError(
@@ -1319,6 +1369,29 @@ class CheckoutService:
             )
 
         product = checkout.product
+        if (
+            checkout.payment_processor == PaymentProcessor.abacatepay
+            and checkout.is_payment_required
+            and (
+                payment is None
+                or checkout.payment_processor_metadata.get("abacatepay_attempt")
+                != str(payment.id)
+                or (
+                    product.is_recurring
+                    and payment_method is None
+                    and payment.processor_metadata.get("missing_card_token") is not True
+                )
+                or (
+                    payment_method is not None
+                    and (
+                        payment_method.id != payment.id
+                        or payment_method.customer_id != checkout.customer_id
+                        or payment_method.processor != payment.processor
+                    )
+                )
+            )
+        ):
+            raise NotPermitted("Invalid AbacatePay fulfillment.")
         subscription: Subscription | None = None
         order: Order | None = None
         if product.is_recurring:
@@ -1511,6 +1584,7 @@ class CheckoutService:
                 "intent_client_secret",
                 "intent_next_action_type",
                 "asaas_challenge",
+                "abacatepay_attempt",
             }
         }
         session.add(checkout)
@@ -1538,9 +1612,12 @@ class CheckoutService:
         if checkout.status != CheckoutStatus.confirmed:
             return checkout
 
-        # An Asaas charge can settle after the client disconnects. Only the
+        # A direct charge can settle after the client disconnects. Only the
         # verification job can resolve it; never reopen it for another charge.
-        if checkout.payment_processor == PaymentProcessor.asaas:
+        if checkout.payment_processor in (
+            PaymentProcessor.asaas,
+            PaymentProcessor.abacatepay,
+        ):
             return checkout
 
         raise PaymentNotReady("No direct payment connection supports this checkout.")
@@ -2532,6 +2609,7 @@ class CheckoutService:
         checkout = await self._update_ip_country(session, checkout, ip_country)
 
         exclude = {
+            "abacatepay",
             "asaas_test_card",
             "asaas_auto_renew",
             "product_id",

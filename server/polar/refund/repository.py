@@ -14,7 +14,7 @@ from polar.kit.repository import (
     RepositorySortingMixin,
     SortingClause,
 )
-from polar.models import Refund
+from polar.models import Payment, Refund
 from polar.models.refund import RefundStatus
 
 from .sorting import RefundSortProperty
@@ -28,12 +28,12 @@ class RefundRepository(
 ):
     model = Refund
 
-    async def get_pending_asaas(self, payment_id: UUID) -> Refund | None:
+    async def get_pending_request(self, payment: Payment) -> Refund | None:
         statement = (
             self.get_base_statement()
             .where(
-                Refund.payment_id == payment_id,
-                Refund.processor == PaymentProcessor.asaas,
+                Refund.payment_id == payment.id,
+                Refund.processor == payment.processor,
                 Refund.status == RefundStatus.pending,
             )
             .options(joinedload(Refund.dispute), joinedload(Refund.organization))
@@ -41,11 +41,11 @@ class RefundRepository(
         )
         return await self.get_one_or_none(statement)
 
-    async def claim_asaas_request(self, refund_id: UUID) -> bool:
+    async def claim_request(self, refund_id: UUID, processor: PaymentProcessor) -> bool:
         refund = await self.get_by_id(refund_id, for_update=True)
         if (
             refund is None
-            or refund.processor != PaymentProcessor.asaas
+            or refund.processor != processor
             or refund.status != RefundStatus.pending
             or refund.processor_reason != "requested"
         ):

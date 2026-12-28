@@ -45,7 +45,8 @@ const getConfirmedState = async (
     return { status: 'succeeded' }
   }
   if (
-    order?.payment_processor_metadata?.processor === 'asaas' &&
+    (order?.payment_processor_metadata?.processor === 'asaas' ||
+      order?.payment_processor_metadata?.processor === 'abacatepay') &&
     order.payment_processor_metadata.intent_status === 'requires_payment_method'
   ) {
     return { status: 'failed', error: PAYMENT_FAILED }
@@ -198,18 +199,21 @@ export const useOrderPayment = ({
       current.status === 'failed' ? { status: 'idle' } : current,
     )
 
-  const payAsaas = async (
-    replacement: schemas['CustomerOrderPayAsaas']['replacement'],
+  const paySubscriptionCard = async (
+    processor: 'asaas' | 'abacatepay',
+    replacement?: schemas['CustomerOrderPayAsaas']['replacement'],
   ) => {
     setState({ status: 'paying' })
     try {
-      const { error, response } = await api.POST(
-        '/v1/customer-portal/orders/{id}/pay-asaas',
-        {
-          params: { path: { id: orderId } },
-          body: { replacement },
-        },
-      )
+      const { error, response } =
+        processor === 'abacatepay'
+          ? await api.POST('/v1/customer-portal/orders/{id}/pay-abacatepay', {
+              params: { path: { id: orderId } },
+            })
+          : await api.POST('/v1/customer-portal/orders/{id}/pay-asaas', {
+              params: { path: { id: orderId } },
+              body: { replacement },
+            })
       if (error && response.status !== 409 && response.status < 500) {
         fail(extractApiErrorMessage(error, PAYMENT_FAILED))
         return
@@ -220,5 +224,9 @@ export const useOrderPayment = ({
     setState({ status: 'confirming' })
   }
 
-  return { state, pay, payAsaas, confirmRedirect, clearError }
+  const payAsaas = (
+    replacement: schemas['CustomerOrderPayAsaas']['replacement'],
+  ) => paySubscriptionCard('asaas', replacement)
+  const payAbacatePay = () => paySubscriptionCard('abacatepay')
+  return { state, pay, payAsaas, payAbacatePay, confirmRedirect, clearError }
 }

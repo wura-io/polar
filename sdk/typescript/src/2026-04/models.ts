@@ -914,7 +914,7 @@ export type OrganizationStatus =
 /**
  * PaymentProcessor
  */
-export type PaymentProcessor = "stripe" | "asaas";
+export type PaymentProcessor = "stripe" | "asaas" | "abacatepay";
 /**
  * PaymentSortProperty
  */

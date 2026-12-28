@@ -21,7 +21,7 @@ Pin charges, refunds and reconciliation to the seller's connection and environme
 - Orders describe what was sold. A confirmed payment establishes the sale. Provider settlement is not a second sale.
 - Initialize the fork with an empty database and separate queues. The initial revision creates only the fork's schema. It does not upgrade an upstream database. Never replay money movement to fill a reporting gap.
 - A missing fee, exchange rate or effective date can make a metric unavailable. Don't convert currencies at parity.
-- Operators provide KMS, storage, durable queues and database backups independently of the infrastructure tool. ADR-0006, ADR-0008 and ADR-0010 still apply.
+- Operators provide KMS, storage, durable queues and database backups independently of the infrastructure tool. ADR-0008 and ADR-0010 still apply.
 
 ## References
 
