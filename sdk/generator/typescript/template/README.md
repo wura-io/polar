@@ -8,9 +8,9 @@ The Asaas integration is for sandbox cards only.
 ## Wura checkout
 
 Use a server-side organization token from your fork and set `POLAR_API_URL` to
-its API origin (without `/v1`). `serverUrl` overrides `environment`. The older
-`baseUrl` option still works; set only one. Without either, the SDK targets
-Polar's hosted API. Never pass an Asaas key to this client.
+its API URL without `/v1` or a trailing slash. `baseUrl` overrides `environment`.
+Without `baseUrl`, the SDK targets Polar's hosted API. Never pass an Asaas key
+to this client.
 
 ```typescript
 import { createPolar } from "@polar-sh/sdk/2027-01";
@@ -19,7 +19,7 @@ const { POLAR_API_URL, POLAR_ACCESS_TOKEN, POLAR_PRODUCT_ID } = process.env;
 if (!POLAR_API_URL || !POLAR_ACCESS_TOKEN || !POLAR_PRODUCT_ID) {
   throw new Error("Set the fork API origin, organization token and product ID");
 }
-const polar = createPolar({ accessToken: POLAR_ACCESS_TOKEN, serverUrl: POLAR_API_URL });
+const polar = createPolar({ accessToken: POLAR_ACCESS_TOKEN, baseUrl: POLAR_API_URL });
 const checkout = await polar.checkouts.create({ products: [POLAR_PRODUCT_ID], currency: "brl" });
 console.log(checkout.payment_processor);
 ```

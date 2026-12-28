@@ -175,23 +175,7 @@ def resolve_base_url(
     servers: collections.abc.Mapping[_EnvironmentT, str],
     environment: _EnvironmentT,
     base_url: str | None,
-    server_url: str | None = None,
 ) -> str:
-    if server_url is not None:
-        if base_url is not None:
-            raise ValueError("Provide either server_url or base_url, not both")
-        url = httpx2.URL(server_url)
-        if (
-            url.scheme not in ("http", "https")
-            or not url.host
-            or url.userinfo
-            or url.query
-            or url.fragment
-        ):
-            raise ValueError(
-                "server_url must be an HTTP(S) API URL without credentials, query or fragment"
-            )
-        return str(url).rstrip("/")
     if base_url is not None:
         return base_url
     try:

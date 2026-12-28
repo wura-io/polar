@@ -8,16 +8,16 @@ The Asaas integration is for sandbox cards only.
 ## Wura checkout
 
 Use a server-side organization token from your fork and set `POLAR_API_URL` to
-its API origin (without `/v1`). `server_url` overrides `environment` for both
-`Polar` and `PolarAsync`. The older `base_url` option still works; set only one.
-Without either, the SDK targets Polar's hosted API. Never pass an Asaas key to this client.
+its API URL without `/v1` or a trailing slash. `base_url` overrides `environment`
+for both `Polar` and `PolarAsync`. Without `base_url`, the SDK targets Polar's
+hosted API. Never pass an Asaas key to this client.
 
 ```python
 import os
 
 from polar.v2027_01 import Polar
 
-polar = Polar(os.environ["POLAR_ACCESS_TOKEN"], server_url=os.environ["POLAR_API_URL"])
+polar = Polar(os.environ["POLAR_ACCESS_TOKEN"], base_url=os.environ["POLAR_API_URL"])
 checkout = polar.checkouts.create(products=[os.environ["POLAR_PRODUCT_ID"]], currency="brl")
 print(checkout.payment_processor)
 ```

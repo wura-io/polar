@@ -291,21 +291,6 @@ def test_resolve_base_url_invalid_environment() -> None:
         resolve_base_url(SERVERS, "invalid", None)
 
 
-def test_self_hosted_server_url() -> None:
-    with Polar(
-        "test", environment="sandbox", server_url="http://localhost:8101/polar/"
-    ) as polar:
-        request = polar._client._client.build_request("GET", "/v1/orders/")
-        assert str(request.url) == "http://localhost:8101/polar/v1/orders/"
-
-
-def test_conflicting_server_urls() -> None:
-    with pytest.raises(ValueError, match="either server_url or base_url"):
-        PolarAsync(
-            "test", server_url="https://self.test", base_url="https://other.test"
-        )
-
-
 @pytest.fixture(params=[SyncClientBase, AsyncClientBase])
 def client(request) -> SyncClientBase | AsyncClientBase:
     cls = request.param

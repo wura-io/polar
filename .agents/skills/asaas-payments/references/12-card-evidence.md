@@ -72,9 +72,9 @@ from the callback alone.
 
 - Use the [fork releases](https://github.com/wura-io/polar/releases). The
   wheel and npm tarball keep upstream import paths. Pin the exact artifact,
-  verify `SHA256SUMS`, and set `server_url` / `serverUrl` to the fork API
-  without `/v1`. The legacy `base_url` / `baseUrl` options still work; do not
-  combine both. The built-in environments point to upstream Polar.
+  verify `SHA256SUMS`, and set `base_url` / `baseUrl` to the fork API URL
+  without `/v1` or a trailing slash. The built-in environments point to
+  upstream Polar.
 - Regenerate from all server API versions per `sdk/generator/AGENTS.md`.
   Keep TS, Python and internal Python on the same release. Do not trigger
   upstream npm or PyPI publishing for a GitHub-only fork release.

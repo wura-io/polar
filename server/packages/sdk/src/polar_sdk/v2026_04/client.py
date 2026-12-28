@@ -84,7 +84,6 @@ class Polar(PolarSyncBase):
         *,
         environment: Environment = "production",
         base_url: str | None = None,
-        server_url: str | None = None,
         timeout: RequestTimeout | None = 5.0,
         organization_id: str | None = None,
         organization_external_id: None = None,
@@ -96,7 +95,6 @@ class Polar(PolarSyncBase):
         *,
         environment: Environment = "production",
         base_url: str | None = None,
-        server_url: str | None = None,
         timeout: RequestTimeout | None = 5.0,
         organization_id: None = None,
         organization_external_id: str | None = None,
@@ -107,12 +105,11 @@ class Polar(PolarSyncBase):
         *,
         environment: Environment = "production",
         base_url: str | None = None,
-        server_url: str | None = None,
         timeout: RequestTimeout | None = 5.0,
         organization_id: str | None = None,
         organization_external_id: str | None = None,
     ) -> None:
-        resolved_base_url = resolve_base_url(SERVERS, environment, base_url, server_url)
+        resolved_base_url = resolve_base_url(SERVERS, environment, base_url)
         super().__init__(
             resolved_base_url,
             access_token,
@@ -162,7 +159,6 @@ class PolarAsync(PolarAsyncBase):
         *,
         environment: Environment = "production",
         base_url: str | None = None,
-        server_url: str | None = None,
         timeout: RequestTimeout | None = 5.0,
         organization_id: str | None = None,
         organization_external_id: None = None,
@@ -180,7 +176,6 @@ class PolarAsync(PolarAsyncBase):
         *,
         environment: Environment = "production",
         base_url: str | None = None,
-        server_url: str | None = None,
         timeout: RequestTimeout | None = 5.0,
         organization_id: None = None,
         organization_external_id: str | None = None,
@@ -197,7 +192,6 @@ class PolarAsync(PolarAsyncBase):
         *,
         environment: Environment = "production",
         base_url: str | None = None,
-        server_url: str | None = None,
         timeout: RequestTimeout | None = 5.0,
         organization_id: str | None = None,
         organization_external_id: str | None = None,
@@ -208,7 +202,7 @@ class PolarAsync(PolarAsyncBase):
         on_event_rejected: OnRejected | None = None,
         outpost: OutpostOptions | None = None,
     ) -> None:
-        resolved_base_url = resolve_base_url(SERVERS, environment, base_url, server_url)
+        resolved_base_url = resolve_base_url(SERVERS, environment, base_url)
         super().__init__(
             resolved_base_url,
             access_token,
