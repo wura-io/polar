@@ -1582,7 +1582,7 @@ class TestConfirmOrganizationReviewed:
                 session, organization, 15000
             )
 
-    async def test_enqueues_release_held_payouts(
+    async def test_does_not_release_held_payouts(
         self,
         mocker: MockerFixture,
         session: AsyncSession,
@@ -1596,9 +1596,9 @@ class TestConfirmOrganizationReviewed:
         )
 
         assert result is not None
-        enqueue_job_mock.assert_any_call(
-            "payout.release_held_payouts",
-            account_id=organization.account_id,
+        assert not any(
+            call.args[0].startswith("payout.")
+            for call in enqueue_job_mock.call_args_list
         )
 
     async def test_race_lost_returns_none(
@@ -1819,7 +1819,7 @@ class TestDenyOrganization:
         # Then
         assert result.status == OrganizationStatus.DENIED
 
-    async def test_enqueues_cancel_pending_payouts(
+    async def test_does_not_cancel_pending_payouts(
         self,
         mocker: MockerFixture,
         session: AsyncSession,
@@ -1830,9 +1830,9 @@ class TestDenyOrganization:
 
         await organization_service.deny_organization(session, organization)
 
-        enqueue_job_mock.assert_any_call(
-            "payout.cancel_account_payouts",
-            account_id=organization.account_id,
+        assert not any(
+            call.args[0].startswith("payout.")
+            for call in enqueue_job_mock.call_args_list
         )
 
     async def test_enqueues_stripe_reject_when_reason_given(
@@ -1901,7 +1901,7 @@ class TestBlockOrganization:
 
         assert result.status == OrganizationStatus.BLOCKED
 
-    async def test_enqueues_cancel_pending_payouts(
+    async def test_does_not_cancel_pending_payouts(
         self,
         mocker: MockerFixture,
         session: AsyncSession,
@@ -1912,9 +1912,9 @@ class TestBlockOrganization:
 
         await organization_service.block_organization(session, organization)
 
-        enqueue_job_mock.assert_any_call(
-            "payout.cancel_account_payouts",
-            account_id=organization.account_id,
+        assert not any(
+            call.args[0].startswith("payout.")
+            for call in enqueue_job_mock.call_args_list
         )
 
     async def test_enqueues_stripe_reject_when_reason_given(
@@ -1988,9 +1988,9 @@ class TestResetOnboardingForReview:
         notes = await _notes(session, result)
         assert f"reset from {status.get_display_name()} to Created" in notes
         assert "admin@example.com" in notes
-        enqueue_job_mock.assert_called_once_with(
-            "payout.cancel_held_payouts",
-            account_id=organization.account_id,
+        assert not any(
+            call.args[0].startswith("payout.")
+            for call in enqueue_job_mock.call_args_list
         )
 
     @pytest.mark.parametrize(
@@ -5206,7 +5206,7 @@ class TestSetOrganizationOffboarding:
         notes = await _notes(session, result)
         assert "Requested by merchant" in notes
 
-    async def test_enqueues_cancel_pending_payouts(
+    async def test_does_not_cancel_pending_payouts(
         self,
         mocker: MockerFixture,
         session: AsyncSession,
@@ -5217,9 +5217,9 @@ class TestSetOrganizationOffboarding:
 
         await organization_service.set_organization_offboarding(session, organization)
 
-        enqueue_job_mock.assert_any_call(
-            "payout.cancel_account_payouts",
-            account_id=organization.account_id,
+        assert not any(
+            call.args[0].startswith("payout.")
+            for call in enqueue_job_mock.call_args_list
         )
 
 
@@ -5911,7 +5911,7 @@ class TestSetPayoutAccount:
         assert updated_org.status == OrganizationStatus.ACTIVE
 
     @pytest.mark.auth
-    async def test_swap_cancels_held_payouts(
+    async def test_swap_preserves_held_payouts(
         self,
         mocker: MockerFixture,
         session: AsyncSession,
@@ -5937,10 +5937,9 @@ class TestSetPayoutAccount:
             session, organization, new_payout_account
         )
 
-        enqueue_job_mock.assert_any_call(
-            "payout.cancel_held_payouts",
-            account_id=organization.account_id,
-            payout_account_id=old_payout_account.id,
+        assert not any(
+            call.args[0].startswith("payout.")
+            for call in enqueue_job_mock.call_args_list
         )
 
     @pytest.mark.auth
@@ -6027,13 +6026,13 @@ class TestStatusTransitions:
             == STATUS_CAPABILITIES[OrganizationStatus.OFFBOARDED]
         )
 
-    async def test_offboarded_enables_payout_blocks_payments(
+    async def test_offboarded_blocks_payouts_and_payments(
         self,
         organization: Organization,
     ) -> None:
         organization.status = OrganizationStatus.OFFBOARDING
         organization.set_status(OrganizationStatus.OFFBOARDED)
-        assert organization.can_payout is True
+        assert organization.capabilities["payouts"] is False
         assert organization.can_accept_payments is False
         assert organization.can_renew_subscriptions is False
         assert organization.can_refund is False
@@ -6355,18 +6354,18 @@ class TestSetCapability:
     ) -> None:
         organization.set_status(OrganizationStatus.ACTIVE)
         assert organization.capabilities is not None
-        assert organization.capabilities["payouts"] is True
+        assert organization.capabilities["refunds"] is True
 
         result = await organization_service.set_capability(
             session,
             organization,
-            "payouts",
+            "refunds",
             False,
-            reason="Investigating suspicious withdrawal pattern",
+            reason="Investigating refund activity",
         )
 
         assert result.capabilities is not None
-        assert result.capabilities["payouts"] is False
+        assert result.capabilities["refunds"] is False
         assert result.capabilities["checkout_payments"] is True
 
     @pytest.mark.parametrize(
@@ -6411,14 +6410,14 @@ class TestSetCapability:
         await organization_service.set_capability(
             session,
             organization,
-            "payouts",
+            "refunds",
             False,
             reason="Manual ops hold",
             admin_email="ops@polar.sh",
         )
 
         notes = await _notes(session, organization)
-        assert "Capability 'payouts' disabled by ops@polar.sh" in notes
+        assert "Capability 'refunds' disabled by ops@polar.sh" in notes
         assert "Reason: Manual ops hold" in notes
 
     async def test_noop_when_unchanged(
@@ -6433,7 +6432,7 @@ class TestSetCapability:
         await organization_service.set_capability(
             session,
             organization,
-            "payouts",
+            "refunds",
             True,
             reason="Already enabled, should not change",
         )
@@ -6441,7 +6440,7 @@ class TestSetCapability:
         assert organization.capabilities == initial
         assert await _notes(session, organization) == ""
 
-    async def test_status_transition_resets_override(
+    async def test_status_transition_keeps_override(
         self,
         session: AsyncSession,
         organization: Organization,
@@ -6450,16 +6449,16 @@ class TestSetCapability:
         await organization_service.set_capability(
             session,
             organization,
-            "payouts",
+            "refunds",
             False,
-            reason="Temporary hold for KYC recheck",
+            reason="Temporary refund restriction",
         )
         assert organization.capabilities is not None
-        assert organization.capabilities["payouts"] is False
+        assert organization.capabilities["refunds"] is False
 
         organization.set_status(OrganizationStatus.REVIEW)
         assert organization.capabilities is not None
-        # REVIEW default for payouts is False, and checkout_payments defaults True.
+        assert organization.capabilities["refunds"] is False
         assert organization.capabilities["checkout_payments"] is True
 
 

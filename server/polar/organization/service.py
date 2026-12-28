@@ -1117,11 +1117,6 @@ class OrganizationService:
         organization.snooze_type = None
         organization.onboarding_resubmission_requested_at = datetime.now(UTC)
 
-        enqueue_job(
-            "payout.cancel_held_payouts",
-            account_id=organization.account_id,
-        )
-
         review_repository = OrganizationReviewRepository.from_session(session)
         review = await review_repository.get_by_organization(organization.id)
         if review is not None:
@@ -1350,31 +1345,11 @@ class OrganizationService:
         if any(linked.id != organization.id for linked in linked_organizations):
             raise PayoutAccountAlreadyLinked()
 
-        previous_payout_account_id = organization.payout_account_id
-
         await organization_repository.update(
             organization,
             update_dict={"payout_account_id": payout_account.id},
             flush=True,
         )
-
-        # A held payout pins the payout account it was created against, so a
-        # rebind would release to a stale account. Cancel held payouts on swap
-        # (they refund their fees, so re-requesting is safe); leave pending ones,
-        # whose transfer may already be in flight. Scope the cancel to the
-        # previous payout account so a held payout already created against the
-        # new account isn't swept up. Emitted as an event to keep the payout
-        # layer out of this service.
-        account_changed = (
-            previous_payout_account_id is not None
-            and previous_payout_account_id != payout_account.id
-        )
-        if account_changed and organization.account_id is not None:
-            enqueue_job(
-                "payout.cancel_held_payouts",
-                account_id=organization.account_id,
-                payout_account_id=previous_payout_account_id,
-            )
 
         enqueue_job(
             "organization.sync_payout_account_website",
@@ -1580,15 +1555,6 @@ class OrganizationService:
 
         return organization
 
-    def _enqueue_cancel_pending_payouts(self, organization: Organization) -> None:
-        """Cancel in-flight (held/pending) payouts when an org leaves the
-        review flow to a terminal state (denied, blocked, offboarding)."""
-        if organization.account_id is not None:
-            enqueue_job(
-                "payout.cancel_account_payouts",
-                account_id=organization.account_id,
-            )
-
     def _enqueue_reject_stripe_account(
         self, organization: Organization, reason: StripeAccountRejectReason
     ) -> None:
@@ -1611,7 +1577,6 @@ class OrganizationService:
         """Block an organization by setting status to BLOCKED."""
         self.set_status(organization, OrganizationStatus.BLOCKED)
         session.add(organization)
-        self._enqueue_cancel_pending_payouts(organization)
         if stripe_reject_reason is not None:
             self._enqueue_reject_stripe_account(organization, stripe_reject_reason)
         return organization
@@ -1656,13 +1621,6 @@ class OrganizationService:
             now=datetime.now(UTC),
         )
 
-        # Only the worker that actually flipped the org to ACTIVE releases its
-        # held payouts; a lost race returns None and does nothing.
-        if confirmed is not None and confirmed.account_id is not None:
-            enqueue_job(
-                "payout.release_held_payouts",
-                account_id=confirmed.account_id,
-            )
         if confirmed is not None:
             enqueue_job(
                 "organization_domain.register_organization_payment_method_domains",
@@ -1946,7 +1904,6 @@ class OrganizationService:
         self.set_status(organization, OrganizationStatus.DENIED)
         session.add(organization)
 
-        self._enqueue_cancel_pending_payouts(organization)
         polar_self_service.enqueue_revoke_subscription(organization_id=organization.id)
         if stripe_reject_reason is not None:
             self._enqueue_reject_stripe_account(organization, stripe_reject_reason)
@@ -2458,7 +2415,6 @@ class OrganizationService:
             author=author,
         )
         session.add(organization)
-        self._enqueue_cancel_pending_payouts(organization)
         return organization
 
     def get_payment_status(self, organization: Organization) -> PaymentStatusResponse:

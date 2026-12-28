@@ -1,12 +1,10 @@
 from collections.abc import Sequence
-from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import Select, exists, func, select, update
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import joinedload
 
 from polar.authz.types import AccessibleOrganizationID
-from polar.config import settings
 from polar.enums import PayoutAccountType
 from polar.kit.repository import (
     Options,
@@ -16,7 +14,6 @@ from polar.kit.repository import (
     RepositorySortingMixin,
     SortingClause,
 )
-from polar.kit.utils import utc_now
 from polar.models import Organization, Payout, PayoutAttempt, Transaction
 from polar.models.payout import PayoutStatus
 from polar.payout.sorting import PayoutSortProperty
@@ -30,10 +27,6 @@ class PayoutRepository(
 ):
     model = Payout
     sorting_enum = PayoutSortProperty
-
-    async def count_by_account(self, account: UUID) -> int:
-        statement = self.get_base_statement().where(Payout.account_id == account)
-        return await self.count(statement)
 
     async def get_held_counts_by_accounts(
         self, account_ids: Sequence[UUID]
@@ -76,110 +69,12 @@ class PayoutRepository(
         count, total_amount = result.one()
         return count, total_amount
 
-    async def get_latest_by_account(self, account: UUID) -> Payout | None:
-        statement = (
-            self.get_base_statement()
-            .where(
-                Payout.account_id == account,
-                Payout.status != PayoutStatus.canceled,
-            )
-            .order_by(Payout.created_at.desc())
-            .limit(1)
-        )
-        return await self.get_one_or_none(statement)
-
     async def count_by_payout_account(self, payout_account_id: UUID) -> int:
         statement = self.get_base_statement().where(
             Payout.payout_account_id == payout_account_id,
             Payout.status != PayoutStatus.canceled,
         )
         return await self.count(statement)
-
-    async def get_by_account_and_statuses(
-        self,
-        account_id: UUID,
-        statuses: Sequence[PayoutStatus],
-        *,
-        payout_account_id: UUID | None = None,
-        options: Options = (),
-    ) -> Sequence[Payout]:
-        statement = (
-            self.get_base_statement()
-            .where(
-                Payout.account_id == account_id,
-                Payout.status.in_(statuses),
-            )
-            # Deterministic order so concurrent cancel jobs lock rows in the
-            # same order (FOR UPDATE in cancel()) and can't deadlock.
-            .order_by(Payout.created_at.asc(), Payout.id.asc())
-            .options(*options)
-        )
-        if payout_account_id is not None:
-            statement = statement.where(Payout.payout_account_id == payout_account_id)
-        return await self.get_all(statement)
-
-    async def release_held(self, payout_id: UUID) -> UUID | None:
-        """Move one held payout back to `pending`.
-
-        A conditional UPDATE so a concurrent release or cancel can't pay it twice.
-        """
-        statement = (
-            update(Payout)
-            .where(
-                Payout.id == payout_id,
-                Payout.status == PayoutStatus.held,
-                Payout.deleted_at.is_(None),
-            )
-            .values(status=PayoutStatus.pending)
-            .returning(Payout.id)
-        )
-        result = await self.session.execute(statement)
-        row = result.first()
-        return None if row is None else row[0]
-
-    async def release_held_by_account(self, account_id: UUID) -> Sequence[UUID]:
-        """Move every held payout for an account back to `pending`.
-
-        Returns the ids of the released payouts so the caller can enqueue the
-        Stripe transfer that was skipped while they were held. Done as a single
-        UPDATE ... RETURNING so concurrent releases can't double-release a row.
-        """
-        statement = (
-            update(Payout)
-            .where(
-                Payout.account_id == account_id,
-                Payout.status == PayoutStatus.held,
-                Payout.deleted_at.is_(None),
-            )
-            .values(status=PayoutStatus.pending)
-            .returning(Payout.id)
-        )
-        result = await self.session.execute(statement)
-        return [row[0] for row in result.all()]
-
-    async def get_all_stripe_pending(
-        self, delay: timedelta = settings.ACCOUNT_PAYOUT_DELAY
-    ) -> Sequence[Payout]:
-        """
-        Get all payouts that have no attempts yet and are ready to be triggered.
-        """
-        statement = (
-            self.get_base_statement()
-            .distinct(Payout.payout_account_id)
-            .where(
-                Payout.processor == PayoutAccountType.stripe,
-                Payout.created_at < utc_now() - delay,
-                # Strictly `pending`: `held` payouts are not yet payable, so
-                # they must not be picked up by the hourly Stripe-transfer cron.
-                Payout.status == PayoutStatus.pending,
-                # Only include payouts that have no attempts yet
-                ~exists(
-                    select(PayoutAttempt).where(PayoutAttempt.payout_id == Payout.id)
-                ),
-            )
-            .order_by(Payout.payout_account_id.asc(), Payout.created_at.asc())
-        )
-        return await self.get_all(statement)
 
     async def get_by_account_and_invoice_number(
         self, account: UUID, invoice_number: str

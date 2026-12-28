@@ -385,7 +385,7 @@ class TestEditNote:
 
 @pytest.mark.anyio
 class TestResetOnboardingDialog:
-    async def test_warns_that_held_payouts_are_canceled(
+    async def test_existing_payouts_are_unchanged(
         self,
         backoffice_client: httpx2.AsyncClient,
         organization: Organization,
@@ -395,8 +395,7 @@ class TestResetOnboardingDialog:
         )
 
         assert response.status_code == 200
-        assert "Cancel pending-review payouts" in response.text
-        assert "return their reserved funds" in response.text
+        assert "Leave existing payouts unchanged" in response.text
 
     async def test_resets_organization(
         self,

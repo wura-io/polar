@@ -4975,6 +4975,7 @@ export interface paths {
     put?: never
     /**
      * Create
+     * @deprecated
      * @description **Scopes**: `payouts:write`
      */
     post: operations['payouts:create']
@@ -4993,6 +4994,7 @@ export interface paths {
     }
     /**
      * Get Estimate
+     * @deprecated
      * @description **Scopes**: `payouts:read`
      */
     get: operations['payouts:get_estimate']
@@ -28673,17 +28675,6 @@ export interface components {
       /** Detail */
       detail: string
     }
-    /** InsufficientBalance */
-    InsufficientBalance: {
-      /**
-       * Error
-       * @example InsufficientBalance
-       * @constant
-       */
-      error: 'InsufficientBalance'
-      /** Detail */
-      detail: string
-    }
     /** IntrospectTokenResponse */
     IntrospectTokenResponse: {
       /** Active */
@@ -40857,6 +40848,17 @@ export interface components {
        * @constant
        */
       error: 'ResourceNotFound'
+      /** Detail */
+      detail: string
+    }
+    /** ResourceUnavailable */
+    ResourceUnavailable: {
+      /**
+       * Error
+       * @example ResourceUnavailable
+       * @constant
+       */
+      error: 'ResourceUnavailable'
       /** Detail */
       detail: string
     }
@@ -65354,6 +65356,24 @@ export interface operations {
           'application/json': components['schemas']['Payout']
         }
       }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Gone */
+      410: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -65376,7 +65396,7 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description Payout estimate computed successfully. */
+      /** @description Successful Response */
       200: {
         headers: {
           [name: string]: unknown
@@ -65385,22 +65405,22 @@ export interface operations {
           'application/json': components['schemas']['PayoutEstimate']
         }
       }
-      /** @description The balance is insufficient to create a payout. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['InsufficientBalance']
-        }
-      }
-      /** @description Account not found. */
+      /** @description Not Found */
       404: {
         headers: {
           [name: string]: unknown
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Gone */
+      410: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceUnavailable']
         }
       }
       /** @description Validation Error */

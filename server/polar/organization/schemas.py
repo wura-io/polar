@@ -14,6 +14,7 @@ from pydantic import (
     PlainSerializer,
     StringConstraints,
     computed_field,
+    field_validator,
     model_validator,
 )
 from pydantic.json_schema import SkipJsonSchema
@@ -207,6 +208,12 @@ class OrganizationCapabilities(Schema):
     dashboard_access: bool = Field(
         description="Whether the organization can access the dashboard."
     )
+
+    @field_validator("payouts")
+    @classmethod
+    def disable_legacy_payouts(cls, value: bool) -> bool:
+        # Existing organizations may still have a stored grant.
+        return False
 
 
 def _coerce_overview_metrics(value: Any) -> Any:

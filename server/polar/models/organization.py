@@ -364,7 +364,6 @@ class OrganizationCapabilities(TypedDict):
 CapabilityName = Literal[
     "checkout_payments",
     "subscription_renewals",
-    "payouts",
     "refunds",
     "api_access",
     "dashboard_access",
@@ -398,9 +397,7 @@ STATUS_CAPABILITIES: dict[OrganizationStatus, OrganizationCapabilities] = {
     OrganizationStatus.REVIEW: {
         "checkout_payments": True,
         "subscription_renewals": True,
-        # Allowed under review: the request is reserved and held until approval
-        # (see PayoutService.create), so `payouts` now means "may request".
-        "payouts": True,
+        "payouts": False,
         "refunds": True,
         "api_access": True,
         "dashboard_access": True,
@@ -408,7 +405,7 @@ STATUS_CAPABILITIES: dict[OrganizationStatus, OrganizationCapabilities] = {
     OrganizationStatus.SNOOZED: {
         "checkout_payments": True,
         "subscription_renewals": True,
-        "payouts": True,
+        "payouts": False,
         "refunds": True,
         "api_access": True,
         "dashboard_access": True,
@@ -416,7 +413,7 @@ STATUS_CAPABILITIES: dict[OrganizationStatus, OrganizationCapabilities] = {
     OrganizationStatus.ACTIVE: {
         "checkout_payments": True,
         "subscription_renewals": True,
-        "payouts": True,
+        "payouts": False,
         "refunds": True,
         "api_access": True,
         "dashboard_access": True,
@@ -437,12 +434,10 @@ STATUS_CAPABILITIES: dict[OrganizationStatus, OrganizationCapabilities] = {
         "api_access": True,
         "dashboard_access": True,
     },
-    # Terminal wind-down: new payments are blocked, but payouts are released so
-    # the merchant can withdraw their remaining balance (auto-processed, not held).
     OrganizationStatus.OFFBOARDED: {
         "checkout_payments": False,
         "subscription_renewals": False,
-        "payouts": True,
+        "payouts": False,
         "refunds": False,
         "api_access": True,
         "dashboard_access": True,
@@ -470,17 +465,11 @@ def transition_capabilities(
     """
     previous_defaults = STATUS_CAPABILITIES[previous_status]
     new_defaults = STATUS_CAPABILITIES[status]
-    return cast(
-        OrganizationCapabilities,
-        {
-            name: (
-                new_defaults[name]
-                if current.get(name, previous_defaults[name]) == previous_defaults[name]
-                else current[name]
-            )
-            for name in CAPABILITY_NAMES
-        },
-    )
+    capabilities = new_defaults.copy()
+    for name in CAPABILITY_NAMES:
+        if current.get(name, previous_defaults[name]) != previous_defaults[name]:
+            capabilities[name] = current[name]
+    return capabilities
 
 
 CAPABILITY_METADATA: dict[CapabilityName, tuple[str, str]] = {
@@ -491,10 +480,6 @@ CAPABILITY_METADATA: dict[CapabilityName, tuple[str, str]] = {
     "subscription_renewals": (
         "Subscription renewals",
         "Allow recurring billing cycles and dunning retries.",
-    ),
-    "payouts": (
-        "Payouts",
-        "Allow funds to be paid out to the payout account.",
     ),
     "refunds": (
         "Refunds",
@@ -957,15 +942,6 @@ class Organization(RateLimitGroupMixin, RecordModel):
     @classmethod
     def _can_renew_subscriptions_expression(cls) -> ColumnElement[bool]:
         return cls.capabilities["subscription_renewals"].as_boolean()
-
-    @hybrid_property
-    def can_payout(self) -> bool:
-        return self._capability("payouts")
-
-    @can_payout.inplace.expression
-    @classmethod
-    def _can_payout_expression(cls) -> ColumnElement[bool]:
-        return cls.capabilities["payouts"].as_boolean()
 
     @hybrid_property
     def can_refund(self) -> bool:

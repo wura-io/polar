@@ -1,20 +1,24 @@
-from typing import Annotated
+from typing import Annotated, Never
 
 from fastapi import Depends, Query
 from pydantic import UUID4
-from sqlalchemy.orm import joinedload
 
+from polar.auth.models import AuthSubject, User
 from polar.auth.permission import OrganizationPermission
 from polar.authz.service import assert_organization_permission
-from polar.exceptions import ResourceNotFound
+from polar.exceptions import ResourceNotFound, ResourceUnavailable
 from polar.kit.csv import CSVStreamingResponse
 from polar.kit.db.postgres import AsyncSessionMaker
 from polar.kit.pagination import ListResource, PaginationParamsQuery
-from polar.locker import Locker, get_locker
-from polar.models import Organization, Payout
 from polar.openapi import APITag
 from polar.organization.service import organization as organization_service
-from polar.postgres import AsyncSession, get_db_session, get_db_sessionmaker
+from polar.postgres import (
+    AsyncReadSession,
+    AsyncSession,
+    get_db_read_session,
+    get_db_session,
+    get_db_sessionmaker,
+)
 from polar.routing import APIRouter
 
 from . import auth as payouts_auth
@@ -27,7 +31,6 @@ from .schemas import (
     PayoutInvoice,
     PayoutListParams,
 )
-from .service import InsufficientBalance
 from .service import payout as payout_service
 
 router = APIRouter(prefix="/payouts", tags=["payouts", APITag.private])
@@ -56,73 +59,59 @@ async def list(
     )
 
 
+async def _reject_withdrawal(
+    session: AsyncReadSession,
+    auth_subject: AuthSubject[User],
+    organization_id: UUID4,
+) -> Never:
+    organization = await organization_service.get(
+        session, auth_subject, organization_id
+    )
+    if organization is None:
+        raise ResourceNotFound()
+
+    await assert_organization_permission(
+        session,
+        auth_subject,
+        organization.id,
+        OrganizationPermission.finance_manage,
+    )
+    raise ResourceUnavailable("Payouts are no longer supported.")
+
+
 @router.get(
     "/estimate",
     response_model=PayoutEstimate,
+    deprecated=True,
     responses={
-        200: {
-            "description": "Payout estimate computed successfully.",
-        },
-        400: {
-            "description": "The balance is insufficient to create a payout.",
-            "model": InsufficientBalance.schema(),
-        },
-        404: {"description": "Account not found.", "model": ResourceNotFound.schema()},
+        404: {"model": ResourceNotFound.schema()},
+        410: {"model": ResourceUnavailable.schema()},
     },
 )
 async def get_estimate(
     auth_subject: payouts_auth.PayoutsRead,
     organization_id: UUID4,
-    session: AsyncSession = Depends(get_db_session),
-) -> PayoutEstimate:
-    organization = await organization_service.get(
-        session,
-        auth_subject,
-        organization_id,
-        options=(
-            joinedload(Organization.account),
-            joinedload(Organization.payout_account),
-        ),
-    )
-    if organization is None:
-        raise ResourceNotFound()
-
-    await assert_organization_permission(
-        session,
-        auth_subject,
-        organization.id,
-        OrganizationPermission.finance_manage,
-    )
-    return await payout_service.estimate(session, organization)
+    session: AsyncReadSession = Depends(get_db_read_session),
+) -> Never:
+    await _reject_withdrawal(session, auth_subject, organization_id)
 
 
-@router.post("/", response_model=PayoutSchema, status_code=201)
+@router.post(
+    "/",
+    response_model=PayoutSchema,
+    status_code=201,
+    deprecated=True,
+    responses={
+        404: {"model": ResourceNotFound.schema()},
+        410: {"model": ResourceUnavailable.schema()},
+    },
+)
 async def create(
     auth_subject: payouts_auth.PayoutsWrite,
     payout_create: PayoutCreate,
-    session: AsyncSession = Depends(get_db_session),
-    locker: Locker = Depends(get_locker),
-) -> Payout:
-    organization_id = payout_create.organization_id
-    organization = await organization_service.get(
-        session,
-        auth_subject,
-        organization_id,
-        options=(
-            joinedload(Organization.account),
-            joinedload(Organization.payout_account),
-        ),
-    )
-    if organization is None:
-        raise ResourceNotFound()
-
-    await assert_organization_permission(
-        session,
-        auth_subject,
-        organization.id,
-        OrganizationPermission.finance_manage,
-    )
-    return await payout_service.create(session, locker, organization)
+    session: AsyncReadSession = Depends(get_db_read_session),
+) -> Never:
+    await _reject_withdrawal(session, auth_subject, payout_create.organization_id)
 
 
 @router.get(

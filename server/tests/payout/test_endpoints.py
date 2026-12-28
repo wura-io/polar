@@ -3,12 +3,10 @@ import uuid
 import pytest
 from fastapi import FastAPI
 from httpx2 import AsyncClient
-from pytest_mock import MockerFixture
 
 from polar.models import Organization, Payout, User, UserOrganization
 from polar.models.transaction import TransactionType
-from polar.payout.endpoints import payout_service  # type: ignore[attr-defined]
-from polar.payout.service import PayoutService
+from polar.models.user_organization import OrganizationRole
 from polar.postgres import AsyncSession, get_db_sessionmaker
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
@@ -161,6 +159,22 @@ class TestGetInvoice:
 
 @pytest.mark.anyio
 class TestCreate:
+    @pytest.mark.auth
+    async def test_finance_reader_cannot_manage_withdrawals(
+        self,
+        client: AsyncClient,
+        save_fixture: SaveFixture,
+        user_organization: UserOrganization,
+    ) -> None:
+        user_organization.role = OrganizationRole.finance
+        await save_fixture(user_organization)
+        params = {"organization_id": str(user_organization.organization_id)}
+
+        estimate = await client.get("/v1/payouts/estimate", params=params)
+        assert estimate.status_code == 403
+        response = await client.post("/v1/payouts/", json=params)
+        assert response.status_code == 403
+
     async def test_anonymous(self, client: AsyncClient) -> None:
         response = await client.post("/v1/payouts/", json={})
 
@@ -190,43 +204,3 @@ class TestCreate:
             "/v1/payouts/", json={"organization_id": str(organization.id)}
         )
         assert response.status_code == 404
-
-    @pytest.mark.auth
-    async def test_valid(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        mocker: MockerFixture,
-        client: AsyncClient,
-        user_organization: UserOrganization,
-        organization: Organization,
-    ) -> None:
-        account = await create_account(save_fixture, user_organization.user)
-        organization.account = account
-        await save_fixture(organization)
-
-        payout_account = await create_payout_account(
-            save_fixture, organization, user_organization.user
-        )
-        transaction = await create_transaction(
-            save_fixture, account=account, type=TransactionType.payout
-        )
-        payout = await create_payout(
-            save_fixture,
-            account=account,
-            payout_account=payout_account,
-            transaction=transaction,
-        )
-
-        mocker.patch.object(
-            payout_service,
-            "create",
-            spec=PayoutService.create,
-            return_value=payout,
-        )
-
-        response = await client.post(
-            "/v1/payouts/", json={"organization_id": str(organization.id)}
-        )
-
-        assert response.status_code == 201

@@ -2693,14 +2693,11 @@ async def reset_onboarding_dialog(
                         text("Change the organization status to Created")
                     with tag.li():
                         text(
-                            "Disable payments, renewals, payouts, and refunds until "
+                            "Disable payments, renewals, and refunds until "
                             "the organization is approved again"
                         )
                     with tag.li():
-                        text(
-                            "Cancel pending-review payouts and return their reserved "
-                            "funds to the organization's balance"
-                        )
+                        text("Leave existing payouts unchanged")
                     with tag.li():
                         text("Retire the current review so the AI review runs again")
                     with tag.li():
@@ -2781,12 +2778,6 @@ async def under_review_dialog(
                 with tag.ul(classes="list-disc list-inside space-y-1 text-sm"):
                     with tag.li():
                         text("Change the organization status to Ongoing Review")
-                    with tag.li():
-                        text(
-                            "Hold any payout requests for review instead of paying "
-                            "them out immediately. Held payouts are released "
-                            "automatically once the organization is approved."
-                        )
 
             with tag.div(classes="modal-action pt-6 border-t border-base-200"):
                 with tag.form(method="dialog"):
@@ -3463,8 +3454,6 @@ async def offboard_dialog(
                 with tag.ul(classes="list-disc list-inside space-y-1 text-sm"):
                     with tag.li():
                         text("Change the organization status to Offboarding")
-                    with tag.li():
-                        text("Block payouts while the organization is offboarding")
 
             _render_violated_aup_section_field(selected_section)
 
@@ -3580,8 +3569,7 @@ async def offboarded_dialog(
                     with tag.li():
                         text(
                             "Move the organization to Offboarded (terminal). New "
-                            "payments stay blocked and payouts are released so the "
-                            "merchant can withdraw their remaining balance."
+                            "payments stay blocked."
                         )
 
             with tag.div(
@@ -3603,13 +3591,13 @@ async def offboarded_dialog(
                                 f"{remaining_days} day(s) remain since the latest of "
                                 "the offboarding date and the last paid order. "
                                 "Completing now skips the rest of the wind-down "
-                                "period (chargeback and withdrawal window)."
+                                "period (chargeback window)."
                             )
                         else:
                             text(
                                 "The offboarding date is unknown, so the wind-down "
                                 "period can't be verified. Completing now skips any "
-                                "remaining chargeback and withdrawal window."
+                                "remaining chargeback window."
                             )
 
             with tag.div(classes="modal-action pt-6 border-t border-base-200"):
@@ -4751,18 +4739,9 @@ async def setup_account(
                     value=str(current.id),
                 ):
                     pass
-                with tag.p():
-                    text(
-                        "Payouts already transferred to Stripe will continue there. "
-                        "Switching cancels held payouts. If a transfer has not "
-                        "started by the time you switch, the transfer worker "
-                        "will cancel that payout. Canceled payouts can be requested again."
-                    )
             with tag.div(classes="alert alert-warning"):
                 with tag.span(classes="text-sm"):
-                    text(
-                        "New payouts for this organization must be processed manually in USD."
-                    )
+                    text("Payouts are disabled. Existing payouts will not change.")
 
             with tag.div(classes="form-control w-full"):
                 with tag.label(classes="label", **{"for": "manual-payout-country"}):

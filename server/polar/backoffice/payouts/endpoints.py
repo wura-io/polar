@@ -4,10 +4,9 @@ from collections.abc import Generator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Query, Request
-from pydantic import UUID4, BeforeValidator, ValidationError
-from pydantic_core import PydanticCustomError
+from pydantic import UUID4, BeforeValidator
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import joinedload
 from tagflow import attr, classes, tag, text
 
 from polar.backoffice.routing import BackofficeRouter
@@ -19,27 +18,20 @@ from polar.models import (
     Organization,
     Payout,
     PayoutAttempt,
-    Transaction,
 )
 from polar.models.payout import PayoutStatus
 from polar.models.payout_attempt import PayoutAttemptStatus
 from polar.payout.repository import PayoutRepository
 from polar.payout.service import (
     NoSyncableAttempt,
-    PayoutNotHeld,
-    PayoutNotManual,
-    PayoutNotPending,
 )
 from polar.payout.service import payout as payout_service
 from polar.payout.sorting import ListSorting, PayoutSortProperty
 from polar.postgres import AsyncSession, get_db_session
-from polar.worker import enqueue_job
 
-from .. import formatters
-from ..components import button, datatable, description_list, input, modal
+from ..components import button, datatable, description_list, input
 from ..layout import layout
 from ..toast import add_toast
-from .forms import RetryPayoutForm
 
 router = BackofficeRouter()
 
@@ -285,25 +277,6 @@ async def get(
     if payout is None:
         raise HTTPException(status_code=404)
 
-    can_retry = (
-        payout.processor == PayoutAccountType.stripe
-        and payout.status
-        not in (
-            PayoutStatus.canceled,
-            PayoutStatus.held,
-        )
-        and (
-            payout.status == PayoutStatus.failed
-            or len(payout.attempts) == 0
-            or sum(
-                attempt.amount
-                for attempt in payout.attempts
-                if attempt.status != PayoutAttemptStatus.failed
-            )
-            < payout.account_amount
-        )
-    )
-
     with layout(
         request,
         [
@@ -377,18 +350,6 @@ async def get(
 
                     with tag.div(classes="flex justify-end gap-2"):
                         if (
-                            payout.processor == PayoutAccountType.manual
-                            and payout.status == PayoutStatus.pending
-                        ):
-                            with tag.button(
-                                classes="btn btn-success",
-                                hx_get=str(
-                                    request.url_for("payouts:mark_paid", id=payout.id)
-                                ),
-                                hx_target="#modal",
-                            ):
-                                text("Mark as Paid")
-                        if (
                             payout.latest_attempt is not None
                             and payout.latest_attempt.processor_id is not None
                         ):
@@ -399,36 +360,6 @@ async def get(
                                 ),
                             ):
                                 text("Refresh")
-                        if can_retry:
-                            with tag.button(
-                                classes="btn btn-primary",
-                                hx_get=str(
-                                    request.url_for("payouts:retry", id=payout.id)
-                                ),
-                                hx_target="#modal",
-                            ):
-                                text("Retry Payout")
-                        if payout.status == PayoutStatus.held:
-                            with tag.button(
-                                classes="btn btn-success",
-                                hx_get=str(
-                                    request.url_for(
-                                        "payouts:release_held_payout", id=payout.id
-                                    )
-                                ),
-                                hx_target="#modal",
-                            ):
-                                text("Release Payout")
-                        if payout.is_cancelable:
-                            with tag.button(
-                                classes="btn btn-error",
-                                hx_get=str(
-                                    request.url_for("payouts:cancel", id=payout.id)
-                                ),
-                                hx_target="#modal",
-                            ):
-                                text("Cancel Payout")
-
                 with datatable.Datatable[PayoutAttempt, PayoutSortProperty](
                     datatable.DatatableAttrColumn("id", "Attempt ID", clipboard=True),
                     PayoutAttemptStatusColumn("status", "Status"),
@@ -439,327 +370,6 @@ async def get(
                     datatable.DatatableAttrColumn("failed_reason", "Failure Reason"),
                 ).render(request, payout.attempts):
                     pass
-
-
-@router.api_route("/{id}/retry", name="payouts:retry", methods=["GET", "POST"])
-async def retry(
-    request: Request,
-    id: UUID4,
-    session: AsyncSession = Depends(get_db_session),
-) -> None:
-    repository = PayoutRepository.from_session(session)
-    payout = await repository.get_by_id(id)
-
-    if payout is None:
-        raise HTTPException(status_code=404)
-
-    if payout.status == PayoutStatus.canceled:
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot retry a canceled payout.",
-        )
-
-    if payout.status == PayoutStatus.held:
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot retry a held payout while the organization is under review.",
-        )
-
-    if payout.processor != PayoutAccountType.stripe:
-        raise HTTPException(
-            status_code=400,
-            detail="Manual payouts cannot be retried. Use the 'Mark as Paid' action instead.",
-        )
-
-    remaining_amount = payout.account_amount - sum(
-        attempt.amount
-        for attempt in payout.attempts
-        if attempt.status != PayoutAttemptStatus.failed
-    )
-
-    validation_error: ValidationError | None = None
-
-    if request.method == "POST":
-        data = await request.form()
-        try:
-            form = RetryPayoutForm.model_validate_form(data)
-            if (
-                form.account_amount is not None
-                and form.account_amount > payout.account_amount
-            ):
-                raise ValidationError.from_exception_data(
-                    title="InvalidAmount",
-                    line_errors=[
-                        {
-                            "loc": ("account_amount",),
-                            "type": PydanticCustomError(
-                                "InvalidAmount",
-                                "Account amount is greater than the original payout amount",
-                            ),
-                            "input": form.account_amount,
-                        }
-                    ],
-                )
-            elif (
-                form.account_amount is not None
-                and form.account_amount > remaining_amount
-            ):
-                raise ValidationError.from_exception_data(
-                    title="InvalidAmount",
-                    line_errors=[
-                        {
-                            "loc": ("account_amount",),
-                            "type": PydanticCustomError(
-                                "InvalidAmount",
-                                "Account amount is greater than the remaining amount",
-                            ),
-                            "input": form.account_amount,
-                        }
-                    ],
-                )
-        except ValidationError as e:
-            validation_error = e
-        else:
-            # Enqueue the payout task
-            enqueue_job(
-                "payout.trigger_stripe_payout",
-                payout_id=payout.id,
-                account_amount=form.account_amount,
-            )
-
-            await add_toast(
-                request,
-                f"Payout retry enqueued for payout {payout.id}",
-                variant="success",
-            )
-
-            # Close the modal and refresh the page
-            with tag.div(hx_redirect=str(request.url_for("payouts:get", id=payout.id))):
-                pass
-            return
-
-    # GET method - show confirmation modal
-    with modal(f"Retry Payout {payout.id}", open=True):
-        with tag.div(classes="flex flex-col gap-4"):
-            with tag.p():
-                text(f"Are you sure you want to retry payout {payout.id}?")
-
-            with tag.p():
-                text("This will:")
-            with tag.ul(classes="list-disc list-inside"):
-                with tag.li():
-                    text("Create a new payout attempt")
-                with tag.li():
-                    text("Trigger a new Stripe payout")
-                with tag.li():
-                    text("Update the payout status accordingly")
-
-            with tag.p(classes="text-warning"):
-                text(
-                    f"Remaining amount: {formatters.currency(remaining_amount, payout.account_currency)}"
-                )
-
-            with RetryPayoutForm.render(
-                hx_post=str(request.url_for("payouts:retry", id=id)),
-                hx_target="#modal",
-                classes="flex flex-col gap-4",
-                validation_error=validation_error,
-                data={"account_amount": remaining_amount},
-            ):
-                with tag.div(classes="modal-action"):
-                    with tag.form(method="dialog"):
-                        with button(ghost=True):
-                            text("Cancel")
-                    with button(
-                        type="submit",
-                        variant="primary",
-                    ):
-                        text("Retry")
-
-
-@router.api_route("/{id}/mark-paid", name="payouts:mark_paid", methods=["GET", "POST"])
-async def mark_paid(
-    request: Request,
-    id: UUID4,
-    session: AsyncSession = Depends(get_db_session),
-) -> None:
-    repository = PayoutRepository.from_session(session)
-    if request.method == "POST":
-        payout = await repository.get_by_id(id, for_update=True)
-    else:
-        payout = await repository.get_by_id(id)
-
-    if payout is None:
-        raise HTTPException(status_code=404)
-
-    if request.method == "POST":
-        await payout_service.mark_manual_as_paid(session, payout)
-        await add_toast(
-            request, f"Payout {payout.id} marked as paid", variant="success"
-        )
-
-        with tag.div(hx_redirect=str(request.url_for("payouts:get", id=payout.id))):
-            pass
-        return
-
-    if payout.processor != PayoutAccountType.manual:
-        raise PayoutNotManual(payout)
-    if payout.status != PayoutStatus.pending:
-        raise PayoutNotPending(payout)
-
-    with modal(f"Mark Payout {payout.id} as Paid", open=True):
-        with tag.div(classes="flex flex-col gap-4"):
-            with tag.p():
-                text(f"Are you sure payout {payout.id} has been paid?")
-
-            with tag.p():
-                text("This will create a successful manual payout attempt.")
-
-            with tag.div(classes="modal-action"):
-                with tag.form(method="dialog"):
-                    with button(ghost=True):
-                        text("Go back")
-                with button(
-                    type="button",
-                    variant="primary",
-                    hx_post=str(request.url_for("payouts:mark_paid", id=payout.id)),
-                    hx_target="#modal",
-                ):
-                    text("Mark as Paid")
-
-
-@router.api_route(
-    "/{id}/release-held-payout",
-    name="payouts:release_held_payout",
-    methods=["GET", "POST"],
-)
-async def release_held_payout(
-    request: Request,
-    id: UUID4,
-    session: AsyncSession = Depends(get_db_session),
-) -> None:
-    repository = PayoutRepository.from_session(session)
-    payout = await repository.get_by_id(id)
-
-    if payout is None:
-        raise HTTPException(status_code=404)
-
-    if payout.status != PayoutStatus.held:
-        raise PayoutNotHeld(payout)
-
-    if request.method == "POST":
-        await payout_service.release_held_payout(session, payout)
-        await add_toast(
-            request,
-            f"Payout {payout.id} queued. The organization keeps its current status.",
-            variant="success",
-        )
-        with tag.div(hx_redirect=str(request.url_for("payouts:get", id=payout.id))):
-            pass
-        return
-
-    with modal(f"Release Payout {payout.id}", open=True):
-        with tag.div(classes="flex flex-col gap-4"):
-            with tag.p():
-                text(
-                    "Release "
-                    f"{formatters.currency(payout.amount, payout.currency)} "
-                    "without approving the organization."
-                )
-
-            with tag.p():
-                text("This will:")
-            with tag.ul(classes="list-disc list-inside"):
-                with tag.li():
-                    text("Move this payout from held to pending")
-                if payout.processor == PayoutAccountType.stripe:
-                    with tag.li():
-                        text("Start the transfer for this payout only")
-                else:
-                    with tag.li():
-                        text(
-                            "Leave it pending so it can be marked as paid "
-                            "once the manual transfer is sent"
-                        )
-                with tag.li():
-                    text("Leave the organization in its current status")
-                with tag.li():
-                    text("Leave every other held payout on this account held")
-
-            with tag.div(classes="modal-action"):
-                with tag.form(method="dialog"):
-                    with button(ghost=True):
-                        text("Go back")
-                with button(
-                    type="button",
-                    variant="primary",
-                    hx_post=str(
-                        request.url_for("payouts:release_held_payout", id=payout.id)
-                    ),
-                    hx_target="#modal",
-                ):
-                    text("Release Payout")
-
-
-@router.api_route("/{id}/cancel", name="payouts:cancel", methods=["GET", "POST"])
-async def cancel(
-    request: Request,
-    id: UUID4,
-    session: AsyncSession = Depends(get_db_session),
-) -> None:
-    repository = PayoutRepository.from_session(session)
-    payout = await repository.get_by_id(
-        id,
-        options=(
-            joinedload(Payout.account),
-            joinedload(Payout.payout_account),
-            joinedload(Payout.transactions).options(
-                joinedload(Transaction.account),
-                joinedload(Transaction.payout),
-                # So cancel() can reverse per-payout fees (held/untransferred).
-                selectinload(Transaction.incurred_transactions),
-            ),
-        ),
-    )
-
-    if payout is None:
-        raise HTTPException(status_code=404)
-
-    if request.method == "POST":
-        await payout_service.cancel(session, payout)
-        await add_toast(request, f"Payout {payout.id} canceled", variant="success")
-
-        # Close the modal and refresh the page
-        with tag.div(hx_redirect=str(request.url_for("payouts:get", id=payout.id))):
-            pass
-        return
-
-    # GET method - show confirmation modal
-    with modal(f"Cancel Payout {payout.id}", open=True):
-        with tag.div(classes="flex flex-col gap-4"):
-            with tag.p():
-                text(f"Are you sure you want to cancel payout {payout.id}?")
-
-            with tag.p():
-                text("This will:")
-            with tag.ul(classes="list-disc list-inside"):
-                with tag.li():
-                    text("Reverse the money to the account balance")
-                with tag.li():
-                    text("Mark the payout as canceled")
-
-            with tag.div(classes="modal-action"):
-                with tag.form(method="dialog"):
-                    with button(ghost=True):
-                        text("Go back")
-                with tag.form(method="dialog"):
-                    with button(
-                        type="button",
-                        variant="error",
-                        hx_post=str(request.url_for("payouts:cancel", id=payout.id)),
-                        hx_target="#modal",
-                    ):
-                        text("Cancel Payout")
 
 
 @router.post("/{id}/refresh", name="payouts:refresh")

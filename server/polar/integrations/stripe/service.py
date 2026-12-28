@@ -30,10 +30,6 @@ if TYPE_CHECKING:
     from stripe.params._balance_transaction_list_params import (
         BalanceTransactionListParams,
     )
-    from stripe.params._transfer_create_params import TransferCreateParams
-    from stripe.params._transfer_create_reversal_params import (
-        TransferCreateReversalParams,
-    )
     from stripe.params.tax._transaction_create_reversal_params import (
         TransactionCreateReversalParams,
     )
@@ -160,55 +156,6 @@ class StripeService:
     async def create_login_link(self, stripe_id: str) -> stripe_lib.LoginLink:
         return await stripe_lib.Account.create_login_link_async(stripe_id)
 
-    async def transfer(
-        self,
-        destination_stripe_id: str,
-        amount: int,
-        *,
-        source_transaction: str | None = None,
-        transfer_group: str | None = None,
-        metadata: dict[str, str] | None = None,
-        idempotency_key: str | None = None,
-    ) -> stripe_lib.Transfer:
-        log.info(
-            "stripe.transfer.create",
-            destination_account=destination_stripe_id,
-            amount=amount,
-            currency="usd",
-            source_transaction=source_transaction,
-            transfer_group=transfer_group,
-            idempotency_key=idempotency_key,
-        )
-        create_params: TransferCreateParams = {
-            "amount": amount,
-            "currency": "usd",
-            "destination": destination_stripe_id,
-            "metadata": metadata or {},
-            "idempotency_key": idempotency_key,
-        }
-        if source_transaction is not None:
-            create_params["source_transaction"] = source_transaction
-        if transfer_group is not None:
-            create_params["transfer_group"] = transfer_group
-
-        return await stripe_lib.Transfer.create_async(**create_params)
-
-    async def reverse_transfer(
-        self,
-        id: str,
-        *,
-        amount: int | None = None,
-        metadata: dict[str, str] | None = None,
-    ) -> stripe_lib.TransferReversal:
-        reverse_params: TransferCreateReversalParams = {
-            "metadata": metadata or {},
-            "idempotency_key": f"polar:transfer_reverse:{id}",
-        }
-        if amount is not None:
-            reverse_params["amount"] = amount
-
-        return await stripe_lib.Transfer.create_reversal_async(id, **reverse_params)
-
     async def get_balance_transaction(self, id: str) -> stripe_lib.BalanceTransaction:
         return await stripe_lib.BalanceTransaction.retrieve_async(id)
 
@@ -319,28 +266,6 @@ class StripeService:
     ) -> stripe_lib.Payout:
         return await stripe_lib.Payout.retrieve_async(
             payout_id, stripe_account=stripe_account
-        )
-
-    async def create_payout(
-        self,
-        *,
-        stripe_account: str,
-        amount: int,
-        currency: str,
-        metadata: dict[str, str] | None = None,
-    ) -> stripe_lib.Payout:
-        log.info(
-            "stripe.payout.create",
-            account_id=stripe_account,
-            amount=amount,
-            currency=currency,
-        )
-        return await stripe_lib.Payout.create_async(
-            stripe_account=stripe_account,
-            amount=amount,
-            currency=currency,
-            statement_descriptor=settings.STRIPE_STATEMENT_DESCRIPTOR,
-            metadata=metadata or {},
         )
 
     async def create_payment_intent(

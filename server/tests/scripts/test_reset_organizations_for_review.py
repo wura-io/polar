@@ -58,16 +58,14 @@ class _FakeRedis:
 
 
 def test_execute_persists_jobs_before_commit_and_publishes_after() -> None:
-    """The script runs outside the API and worker, so it must open its own
-    JobQueueManager: the reset enqueues ``payout.cancel_held_payouts``, which
-    raises without one. Task records commit before the jobs are published."""
+    """The script must persist any queued tasks before publishing them."""
     events: list[str] = []
     session = _FakeSession(events)
     organization = MagicMock()
     flushed_actors: list[str] = []
 
     async def reset_onboarding_for_review(*args: Any, **kwargs: Any) -> Any:
-        enqueue_job("payout.cancel_held_payouts", account_id=None)
+        enqueue_job("organization.under_review", organization_id=organization.id)
         return organization
 
     async def flush_to_database(
@@ -111,4 +109,4 @@ def test_execute_persists_jobs_before_commit_and_publishes_after() -> None:
         )
 
     assert events == ["flush_to_database", "commit", "flush"]
-    assert flushed_actors == ["payout.cancel_held_payouts"]
+    assert flushed_actors == ["organization.under_review"]

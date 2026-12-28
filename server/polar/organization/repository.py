@@ -84,7 +84,7 @@ def _transition_capabilities_expression(
         return true() if value else false()
 
     new_defaults = STATUS_CAPABILITIES[status]
-    entries: list[ColumnElement[typing.Any]] = []
+    entries: list[ColumnElement[typing.Any]] = [literal("payouts", String), false()]
     for name in CAPABILITY_NAMES:
         current = Organization.capabilities[name].as_boolean()
         is_previous_default = or_(
