@@ -7,11 +7,13 @@ from pytest_mock import MockerFixture
 
 from polar.backoffice.app import app as backoffice_app
 from polar.backoffice.dependencies import get_admin
+from polar.enums import PaymentProcessor
 from polar.kit.address import Address, CountryAlpha2
 from polar.models import Customer, Order, Organization, Product
 from polar.models.backoffice_user_session import BackofficeUserSession
 from polar.models.dispute import DisputeStatus
 from polar.models.payment import PaymentStatus
+from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession, get_db_read_session, get_db_session
 from polar.tax.calculation import TaxabilityReason
 from polar.tax.tax_id import TaxIDFormat
@@ -61,6 +63,26 @@ async def order(
 
 @pytest.mark.anyio
 class TestRefund:
+    async def test_asaas_full_refunds_only(
+        self,
+        backoffice_client: httpx2.AsyncClient,
+        order: Order,
+        session: AsyncSession,
+    ) -> None:
+        payment = await PaymentRepository.from_session(session).get_succeeded_by_order(
+            order.id
+        )
+        assert payment is not None
+        payment.processor = PaymentProcessor.asaas
+        await session.flush()
+        response = await backoffice_client.get(f"/orders/{order.id}/refund")
+        assert response.status_code == 200
+        assert "Only full refunds" in response.text
+        assert "readonly" in response.text
+        assert "customer_request" in response.text
+        assert "tax_refund" not in response.text
+        assert "vat_reverse_charge_correction" not in response.text
+
     @pytest.mark.parametrize(
         ("has_billing_address", "tax_id", "error_message"),
         [

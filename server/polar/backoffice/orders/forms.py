@@ -27,6 +27,15 @@ class RefundForm(forms.BaseForm):
     revoke_benefits: Annotated[bool, Field(default=False, title="Revoke benefits")]
 
 
+class FullRefundForm(RefundForm):
+    reason: Annotated[ManualRefundReason, Field(title="Refund reason")]
+    amount: Annotated[
+        Decimal,
+        Field(title="Full amount (excluding tax)", gt=0, decimal_places=2),
+        forms.InputField(readonly=True),
+    ]
+
+
 class TaxRefundForm(RefundForm):
     amount: Annotated[
         Decimal, Field(title="Tax amount to refund", gt=0, decimal_places=2)

@@ -6,6 +6,7 @@ import type {
   WebhookEndpoint,
   WebhookEndpointCreate,
   WebhookEndpointUpdate,
+  WebhookEndpointWithSecret,
   WebhookEventType,
   WebhookFormat,
 } from "../models";
@@ -102,11 +103,13 @@ export const createWebhookEndpointWebhooks = (client: ClientBase) => {
   /**
    * Create a webhook endpoint.
    *
+   * Save the signing secret now. You can only retrieve it when creating the endpoint or rotating the secret.
+   *
    * **Scopes**: `webhooks:write`
    *
    * @param body - Request body
    * @param requestOptions - Request options
-   * @returns {WebhookEndpoint}
+   * @returns {WebhookEndpointWithSecret}
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
@@ -115,7 +118,7 @@ export const createWebhookEndpointWebhooks = (client: ClientBase) => {
   return async (
     body: WebhookEndpointCreate,
     requestOptions?: RequestOptions,
-  ): Promise<WebhookEndpoint> => {
+  ): Promise<WebhookEndpointWithSecret> => {
     const pathParams = {};
     const queryParams = {};
     const request = client.buildRequest(
@@ -126,7 +129,7 @@ export const createWebhookEndpointWebhooks = (client: ClientBase) => {
       body,
     );
     const response = await client.sendRequest(request, requestOptions);
-    return client.parseResponse<WebhookEndpoint>(response, "json", {
+    return client.parseResponse<WebhookEndpointWithSecret>(response, "json", {
       422: HTTPValidationError,
     });
   };
@@ -242,18 +245,23 @@ export const resetWebhookEndpointSecretWebhooks = (client: ClientBase) => {
   /**
    * Regenerate a webhook endpoint secret.
    *
+   * Save the new signing secret now. You cannot retrieve it again.
+   *
    * **Scopes**: `webhooks:write`
    *
    * @param id - The webhook endpoint ID.
    * @param requestOptions - Request options
-   * @returns {WebhookEndpoint}
+   * @returns {WebhookEndpointWithSecret}
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
    * @throws {ResourceNotFound} Webhook endpoint not found.
    * @throws {HTTPValidationError} Validation Error
    */
-  return async (id: string, requestOptions?: RequestOptions): Promise<WebhookEndpoint> => {
+  return async (
+    id: string,
+    requestOptions?: RequestOptions,
+  ): Promise<WebhookEndpointWithSecret> => {
     const pathParams = {
       id: id,
     };
@@ -266,7 +274,7 @@ export const resetWebhookEndpointSecretWebhooks = (client: ClientBase) => {
       undefined,
     );
     const response = await client.sendRequest(request, requestOptions);
-    return client.parseResponse<WebhookEndpoint>(response, "json", {
+    return client.parseResponse<WebhookEndpointWithSecret>(response, "json", {
       404: ResourceNotFound,
       422: HTTPValidationError,
     });

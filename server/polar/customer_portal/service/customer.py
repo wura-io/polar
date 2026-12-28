@@ -91,7 +91,7 @@ class CustomerService:
             )
             if (
                 new_default_payment_method is None
-                or new_default_payment_method.is_shared_payment_token
+                or not new_default_payment_method.is_customer_reusable
             ):
                 raise PolarRequestValidationError(
                     [
