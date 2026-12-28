@@ -37,7 +37,7 @@ export default {
         'I authorize automatic payments on this test card at each renewal, including the first payment after any trial, until I cancel.',
       asaasDecline: 'Simulate a declined card',
       asaasUnsupported:
-        'Asaas card tests require a one-time, fixed price in BRL.',
+        'This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions.',
       email: 'Email',
       cardholderName: 'Cardholder name',
       purchasingAsBusiness: "I'm purchasing as a business",

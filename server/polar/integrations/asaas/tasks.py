@@ -28,14 +28,15 @@ from polar.worker import (
     enqueue_job,
 )
 
-from .card import AsaasCardDeclined, AsaasSandboxCards
+from .card import AsaasCardDeclined, AsaasSandboxCards, valid_buyer_ip
+from .challenge import record_challenge
 from .reconciliation import (
     lock_payment_order,
     reconcile_adjustments,
     reconcile_card,
     verified_charge,
 )
-from .renewal import process_renewal
+from .renewal import process_renewal, verified_subscription_charge
 from .repository import AsaasCardTokenRepository
 from .service import asaas_connection as asaas_connection_service
 
@@ -84,7 +85,8 @@ async def initial_payment(checkout_id: Annotated[UUID, LoggableField]) -> None:
         or not checkout.supports_asaas_card
         or not checkout.has_asaas_card_payment
         or checkout.customer_id is None
-        or not ip
+        or not isinstance(ip, str)
+        or not valid_buyer_ip(ip)
         or token is None
         or utc_now().timestamp() >= int(deadline)
     ):
@@ -109,6 +111,7 @@ async def initial_payment(checkout_id: Annotated[UUID, LoggableField]) -> None:
             **checkout.payment_processor_metadata,
             "asaas_payment_id": payment.id,
         }
+        await record_challenge(checkout, payment)
     enqueue_job(
         "checkout.verify_asaas_card",
         checkout_id=checkout.id,
@@ -157,6 +160,7 @@ async def payment_webhook(event_id: Annotated[UUID, LoggableField]) -> None:
                     reference,
                     connection_id=UUID(event.data["connection_id"]),
                     provider_id=event.data["payment_id"],
+                    event_type=event.data.get("event"),
                 )
                 return
             await reconcile_card(
@@ -183,34 +187,20 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
         return
 
     payment = request.payment
-    if payment.checkout_id is None or payment.processor != PaymentProcessor.asaas:
-        raise PolarTaskError("Invalid Asaas refund payment")
-    checkouts = CheckoutRepository.from_session(session)
-    checkout = await checkouts.get_by_id(
-        payment.checkout_id, options=checkouts.get_eager_options(), for_update=True
-    )
-    if (
-        checkout is None
-        or checkout.payment_processor != PaymentProcessor.asaas
-        or checkout.status != CheckoutStatus.succeeded
-        or not checkout.has_asaas_card_payment
-        or checkout.organization_id != payment.organization_id
-        or checkout.total_amount != payment.amount
-        or checkout.currency != payment.currency
-        or checkout.customer_id is None
-        or not payment.is_succeeded
-    ):
-        raise PolarTaskError("Invalid Asaas refund checkout")
     order = await lock_payment_order(session, payment)
     pending = await refunds.get_pending_asaas(payment.id)
     if pending is None or pending.id != request.id:
         return
+    checkout = await asaas_connection_service.get_refund_checkout(
+        session, order, payment
+    )
     if (
-        pending.order_id != order.id
+        checkout is None
+        or pending.order_id != order.id
+        or pending.subscription_id != order.subscription_id
         or pending.organization_id != order.organization_id
         or pending.currency != order.currency
         or pending.customer_id != order.customer_id
-        or checkout.customer_id != order.customer_id
     ):
         raise PolarTaskError("Invalid Asaas refund order")
 
@@ -229,7 +219,15 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
 
     cards = AsaasSandboxCards(order.organization_id, key)
     async with cards.client:
-        charge = await verified_charge(cards, checkout, payment.processor_id)
+        if payment.checkout_id is not None:
+            charge = await verified_charge(cards, checkout, payment.processor_id)
+        else:
+            customer_id = checkout.payment_processor_metadata.get("asaas_customer_id")
+            if not customer_id:
+                raise PolarTaskError("Missing Asaas renewal customer")
+            charge = await verified_subscription_charge(
+                cards, payment, customer_id, payment.processor_id
+            )
         if submitted:
             await reconcile_adjustments(session, payment, charge)
             if pending.status == RefundStatus.pending:
@@ -238,6 +236,7 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
 
         if (
             charge.deleted
+            or charge.threeDSecureChallengeUrl is not None
             or charge.status not in {"CONFIRMED", "RECEIVED"}
             or (
                 charge.chargeback is not None and charge.chargeback.status != "REVERSED"
