@@ -6409,6 +6409,27 @@ class TestScheduleRetryForPastDueOrders:
 class TestTriggerPayment:
     """Test payment lock mechanism in trigger_payment service method."""
 
+    async def test_unsupported_asaas_renewal_does_not_lock_order(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        product: Product,
+        customer: Customer,
+        stripe_service_mock: MagicMock,
+    ) -> None:
+        card = await create_payment_method(
+            save_fixture, customer, processor=PaymentProcessor.asaas
+        )
+        order = await create_order(
+            save_fixture, product=product, customer=customer, status=OrderStatus.pending
+        )
+        with pytest.raises(PaymentFailed):
+            await order_service.trigger_payment(
+                session, order, card, payment_trigger=PaymentTrigger.subscription_cycle
+            )
+        assert order.payment_lock_acquired_at is None
+        stripe_service_mock.create_payment_intent.assert_not_called()
+
     async def test_skips_denied_organization(
         self,
         stripe_service_mock: MagicMock,

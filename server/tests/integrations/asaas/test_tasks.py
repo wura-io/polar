@@ -13,7 +13,7 @@ from polar.benefit.grant.service import benefit_grant as benefit_grant_service
 from polar.dispute.repository import DisputeRepository
 from polar.dispute.service import DisputeNotOpenError
 from polar.dispute.service import dispute as dispute_service
-from polar.enums import PaymentProcessor
+from polar.enums import PaymentProcessor, SubscriptionRecurringInterval, TaxProcessor
 from polar.exceptions import PolarTaskError
 from polar.external_event.service import external_event as external_event_service
 from polar.integrations.asaas.card import AsaasPayment
@@ -26,12 +26,18 @@ from polar.integrations.asaas.repository import AsaasConnectionRepository
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
 from polar.integrations.asaas.tasks import payment_webhook, process_refund
+from polar.kit.address import Address
 from polar.models import Customer, Organization, Payment
 from polar.models.checkout import CheckoutStatus
 from polar.models.dispute import DisputeStatus
 from polar.models.external_event import ExternalEventSource
-from polar.models.order import OrderStatus, RefundAmountTooHigh
+from polar.models.order import (
+    OrderBillingReasonInternal,
+    OrderStatus,
+    RefundAmountTooHigh,
+)
 from polar.models.refund import RefundStatus
+from polar.models.subscription import SubscriptionStatus
 from polar.models.webhook_endpoint import WebhookEventType
 from polar.order.repository import OrderRepository
 from polar.postgres import AsyncSession
@@ -40,6 +46,7 @@ from polar.worker import SQLAlchemyMiddleware, broker
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
+    create_active_subscription,
     create_checkout,
     create_order,
     create_payment,
@@ -50,6 +57,7 @@ from tests.fixtures.random_objects import (
 
 @pytest.fixture
 async def paid_card(
+    request: pytest.FixtureRequest,
     session: AsyncSession,
     save_fixture: SaveFixture,
     organization: Organization,
@@ -70,10 +78,12 @@ async def paid_card(
         organization.id, asaas_connection.environment
     )
     assert connection is not None
+    kind = getattr(request, "param", "purchase")
+    recurring = kind != "purchase"
     product = await create_product(
         save_fixture,
         organization=organization,
-        recurring_interval=None,
+        recurring_interval=SubscriptionRecurringInterval.month if recurring else None,
         prices=[(2700, "brl")],
     )
     checkout = await create_checkout(
@@ -90,12 +100,25 @@ async def paid_card(
         },
     )
     checkout.asaas_connection_id = connection.id
+    subscription = None
+    if recurring:
+        subscription = await create_active_subscription(
+            save_fixture, customer=customer, product=product, currency="brl"
+        )
+        subscription.checkout = checkout
+        checkout.payment_processor_metadata = {
+            **checkout.payment_processor_metadata,
+            "asaas_submitted": "true",
+        }
+    initial = kind in {"purchase", "subscription_create"}
     order = await create_order(
         save_fixture,
         product=product,
         customer=customer,
         currency="brl",
-        checkout=checkout,
+        checkout=checkout if initial else None,
+        subscription=subscription,
+        billing_reason=OrderBillingReasonInternal(kind),
         subtotal_amount=2700,
         tax_amount=290,
     )
@@ -104,7 +127,7 @@ async def paid_card(
         organization,
         processor=PaymentProcessor.asaas,
         processor_id="pay_test",
-        checkout=checkout,
+        checkout=checkout if initial else None,
         order=order,
         amount=2990,
         currency="brl",
@@ -240,6 +263,71 @@ class TestProcessRefund:
         )
         assert order.refunded_amount == (1350 if submitted else 0)
         refund_post.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "paid_card",
+        ["subscription_create", "subscription_cycle", "subscription_update"],
+        indirect=True,
+    )
+    async def test_subscription_refund(
+        self,
+        client: httpx2.AsyncClient,
+        session: AsyncSession,
+        paid_card: Payment,
+        request_body: dict[str, object],
+        refund_post: Mock,
+        charge: dict[str, object],
+        mocker: MockerFixture,
+    ) -> None:
+        order = paid_card.order
+        assert order is not None
+        assert order.subscription_id is not None
+        order.tax_processor = TaxProcessor.stripe
+        order.tax_transaction_processor_id = "tax_original"
+        order.billing_address = Address.model_validate({"country": "BR"})
+        await session.flush()
+        revert = mocker.patch(
+            "polar.refund.service.tax_calculation_service.revert",
+            return_value="tax_reversal",
+        )
+        if paid_card.checkout_id is None:
+            reference = paid_card.id
+            if order.billing_reason == OrderBillingReasonInternal.subscription_cycle:
+                reference = uuid4()
+                paid_card.processor_metadata = {"charge_reference": str(reference)}
+                await session.flush()
+            charge["externalReference"] = str(reference)
+        revoke = mocker.spy(benefit_grant_service, "enqueue_benefits_grants")
+        request_body["revoke_benefits"] = False
+        response = await client.post("/v1/refunds/", json=request_body)
+        assert response.status_code == 201, response.text
+        refund_id = UUID(response.json()["id"])
+        await process_refund(refund_id)
+        charge.update(status="REFUNDED", refunds=[{"value": 29.90, "status": "DONE"}])
+        await process_refund(refund_id)
+        await process_refund(refund_id)
+        repository = OrderRepository.from_session(session)
+        order = await repository.get_by_id(
+            order.id, options=repository.get_eager_options()
+        )
+        assert order is not None
+        assert order.refunded_amount == 2700
+        assert order.refunded_tax_amount == 290
+        assert order.status == OrderStatus.refunded
+        assert order.subscription is not None
+        assert order.subscription.status == SubscriptionStatus.active
+        refunds = await RefundRepository.from_session(session).get_all_by_order(
+            order.id
+        )
+        assert len(refunds) == 1
+        assert refunds[0].subscription_id == order.subscription_id
+        assert refunds[0].tax_transaction_processor_id == "tax_reversal"
+        revert.assert_awaited_once()
+        assert revert.call_args.args == (TaxProcessor.stripe, "tax_original")
+        assert revert.call_args.kwargs["reverted_amount"] == 2990
+        assert revert.call_args.kwargs["reverted_tax_amount"] == 290
+        revoke.assert_not_called()
+        refund_post.assert_called_once()
 
     @pytest.mark.parametrize("timeout", [False, True])
     async def test_full_refund(
@@ -556,6 +644,69 @@ class TestAdjustments:
         assert paid_card.order is not None
         assert paid_card.order.status == OrderStatus.paid
 
+    async def test_lost_renewal_chargeback_with_completed_refund(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        organization: Organization,
+        customer: Customer,
+    ) -> None:
+        product = await create_product(
+            save_fixture,
+            organization=organization,
+            recurring_interval=SubscriptionRecurringInterval.month,
+            prices=[(2990, "brl")],
+        )
+        subscription = await create_active_subscription(
+            save_fixture, customer=customer, product=product, currency="brl"
+        )
+        order = await create_order(
+            save_fixture,
+            customer=customer,
+            product=product,
+            subscription=subscription,
+            billing_reason=OrderBillingReasonInternal.subscription_cycle,
+            currency="brl",
+            subtotal_amount=2990,
+        )
+        payment = await create_payment(
+            save_fixture,
+            organization,
+            processor=PaymentProcessor.asaas,
+            processor_id="pay_renewal",
+            order=order,
+            amount=2990,
+            currency="brl",
+        )
+        charge = AsaasPayment.model_validate(
+            {
+                "id": payment.processor_id,
+                "customer": "cus_test",
+                "externalReference": str(payment.id),
+                "billingType": "CREDIT_CARD",
+                "value": 29.90,
+                "deleted": False,
+                "status": "REFUNDED",
+                "refunds": [{"status": "DONE", "value": 29.90}],
+                "chargeback": {
+                    "id": "cb_renewal",
+                    "payment": payment.processor_id,
+                    "status": "DONE",
+                    "value": 29.90,
+                },
+            }
+        )
+        await reconcile_adjustments(session, payment, charge)
+        await reconcile_adjustments(session, payment, charge)
+        assert subscription.status == SubscriptionStatus.canceled
+        assert order.refunded_amount == 2990
+        refunds = await RefundRepository.from_session(session).get_all_by_order(
+            order.id
+        )
+        assert len(refunds) == 1
+        assert refunds[0].subscription_id == subscription.id
+        assert not refunds[0].revoke_benefits
+
     @pytest.mark.parametrize("outcome", ["DONE", "REVERSED"])
     async def test_chargeback(
         self,
@@ -593,6 +744,8 @@ class TestAdjustments:
                 with pytest.raises(DisputeNotOpenError):
                     await dispute_service.accept(session, dispute)
                 assert not await dispute_service.auto_accept_applies(session, dispute)
+            # Each webhook runs in a new worker session, without the previous order binding.
+            session.expunge(dispute)
         assert [call.args[2] for call in send.await_args_list] == [
             WebhookEventType.dispute_created,
             WebhookEventType.dispute_updated,

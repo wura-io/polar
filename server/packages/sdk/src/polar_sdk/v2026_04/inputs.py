@@ -1674,7 +1674,7 @@ class CustomerSessionCustomerExternalIDCreate(typing.TypedDict):
     """Schema for creating a customer session using an external customer ID."""
 
     member_id: typing.NotRequired[str | None]
-    """ID of the member to create a session for. When not provided and the organization has `member_model_enabled`, the owner member of the customer will be used for individual customers."""
+    """ID of the member to create a session for. When not provided, the owner member of the customer will be used for individual customers."""
 
     external_member_id: typing.NotRequired[str | None]
     """External ID of the member to create a session for. Alternative to `member_id`."""
@@ -1690,7 +1690,7 @@ class CustomerSessionCustomerIDCreate(typing.TypedDict):
     """Schema for creating a customer session using a customer ID."""
 
     member_id: typing.NotRequired[str | None]
-    """ID of the member to create a session for. When not provided and the organization has `member_model_enabled`, the owner member of the customer will be used for individual customers."""
+    """ID of the member to create a session for. When not provided, the owner member of the customer will be used for individual customers."""
 
     external_member_id: typing.NotRequired[str | None]
     """External ID of the member to create a session for. Alternative to `member_id`."""
