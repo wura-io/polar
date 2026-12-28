@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID
 
 from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Uuid, text
@@ -33,8 +33,8 @@ class CheckoutLink(
         ),
     )
 
-    payment_processor: Mapped[PaymentProcessor] = mapped_column(
-        String, nullable=False, default=PaymentProcessor.stripe, index=True
+    payment_processor: Mapped[PaymentProcessor | Literal["unconfigured"]] = (
+        mapped_column(String, nullable=False, default="unconfigured", index=True)
     )
     client_secret: Mapped[str] = mapped_column(
         String, index=True, nullable=False, unique=True

@@ -194,7 +194,6 @@ async def get_charge_preview(
     - Base subscription amount
     - Metered usage charges
     - Applied discounts
-    - Calculated taxes
     - Total amount
 
     For trialing subscriptions, shows what the first charge will be when the trial ends.

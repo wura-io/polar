@@ -4,7 +4,6 @@ from polar.models.support_case import SupportCaseType
 
 _NEEDS_ACTION_LABELS: dict[SupportCaseType, str] = {
     SupportCaseType.dispute: "Review evidence",
-    SupportCaseType.review_appeal: "Needs reply",
 }
 
 

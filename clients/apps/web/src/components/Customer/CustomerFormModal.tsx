@@ -37,7 +37,6 @@ type CustomerFormValues = MetadataFormValues & {
   external_id: string
   billing_name: string
   billing_address?: schemas['AddressInput']
-  tax_id: string
 }
 
 export type CustomerFormPayload = {
@@ -46,7 +45,6 @@ export type CustomerFormPayload = {
   external_id?: string
   billing_name: string | null
   billing_address?: schemas['AddressInput']
-  tax_id: string | null
   metadata: Metadata
 }
 
@@ -63,7 +61,6 @@ const getDefaultValues = (
   billing_address: (customer?.billing_address ?? undefined) as
     | schemas['AddressInput']
     | undefined,
-  tax_id: customer?.tax_id?.[0] ?? '',
   metadata: metadataToEntries(customer?.metadata ?? {}),
 })
 
@@ -78,7 +75,6 @@ const toPayload = (values: CustomerFormValues): CustomerFormPayload => ({
   billing_address: values.billing_address?.country
     ? values.billing_address
     : undefined,
-  tax_id: values.tax_id || null,
   metadata: entriesToMetadata(values.metadata),
 })
 

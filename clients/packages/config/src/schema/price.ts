@@ -5,16 +5,6 @@ import type { Money, Scale } from './money'
 const Units = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
 const Cents = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
-export const TaxBehavior = Schema.Literals([
-  'location',
-  'inclusive',
-  'exclusive',
-])
-
-export type TaxBehavior = typeof TaxBehavior.Type
-
-const taxField = { tax_behavior: Schema.optionalKey(TaxBehavior) }
-
 const tiersOf = <Amount extends typeof DecimalAmount>(amount: Amount) =>
   Schema.Struct({
     type: Schema.Literals(['volume', 'graduated']),
@@ -43,7 +33,6 @@ const UnitLabelConfig = Schema.Struct({
 })
 
 const quantityFields = {
-  ...taxField,
   price_currency: Currency,
   tiers: tiersOf(WholeAmount),
   minimum_units: Schema.optionalKey(Units),
@@ -72,7 +61,6 @@ const minimumWithinTiers = Schema.makeFilter(
 )
 
 const meteredFields = {
-  ...taxField,
   price_currency: Currency,
   meter: Schema.String.check(Schema.isMinLength(1)),
   cap_amount: Schema.optionalKey(
@@ -82,7 +70,6 @@ const meteredFields = {
 
 export const PriceConfig = Schema.Union([
   Schema.Struct({
-    ...taxField,
     amount_type: Schema.Literal('fixed'),
     price_currency: Currency,
     price_amount: Cents,
@@ -213,34 +200,17 @@ const clonePrice = <Price extends object>(
     patch,
   )
 
-abstract class TaxablePrice {
-  readonly taxBehavior: TaxBehavior | undefined = undefined
-
-  /**
-   * Whether the amount includes tax or has it added at checkout. `'location'`
-   * excludes it in the US, Canada and India and includes it elsewhere.
-   * Defaults to the organization's setting.
-   */
-  tax(behavior: TaxBehavior): this {
-    return clonePrice(this, { taxBehavior: behavior } as Partial<this>)
-  }
-}
-
 export class FreePrice {
   readonly kind = 'free'
 }
 
-export class FixedPrice extends TaxablePrice {
+export class FixedPrice {
   readonly kind = 'fixed'
 
-  constructor(readonly amounts: Amounts<Money<1>>) {
-    super()
-  }
+  constructor(readonly amounts: Amounts<Money<1>>) {}
 }
 
-export class QuantityPrice<
-  Type extends QuantityType = QuantityType,
-> extends TaxablePrice {
+export class QuantityPrice<Type extends QuantityType = QuantityType> {
   readonly kind = 'quantity'
 
   constructor(
@@ -249,9 +219,7 @@ export class QuantityPrice<
     readonly tiers: Tiers<Money<1>>,
     readonly bounds: Bounds = {},
     readonly unitLabel?: UnitLabel,
-  ) {
-    super()
-  }
+  ) {}
 
   /** The smallest quantity a customer can buy. Defaults to 1. */
   min(minimum: number): QuantityPrice<Type> {
@@ -279,7 +247,7 @@ export class QuantityPrice<
   }
 }
 
-export class MeteredPrice<Meter extends string> extends TaxablePrice {
+export class MeteredPrice<Meter extends string> {
   readonly kind = 'metered'
 
   constructor(
@@ -287,9 +255,7 @@ export class MeteredPrice<Meter extends string> extends TaxablePrice {
     readonly structure: Structure,
     readonly tiers: Tiers<Money>,
     readonly caps: ReadonlyArray<Money<1>> = [],
-  ) {
-    super()
-  }
+  ) {}
 
   /** The most customers pay for this usage per period, however much they use. One amount per currency. */
   cap(...caps: Amounts<Money<1>>): MeteredPrice<Meter> {
@@ -534,10 +500,6 @@ export const priceConfigs = (
   where: string,
 ): ReadonlyArray<PriceConfig> =>
   currencies.map((currency): PriceConfig => {
-    const tax =
-      price.kind === 'free' || price.taxBehavior === undefined
-        ? {}
-        : { tax_behavior: price.taxBehavior }
     switch (price.kind) {
       case 'free':
         return {
@@ -547,7 +509,6 @@ export const priceConfigs = (
         }
       case 'fixed':
         return {
-          ...tax,
           amount_type: 'fixed',
           price_currency: currency,
           price_amount: amountIn(price.amounts, currency).amount,
@@ -555,7 +516,6 @@ export const priceConfigs = (
       case 'quantity': {
         const { minimum, maximum } = price.bounds
         const fields = {
-          ...tax,
           price_currency: currency,
           tiers: tiersConfig(
             price.structure === 'graduated' ? 'graduated' : 'volume',
@@ -582,7 +542,6 @@ export const priceConfigs = (
       case 'metered': {
         const cap = price.caps.find((money) => money.currency === currency)
         const fields = {
-          ...tax,
           price_currency: currency,
           meter: price.meter,
           ...(cap !== undefined && { cap_amount: cap.amount }),

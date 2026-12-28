@@ -2,7 +2,7 @@ const NOT_FOUND_MARKDOWN = `# Page not found
 
 There is no page at this URL on polar.sh.
 
-Polar is a payment infrastructure and Merchant of Record for software companies. These pages are a good place to continue:
+Polar orchestrates payments and manages billing for software companies. These pages are a good place to continue:
 
 - [Documentation](https://polar.sh/docs)
 - [Documentation index for LLMs](https://polar.sh/llms.txt)

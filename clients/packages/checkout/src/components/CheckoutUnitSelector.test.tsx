@@ -11,7 +11,6 @@ import CheckoutUnitSelector from './CheckoutUnitSelector'
 const unitDefaults: Partial<ProductCheckoutPublic> = {
   amount: 3000,
   net_amount: 3000,
-  tax_amount: null,
   total_amount: 3000,
   units: 3,
   min_units: null,

@@ -14,14 +14,13 @@ from polar.kit.repository import (
     RepositorySortingMixin,
     SortingClause,
 )
-from polar.models import Order, Payment, Transaction
+from polar.models import Order, Payment
 from polar.models.order import OrderBillingReasonInternal
 from polar.models.payment import (
     DUNNING_COUNTING_TRIGGERS,
     PaymentStatus,
     PaymentTrigger,
 )
-from polar.models.transaction import TransactionType
 
 from .sorting import PaymentSortProperty
 
@@ -71,7 +70,9 @@ class PaymentRepository(
         attempt.processor_id = f"asaas:submitted:{attempt.id}"
         return True
 
-    async def claim_asaas_debit(self, payment_id: UUID, provider_id: str) -> bool:
+    async def claim_asaas_debit(
+        self, payment_id: UUID, provider_id: str, connection_id: UUID
+    ) -> bool:
         attempt = await self.get_by_id(payment_id, for_update=True)
         if (
             attempt is None
@@ -81,16 +82,20 @@ class PaymentRepository(
                 or (
                     attempt.trigger == PaymentTrigger.retry_customer
                     and attempt.processor_metadata.get("charge_reference")
-                    and attempt.processor_id == provider_id
+                    and attempt.asaas_payment_id == provider_id
                 )
             )
             or attempt.status != PaymentStatus.pending
             or attempt.processor_id
-            not in {f"asaas:submitted:{payment_id}", provider_id}
+            not in {
+                f"asaas:submitted:{payment_id}",
+                provider_id,
+                Payment.asaas_key(connection_id, provider_id),
+            }
             or attempt.processor_metadata.get("debit_submitted")
         ):
             return False
-        attempt.processor_id = provider_id
+        attempt.processor_id = Payment.asaas_key(connection_id, provider_id)
         attempt.processor_metadata = {
             **attempt.processor_metadata,
             "debit_submitted": True,
@@ -106,29 +111,6 @@ class PaymentRepository(
                 Payment.checkout_id.is_(None),
             )
         )
-
-    async def get_succeeded_without_transaction_ids(
-        self, since: datetime, older_than: datetime, *, limit: int
-    ) -> Sequence[UUID]:
-        statement = (
-            select(Payment.id)
-            .where(
-                Payment.status == PaymentStatus.succeeded,
-                Payment.processor == PaymentProcessor.stripe,
-                Payment.created_at > since,
-                Payment.created_at < older_than,
-                ~select(Transaction.id)
-                .where(
-                    Transaction.type == TransactionType.payment,
-                    Transaction.charge_id == Payment.processor_id,
-                )
-                .exists(),
-            )
-            .order_by(Payment.created_at.asc(), Payment.id.asc())
-            .limit(limit)
-        )
-        result = await self.session.execute(statement)
-        return result.scalars().all()
 
     async def get_all_by_customer(
         self, customer_id: UUID, *, status: PaymentStatus | None = None
@@ -163,6 +145,27 @@ class PaymentRepository(
             .where(Payment.processor == processor, Payment.processor_id == processor_id)
             .options(*options)
         )
+        return await self.get_one_or_none(statement)
+
+    async def get_asaas_payment(
+        self,
+        connection_id: UUID,
+        provider_id: str,
+        *,
+        checkout_id: UUID | None = None,
+        order_id: UUID | None = None,
+    ) -> Payment | None:
+        if checkout_id is None and order_id is None:
+            raise ValueError("Missing Asaas operation reference")
+        statement = self.get_base_statement().where(
+            Payment.processor == PaymentProcessor.asaas,
+            Payment.processor_id.in_(
+                [Payment.asaas_key(connection_id, provider_id), provider_id]
+            ),
+            Payment.checkout_id == checkout_id,
+        )
+        if order_id is not None:
+            statement = statement.where(Payment.order_id == order_id)
         return await self.get_one_or_none(statement)
 
     def get_statement_by_org_ids(

@@ -70,11 +70,6 @@ export const SubscriptionSidePanelCustomer = ({
             <Text truncate>{formatCountry(country)}</Text>
           </Field>
         )}
-        {customer.tax_id && (
-          <Field label="Tax ID" copyValue={customer.tax_id[0]}>
-            <Text truncate>{customer.tax_id[0]}</Text>
-          </Field>
-        )}
         {customer.external_id && (
           <Field label="External ID" copyValue={customer.external_id}>
             <Text truncate monospace>

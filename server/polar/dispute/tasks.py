@@ -60,12 +60,10 @@ from .evidence_pack import evidence_filename
 from .evidence_pack import evidence_pack as evidence_pack_service
 from .repository import DisputeRepository
 from .service import (
-    DISPUTE_AUTO_ACCEPT_DELAY,
     DISPUTE_RESPONSE_REMINDER_LEAD,
     DISPUTE_RESPONSE_REMINDER_MIN_GAP,
     DisputeResponseReminder,
 )
-from .service import dispute as dispute_service
 
 
 @actor(
@@ -97,40 +95,6 @@ async def post_dispute_greeting(case_id: Annotated[uuid.UUID, LoggableField]) ->
 
 
 @actor(
-    actor_name="dispute.enqueue_auto_accepts",
-    cron_trigger=CronTrigger.from_crontab("30 * * * *"),
-    priority=TaskPriority.LOW,
-)
-async def enqueue_auto_accepts() -> None:
-    """Hand each dispute past the delay to its own job."""
-    session = SQLAlchemyMiddleware.get()
-    repository = DisputeRepository.from_session(session)
-    before = utc_now() - DISPUTE_AUTO_ACCEPT_DELAY
-    async for dispute in repository.stream_auto_accept_candidates(before=before):
-        enqueue_job("dispute.auto_accept", dispute.id)
-
-
-@actor(
-    actor_name="dispute.auto_accept",
-    priority=TaskPriority.LOW,
-)
-async def auto_accept(dispute_id: Annotated[uuid.UUID, LoggableField]) -> None:
-    """Concede a single dispute. The sweep only narrows, so re-check first."""
-    session = SQLAlchemyMiddleware.get()
-    repository = DisputeRepository.from_session(session)
-    dispute = await repository.get_by_id(
-        dispute_id, options=repository.get_eager_options(), for_update=True
-    )
-    if dispute is None:
-        return
-
-    if not await dispute_service.auto_accept_applies(session, dispute):
-        return
-
-    await dispute_service.accept(session, dispute, automatic=True)
-
-
-@actor(
     actor_name="dispute.notify_opened",
     priority=TaskPriority.LOW,
 )
@@ -148,22 +112,6 @@ async def notify_opened(dispute_id: Annotated[uuid.UUID, LoggableField]) -> None
     amount = format_currency(dispute.amount, dispute.currency)
     respond_by = dispute.merchant_evidence_due_by
 
-    auto_accept_at = None
-    case = await dispute_case_service.get_case(session, dispute)
-    if case is not None:
-        messages = await SupportCaseMessageRepository.from_session(
-            session
-        ).list_by_case(case.id, visible_to=None)
-        auto_accept_at = next(
-            (
-                message.created_at + DISPUTE_AUTO_ACCEPT_DELAY
-                for message in messages
-                if message.type == SupportCaseMessageType.dispute_auto_accept_scheduled
-                and message.created_at + DISPUTE_AUTO_ACCEPT_DELAY > utc_now()
-            ),
-            None,
-        )
-
     await _email_managers(
         session,
         organization,
@@ -177,7 +125,7 @@ async def notify_opened(dispute_id: Annotated[uuid.UUID, LoggableField]) -> None
                 organization_name=organization.display_name,
                 amount=amount,
                 respond_by=respond_by.isoformat() if respond_by else None,
-                auto_accept_at=(auto_accept_at.isoformat() if auto_accept_at else None),
+                auto_accept_at=None,
                 url=_dispute_url(dispute, campaign=EmailTemplate.dispute_opened),
             )
         ),

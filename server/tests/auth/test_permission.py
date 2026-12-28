@@ -12,7 +12,6 @@ def test_finance_role_permissions() -> None:
         OrganizationPermission.members_read,
         OrganizationPermission.sales_read,
         OrganizationPermission.sales_manage,
-        OrganizationPermission.finance_read,
         OrganizationPermission.customers_read,
         OrganizationPermission.products_read,
         OrganizationPermission.custom_fields_read,
@@ -32,14 +31,6 @@ def test_agent_permissions() -> None:
         OrganizationPermission.sales_manage,
         OrganizationPermission.analytics_read,
         OrganizationPermission.events_ingest,
-    }
-
-
-def test_roles_with_finance_read_permission() -> None:
-    assert roles_with_permission(OrganizationPermission.finance_read) == {
-        OrganizationRole.owner,
-        OrganizationRole.admin,
-        OrganizationRole.finance,
     }
 
 

@@ -2,12 +2,11 @@
 import type { Polar } from '@polar-sh/sdk/2026-10'
 import { Effect } from 'effect'
 import { Command, Flag } from 'effect/cli'
-import { ApiRuntime, ApiCommandError } from '../runtime'
+import { ApiRuntime } from '../runtime'
 import {
   fields,
   data,
   mergeInput,
-  missingFlags,
   jsonFlag,
   nullableStringFlag,
   org,
@@ -41,12 +40,6 @@ export const command = Command.make(
         Flag.optional,
         Flag.withDescription(
           'The number of interval units for the trial period.',
-        ),
-      ),
-      payment_processor: Flag.Literals('payment-processor', ['stripe']).pipe(
-        Flag.optional,
-        Flag.withDescription(
-          'Required. Payment processor to use. Currently only Stripe is supported.',
         ),
       ),
       label: nullableStringFlag('label').pipe(
@@ -120,7 +113,6 @@ export const command = Command.make(
         metadata: config.input.metadata,
         trial_interval: config.input.trial_interval,
         trial_interval_count: config.input.trial_interval_count,
-        payment_processor: config.input.payment_processor,
         label: config.input.label,
         allow_discount_codes: config.input.allow_discount_codes,
         require_billing_address: config.input.require_billing_address,
@@ -133,13 +125,6 @@ export const command = Command.make(
         product_id: config.input.product_id,
         products: config.input.products,
       })
-      const missing = missingFlags(body, ['payment_processor'])
-      if (missing.length > 0) {
-        return yield* new ApiCommandError({
-          message: `Missing required ${missing.length > 1 ? 'flags' : 'flag'} ${missing.join(', ')}`,
-          hint: 'Example: polar checkout_links create --payment-processor stripe',
-        })
-      }
       yield* api.execute({
         operationId: 'checkout-links:create',
         method: 'POST',

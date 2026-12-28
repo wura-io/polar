@@ -42,7 +42,6 @@ x-common-backend-env: &common-backend-env
   POLAR_S3_FILES_PUBLIC_BUCKET_NAME: ${APP_S3_FILES_PUBLIC_BUCKET_NAME:?Use dev docker to configure the worktree}
   POLAR_S3_CUSTOMER_INVOICES_BUCKET_NAME: *app-private-bucket
   POLAR_S3_CUSTOMER_RECEIPTS_BUCKET_NAME: *app-private-bucket
-  POLAR_S3_PAYOUT_INVOICES_BUCKET_NAME: *app-private-bucket
   # CORS and allowed hosts — configured for Docker networking
   POLAR_CORS_ORIGINS: '["http://localhost:${WEB_PORT:-3000}", "http://127.0.0.1:${WEB_PORT:-3000}", "http://web:3000"]'
   POLAR_ALLOWED_HOSTS: '["localhost:${WEB_PORT:-3000}", "127.0.0.1:${WEB_PORT:-3000}"]'
@@ -51,12 +50,6 @@ x-common-backend-env: &common-backend-env
   POLAR_CHECKOUT_BASE_URL: http://localhost:${API_PORT:-8000}/v1/checkout-links/{client_secret}/redirect
   POLAR_USER_SESSION_COOKIE_DOMAIN: localhost
   POLAR_AUTHENTICATION_SESSION_COOKIE_DOMAIN: localhost
-  # Tinybird — shared instance. Queries filter by organization_id and each
-  # instance has its own postgres DB, so org UUIDs are globally disjoint and
-  # cross-instance leakage is impossible. Tokens are auto-discovered from the
-  # running container at startup (see startup.sh).
-  POLAR_TINYBIRD_API_URL: http://tinybird:7181
-  POLAR_TINYBIRD_CLICKHOUSE_URL: http://tinybird:7182
   # OAuth insecure transport for development
   AUTHLIB_INSECURE_TRANSPORT: "true"
   # Cloudflare Turnstile dummy always-pass secret. Public test credential, not a

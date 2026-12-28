@@ -1,5 +1,5 @@
-import asyncio
 import uuid
+from collections import defaultdict
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import NamedTuple
@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import logfire
 from sqlalchemy import ColumnElement, FromClause, select, text
+from sqlalchemy.ext.asyncio import AsyncMappingResult
 
 from polar.auth.models import AuthSubject
 from polar.auth.permission import OrganizationPermission
@@ -18,9 +19,9 @@ from polar.authz.service import (
 from polar.authz.types import AccessibleOrganizationID
 from polar.config import settings
 from polar.customer.repository import CustomerRepository
+from polar.integrations.asaas.service import asaas_connection
 from polar.kit.time_queries import TimeInterval, get_timestamp_series_cte
 from polar.models import (
-    Customer,
     MetricDashboard,
     Organization,
     Platform,
@@ -36,18 +37,16 @@ from polar.redis import Redis
 from .cache import build_cache_key, get_cached_metrics, set_cached_metrics
 from .metrics import (
     METRICS,
+    METRICS_ACTIVITY,
     METRICS_POST_COMPUTE,
     METRICS_POSTGRES,
-    METRICS_TINYBIRD,
+    ActivityQuery,
+    MetricType,
     SQLMetric,
 )
 from .queries import (
     QUERY_TO_FUNCTION,
     QueryCallable,
-)
-from .queries_tinybird import (
-    TinybirdQuery,
-    query_metrics,
 )
 from .repository import MetricDashboardRepository
 from .schemas import (
@@ -55,6 +54,9 @@ from .schemas import (
     MetricDashboardUpdate,
     MetricsPeriod,
     MetricsResponse,
+    NetSales,
+    NetSalesParams,
+    NetSalesReport,
 )
 
 
@@ -66,18 +68,18 @@ def _expand_metrics_with_dependencies(
 
     Returns a tuple of:
     - pg_slugs: Set of PG-only metric slugs needed
-    - tb_slugs: Set of Tinybird metric slugs needed
+    - activity_slugs: Set of Activity metric slugs needed
     - meta_slugs: Set of MetaMetric slugs needed
     """
     pg_by_slug = {m.slug: m for m in METRICS_POSTGRES}
-    tb_by_slug = {m.slug: m for m in METRICS_TINYBIRD}
+    activity_by_slug = {m.slug: m for m in METRICS_ACTIVITY}
     meta_by_slug = {m.slug: m for m in METRICS_POST_COMPUTE}
 
     if metrics is None:
-        return set(pg_by_slug), set(tb_by_slug), set(meta_by_slug)
+        return set(pg_by_slug), set(activity_by_slug), set(meta_by_slug)
 
     pg_slugs: set[str] = set()
-    tb_slugs: set[str] = set()
+    activity_slugs: set[str] = set()
     meta_slugs: set[str] = set()
 
     def resolve(slug: str, visited: set[str]) -> None:
@@ -87,8 +89,14 @@ def _expand_metrics_with_dependencies(
 
         if slug in pg_by_slug:
             pg_slugs.add(slug)
-        elif slug in tb_by_slug:
-            tb_slugs.add(slug)
+        elif slug in activity_by_slug:
+            activity_slugs.add(slug)
+            if slug in ("average_order_value", "net_average_order_value"):
+                activity_slugs.update(
+                    {"orders", "net_revenue" if slug.startswith("net_") else "revenue"}
+                )
+            if slug == "cost_per_user":
+                activity_slugs.update({"active_user_by_event", "costs"})
         elif slug in meta_by_slug:
             meta_slugs.add(slug)
             for dep in getattr(meta_by_slug[slug], "dependencies", []):
@@ -97,10 +105,10 @@ def _expand_metrics_with_dependencies(
     for metric_slug in metrics:
         resolve(metric_slug, set())
 
-    return pg_slugs, tb_slugs, meta_slugs
+    return pg_slugs, activity_slugs, meta_slugs
 
 
-class _TinybirdFilters(NamedTuple):
+class _ActivityFilters(NamedTuple):
     org_ids: list[AccessibleOrganizationID]
     product_id: Sequence[uuid.UUID] | None
     customer_ids: list[uuid.UUID] | None
@@ -108,6 +116,43 @@ class _TinybirdFilters(NamedTuple):
 
 
 class MetricsService:
+    async def net_sales_activity(
+        self,
+        session: AsyncReadSession,
+        auth_subject: AuthSubject[Platform | User | Organization],
+        filters: NetSalesParams,
+    ) -> AsyncMappingResult:
+        await assert_organization_permission(
+            session,
+            auth_subject,
+            filters.organization_id,
+            OrganizationPermission.sales_read,
+        )
+        return await MetricDashboardRepository.from_session(
+            session
+        ).stream_net_sales_activity(filters, asaas_connection.environment)
+
+    async def net_sales(
+        self,
+        session: AsyncReadSession,
+        auth_subject: AuthSubject[Platform | User | Organization],
+        filters: NetSalesParams,
+    ) -> NetSalesReport:
+        await assert_organization_permission(
+            session,
+            auth_subject,
+            filters.organization_id,
+            OrganizationPermission.sales_read,
+        )
+        rows = await MetricDashboardRepository.from_session(session).net_sales(
+            filters, asaas_connection.environment
+        )
+        return NetSalesReport(
+            start=filters.start,
+            end=filters.end,
+            items=[NetSales.model_validate(row) for row in rows],
+        )
+
     # Dashboard CRUD
 
     async def list_dashboards(
@@ -211,7 +256,9 @@ class MetricsService:
         now: datetime | None = None,
         redis: Redis | None = None,
     ) -> MetricsResponse:
-        pg_slugs, tb_slugs, meta_slugs = _expand_metrics_with_dependencies(metrics)
+        pg_slugs, activity_slugs, meta_slugs = _expand_metrics_with_dependencies(
+            metrics
+        )
 
         if external_product_id is not None:
             product_id = await self._resolve_external_product_ids(
@@ -222,14 +269,13 @@ class MetricsService:
                 external_product_id=external_product_id,
             )
 
-        tb_filters = await self._resolve_tinybird_filters(
+        activity_filters = await self._resolve_activity_filters(
             session,
             auth_subject,
             organization_id=organization_id,
             product_id=product_id,
             billing_type=billing_type,
             customer_id=customer_id,
-            tb_needed=tb_slugs,
         )
 
         cache_key: str | None = None
@@ -239,10 +285,10 @@ class MetricsService:
                 end_date=end_date,
                 timezone=timezone,
                 interval=interval,
-                organization_ids=tb_filters.org_ids,
-                product_ids=tb_filters.product_id,
-                customer_ids=tb_filters.customer_ids,
-                external_customer_ids=tb_filters.external_customer_id,
+                organization_ids=activity_filters.org_ids,
+                product_ids=activity_filters.product_id,
+                customer_ids=activity_filters.customer_ids,
+                external_customer_ids=activity_filters.external_customer_id,
                 billing_type=billing_type,
                 metrics=metrics,
             )
@@ -277,7 +323,9 @@ class MetricsService:
         now_dt = now or datetime.now(tz=timezone)
 
         filtered_pg_metrics = [m for m in METRICS_POSTGRES if m.slug in pg_slugs]
-        filtered_tb_metrics = [m for m in METRICS_TINYBIRD if m.slug in tb_slugs]
+        filtered_activity_metrics = [
+            m for m in METRICS_ACTIVITY if m.slug in activity_slugs
+        ]
         filtered_post_compute = [
             m for m in METRICS_POST_COMPUTE if m.slug in meta_slugs
         ]
@@ -289,7 +337,7 @@ class MetricsService:
             fn for qt, fn in QUERY_TO_FUNCTION.items() if qt in required_queries
         ]
 
-        pg_coro = self._get_metrics_from_pg(
+        pg_periods = await self._get_metrics_from_pg(
             session,
             auth_subject,
             start_timestamp=start_timestamp,
@@ -306,25 +354,18 @@ class MetricsService:
             now=now_dt,
         )
 
-        tb_coro = self._get_metrics_from_tinybird(
-            start_timestamp=start_timestamp,
-            end_timestamp=end_timestamp,
-            original_start_timestamp=original_start_timestamp,
-            original_end_timestamp=original_end_timestamp,
-            timezone=timezone,
-            interval=interval,
-            tb_org_ids=tb_filters.org_ids,
-            product_id=tb_filters.product_id,
-            billing_type=billing_type,
-            tb_customer_ids=tb_filters.customer_ids,
-            external_customer_id=tb_filters.external_customer_id,
-            tb_needed=tb_slugs,
+        activity_periods, unavailable, active_users = await self._get_activity(
+            session,
+            activity_filters,
+            interval,
+            original_start_timestamp,
+            original_end_timestamp,
+            sorted(pg_periods),
+            {m.query for m in filtered_activity_metrics},
         )
 
-        pg_periods, tb_periods = await asyncio.gather(pg_coro, tb_coro)
-
         periods: list[MetricsPeriod] = []
-        all_timestamps = sorted(set(pg_periods.keys()) | set(tb_periods.keys()))
+        all_timestamps = sorted(pg_periods)
 
         for ts in all_timestamps:
             period_dict: dict[str, object] = {"timestamp": ts}
@@ -335,10 +376,11 @@ class MetricsService:
                     getattr(pg_period, pg_m.slug, 0) if pg_period is not None else 0
                 )
 
-            tb_period = tb_periods.get(ts)
-            for tb_m in filtered_tb_metrics:
-                period_dict[tb_m.slug] = (
-                    getattr(tb_period, tb_m.slug, 0) if tb_period is not None else 0
+            for activity_metric in filtered_activity_metrics:
+                period_dict[activity_metric.slug] = (
+                    None
+                    if activity_metric.slug in unavailable
+                    else activity_periods[ts].get(activity_metric.slug, 0)
                 )
 
             # Seed meta metric values to 0 before computing
@@ -347,10 +389,17 @@ class MetricsService:
                 period_dict[meta_metric.slug] = 0
             for meta_metric in filtered_post_compute:
                 period = MetricsPeriod.model_validate(period_dict)
-                period_dict[meta_metric.slug] = meta_metric.compute_from_period(period)
+                if any(
+                    period_dict.get(dep) is None for dep in meta_metric.dependencies
+                ):
+                    period_dict[meta_metric.slug] = None
+                else:
+                    period_dict[meta_metric.slug] = meta_metric.compute_from_period(
+                        period
+                    )
 
             if metrics is not None:
-                all_resolved = pg_slugs | tb_slugs | meta_slugs
+                all_resolved = pg_slugs | activity_slugs | meta_slugs
                 period_dict = {
                     k: v
                     for k, v in period_dict.items()
@@ -359,9 +408,20 @@ class MetricsService:
 
             periods.append(MetricsPeriod.model_validate(period_dict))
 
-        totals: dict[str, int | float] = {}
+        totals: dict[str, int | float | None] = {}
         for metric in filtered_all_metrics:
-            totals[metric.slug] = metric.get_cumulative(periods)
+            if metric.slug == "active_user_by_event":
+                totals[metric.slug] = active_users
+            elif metric.slug == "cost_per_user":
+                costs = sum(p.costs or 0 for p in periods)
+                totals[metric.slug] = costs / active_users if active_users else 0
+            else:
+                totals[metric.slug] = (
+                    None
+                    if metric.slug in unavailable
+                    or any(getattr(p, metric.slug) is None for p in periods)
+                    else metric.get_cumulative(periods)
+                )
 
         if metrics is not None:
             requested = set(metrics)
@@ -509,7 +569,7 @@ class MetricsService:
             return [pid for pid in resolved if pid in product_id]
         return resolved
 
-    async def _resolve_tinybird_filters(
+    async def _resolve_activity_filters(
         self,
         session: AsyncSession | AsyncReadSession,
         auth_subject: AuthSubject[Platform | User | Organization],
@@ -518,9 +578,8 @@ class MetricsService:
         product_id: Sequence[uuid.UUID] | None = None,
         billing_type: Sequence[ProductBillingType] | None = None,
         customer_id: Sequence[uuid.UUID] | None = None,
-        tb_needed: set[str],
-    ) -> _TinybirdFilters:
-        tb_org_ids = await self._get_org_ids_for_subject(
+    ) -> _ActivityFilters:
+        activity_org_ids = await self._get_org_ids_for_subject(
             session, auth_subject, organization_id=organization_id
         )
 
@@ -530,121 +589,121 @@ class MetricsService:
             external_ids = [
                 eid
                 for eid in await customer_repository.get_readable_external_ids_by_ids(
-                    set(tb_org_ids), customer_id
+                    set(activity_org_ids), customer_id
                 )
                 if eid
             ]
             if external_ids:
                 external_customer_id = external_ids
 
-        tb_product_id = product_id
-        if billing_type is not None and tb_org_ids:
+        activity_product_id = product_id
+        if billing_type is not None and activity_org_ids:
             product_stmt = select(Product.id).where(
-                Product.organization_id.in_(tb_org_ids),
+                Product.organization_id.in_(activity_org_ids),
                 Product.billing_type.in_(billing_type),
                 ~Product.is_deleted,
             )
             billing_type_product_ids = list(await session.scalars(product_stmt))
             if product_id is not None:
-                tb_product_id = [
+                activity_product_id = [
                     pid for pid in product_id if pid in billing_type_product_ids
                 ]
             else:
-                tb_product_id = billing_type_product_ids
+                activity_product_id = billing_type_product_ids
 
-        tb_customer_ids: list[uuid.UUID] | None = (
+        activity_customer_ids: list[uuid.UUID] | None = (
             list(customer_id) if customer_id is not None else None
         )
-        # The cancellations endpoint filters by internal customer ID, but callers
-        # can pass external IDs. Resolve external IDs back to internal IDs so the
-        # cancellations query can match on them.
-        tb_queries = list({m.query for m in METRICS_TINYBIRD if m.slug in tb_needed})
-        if (
-            TinybirdQuery.cancellations in tb_queries
-            and external_customer_id is not None
-            and len(external_customer_id) > 0
-            and tb_org_ids
-        ):
-            customer_stmt = select(Customer.id).where(
-                Customer.organization_id.in_(tb_org_ids),
-                Customer.external_id.in_(external_customer_id),
-            )
-            resolved = list(await session.scalars(customer_stmt))
-            merged = list(tb_customer_ids or [])
-            merged.extend(resolved)
-            if merged:
-                tb_customer_ids = list(dict.fromkeys(merged))
-
-        return _TinybirdFilters(
-            org_ids=tb_org_ids,
-            product_id=tb_product_id,
-            customer_ids=tb_customer_ids,
+        return _ActivityFilters(
+            org_ids=activity_org_ids,
+            product_id=activity_product_id,
+            customer_ids=activity_customer_ids,
             external_customer_id=external_customer_id,
         )
 
-    async def _get_metrics_from_tinybird(
+    async def _get_activity(
         self,
-        *,
-        start_timestamp: datetime,
-        end_timestamp: datetime,
-        original_start_timestamp: datetime,
-        original_end_timestamp: datetime,
-        timezone: ZoneInfo,
+        session: AsyncSession | AsyncReadSession,
+        filters: _ActivityFilters,
         interval: TimeInterval,
-        tb_org_ids: list[AccessibleOrganizationID],
-        product_id: Sequence[uuid.UUID] | None = None,
-        billing_type: Sequence[ProductBillingType] | None = None,
-        tb_customer_ids: list[uuid.UUID] | None = None,
-        external_customer_id: Sequence[str] | None = None,
-        tb_needed: set[str],
-    ) -> dict[datetime, MetricsPeriod]:
-        # If no products match, return nothing. Tinybird would return all products.
-        if (
-            not tb_needed
-            or not tb_org_ids
-            or (product_id is not None and not product_id)
-        ):
-            return {}
-
-        tb_queries = list({m.query for m in METRICS_TINYBIRD if m.slug in tb_needed})
-        billing_strs = [bt.value for bt in billing_type] if billing_type else None
-
-        with logfire.span(
-            "Execute Tinybird metric queries",
-            queries=[q.value for q in tb_queries],
-        ):
-            tb_rows = await query_metrics(
-                metric_types=tb_queries,
-                organization_id=tb_org_ids,
-                start=start_timestamp,
-                end=end_timestamp,
-                interval=interval,
-                timezone=timezone.key,
-                bounds_start=original_start_timestamp,
-                bounds_end=original_end_timestamp,
-                product_id=product_id,
-                customer_id=tb_customer_ids,
-                external_customer_id=external_customer_id,
-                billing_type=billing_strs,
-            )
-
-        periods: dict[datetime, MetricsPeriod] = {}
-        for row in tb_rows:
-            ts = row.get("timestamp")
-            if isinstance(ts, str):
-                row["timestamp"] = datetime.fromisoformat(ts).replace(tzinfo=timezone)
-            elif isinstance(ts, date) and not isinstance(ts, datetime):
-                row["timestamp"] = datetime(ts.year, ts.month, ts.day, tzinfo=timezone)
-            elif isinstance(ts, datetime) and ts.tzinfo is None:
-                row["timestamp"] = ts.replace(tzinfo=timezone)
-
-            filtered = {
-                k: v for k, v in row.items() if k == "timestamp" or k in tb_needed
-            }
-            period = MetricsPeriod.model_validate(filtered)
-            periods[period.timestamp] = period
-
-        return periods
+        start: datetime,
+        end: datetime,
+        timestamps: Sequence[datetime],
+        queries: set[ActivityQuery],
+    ) -> tuple[dict[datetime, dict[str, int | float]], set[str], int]:
+        buckets: dict[datetime, dict[str, int | float]] = {
+            ts: defaultdict(int) for ts in timestamps
+        }
+        unavailable: set[str] = set()
+        active_users = 0
+        if not queries or not filters.org_ids or filters.product_id == []:
+            return buckets, unavailable, active_users
+        rows = await MetricDashboardRepository.from_session(session).activity(
+            filters.org_ids,
+            filters.product_id,
+            filters.customer_ids,
+            asaas_connection.environment,
+            interval,
+            start,
+            end,
+            sales=bool(queries & {ActivityQuery.events, ActivityQuery.revenue}),
+            subscriptions=ActivityQuery.events in queries,
+            costs=ActivityQuery.costs in queries,
+            cancellations=ActivityQuery.cancellations in queries,
+        )
+        opening: dict[str, int | float] = defaultdict(int)
+        for row in rows:
+            values = opening if row.bucket is None else buckets[row.bucket]
+            if "costs" in row:
+                if row.is_total:
+                    active_users = row.active_user_by_event
+                    continue
+                values["costs"] = float(row.costs)
+                values["active_user_by_event"] = row.active_user_by_event
+            elif "new_subscriptions" in row:
+                values["new_subscriptions"] = row.new_subscriptions
+            elif "canceled_subscriptions" in row:
+                values["canceled_subscriptions"] += row.canceled_subscriptions
+                if row.reason:
+                    values[f"canceled_subscriptions_{row.reason}"] = (
+                        row.canceled_subscriptions
+                    )
+            else:
+                # The versioned metrics API is USD-only. Never relabel BRL or missing fees as USD.
+                if row.unpriced or row.unknown_fee:
+                    unavailable.update(
+                        m.slug
+                        for m in METRICS_ACTIVITY
+                        if m.query in (ActivityQuery.events, ActivityQuery.revenue)
+                        and m.type == MetricType.currency
+                        and (row.unpriced or "net_" in m.slug)
+                    )
+                values["orders"] += row.orders
+                if row.category == "one_time_products":
+                    values[row.category] += row.orders
+                elif row.category == "renewed_subscriptions":
+                    values[row.category] += row.subscriptions
+                for key in ("revenue", "net_revenue"):
+                    values[key] += int(row[key] or 0)
+                    values[f"{row.category}_{key}"] += int(row[key] or 0)
+        for values in buckets.values():
+            for source, target in (
+                ("revenue", "cumulative_revenue"),
+                ("net_revenue", "net_cumulative_revenue"),
+                ("costs", "cumulative_costs"),
+            ):
+                opening[source] += values[source]
+                values[target] = opening[source]
+            if values["orders"]:
+                values["average_order_value"] = values["revenue"] / values["orders"]
+                values["net_average_order_value"] = (
+                    values["net_revenue"] / values["orders"]
+                )
+            if values["active_user_by_event"]:
+                values["cost_per_user"] = (
+                    values["costs"] / values["active_user_by_event"]
+                )
+        return buckets, unavailable, active_users
 
 
 metrics = MetricsService()

@@ -25,7 +25,6 @@ from polar.custom_field.data import (
 )
 from polar.customer.schemas.customer import CustomerBase, CustomerID, ExternalCustomerID
 from polar.discount.schemas import DiscountMinimal
-from polar.enums import TaxBehavior
 from polar.exceptions import ResourceNotFound
 from polar.kit.address import Address, AddressInput
 from polar.kit.catalog_reference import CatalogReference
@@ -56,7 +55,6 @@ from polar.product.schemas import (
     ProductVersionOutputMixin,
 )
 from polar.subscription.schemas import SubscriptionBase, SubscriptionID
-from polar.tax.tax_id import TaxID
 from polar.version import V2026_10, V2027_01
 
 OrderID = Annotated[UUID4, Path(description="The order ID.")]
@@ -73,54 +71,30 @@ class OrderBase(TimestampedSchema, IDSchema):
         description="Whether the order has been paid for.", examples=[True]
     )
     subtotal_amount: int = Field(
-        description="Amount in cents, before discounts and taxes.", examples=[10000]
+        description="Amount in cents, before discounts.", examples=[10000]
     )
     discount_amount: int = Field(
         description="Discount amount in cents.", examples=[1000]
     )
     net_amount: int = Field(
-        description="Amount in cents, after discounts but before taxes.",
+        description="Amount in cents, after discounts.",
         examples=[9000],
     )
 
-    tax_amount: int = Field(description="Sales tax amount in cents.", examples=[720])
-    tax_behavior: Annotated[TaxBehavior | None, Version(starting_from=V2027_01)] = (
-        Field(
-            description=(
-                "Tax behavior of the order. "
-                "`inclusive` means the price includes tax, "
-                "`exclusive` means tax is added on top. "
-                "`null` if tax was not calculated."
-            )
-        )
-    )
     total_amount: int = Field(
-        description="Amount in cents, after discounts and taxes.", examples=[9720]
+        description="Amount in cents, after discounts.", examples=[9000]
     )
 
-    applied_balance_amount: int = Field(
-        description=(
-            "Customer's balance amount applied to this invoice. "
-            "Can increase the total amount paid, if the customer has a negative balance, "
-            " or decrease it, if the customer has a positive balance."
-            "Amount in cents."
-        ),
-        examples=[0],
-    )
     due_amount: int = Field(
         description="Amount in cents that is due for this order.", examples=[0]
     )
     refunded_amount: int = Field(description="Amount refunded in cents.", examples=[0])
-    refunded_tax_amount: int = Field(
-        description="Sales tax refunded in cents.", examples=[0]
-    )
     currency: str = Field(examples=["usd"])
     billing_reason: OrderBillingReasonInternal
     billing_name: str | None = Field(
         description="The name of the customer that should appear on the invoice. "
     )
     billing_address: Address | None
-    tax_id: Annotated[TaxID | None, Version(starting_from=V2027_01)]
 
     @field_serializer("billing_reason")
     def serialize_billing_reason(
@@ -179,7 +153,7 @@ class OrderBase(TimestampedSchema, IDSchema):
 
     @computed_field(
         exclude_if=Version(up_to=V2026_10).exclude_if,
-        description="Amount in cents, after discounts but before taxes.",
+        description="Amount in cents, after discounts.",
         deprecated=(
             "Use `net_amount`. "
             "It has the same value and meaning, but the name is more descriptive."
@@ -189,33 +163,11 @@ class OrderBase(TimestampedSchema, IDSchema):
         return self.net_amount
 
     @computed_field(
-        exclude_if=Version(up_to=V2026_10).exclude_if,
-        deprecated="Use `applied_balance_amount`.",
-    )
-    def from_balance_amount(self) -> SkipJsonSchema[int]:
-        return self.applied_balance_amount
-
-    @computed_field(
-        description=(
-            "Amount in cents that can still be refunded (net, before taxes). "
-            "Accounts for any applied customer balance and previous refunds."
-        ),
+        description=("Amount in cents remaining after previous refunds."),
         examples=[9000],
     )
     def refundable_amount(self) -> int:
-        return max(
-            0, self.net_amount + self.applied_balance_amount - self.refunded_amount
-        )
-
-    @computed_field(
-        description=(
-            "Sales tax in cents that would be refunded if the full refundable "
-            "amount is refunded."
-        ),
-        examples=[720],
-    )
-    def refundable_tax_amount(self) -> int:
-        return max(0, self.tax_amount - self.refunded_tax_amount)
+        return max(0, self.net_amount - self.refunded_amount)
 
     def get_amount_display(self) -> str:
         return format_currency(self.net_amount, self.currency)
@@ -228,14 +180,7 @@ class OrderCustomer(CustomerBase): ...
 
 
 class OrderUser(Schema):
-    id: UUID4 = Field(
-        validation_alias=AliasChoices(
-            # Validate from ORM model
-            "legacy_user_id",
-            # Validate from stored webhook payload
-            "id",
-        )
-    )
+    id: UUID4
     email: str | None = None
     public_name: str = Field(
         validation_alias=AliasChoices(
@@ -261,7 +206,7 @@ class OrderSubscription(SubscriptionBase, MetadataOutputMixin):
             # Validate from stored webhook payload
             "user_id",
             # Validate from ORM model
-            AliasPath("customer", "legacy_user_id"),
+            AliasPath("customer", "id"),
         ),
         deprecated="Use `customer_id`.",
     )
@@ -276,9 +221,8 @@ class OrderItemSchema(IDSchema, TimestampedSchema):
         description="Description of the line item charge.", examples=["Pro Plan"]
     )
     amount: int = Field(
-        description="Amount in cents, before discounts and taxes.", examples=[10000]
+        description="Amount in cents, before discounts.", examples=[10000]
     )
-    tax_amount: int = Field(description="Sales tax amount in cents.", examples=[720])
     proration: bool = Field(
         description="Whether this charge is due to a proration.", examples=[False]
     )
@@ -292,19 +236,13 @@ class OrderItemSchema(IDSchema, TimestampedSchema):
 
 
 class Order(CustomFieldDataOutputMixin, MetadataOutputMixin, OrderBase):
-    platform_fee_amount: int = Field(
-        description="Platform fee amount in cents.", examples=[500]
-    )
-    platform_fee_currency: str | None = Field(
-        description="Currency of the platform fee.", examples=["usd"]
-    )
     customer: OrderCustomer
     user_id: Annotated[SkipJsonSchema[UUID4], Version(up_to=V2026_10)] = Field(
         validation_alias=AliasChoices(
             # Validate from stored webhook payload
             "user_id",
             # Validate from ORM model
-            AliasPath("customer", "legacy_user_id"),
+            AliasPath("customer", "id"),
         ),
         deprecated="Use `customer_id`.",
     )
@@ -492,18 +430,7 @@ class OrderUpdateBase(Schema):
     )
     billing_address: Omissible[AddressInput] = Field(
         MISSING,
-        description=(
-            "The address of the customer that should appear on the invoice. "
-            "Address fields used for tax calculation can only be updated on draft orders."
-        ),
-    )
-    tax_id: Annotated[
-        Omissible[str | None],
-        EmptyStrToNoneValidator,
-        Version(starting_from=V2027_01),
-    ] = Field(
-        MISSING,
-        description="Tax ID for the billing address on a draft order. Set to null to remove it.",
+        description=("The address of the customer that should appear on the invoice. "),
     )
     discount_code: Annotated[
         Omissible[str | None], EmptyStrToNoneValidator, Version(starting_from=V2027_01)

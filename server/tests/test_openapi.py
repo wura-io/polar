@@ -102,7 +102,6 @@ DESTRUCTIVE_TOOL_OPERATIONS = {
     "customers:members:update_external",
     "customers:update",
     "customers:update_external",
-    "disputes:accept",
     "license_keys:rotate",
     "license_keys:update",
     "meters:update",

@@ -2,7 +2,6 @@
 
 import { useOnboardingV2Tracking } from '@/hooks/onboardingV2'
 import { api } from '@/utils/client'
-import { formatCountry } from '@/utils/formatters'
 import { enums, schemas } from '@polar-sh/client'
 import { Box } from '@polar-sh/orbit/Box'
 import { Alert, Button } from '@polar-sh/orbit'
@@ -19,7 +18,7 @@ import {
   FormMessage,
 } from '@polar-sh/ui/components/ui/form'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   useForm,
   useFormContext,
@@ -135,18 +134,6 @@ function CurrencyAndCountryFields() {
   const organizationType = useWatch<FormSchema, 'organizationType'>({
     name: 'organizationType',
   })
-  const country = useWatch<FormSchema, 'country'>({
-    name: 'country',
-  })
-
-  const isUnsupportedCountry =
-    country !== '' &&
-    !(enums.stripeAccountCountryValues as readonly string[]).includes(country)
-
-  const countryDisplayName = useMemo(() => {
-    if (!country) return ''
-    return formatCountry(country)
-  }, [country])
 
   return (
     <Box flexDirection="column" rowGap="s">
@@ -197,14 +184,6 @@ function CurrencyAndCountryFields() {
           />
         )}
       </Box>
-
-      {organizationType === 'company' && isUnsupportedCountry && (
-        <Alert
-          variant="warning"
-          title={`Payouts are not available in ${countryDisplayName} yet`}
-          description="You can still continue and we'll notify you when support is added."
-        />
-      )}
     </Box>
   )
 }

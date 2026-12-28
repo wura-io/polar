@@ -846,7 +846,6 @@ export type OrderExportColumn =
   | "billing_country"
   | "subtotal_amount"
   | "discount_amount"
-  | "tax_amount"
   | "total_amount"
   | "refunded_amount"
   | "billing_reason";
@@ -900,8 +899,6 @@ export type OrganizationSortProperty =
   | "-slug"
   | "name"
   | "-name"
-  | "next_review_threshold"
-  | "-next_review_threshold"
   | "days_in_status"
   | "-days_in_status";
 /**
@@ -909,8 +906,6 @@ export type OrganizationSortProperty =
  */
 export type OrganizationStatus =
   | "created"
-  | "review"
-  | "snoozed"
   | "denied"
   | "active"
   | "blocked"
@@ -1133,8 +1128,6 @@ export type RefundReason =
   | "service_disruption"
   | "satisfaction_guarantee"
   | "dispute_prevention"
-  | "tax_refund"
-  | "vat_reverse_charge_correction"
   | "other";
 /**
  * RefundSortProperty
@@ -1168,10 +1161,6 @@ export type Scope =
   | "checkout_links:write"
   | "checkouts:read"
   | "checkouts:write"
-  | "transactions:read"
-  | "transactions:write"
-  | "payouts:read"
-  | "payouts:write"
   | "products:read"
   | "products:write"
   | "benefits:read"
@@ -1190,8 +1179,6 @@ export type Scope =
   | "customers:write"
   | "members:read"
   | "members:write"
-  | "wallets:read"
-  | "wallets:write"
   | "disputes:read"
   | "disputes:write"
   | "customer_meters:read"
@@ -1273,14 +1260,6 @@ export type SubscriptionStatus =
   | "unpaid"
   | "paused"
   | "trial_ended";
-/**
- * TaxBehavior
- */
-export type TaxBehavior = "inclusive" | "exclusive";
-/**
- * TaxBehaviorOption
- */
-export type TaxBehaviorOption = "location" | "inclusive" | "exclusive";
 /**
  * TierType
  */
@@ -2248,622 +2227,6 @@ export interface BadRequest {
    * detail
    */
   detail: string;
-}
-
-/**
- * An event created by Polar when an order is paid via customer balance.
- */
-export interface BalanceCreditOrderEvent {
-  /**
-   * The ID of the object.
-   */
-  id: string;
-  /**
-   * The timestamp of the event.
-   */
-  timestamp: string;
-  /**
-   * The ID of the organization owning the event.
-   */
-  organization_id: string;
-  /**
-   * ID of the customer in your Polar organization associated with the event.
-   */
-  customer_id: string | null;
-  /**
-   * The customer associated with the event.
-   */
-  customer: Customer | null;
-  /**
-   * ID of the customer in your system associated with the event.
-   */
-  external_customer_id: string | null;
-  /**
-   * ID of the member within the customer's organization who performed the action inside B2B.
-   */
-  member_id?: string | null;
-  /**
-   * ID of the member in your system within the customer's organization who performed the action inside B2B.
-   */
-  external_member_id?: string | null;
-  /**
-   * Number of direct child events linked to this event.
-   */
-  child_count?: number;
-  /**
-   * The ID of the parent event.
-   */
-  parent_id?: string | null;
-  /**
-   * Human readable label of the event type.
-   */
-  label: string;
-  /**
-   * The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-   */
-  source: "system";
-  /**
-   * The name of the event.
-   */
-  name: "balance.credit_order";
-  /**
-   * metadata
-   */
-  metadata: BalanceCreditOrderMetadata;
-}
-
-/**
- * BalanceCreditOrderMetadata
- */
-export interface BalanceCreditOrderMetadata {
-  /**
-   * order_id
-   */
-  order_id: string;
-  /**
-   * product_id
-   */
-  product_id?: string;
-  /**
-   * subscription_id
-   */
-  subscription_id?: string;
-  /**
-   * amount
-   */
-  amount: number;
-  /**
-   * currency
-   */
-  currency: string;
-  /**
-   * tax_amount
-   */
-  tax_amount: number;
-  /**
-   * tax_state
-   */
-  tax_state?: string | null;
-  /**
-   * tax_country
-   */
-  tax_country?: string | null;
-  /**
-   * fee
-   */
-  fee: number;
-  /**
-   * exchange_rate
-   */
-  exchange_rate?: number;
-}
-
-/**
- * An event created by Polar when an order is disputed.
- */
-export interface BalanceDisputeEvent {
-  /**
-   * The ID of the object.
-   */
-  id: string;
-  /**
-   * The timestamp of the event.
-   */
-  timestamp: string;
-  /**
-   * The ID of the organization owning the event.
-   */
-  organization_id: string;
-  /**
-   * ID of the customer in your Polar organization associated with the event.
-   */
-  customer_id: string | null;
-  /**
-   * The customer associated with the event.
-   */
-  customer: Customer | null;
-  /**
-   * ID of the customer in your system associated with the event.
-   */
-  external_customer_id: string | null;
-  /**
-   * ID of the member within the customer's organization who performed the action inside B2B.
-   */
-  member_id?: string | null;
-  /**
-   * ID of the member in your system within the customer's organization who performed the action inside B2B.
-   */
-  external_member_id?: string | null;
-  /**
-   * Number of direct child events linked to this event.
-   */
-  child_count?: number;
-  /**
-   * The ID of the parent event.
-   */
-  parent_id?: string | null;
-  /**
-   * Human readable label of the event type.
-   */
-  label: string;
-  /**
-   * The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-   */
-  source: "system";
-  /**
-   * The name of the event.
-   */
-  name: "balance.dispute";
-  /**
-   * metadata
-   */
-  metadata: BalanceDisputeMetadata;
-}
-
-/**
- * BalanceDisputeMetadata
- */
-export interface BalanceDisputeMetadata {
-  /**
-   * transaction_id
-   */
-  transaction_id: string;
-  /**
-   * dispute_id
-   */
-  dispute_id: string;
-  /**
-   * order_id
-   */
-  order_id?: string;
-  /**
-   * order_created_at
-   */
-  order_created_at?: string;
-  /**
-   * product_id
-   */
-  product_id?: string;
-  /**
-   * subscription_id
-   */
-  subscription_id?: string;
-  /**
-   * amount
-   */
-  amount: number;
-  /**
-   * currency
-   */
-  currency: string;
-  /**
-   * presentment_amount
-   */
-  presentment_amount: number;
-  /**
-   * presentment_currency
-   */
-  presentment_currency: string;
-  /**
-   * tax_amount
-   */
-  tax_amount: number;
-  /**
-   * tax_state
-   */
-  tax_state?: string | null;
-  /**
-   * tax_country
-   */
-  tax_country?: string | null;
-  /**
-   * fee
-   */
-  fee: number;
-  /**
-   * exchange_rate
-   */
-  exchange_rate?: number;
-}
-
-/**
- * An event created by Polar when a dispute is won and funds are reinstated.
- */
-export interface BalanceDisputeReversalEvent {
-  /**
-   * The ID of the object.
-   */
-  id: string;
-  /**
-   * The timestamp of the event.
-   */
-  timestamp: string;
-  /**
-   * The ID of the organization owning the event.
-   */
-  organization_id: string;
-  /**
-   * ID of the customer in your Polar organization associated with the event.
-   */
-  customer_id: string | null;
-  /**
-   * The customer associated with the event.
-   */
-  customer: Customer | null;
-  /**
-   * ID of the customer in your system associated with the event.
-   */
-  external_customer_id: string | null;
-  /**
-   * ID of the member within the customer's organization who performed the action inside B2B.
-   */
-  member_id?: string | null;
-  /**
-   * ID of the member in your system within the customer's organization who performed the action inside B2B.
-   */
-  external_member_id?: string | null;
-  /**
-   * Number of direct child events linked to this event.
-   */
-  child_count?: number;
-  /**
-   * The ID of the parent event.
-   */
-  parent_id?: string | null;
-  /**
-   * Human readable label of the event type.
-   */
-  label: string;
-  /**
-   * The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-   */
-  source: "system";
-  /**
-   * The name of the event.
-   */
-  name: "balance.dispute_reversal";
-  /**
-   * metadata
-   */
-  metadata: BalanceDisputeMetadata;
-}
-
-/**
- * An event created by Polar when an order is paid.
- */
-export interface BalanceOrderEvent {
-  /**
-   * The ID of the object.
-   */
-  id: string;
-  /**
-   * The timestamp of the event.
-   */
-  timestamp: string;
-  /**
-   * The ID of the organization owning the event.
-   */
-  organization_id: string;
-  /**
-   * ID of the customer in your Polar organization associated with the event.
-   */
-  customer_id: string | null;
-  /**
-   * The customer associated with the event.
-   */
-  customer: Customer | null;
-  /**
-   * ID of the customer in your system associated with the event.
-   */
-  external_customer_id: string | null;
-  /**
-   * ID of the member within the customer's organization who performed the action inside B2B.
-   */
-  member_id?: string | null;
-  /**
-   * ID of the member in your system within the customer's organization who performed the action inside B2B.
-   */
-  external_member_id?: string | null;
-  /**
-   * Number of direct child events linked to this event.
-   */
-  child_count?: number;
-  /**
-   * The ID of the parent event.
-   */
-  parent_id?: string | null;
-  /**
-   * Human readable label of the event type.
-   */
-  label: string;
-  /**
-   * The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-   */
-  source: "system";
-  /**
-   * The name of the event.
-   */
-  name: "balance.order";
-  /**
-   * metadata
-   */
-  metadata: BalanceOrderMetadata;
-}
-
-/**
- * BalanceOrderMetadata
- */
-export interface BalanceOrderMetadata {
-  /**
-   * transaction_id
-   */
-  transaction_id: string;
-  /**
-   * order_id
-   */
-  order_id: string;
-  /**
-   * product_id
-   */
-  product_id?: string;
-  /**
-   * subscription_id
-   */
-  subscription_id?: string;
-  /**
-   * amount
-   */
-  amount: number;
-  /**
-   * net_amount
-   */
-  net_amount?: number;
-  /**
-   * currency
-   */
-  currency: string;
-  /**
-   * presentment_amount
-   */
-  presentment_amount: number;
-  /**
-   * presentment_currency
-   */
-  presentment_currency: string;
-  /**
-   * tax_amount
-   */
-  tax_amount: number;
-  /**
-   * tax_state
-   */
-  tax_state?: string | null;
-  /**
-   * tax_country
-   */
-  tax_country?: string | null;
-  /**
-   * fee
-   */
-  fee: number;
-  /**
-   * exchange_rate
-   */
-  exchange_rate?: number;
-}
-
-/**
- * An event created by Polar when an order is refunded.
- */
-export interface BalanceRefundEvent {
-  /**
-   * The ID of the object.
-   */
-  id: string;
-  /**
-   * The timestamp of the event.
-   */
-  timestamp: string;
-  /**
-   * The ID of the organization owning the event.
-   */
-  organization_id: string;
-  /**
-   * ID of the customer in your Polar organization associated with the event.
-   */
-  customer_id: string | null;
-  /**
-   * The customer associated with the event.
-   */
-  customer: Customer | null;
-  /**
-   * ID of the customer in your system associated with the event.
-   */
-  external_customer_id: string | null;
-  /**
-   * ID of the member within the customer's organization who performed the action inside B2B.
-   */
-  member_id?: string | null;
-  /**
-   * ID of the member in your system within the customer's organization who performed the action inside B2B.
-   */
-  external_member_id?: string | null;
-  /**
-   * Number of direct child events linked to this event.
-   */
-  child_count?: number;
-  /**
-   * The ID of the parent event.
-   */
-  parent_id?: string | null;
-  /**
-   * Human readable label of the event type.
-   */
-  label: string;
-  /**
-   * The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-   */
-  source: "system";
-  /**
-   * The name of the event.
-   */
-  name: "balance.refund";
-  /**
-   * metadata
-   */
-  metadata: BalanceRefundMetadata;
-}
-
-/**
- * BalanceRefundMetadata
- */
-export interface BalanceRefundMetadata {
-  /**
-   * transaction_id
-   */
-  transaction_id: string;
-  /**
-   * refund_id
-   */
-  refund_id: string;
-  /**
-   * order_id
-   */
-  order_id?: string;
-  /**
-   * order_created_at
-   */
-  order_created_at?: string;
-  /**
-   * product_id
-   */
-  product_id?: string;
-  /**
-   * subscription_id
-   */
-  subscription_id?: string;
-  /**
-   * amount
-   */
-  amount: number;
-  /**
-   * currency
-   */
-  currency: string;
-  /**
-   * presentment_amount
-   */
-  presentment_amount: number;
-  /**
-   * presentment_currency
-   */
-  presentment_currency: string;
-  /**
-   * refundable_amount
-   */
-  refundable_amount?: number;
-  /**
-   * tax_amount
-   */
-  tax_amount: number;
-  /**
-   * tax_state
-   */
-  tax_state?: string | null;
-  /**
-   * tax_country
-   */
-  tax_country?: string | null;
-  /**
-   * fee
-   */
-  fee: number;
-  /**
-   * exchange_rate
-   */
-  exchange_rate?: number;
-}
-
-/**
- * An event created by Polar when a refund is reverted.
- */
-export interface BalanceRefundReversalEvent {
-  /**
-   * The ID of the object.
-   */
-  id: string;
-  /**
-   * The timestamp of the event.
-   */
-  timestamp: string;
-  /**
-   * The ID of the organization owning the event.
-   */
-  organization_id: string;
-  /**
-   * ID of the customer in your Polar organization associated with the event.
-   */
-  customer_id: string | null;
-  /**
-   * The customer associated with the event.
-   */
-  customer: Customer | null;
-  /**
-   * ID of the customer in your system associated with the event.
-   */
-  external_customer_id: string | null;
-  /**
-   * ID of the member within the customer's organization who performed the action inside B2B.
-   */
-  member_id?: string | null;
-  /**
-   * ID of the member in your system within the customer's organization who performed the action inside B2B.
-   */
-  external_member_id?: string | null;
-  /**
-   * Number of direct child events linked to this event.
-   */
-  child_count?: number;
-  /**
-   * The ID of the parent event.
-   */
-  parent_id?: string | null;
-  /**
-   * Human readable label of the event type.
-   */
-  label: string;
-  /**
-   * The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-   */
-  source: "system";
-  /**
-   * The name of the event.
-   */
-  name: "balance.refund_reversal";
-  /**
-   * metadata
-   */
-  metadata: BalanceRefundMetadata;
 }
 
 /**
@@ -6461,9 +5824,9 @@ export interface Checkout {
    */
   custom_field_data?: Record<string, string | number | boolean | null>;
   /**
-   * Payment processor used.
+   * The selected processor. Unconfigured sessions cannot collect payments or save cards.
    */
-  payment_processor: PaymentProcessor;
+  payment_processor: PaymentProcessor | "unconfigured";
   /**
    * 
         Status of the checkout session.
@@ -6501,7 +5864,7 @@ export interface Checkout {
    */
   embed_origin: string | null;
   /**
-   * Amount in cents, before discounts and taxes.
+   * Amount in cents, before discounts.
    */
   amount: number;
   /**
@@ -6533,19 +5896,11 @@ export interface Checkout {
    */
   discount_amount: number;
   /**
-   * Amount in cents, after discounts but before taxes.
+   * Amount in cents, after discounts.
    */
   net_amount: number;
   /**
-   * Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it.
-   */
-  tax_amount: number | null;
-  /**
-   * Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated.
-   */
-  tax_behavior: TaxBehavior | null;
-  /**
-   * Amount in cents, after discounts and taxes.
+   * Amount in cents, after discounts.
    */
   total_amount: number;
   /**
@@ -6640,10 +5995,6 @@ export interface Checkout {
    * customer_billing_address
    */
   customer_billing_address: Address | null;
-  /**
-   * customer_tax_id
-   */
-  customer_tax_id: string | null;
   /**
    * locale
    */
@@ -6792,10 +6143,6 @@ export interface CheckoutConfirmStripe<R extends References = NoConfig> {
    */
   customer_billing_address?: AddressInput | null;
   /**
-   * customer_tax_id
-   */
-  customer_tax_id?: string | null;
-  /**
    * locale
    */
   locale?: string | null;
@@ -6931,10 +6278,6 @@ You can store up to **50 key-value pairs**.
    * customer_billing_address
    */
   customer_billing_address?: AddressInput | null;
-  /**
-   * customer_tax_id
-   */
-  customer_tax_id?: string | null;
   /**
    * Key-value object allowing you to store additional information that'll be copied to the created customer.
 
@@ -7248,9 +6591,9 @@ export interface CheckoutLink {
    */
   metadata: MetadataOutputType;
   /**
-   * Payment processor used.
+   * Processor for the default currency when this link was created. Each new checkout resolves its own connection.
    */
-  payment_processor: PaymentProcessor;
+  payment_processor: PaymentProcessor | "unconfigured";
   /**
    * Client secret used to access the checkout link.
    */
@@ -7341,10 +6684,6 @@ You can store up to **50 key-value pairs**.
    */
   trial_interval_count?: number | null;
   /**
-   * Payment processor to use. Currently only Stripe is supported.
-   */
-  payment_processor: "stripe";
-  /**
    * Optional label to distinguish links internally
    */
   label?: string | null;
@@ -7411,10 +6750,6 @@ You can store up to **50 key-value pairs**.
    */
   trial_interval_count?: number | null;
   /**
-   * Payment processor to use. Currently only Stripe is supported.
-   */
-  payment_processor: "stripe";
-  /**
    * Optional label to distinguish links internally
    */
   label?: string | null;
@@ -7478,10 +6813,6 @@ You can store up to **50 key-value pairs**.
    * The number of interval units for the trial period.
    */
   trial_interval_count?: number | null;
-  /**
-   * Payment processor to use. Currently only Stripe is supported.
-   */
-  payment_processor: "stripe";
   /**
    * Optional label to distinguish links internally
    */
@@ -7817,9 +7148,9 @@ export interface CheckoutPublic {
    */
   custom_field_data?: Record<string, string | number | boolean | null>;
   /**
-   * Payment processor used.
+   * The selected processor. Unconfigured sessions cannot collect payments or save cards.
    */
-  payment_processor: PaymentProcessor;
+  payment_processor: PaymentProcessor | "unconfigured";
   /**
    * 
         Status of the checkout session.
@@ -7857,7 +7188,7 @@ export interface CheckoutPublic {
    */
   embed_origin: string | null;
   /**
-   * Amount in cents, before discounts and taxes.
+   * Amount in cents, before discounts.
    */
   amount: number;
   /**
@@ -7889,19 +7220,11 @@ export interface CheckoutPublic {
    */
   discount_amount: number;
   /**
-   * Amount in cents, after discounts but before taxes.
+   * Amount in cents, after discounts.
    */
   net_amount: number;
   /**
-   * Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it.
-   */
-  tax_amount: number | null;
-  /**
-   * Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated.
-   */
-  tax_behavior: TaxBehavior | null;
-  /**
-   * Amount in cents, after discounts and taxes.
+   * Amount in cents, after discounts.
    */
   total_amount: number;
   /**
@@ -7996,10 +7319,6 @@ export interface CheckoutPublic {
    * customer_billing_address
    */
   customer_billing_address: Address | null;
-  /**
-   * customer_tax_id
-   */
-  customer_tax_id: string | null;
   /**
    * locale
    */
@@ -8077,9 +7396,9 @@ export interface CheckoutPublicConfirmed {
    */
   custom_field_data?: Record<string, string | number | boolean | null>;
   /**
-   * Payment processor used.
+   * The selected processor. Unconfigured sessions cannot collect payments or save cards.
    */
-  payment_processor: PaymentProcessor;
+  payment_processor: PaymentProcessor | "unconfigured";
   /**
    * status
    */
@@ -8109,7 +7428,7 @@ export interface CheckoutPublicConfirmed {
    */
   embed_origin: string | null;
   /**
-   * Amount in cents, before discounts and taxes.
+   * Amount in cents, before discounts.
    */
   amount: number;
   /**
@@ -8141,19 +7460,11 @@ export interface CheckoutPublicConfirmed {
    */
   discount_amount: number;
   /**
-   * Amount in cents, after discounts but before taxes.
+   * Amount in cents, after discounts.
    */
   net_amount: number;
   /**
-   * Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it.
-   */
-  tax_amount: number | null;
-  /**
-   * Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated.
-   */
-  tax_behavior: TaxBehavior | null;
-  /**
-   * Amount in cents, after discounts and taxes.
+   * Amount in cents, after discounts.
    */
   total_amount: number;
   /**
@@ -8248,10 +7559,6 @@ export interface CheckoutPublicConfirmed {
    * customer_billing_address
    */
   customer_billing_address: Address | null;
-  /**
-   * customer_tax_id
-   */
-  customer_tax_id: string | null;
   /**
    * locale
    */
@@ -8353,10 +7660,6 @@ export interface CheckoutUpdate<R extends References = NoConfig> {
    * customer_billing_address
    */
   customer_billing_address?: AddressInput | null;
-  /**
-   * customer_tax_id
-   */
-  customer_tax_id?: string | null;
   /**
    * locale
    */
@@ -8483,10 +7786,6 @@ export interface CheckoutUpdatePublic<R extends References = NoConfig> {
    * customer_billing_address
    */
   customer_billing_address?: AddressInput | null;
-  /**
-   * customer_tax_id
-   */
-  customer_tax_id?: string | null;
   /**
    * locale
    */
@@ -10317,10 +9616,6 @@ export interface CustomerIndividual {
    */
   billing_address: Address | null;
   /**
-   * tax_id
-   */
-  tax_id: unknown[] | null;
-  /**
    * locale
    */
   locale?: string | null;
@@ -10376,10 +9671,6 @@ You can store up to **50 key-value pairs**.
    * billing_address
    */
   billing_address?: AddressInput | null;
-  /**
-   * tax_id
-   */
-  tax_id?: string | null;
   /**
    * locale
    */
@@ -10487,7 +9778,7 @@ export interface CustomerOrder {
    */
   paid: boolean;
   /**
-   * Amount in cents, before discounts and taxes.
+   * Amount in cents, before discounts.
    */
   subtotal_amount: number;
   /**
@@ -10495,21 +9786,13 @@ export interface CustomerOrder {
    */
   discount_amount: number;
   /**
-   * Amount in cents, after discounts but before taxes.
+   * Amount in cents, after discounts.
    */
   net_amount: number;
   /**
-   * Sales tax amount in cents.
-   */
-  tax_amount: number;
-  /**
-   * Amount in cents, after discounts and taxes.
+   * Amount in cents, after discounts.
    */
   total_amount: number;
-  /**
-   * Customer's balance amount applied to this invoice. Can increase the total amount paid, if the customer has a negative balance,  or decrease it, if the customer has a positive balance.Amount in cents.
-   */
-  applied_balance_amount: number;
   /**
    * Amount in cents that is due for this order.
    */
@@ -10518,10 +9801,6 @@ export interface CustomerOrder {
    * Amount refunded in cents.
    */
   refunded_amount: number;
-  /**
-   * Sales tax refunded in cents.
-   */
-  refunded_tax_amount: number;
   /**
    * currency
    */
@@ -10599,13 +9878,9 @@ export interface CustomerOrder {
    */
   description: string;
   /**
-   * Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds.
+   * Amount in cents remaining after previous refunds.
    */
   refundable_amount: number;
-  /**
-   * Sales tax in cents that would be refunded if the full refundable amount is refunded.
-   */
-  refundable_tax_amount: number;
 }
 
 /**
@@ -10849,7 +10124,7 @@ export interface CustomerOrderUpdate {
    */
   billing_name?: string | null;
   /**
-   * The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders.
+   * The address of the customer that should appear on the invoice.
    */
   billing_address?: AddressInput | null;
 }
@@ -11135,10 +10410,6 @@ export interface CustomerPortalCustomer {
    */
   billing_address: Address | null;
   /**
-   * tax_id
-   */
-  tax_id: unknown[] | null;
-  /**
    * oauth_accounts
    */
   oauth_accounts: Record<string, CustomerPortalOAuthAccount>;
@@ -11178,10 +10449,6 @@ export interface CustomerPortalCustomerUpdate {
    * billing_address
    */
   billing_address?: AddressInput | null;
-  /**
-   * tax_id
-   */
-  tax_id?: string | null;
   /**
    * default_payment_method_id
    */
@@ -11684,10 +10951,6 @@ export interface CustomerStateIndividual {
    */
   billing_address: Address | null;
   /**
-   * tax_id
-   */
-  tax_id: unknown[] | null;
-  /**
    * locale
    */
   locale?: string | null;
@@ -11939,10 +11202,6 @@ export interface CustomerStateTeam {
    * billing_address
    */
   billing_address: Address | null;
-  /**
-   * tax_id
-   */
-  tax_id: unknown[] | null;
   /**
    * locale
    */
@@ -12414,10 +11673,6 @@ export interface CustomerTeam {
    */
   billing_address: Address | null;
   /**
-   * tax_id
-   */
-  tax_id: unknown[] | null;
-  /**
    * locale
    */
   locale?: string | null;
@@ -12474,10 +11729,6 @@ You can store up to **50 key-value pairs**.
    */
   billing_address?: AddressInput | null;
   /**
-   * tax_id
-   */
-  tax_id?: string | null;
-  /**
    * locale
    */
   locale?: string | null;
@@ -12530,10 +11781,6 @@ You can store up to **50 key-value pairs**.
    */
   billing_address?: AddressInput | null;
   /**
-   * tax_id
-   */
-  tax_id?: string | null;
-  /**
    * locale
    */
   locale?: string | null;
@@ -12577,10 +11824,6 @@ You can store up to **50 key-value pairs**.
    * billing_address
    */
   billing_address?: AddressInput | null;
-  /**
-   * tax_id
-   */
-  tax_id?: string | null;
   /**
    * locale
    */
@@ -12669,10 +11912,6 @@ export interface CustomerUpdatedFields {
    * billing_address
    */
   billing_address?: AddressDict | null;
-  /**
-   * tax_id
-   */
-  tax_id?: string | null;
   /**
    * metadata
    */
@@ -13651,10 +12890,6 @@ export interface Dispute {
    */
   amount: number;
   /**
-   * Tax amount in cents disputed.
-   */
-  tax_amount: number;
-  /**
    * Currency code of the dispute.
    */
   currency: string;
@@ -13751,10 +12986,6 @@ export interface DisputeCustomer {
    */
   billing_address: Address | null;
   /**
-   * tax_id
-   */
-  tax_id: unknown[] | null;
-  /**
    * locale
    */
   locale?: string | null;
@@ -13778,20 +13009,6 @@ export interface DisputeCustomer {
    * avatar_url
    */
   avatar_url: string | null;
-}
-
-/**
- * DisputeNotOpenError
- */
-export interface DisputeNotOpenError {
-  /**
-   * error
-   */
-  error: "DisputeNotOpenError";
-  /**
-   * detail
-   */
-  detail: string;
 }
 
 /**
@@ -14795,10 +14012,6 @@ export interface LegacyRecurringProductPriceCustom {
    */
   price_currency: string;
   /**
-   * The tax behavior of the price. If null, it defaults to the organization's default tax behavior.
-   */
-  tax_behavior: TaxBehaviorOption | null;
-  /**
    * Whether the price is archived and no longer available.
    */
   is_archived: boolean;
@@ -14862,10 +14075,6 @@ export interface LegacyRecurringProductPriceFixed {
    * The currency in which the customer will be charged.
    */
   price_currency: string;
-  /**
-   * The tax behavior of the price. If null, it defaults to the organization's default tax behavior.
-   */
-  tax_behavior: TaxBehaviorOption | null;
   /**
    * Whether the price is archived and no longer available.
    */
@@ -15084,10 +14293,6 @@ export interface LicenseKeyCustomer {
    * billing_address
    */
   billing_address: Address | null;
-  /**
-   * tax_id
-   */
-  tax_id: unknown[] | null;
   /**
    * locale
    */
@@ -17258,7 +16463,7 @@ export interface Order {
    */
   paid: boolean;
   /**
-   * Amount in cents, before discounts and taxes.
+   * Amount in cents, before discounts.
    */
   subtotal_amount: number;
   /**
@@ -17266,21 +16471,13 @@ export interface Order {
    */
   discount_amount: number;
   /**
-   * Amount in cents, after discounts but before taxes.
+   * Amount in cents, after discounts.
    */
   net_amount: number;
   /**
-   * Sales tax amount in cents.
-   */
-  tax_amount: number;
-  /**
-   * Amount in cents, after discounts and taxes.
+   * Amount in cents, after discounts.
    */
   total_amount: number;
-  /**
-   * Customer's balance amount applied to this invoice. Can increase the total amount paid, if the customer has a negative balance,  or decrease it, if the customer has a positive balance.Amount in cents.
-   */
-  applied_balance_amount: number;
   /**
    * Amount in cents that is due for this order.
    */
@@ -17289,10 +16486,6 @@ export interface Order {
    * Amount refunded in cents.
    */
   refunded_amount: number;
-  /**
-   * Sales tax refunded in cents.
-   */
-  refunded_tax_amount: number;
   /**
    * currency
    */
@@ -17362,14 +16555,6 @@ export interface Order {
    */
   custom_field_data?: Record<string, string | number | boolean | null>;
   /**
-   * Platform fee amount in cents.
-   */
-  platform_fee_amount: number;
-  /**
-   * Currency of the platform fee.
-   */
-  platform_fee_currency: string | null;
-  /**
    * customer
    */
   customer: OrderCustomer;
@@ -17401,13 +16586,9 @@ export interface Order {
    */
   description: string;
   /**
-   * Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds.
+   * Amount in cents remaining after previous refunds.
    */
   refundable_amount: number;
-  /**
-   * Sales tax in cents that would be refunded if the full refundable amount is refunded.
-   */
-  refundable_tax_amount: number;
 }
 
 /**
@@ -17511,10 +16692,6 @@ export interface OrderCustomer {
    */
   billing_address: Address | null;
   /**
-   * tax_id
-   */
-  tax_id: unknown[] | null;
-  /**
    * locale
    */
   locale?: string | null;
@@ -17581,13 +16758,9 @@ export interface OrderItemSchema {
    */
   label: string;
   /**
-   * Amount in cents, before discounts and taxes.
+   * Amount in cents, before discounts.
    */
   amount: number;
-  /**
-   * Sales tax amount in cents.
-   */
-  tax_amount: number;
   /**
    * Whether this charge is due to a proration.
    */
@@ -17725,14 +16898,6 @@ export interface OrderPaidMetadata {
    */
   net_amount?: number;
   /**
-   * tax_amount
-   */
-  tax_amount?: number;
-  /**
-   * applied_balance_amount
-   */
-  applied_balance_amount?: number;
-  /**
    * discount_amount
    */
   discount_amount?: number;
@@ -17740,10 +16905,6 @@ export interface OrderPaidMetadata {
    * discount_id
    */
   discount_id?: string;
-  /**
-   * platform_fee
-   */
-  platform_fee?: number;
   /**
    * subscription_id
    */
@@ -18141,7 +17302,7 @@ export interface OrderUpdate {
    */
   billing_name?: string | null;
   /**
-   * The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders.
+   * The address of the customer that should appear on the invoice.
    */
   billing_address?: AddressInput | null;
 }
@@ -18279,13 +17440,9 @@ export interface Organization {
    */
   status: OrganizationStatus;
   /**
-   * When the business details were submitted for review.
+   * When the business details were submitted.
    */
   details_submitted_at: string | null;
-  /**
-   * When Polar requested that the organization review and resubmit its onboarding information, if applicable.
-   */
-  onboarding_resubmission_requested_at: string | null;
   /**
    * Whether members must access this organization through its SSO connection.
    */
@@ -18294,10 +17451,6 @@ export interface Organization {
    * Default presentment currency. Used as fallback in checkout and customer portal, if the customer's local currency is not available.
    */
   default_presentment_currency: string;
-  /**
-   * Default tax behavior applied on products.
-   */
-  default_tax_behavior: TaxBehaviorOption;
   /**
    * Organization feature settings
    */
@@ -18326,14 +17479,6 @@ export interface Organization {
    * Two-letter country code (ISO 3166-1 alpha-2).
    */
   country?: CountryAlpha2 | null;
-  /**
-   * ID of the transactions account.
-   */
-  account_id: string | null;
-  /**
-   * ID of the payout account.
-   */
-  payout_account_id: string | null;
   /**
    * Capabilities currently granted to the organization.
    */
@@ -18465,10 +17610,6 @@ export interface OrganizationCapabilities {
    */
   subscription_renewals: boolean;
   /**
-   * Whether the organization can withdraw its balance.
-   */
-  payouts: boolean;
-  /**
    * Whether the organization can issue refunds.
    */
   refunds: boolean;
@@ -18531,9 +17672,9 @@ export interface OrganizationCreate {
    */
   socials?: OrganizationSocialLink[] | null;
   /**
-   * Additional, private, business details Polar needs about active organizations for compliance (KYC).
+   * Private business details provided by the organization.
    */
-  details?: OrganizationDetails | null;
+  details?: OrganizationDetailsInput | null;
   /**
    * Two-letter country code (ISO 3166-1 alpha-2).
    */
@@ -18558,10 +17699,6 @@ export interface OrganizationCreate {
    * Default presentment currency for the organization
    */
   default_presentment_currency?: PresentmentCurrency;
-  /**
-   * Default tax behavior applied on products.
-   */
-  default_tax_behavior?: TaxBehaviorOption;
 }
 
 /**
@@ -18645,9 +17782,9 @@ export interface OrganizationCustomerPortalSettings {
 }
 
 /**
- * OrganizationDetails
+ * OrganizationDetailsInput
  */
-export interface OrganizationDetails {
+export interface OrganizationDetailsInput {
   /**
    * Description of digital products being sold.
    */
@@ -18668,26 +17805,6 @@ export interface OrganizationDetails {
    * Which platform the organization is migrating from.
    */
   switching_from?: ("paddle" | "lemon_squeezy" | "gumroad" | "stripe" | "other") | null;
-  /**
-   * Brief information about you and your business.
-   */
-  about?: string | null;
-  /**
-   * How the organization will integrate and use Polar.
-   */
-  intended_use?: string | null;
-  /**
-   * Main customer acquisition channels.
-   */
-  customer_acquisition?: string[];
-  /**
-   * Estimated revenue in the next 12 months
-   */
-  future_annual_revenue?: number | null;
-  /**
-   * Revenue from last year if applicable.
-   */
-  previous_annual_revenue?: number | null;
 }
 
 /**
@@ -18770,10 +17887,6 @@ export interface OrganizationFeatureSettings {
    * If this organization has the split product navigation (Billing / Compass / Customers) enabled in the dashboard
    */
   compass_enabled?: boolean;
-  /**
-   * If this organization can migrate its billing from another provider (e.g. Stripe) to Polar.
-   */
-  merchant_migration_enabled?: boolean;
 }
 
 /**
@@ -18886,9 +17999,9 @@ export interface OrganizationUpdate {
    */
   socials?: OrganizationSocialLink[] | null;
   /**
-   * Additional, private, business details Polar needs about active organizations for compliance (KYC).
+   * Private business details provided by the organization.
    */
-  details?: OrganizationDetails | null;
+  details?: OrganizationDetailsInput | null;
   /**
    * Two-letter country code (ISO 3166-1 alpha-2).
    */
@@ -18917,10 +18030,6 @@ export interface OrganizationUpdate {
    * Default presentment currency for the organization
    */
   default_presentment_currency?: PresentmentCurrency | null;
-  /**
-   * Default tax behavior applied on products.
-   */
-  default_tax_behavior?: TaxBehaviorOption | null;
   /**
    * Whether members must access this organization through its SSO connection. Turning this on requires an active SSO session for this organization and at least one enabled SSO connection.
    */
@@ -19656,10 +18765,6 @@ export interface ProductPriceCustom {
    */
   price_currency: string;
   /**
-   * The tax behavior of the price. If null, it defaults to the organization's default tax behavior.
-   */
-  tax_behavior: TaxBehaviorOption | null;
-  /**
    * Whether the price is archived and no longer available.
    */
   is_archived: boolean;
@@ -19693,10 +18798,6 @@ export interface ProductPriceCustomCreate {
    * The currency in which the customer will be charged.
    */
   price_currency?: PresentmentCurrency;
-  /**
-   * The tax behavior of the price. If not set, it will default to the organization's default tax behavior.
-   */
-  tax_behavior?: TaxBehaviorOption | null;
   /**
    * The minimum amount the customer can pay. If set to 0, the price is 'free or pay what you want' and $0 is accepted. If set to a value below the minimum price amount for the currency, it will be rejected. Defaults to the minimum price amount for the currency. Minimum per currency:
 - USD: 0.5
@@ -20010,10 +19111,6 @@ export interface ProductPriceFixed {
    */
   price_currency: string;
   /**
-   * The tax behavior of the price. If null, it defaults to the organization's default tax behavior.
-   */
-  tax_behavior: TaxBehaviorOption | null;
-  /**
    * Whether the price is archived and no longer available.
    */
   is_archived: boolean;
@@ -20039,10 +19136,6 @@ export interface ProductPriceFixedCreate {
    * The currency in which the customer will be charged.
    */
   price_currency?: PresentmentCurrency;
-  /**
-   * The tax behavior of the price. If not set, it will default to the organization's default tax behavior.
-   */
-  tax_behavior?: TaxBehaviorOption | null;
   /**
    * The price in cents. Set to `0` for a free price.
 Minimum amounts per currency:
@@ -20232,10 +19325,6 @@ export interface ProductPriceMeteredTiers {
    */
   price_currency: string;
   /**
-   * The tax behavior of the price. If null, it defaults to the organization's default tax behavior.
-   */
-  tax_behavior: TaxBehaviorOption | null;
-  /**
    * Whether the price is archived and no longer available.
    */
   is_archived: boolean;
@@ -20273,10 +19362,6 @@ export interface ProductPriceMeteredTiersCreate {
    * The currency in which the customer will be charged.
    */
   price_currency?: PresentmentCurrency;
-  /**
-   * The tax behavior of the price. If not set, it will default to the organization's default tax behavior.
-   */
-  tax_behavior?: TaxBehaviorOption | null;
   /**
    * The ID of the meter associated to the price.
    */
@@ -20320,10 +19405,6 @@ export interface ProductPriceMeteredUnit {
    */
   price_currency: string;
   /**
-   * The tax behavior of the price. If null, it defaults to the organization's default tax behavior.
-   */
-  tax_behavior: TaxBehaviorOption | null;
-  /**
    * Whether the price is archived and no longer available.
    */
   is_archived: boolean;
@@ -20361,10 +19442,6 @@ export interface ProductPriceMeteredUnitCreate {
    * The currency in which the customer will be charged.
    */
   price_currency?: PresentmentCurrency;
-  /**
-   * The tax behavior of the price. If not set, it will default to the organization's default tax behavior.
-   */
-  tax_behavior?: TaxBehaviorOption | null;
   /**
    * The ID of the meter associated to the price.
    */
@@ -20408,10 +19485,6 @@ export interface ProductPriceSeatBased {
    */
   price_currency: string;
   /**
-   * The tax behavior of the price. If null, it defaults to the organization's default tax behavior.
-   */
-  tax_behavior: TaxBehaviorOption | null;
-  /**
    * Whether the price is archived and no longer available.
    */
   is_archived: boolean;
@@ -20437,10 +19510,6 @@ export interface ProductPriceSeatBasedCreate {
    * The currency in which the customer will be charged.
    */
   price_currency?: PresentmentCurrency;
-  /**
-   * The tax behavior of the price. If not set, it will default to the organization's default tax behavior.
-   */
-  tax_behavior?: TaxBehaviorOption | null;
   /**
    * Tiered pricing based on seat quantity
    */
@@ -20539,10 +19608,6 @@ export interface ProductPriceUnitBased {
    */
   price_currency: string;
   /**
-   * The tax behavior of the price. If null, it defaults to the organization's default tax behavior.
-   */
-  tax_behavior: TaxBehaviorOption | null;
-  /**
    * Whether the price is archived and no longer available.
    */
   is_archived: boolean;
@@ -20581,10 +19646,6 @@ export interface ProductPriceUnitBasedCreate {
    * The currency in which the customer will be charged.
    */
   price_currency?: PresentmentCurrency;
-  /**
-   * The tax behavior of the price. If not set, it will default to the organization's default tax behavior.
-   */
-  tax_behavior?: TaxBehaviorOption | null;
   /**
    * Tiered pricing based on the purchased unit quantity.
    */
@@ -20722,10 +19783,6 @@ export interface Refund {
    */
   amount: number;
   /**
-   * tax_amount
-   */
-  tax_amount: number;
-  /**
    * currency
    */
   currency: string;
@@ -20834,10 +19891,6 @@ export interface RefundDispute {
    */
   amount: number;
   /**
-   * Tax amount in cents disputed.
-   */
-  tax_amount: number;
-  /**
    * Currency code of the dispute.
    */
   currency: string;
@@ -20864,13 +19917,13 @@ export interface RefundDispute {
 }
 
 /**
- * RefundPaymentAlreadyRefundedByStripe
+ * RefundPendingCreation
  */
-export interface RefundPaymentAlreadyRefundedByStripe {
+export interface RefundPendingCreation {
   /**
    * error
    */
-  error: "RefundPaymentAlreadyRefundedByStripe";
+  error: "RefundPendingCreation";
   /**
    * detail
    */
@@ -21834,10 +20887,6 @@ export interface SubscriptionCustomer {
    * billing_address
    */
   billing_address: Address | null;
-  /**
-   * tax_id
-   */
-  tax_id: unknown[] | null;
   /**
    * locale
    */
@@ -24296,10 +23345,4 @@ export type SystemEvent =
   | CheckoutCreatedEvent
   | CustomerCreatedEvent
   | CustomerUpdatedEvent
-  | CustomerDeletedEvent
-  | BalanceOrderEvent
-  | BalanceCreditOrderEvent
-  | BalanceRefundEvent
-  | BalanceRefundReversalEvent
-  | BalanceDisputeEvent
-  | BalanceDisputeReversalEvent;
+  | CustomerDeletedEvent;

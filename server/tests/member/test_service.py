@@ -27,7 +27,6 @@ from polar.postgres import AsyncSession
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_customer,
     create_member,
     create_organization,
@@ -96,8 +95,7 @@ class TestGetByExternalID:
         auth_subject: AuthSubject[User],
         user: User,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=other_org,
@@ -131,8 +129,7 @@ class TestList:
         user: User,
     ) -> None:
         """Test that user cannot access members from organizations they don't belong to."""
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=other_org,

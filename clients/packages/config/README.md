@@ -282,8 +282,6 @@ meter('api_calls')
 
 **Metered prices** take `.cap(...amounts)`: the most a customer pays for that usage per period. A flat metered rate must be above 0. Metered amounts can use `per()`, `perThousand()` and `perMillion()` for sub-cent rates.
 
-All prices except `free()` take `.tax('location' | 'inclusive' | 'exclusive')`, which overrides the organization's tax setting. `'location'` excludes tax in the US, Canada and India and includes it elsewhere.
-
 **Tiers.** `.graduated()` charges each tier's rate for the units in that tier. `.volume()` charges every unit at the rate of the tier the total falls in.
 
 ```ts
@@ -342,7 +340,6 @@ List only the settings you want to change from Polar's defaults, and the rest us
 settings: {
   payments: {
     currency: 'eur',      // default presentment currency: every active product needs a price in it
-    tax: 'location',      // 'location' | 'inclusive' | 'exclusive'
   },
   subscriptions: {
     allowMultipleSubscriptions: false,

@@ -1,4 +1,3 @@
-import BillingMigrationNotice from '../components/BillingMigrationNotice'
 import {
   Button,
   Divider,
@@ -21,7 +20,6 @@ export function SubscriptionConfirmation({
   order,
   subscription,
   url,
-  previous_billing_provider,
   regular_amount,
 }: schemas['SubscriptionConfirmationProps']) {
   return (
@@ -43,12 +41,6 @@ export function SubscriptionConfirmation({
           </>
         )}
       </Intro>
-      {previous_billing_provider && (
-        <BillingMigrationNotice
-          organizationName={organization.display_name}
-          previousBillingProvider={previous_billing_provider}
-        />
-      )}
       {product.benefits.length > 0 && (
         <Benefits
           benefits={product.benefits}
@@ -83,9 +75,7 @@ SubscriptionConfirmation.PreviewProps = {
     recurring_interval_count: 1,
     current_period_end: '2024-02-15T10:30:00Z',
     trial_end: null,
-    tax_behavior: 'exclusive',
   },
-  previous_billing_provider: 'Stripe',
   url: 'https://polar.sh/acme-inc/portal/subscriptions/12345',
 }
 

@@ -6,7 +6,6 @@ from uuid import UUID
 from sqlalchemy import (
     ColumnElement,
     CursorResult,
-    NotNullable,
     Select,
     SQLColumnExpression,
     case,
@@ -40,11 +39,6 @@ from polar.kit.repository import (
     SortingClause,
 )
 from polar.kit.utils import utc_now
-from polar.metrics.fx import (
-    closest_recorded_exchange_rate,
-    payment_exchange_rate,
-    usd_settled_payment_clauses,
-)
 from polar.models import (
     Customer,
     Discount,
@@ -58,7 +52,6 @@ from polar.models import (
     ProductPrice,
     Refund,
     Subscription,
-    Transaction,
 )
 from polar.models.dispute import DisputeStatus
 from polar.models.order import (
@@ -124,41 +117,10 @@ class OrderRepository(
         Partially refunded orders count with the refunded portion subtracted,
         so the ranking reflects money actually kept.
 
-        Orders in every currency count: each converts at the exchange rate of
-        its payment transaction. Orders without one (e.g. paid from customer
-        balance) use the recorded rate of the closest payment in time, before
-        or after, then an identity rate.
-
-        A repository aggregation (not the metrics layer) on purpose: ranking
-        across all customers cannot be expressed as bounded per-entity metric
-        queries the way products can.
+        Only USD orders belong in this USD ranking. Net sales reports
+        other currencies separately.
         """
-        order_exchange_rate = (
-            select(func.avg(payment_exchange_rate()))
-            .where(Transaction.order_id == Order.id, *usd_settled_payment_clauses())
-            .correlate(Order)
-            .scalar_subquery()
-        )
-        order_currency = func.lower(Order.currency)
-        closest_exchange_rate = (
-            closest_recorded_exchange_rate(order_currency, Order.created_at)
-            .correlate(Order)
-            .scalar_subquery()
-        )
-        kept_amount = Order.net_amount - Order.refunded_amount
-        kept_usd_amount = case(
-            (kept_amount == 0, 0),
-            (order_currency == "usd", kept_amount),
-            else_=func.round(
-                kept_amount
-                * func.coalesce(
-                    order_exchange_rate,
-                    closest_exchange_rate,
-                    1,
-                )
-            ),
-        )
-        net_revenue = func.coalesce(func.sum(kept_usd_amount), 0)
+        net_revenue = func.sum(Order.net_amount - Order.refunded_amount)
         revenue_statement = (
             select(
                 Order.customer_id,
@@ -167,6 +129,7 @@ class OrderRepository(
             )
             .where(
                 Order.organization_id == organization_id,
+                Order.currency == "usd",
                 Order.status.in_(OrderStatus.paid_statuses()),
                 ~Order.is_deleted,
             )
@@ -186,74 +149,6 @@ class OrderRepository(
         )
         result = await self.session.execute(statement)
         return [(row[0], int(row[1]), int(row[2])) for row in result.all()]
-
-    async def get_paid_revenue_by_country(
-        self,
-        organization_id: UUID,
-        *,
-        since: datetime,
-        limit: int = 30,
-    ) -> Sequence[tuple[str, int, int]]:
-        """(country, order count, kept net revenue in cents) for paid orders
-        since the cutoff, largest revenue first. Orders without a billing
-        country are excluded."""
-        country = Order.billing_address["country"].astext
-        net_revenue = func.coalesce(
-            func.sum(Order.net_amount - Order.refunded_amount), 0
-        )
-        statement = (
-            select(country, func.count(Order.id), net_revenue)
-            .where(
-                Order.organization_id == organization_id,
-                Order.status.in_(OrderStatus.paid_statuses()),
-                ~Order.is_deleted,
-                Order.created_at >= since,
-                country.is_not(None),
-            )
-            .group_by(country)
-            .order_by(net_revenue.desc())
-            .limit(limit)
-        )
-        result = await self.session.execute(statement)
-        return [(row[0], int(row[1]), int(row[2])) for row in result.all()]
-
-    async def get_top_product_ids_by_revenue(
-        self,
-        organization_id: UUID,
-        *,
-        start: datetime | None = None,
-        end: datetime | None = None,
-        limit: int = 10,
-    ) -> Sequence[UUID]:
-        """Product ids ordered by kept net revenue, descending.
-
-        Candidate *selection* only: the assistant reports revenue numbers from
-        the metrics layer so they match the dashboard; this narrows which
-        products are worth those per-product metric queries.
-        """
-        net_revenue = func.coalesce(
-            func.sum(Order.net_amount - Order.refunded_amount), 0
-        )
-        statement = (
-            select(NotNullable(Order.product_id))
-            .where(
-                Order.organization_id == organization_id,
-                Order.status.in_(OrderStatus.paid_statuses()),
-                ~Order.is_deleted,
-                # product_id is nullable; a NULL revenue group would waste a
-                # candidate slot and poison the returned id list.
-                Order.product_id.is_not(None),
-            )
-            .group_by(Order.product_id)
-            .order_by(net_revenue.desc())
-            .limit(limit)
-        )
-        if start is not None:
-            statement = statement.where(Order.created_at >= start)
-        if end is not None:
-            statement = statement.where(Order.created_at < end)
-        result = await self.session.execute(statement)
-        return [row[0] for row in result.all()]
 
     async def get_all_by_customer(
         self,
@@ -503,7 +398,7 @@ class OrderRepository(
 
     async def start_finalization(self, order_id: UUID) -> bool:
         """
-        Atomically transition a draft order to `pending` so it can be charged.
+        Claim a free draft only if its amount is still zero.
 
         Used to claim a draft order for finalization: only one concurrent
         request wins the transition, so two finalize calls can't both proceed
@@ -515,7 +410,12 @@ class OrderRepository(
         """
         statement = (
             update(Order)
-            .where(Order.id == order_id, Order.status == OrderStatus.draft)
+            .where(
+                Order.id == order_id,
+                Order.status == OrderStatus.draft,
+                Order.net_amount == 0,
+                Order.subscription_id.is_(None),
+            )
             .values(status=OrderStatus.pending)
         )
         result = cast(CursorResult[Order], await self.session.execute(statement))

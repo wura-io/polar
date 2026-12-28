@@ -50,8 +50,6 @@ from polar.v2027_01.literals import (
     SubscriptionProrationBehavior,
     SubscriptionStatus,
     SubType,
-    TaxBehavior,
-    TaxBehaviorOption,
     TierType,
     Timeframe,
     TokenType,
@@ -209,10 +207,6 @@ class AuthorizeResponseOrganization:
             "checkout_links:write": "Create or modify checkout links",
             "checkouts:read": "Read checkout sessions",
             "checkouts:write": "Create or modify checkout sessions",
-            "transactions:read": "Read transactions",
-            "transactions:write": "Create or modify transactions",
-            "payouts:read": "Read payouts",
-            "payouts:write": "Create or modify payouts",
             "products:read": "Read products",
             "products:write": "Create or modify products",
             "benefits:read": "Read benefits",
@@ -231,8 +225,6 @@ class AuthorizeResponseOrganization:
             "customers:write": "Create or modify customers",
             "members:read": "Read members",
             "members:write": "Create or modify members",
-            "wallets:read": "Read wallets",
-            "wallets:write": "Create or modify wallets",
             "disputes:read": "Read disputes",
             "disputes:write": "Create or modify disputes",
             "customer_meters:read": "Read customer meters",
@@ -295,10 +287,6 @@ class AuthorizeResponseUser:
             "checkout_links:write": "Create or modify checkout links",
             "checkouts:read": "Read checkout sessions",
             "checkouts:write": "Create or modify checkout sessions",
-            "transactions:read": "Read transactions",
-            "transactions:write": "Create or modify transactions",
-            "payouts:read": "Read payouts",
-            "payouts:write": "Create or modify payouts",
             "products:read": "Read products",
             "products:write": "Create or modify products",
             "benefits:read": "Read benefits",
@@ -317,8 +305,6 @@ class AuthorizeResponseUser:
             "customers:write": "Create or modify customers",
             "members:read": "Read members",
             "members:write": "Create or modify members",
-            "wallets:read": "Read wallets",
-            "wallets:write": "Create or modify wallets",
             "disputes:read": "Read disputes",
             "disputes:write": "Create or modify disputes",
             "customer_meters:read": "Read customer meters",
@@ -363,404 +349,6 @@ class BadRequest:
     error: typing.Literal["BadRequest"]
 
     detail: str
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceCreditOrderEvent:
-    """An event created by Polar when an order is paid via customer balance."""
-
-    id: str
-    """The ID of the object."""
-
-    timestamp: str
-    """The timestamp of the event."""
-
-    organization_id: str
-    """The ID of the organization owning the event."""
-
-    customer_id: str | None
-    """ID of the customer in your Polar organization associated with the event."""
-
-    customer: Customer | None
-    """The customer associated with the event."""
-
-    external_customer_id: str | None
-    """ID of the customer in your system associated with the event."""
-
-    member_id: str | None = None
-    """ID of the member within the customer's organization who performed the action inside B2B."""
-
-    external_member_id: str | None = None
-    """ID of the member in your system within the customer's organization who performed the action inside B2B."""
-
-    child_count: int = 0
-    """Number of direct child events linked to this event."""
-
-    parent_id: str | None = None
-    """The ID of the parent event."""
-
-    label: str
-    """Human readable label of the event type."""
-
-    source: typing.Literal["system"]
-    """The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."""
-
-    name: typing.Literal["balance.credit_order"]
-    """The name of the event."""
-
-    metadata: BalanceCreditOrderMetadata
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceCreditOrderMetadata:
-    order_id: str
-
-    product_id: str | None = None
-
-    subscription_id: str | None = None
-
-    amount: int
-
-    currency: str
-
-    tax_amount: int
-
-    tax_state: str | None = None
-
-    tax_country: str | None = None
-
-    fee: int
-
-    exchange_rate: float | None = None
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceDisputeEvent:
-    """An event created by Polar when an order is disputed."""
-
-    id: str
-    """The ID of the object."""
-
-    timestamp: str
-    """The timestamp of the event."""
-
-    organization_id: str
-    """The ID of the organization owning the event."""
-
-    customer_id: str | None
-    """ID of the customer in your Polar organization associated with the event."""
-
-    customer: Customer | None
-    """The customer associated with the event."""
-
-    external_customer_id: str | None
-    """ID of the customer in your system associated with the event."""
-
-    member_id: str | None = None
-    """ID of the member within the customer's organization who performed the action inside B2B."""
-
-    external_member_id: str | None = None
-    """ID of the member in your system within the customer's organization who performed the action inside B2B."""
-
-    child_count: int = 0
-    """Number of direct child events linked to this event."""
-
-    parent_id: str | None = None
-    """The ID of the parent event."""
-
-    label: str
-    """Human readable label of the event type."""
-
-    source: typing.Literal["system"]
-    """The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."""
-
-    name: typing.Literal["balance.dispute"]
-    """The name of the event."""
-
-    metadata: BalanceDisputeMetadata
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceDisputeMetadata:
-    transaction_id: str
-
-    dispute_id: str
-
-    order_id: str | None = None
-
-    order_created_at: str | None = None
-
-    product_id: str | None = None
-
-    subscription_id: str | None = None
-
-    amount: int
-
-    currency: str
-
-    presentment_amount: int
-
-    presentment_currency: str
-
-    tax_amount: int
-
-    tax_state: str | None = None
-
-    tax_country: str | None = None
-
-    fee: int
-
-    exchange_rate: float | None = None
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceDisputeReversalEvent:
-    """An event created by Polar when a dispute is won and funds are reinstated."""
-
-    id: str
-    """The ID of the object."""
-
-    timestamp: str
-    """The timestamp of the event."""
-
-    organization_id: str
-    """The ID of the organization owning the event."""
-
-    customer_id: str | None
-    """ID of the customer in your Polar organization associated with the event."""
-
-    customer: Customer | None
-    """The customer associated with the event."""
-
-    external_customer_id: str | None
-    """ID of the customer in your system associated with the event."""
-
-    member_id: str | None = None
-    """ID of the member within the customer's organization who performed the action inside B2B."""
-
-    external_member_id: str | None = None
-    """ID of the member in your system within the customer's organization who performed the action inside B2B."""
-
-    child_count: int = 0
-    """Number of direct child events linked to this event."""
-
-    parent_id: str | None = None
-    """The ID of the parent event."""
-
-    label: str
-    """Human readable label of the event type."""
-
-    source: typing.Literal["system"]
-    """The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."""
-
-    name: typing.Literal["balance.dispute_reversal"]
-    """The name of the event."""
-
-    metadata: BalanceDisputeMetadata
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceOrderEvent:
-    """An event created by Polar when an order is paid."""
-
-    id: str
-    """The ID of the object."""
-
-    timestamp: str
-    """The timestamp of the event."""
-
-    organization_id: str
-    """The ID of the organization owning the event."""
-
-    customer_id: str | None
-    """ID of the customer in your Polar organization associated with the event."""
-
-    customer: Customer | None
-    """The customer associated with the event."""
-
-    external_customer_id: str | None
-    """ID of the customer in your system associated with the event."""
-
-    member_id: str | None = None
-    """ID of the member within the customer's organization who performed the action inside B2B."""
-
-    external_member_id: str | None = None
-    """ID of the member in your system within the customer's organization who performed the action inside B2B."""
-
-    child_count: int = 0
-    """Number of direct child events linked to this event."""
-
-    parent_id: str | None = None
-    """The ID of the parent event."""
-
-    label: str
-    """Human readable label of the event type."""
-
-    source: typing.Literal["system"]
-    """The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."""
-
-    name: typing.Literal["balance.order"]
-    """The name of the event."""
-
-    metadata: BalanceOrderMetadata
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceOrderMetadata:
-    transaction_id: str
-
-    order_id: str
-
-    product_id: str | None = None
-
-    subscription_id: str | None = None
-
-    amount: int
-
-    net_amount: int | None = None
-
-    currency: str
-
-    presentment_amount: int
-
-    presentment_currency: str
-
-    tax_amount: int
-
-    tax_state: str | None = None
-
-    tax_country: str | None = None
-
-    fee: int
-
-    exchange_rate: float | None = None
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceRefundEvent:
-    """An event created by Polar when an order is refunded."""
-
-    id: str
-    """The ID of the object."""
-
-    timestamp: str
-    """The timestamp of the event."""
-
-    organization_id: str
-    """The ID of the organization owning the event."""
-
-    customer_id: str | None
-    """ID of the customer in your Polar organization associated with the event."""
-
-    customer: Customer | None
-    """The customer associated with the event."""
-
-    external_customer_id: str | None
-    """ID of the customer in your system associated with the event."""
-
-    member_id: str | None = None
-    """ID of the member within the customer's organization who performed the action inside B2B."""
-
-    external_member_id: str | None = None
-    """ID of the member in your system within the customer's organization who performed the action inside B2B."""
-
-    child_count: int = 0
-    """Number of direct child events linked to this event."""
-
-    parent_id: str | None = None
-    """The ID of the parent event."""
-
-    label: str
-    """Human readable label of the event type."""
-
-    source: typing.Literal["system"]
-    """The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."""
-
-    name: typing.Literal["balance.refund"]
-    """The name of the event."""
-
-    metadata: BalanceRefundMetadata
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceRefundMetadata:
-    transaction_id: str
-
-    refund_id: str
-
-    order_id: str | None = None
-
-    order_created_at: str | None = None
-
-    product_id: str | None = None
-
-    subscription_id: str | None = None
-
-    amount: int
-
-    currency: str
-
-    presentment_amount: int
-
-    presentment_currency: str
-
-    refundable_amount: int | None = None
-
-    tax_amount: int
-
-    tax_state: str | None = None
-
-    tax_country: str | None = None
-
-    fee: int
-
-    exchange_rate: float | None = None
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class BalanceRefundReversalEvent:
-    """An event created by Polar when a refund is reverted."""
-
-    id: str
-    """The ID of the object."""
-
-    timestamp: str
-    """The timestamp of the event."""
-
-    organization_id: str
-    """The ID of the organization owning the event."""
-
-    customer_id: str | None
-    """ID of the customer in your Polar organization associated with the event."""
-
-    customer: Customer | None
-    """The customer associated with the event."""
-
-    external_customer_id: str | None
-    """ID of the customer in your system associated with the event."""
-
-    member_id: str | None = None
-    """ID of the member within the customer's organization who performed the action inside B2B."""
-
-    external_member_id: str | None = None
-    """ID of the member in your system within the customer's organization who performed the action inside B2B."""
-
-    child_count: int = 0
-    """Number of direct child events linked to this event."""
-
-    parent_id: str | None = None
-    """The ID of the parent event."""
-
-    label: str
-    """Human readable label of the event type."""
-
-    source: typing.Literal["system"]
-    """The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API."""
-
-    name: typing.Literal["balance.refund_reversal"]
-    """The name of the event."""
-
-    metadata: BalanceRefundMetadata
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
@@ -2952,8 +2540,8 @@ class Checkout:
     custom_field_data: dict[str, str | int | bool | None] | None = None
     """Key-value object storing custom field values."""
 
-    payment_processor: PaymentProcessor
-    """Payment processor used."""
+    payment_processor: PaymentProcessor | typing.Literal["unconfigured"]
+    """The selected processor. Unconfigured sessions cannot collect payments or save cards."""
 
     status: CheckoutStatus
     """
@@ -2985,7 +2573,7 @@ class Checkout:
     """When checkout is embedded, represents the Origin of the page embedding the checkout. Used as a security measure to send messages only to the embedding page."""
 
     amount: int
-    """Amount in cents, before discounts and taxes."""
+    """Amount in cents, before discounts."""
 
     seats: int | None = None
     """Predefined number of seats (works with seat-based pricing only)"""
@@ -3009,16 +2597,10 @@ class Checkout:
     """Discount amount in cents."""
 
     net_amount: int
-    """Amount in cents, after discounts but before taxes."""
-
-    tax_amount: int | None
-    """Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it."""
-
-    tax_behavior: TaxBehavior | None
-    """Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated."""
+    """Amount in cents, after discounts."""
 
     total_amount: int
-    """Amount in cents, after discounts and taxes."""
+    """Amount in cents, after discounts."""
 
     currency: str
     """Currency code of the checkout session."""
@@ -3081,8 +2663,6 @@ class Checkout:
     customer_billing_name: str | None
 
     customer_billing_address: Address | None
-
-    customer_tax_id: str | None
 
     locale: str | None = None
 
@@ -3305,8 +2885,8 @@ class CheckoutLink:
 
     metadata: MetadataOutputType
 
-    payment_processor: PaymentProcessor
-    """Payment processor used."""
+    payment_processor: PaymentProcessor | typing.Literal["unconfigured"]
+    """Processor for the default currency when this link was created. Each new checkout resolves its own connection."""
 
     trial_payment_setup_required: bool | None
     """Whether customers must provide a payment method to start a trial. If `false`, customers can start a trial without entering payment details. If `null`, the product's setting is used."""
@@ -3542,8 +3122,8 @@ class CheckoutPublic:
     custom_field_data: dict[str, str | int | bool | None] | None = None
     """Key-value object storing custom field values."""
 
-    payment_processor: PaymentProcessor
-    """Payment processor used."""
+    payment_processor: PaymentProcessor | typing.Literal["unconfigured"]
+    """The selected processor. Unconfigured sessions cannot collect payments or save cards."""
 
     status: CheckoutStatus
     """
@@ -3575,7 +3155,7 @@ class CheckoutPublic:
     """When checkout is embedded, represents the Origin of the page embedding the checkout. Used as a security measure to send messages only to the embedding page."""
 
     amount: int
-    """Amount in cents, before discounts and taxes."""
+    """Amount in cents, before discounts."""
 
     seats: int | None = None
     """Predefined number of seats (works with seat-based pricing only)"""
@@ -3599,16 +3179,10 @@ class CheckoutPublic:
     """Discount amount in cents."""
 
     net_amount: int
-    """Amount in cents, after discounts but before taxes."""
-
-    tax_amount: int | None
-    """Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it."""
-
-    tax_behavior: TaxBehavior | None
-    """Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated."""
+    """Amount in cents, after discounts."""
 
     total_amount: int
-    """Amount in cents, after discounts and taxes."""
+    """Amount in cents, after discounts."""
 
     currency: str
     """Currency code of the checkout session."""
@@ -3671,8 +3245,6 @@ class CheckoutPublic:
     customer_billing_name: str | None
 
     customer_billing_address: Address | None
-
-    customer_tax_id: str | None
 
     locale: str | None = None
 
@@ -3736,8 +3308,8 @@ class CheckoutPublicConfirmed:
     custom_field_data: dict[str, str | int | bool | None] | None = None
     """Key-value object storing custom field values."""
 
-    payment_processor: PaymentProcessor
-    """Payment processor used."""
+    payment_processor: PaymentProcessor | typing.Literal["unconfigured"]
+    """The selected processor. Unconfigured sessions cannot collect payments or save cards."""
 
     status: typing.Literal["confirmed"]
 
@@ -3760,7 +3332,7 @@ class CheckoutPublicConfirmed:
     """When checkout is embedded, represents the Origin of the page embedding the checkout. Used as a security measure to send messages only to the embedding page."""
 
     amount: int
-    """Amount in cents, before discounts and taxes."""
+    """Amount in cents, before discounts."""
 
     seats: int | None = None
     """Predefined number of seats (works with seat-based pricing only)"""
@@ -3784,16 +3356,10 @@ class CheckoutPublicConfirmed:
     """Discount amount in cents."""
 
     net_amount: int
-    """Amount in cents, after discounts but before taxes."""
-
-    tax_amount: int | None
-    """Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it."""
-
-    tax_behavior: TaxBehavior | None
-    """Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated."""
+    """Amount in cents, after discounts."""
 
     total_amount: int
-    """Amount in cents, after discounts and taxes."""
+    """Amount in cents, after discounts."""
 
     currency: str
     """Currency code of the checkout session."""
@@ -3856,8 +3422,6 @@ class CheckoutPublicConfirmed:
     customer_billing_name: str | None
 
     customer_billing_address: Address | None
-
-    customer_tax_id: str | None
 
     locale: str | None = None
 
@@ -4739,8 +4303,6 @@ class CustomerIndividual:
 
     billing_address: Address | None
 
-    tax_id: list[typing.Any] | None
-
     locale: str | None = None
 
     organization_id: str
@@ -4831,34 +4393,22 @@ class CustomerOrder:
     """Whether the order has been paid for."""
 
     subtotal_amount: int
-    """Amount in cents, before discounts and taxes."""
+    """Amount in cents, before discounts."""
 
     discount_amount: int
     """Discount amount in cents."""
 
     net_amount: int
-    """Amount in cents, after discounts but before taxes."""
-
-    tax_amount: int
-    """Sales tax amount in cents."""
-
-    tax_behavior: TaxBehavior | None
-    """Tax behavior of the order. `inclusive` means the price includes tax, `exclusive` means tax is added on top. `null` if tax was not calculated."""
+    """Amount in cents, after discounts."""
 
     total_amount: int
-    """Amount in cents, after discounts and taxes."""
-
-    applied_balance_amount: int
-    """Customer's balance amount applied to this invoice. Can increase the total amount paid, if the customer has a negative balance,  or decrease it, if the customer has a positive balance.Amount in cents."""
+    """Amount in cents, after discounts."""
 
     due_amount: int
     """Amount in cents that is due for this order."""
 
     refunded_amount: int
     """Amount refunded in cents."""
-
-    refunded_tax_amount: int
-    """Sales tax refunded in cents."""
 
     currency: str
 
@@ -4868,8 +4418,6 @@ class CustomerOrder:
     """The name of the customer that should appear on the invoice. """
 
     billing_address: Address | None
-
-    tax_id: list[typing.Any] | None
 
     invoice_number: str | None
     """The invoice number associated with this order. `null` while the order is in `draft` status; assigned at finalize."""
@@ -4910,7 +4458,7 @@ class CustomerOrder:
     """A summary description of the order."""
 
     is_payment_required: bool
-    """Whether the order has a positive amount due after discounts, taxes, and applied balance."""
+    """Whether the order has a positive amount due after discounts."""
 
     is_payment_setup_required: bool
     """Whether a payment method must be set up for future subscription charges, even if the order has no amount due."""
@@ -4921,10 +4469,7 @@ class CustomerOrder:
     """Payment method types to offer in the payment form."""
 
     refundable_amount: int
-    """Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds."""
-
-    refundable_tax_amount: int
-    """Sales tax in cents that would be refunded if the full refundable amount is refunded."""
+    """Amount in cents remaining after previous refunds."""
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
@@ -5250,8 +4795,6 @@ class CustomerPortalCustomer:
 
     billing_address: Address | None
 
-    tax_id: list[typing.Any] | None
-
     oauth_accounts: dict[str, CustomerPortalOAuthAccount]
 
     default_payment_method_id: str | None = None
@@ -5543,8 +5086,6 @@ class CustomerStateIndividual:
 
     billing_address: Address | None
 
-    tax_id: list[typing.Any] | None
-
     locale: str | None = None
 
     organization_id: str
@@ -5736,8 +5277,6 @@ class CustomerStateTeam:
     """The name that should appear on the customer's invoices. Falls back to the customer name when not explicitly set."""
 
     billing_address: Address | None
-
-    tax_id: list[typing.Any] | None
 
     locale: str | None = None
 
@@ -6010,8 +5549,6 @@ class CustomerTeam:
 
     billing_address: Address | None
 
-    tax_id: list[typing.Any] | None
-
     locale: str | None = None
 
     organization_id: str
@@ -6084,8 +5621,6 @@ class CustomerUpdatedFields:
     email: str | None = None
 
     billing_address: AddressDict | None = None
-
-    tax_id: str | None = None
 
     metadata: dict[str, str | int | bool] | None = None
 
@@ -6575,9 +6110,6 @@ class Dispute:
     amount: int
     """Amount in cents disputed."""
 
-    tax_amount: int
-    """Tax amount in cents disputed."""
-
     currency: str
     """Currency code of the dispute."""
 
@@ -6646,8 +6178,6 @@ class DisputeCustomer:
 
     billing_address: Address | None
 
-    tax_id: list[typing.Any] | None
-
     locale: str | None = None
 
     organization_id: str
@@ -6677,13 +6207,6 @@ class DisputeEvidenceRequirement:
 
     source: DisputeEvidenceSource
     """Who provides the evidence. `platform` evidence is filled in by Polar from the order."""
-
-
-@dataclasses.dataclass(kw_only=True, slots=True)
-class DisputeNotOpenError:
-    error: typing.Literal["DisputeNotOpenError"]
-
-    detail: str
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
@@ -7274,8 +6797,6 @@ class LicenseKeyCustomer:
     """The name that should appear on the customer's invoices. Falls back to the customer name when not explicitly set."""
 
     billing_address: Address | None
-
-    tax_id: list[typing.Any] | None
 
     locale: str | None = None
 
@@ -8398,34 +7919,22 @@ class Order:
     """Whether the order has been paid for."""
 
     subtotal_amount: int
-    """Amount in cents, before discounts and taxes."""
+    """Amount in cents, before discounts."""
 
     discount_amount: int
     """Discount amount in cents."""
 
     net_amount: int
-    """Amount in cents, after discounts but before taxes."""
-
-    tax_amount: int
-    """Sales tax amount in cents."""
-
-    tax_behavior: TaxBehavior | None
-    """Tax behavior of the order. `inclusive` means the price includes tax, `exclusive` means tax is added on top. `null` if tax was not calculated."""
+    """Amount in cents, after discounts."""
 
     total_amount: int
-    """Amount in cents, after discounts and taxes."""
-
-    applied_balance_amount: int
-    """Customer's balance amount applied to this invoice. Can increase the total amount paid, if the customer has a negative balance,  or decrease it, if the customer has a positive balance.Amount in cents."""
+    """Amount in cents, after discounts."""
 
     due_amount: int
     """Amount in cents that is due for this order."""
 
     refunded_amount: int
     """Amount refunded in cents."""
-
-    refunded_tax_amount: int
-    """Sales tax refunded in cents."""
 
     currency: str
 
@@ -8435,8 +7944,6 @@ class Order:
     """The name of the customer that should appear on the invoice. """
 
     billing_address: Address | None
-
-    tax_id: list[typing.Any] | None
 
     invoice_number: str | None
     """The invoice number associated with this order. `null` while the order is in `draft` status; assigned at finalize."""
@@ -8471,12 +7978,6 @@ class Order:
     custom_field_data: dict[str, str | int | bool | None] | None = None
     """Key-value object storing custom field values."""
 
-    platform_fee_amount: int
-    """Platform fee amount in cents."""
-
-    platform_fee_currency: str | None
-    """Currency of the platform fee."""
-
     customer: OrderCustomer
 
     product: OrderProduct | None
@@ -8498,10 +7999,7 @@ class Order:
     """A summary description of the order."""
 
     refundable_amount: int
-    """Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds."""
-
-    refundable_tax_amount: int
-    """Sales tax in cents that would be refunded if the full refundable amount is refunded."""
+    """Amount in cents remaining after previous refunds."""
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
@@ -8536,8 +8034,6 @@ class OrderCustomer:
     """The name that should appear on the customer's invoices. Falls back to the customer name when not explicitly set."""
 
     billing_address: Address | None
-
-    tax_id: list[typing.Any] | None
 
     locale: str | None = None
 
@@ -8581,10 +8077,7 @@ class OrderItemSchema:
     """Description of the line item charge."""
 
     amount: int
-    """Amount in cents, before discounts and taxes."""
-
-    tax_amount: int
-    """Sales tax amount in cents."""
+    """Amount in cents, before discounts."""
 
     proration: bool
     """Whether this charge is due to a proration."""
@@ -8680,15 +8173,9 @@ class OrderPaidMetadata:
 
     net_amount: int | None = None
 
-    tax_amount: int | None = None
-
-    applied_balance_amount: int | None = None
-
     discount_amount: int | None = None
 
     discount_id: str | None = None
-
-    platform_fee: int | None = None
 
     subscription_id: str | None = None
 
@@ -9060,19 +8547,13 @@ class Organization:
     """Current organization status"""
 
     details_submitted_at: str | None
-    """When the business details were submitted for review."""
-
-    onboarding_resubmission_requested_at: str | None
-    """When Polar requested that the organization review and resubmit its onboarding information, if applicable."""
+    """When the business details were submitted."""
 
     sso_enforced: bool
     """Whether members must access this organization through its SSO connection."""
 
     default_presentment_currency: str
     """Default presentment currency. Used as fallback in checkout and customer portal, if the customer's local currency is not available."""
-
-    default_tax_behavior: TaxBehaviorOption
-    """Default tax behavior applied on products."""
 
     feature_settings: OrganizationFeatureSettings | None
     """Organization feature settings"""
@@ -9097,12 +8578,6 @@ class Organization:
 
     external_id: str | None
     """ID of the organization in its platform's system."""
-
-    account_id: str | None
-    """ID of the transactions account."""
-
-    payout_account_id: str | None
-    """ID of the payout account."""
 
     capabilities: OrganizationCapabilities
     """Capabilities currently granted to the organization."""
@@ -9155,9 +8630,6 @@ class OrganizationCapabilities:
 
     subscription_renewals: bool
     """Whether the organization can process subscription renewals."""
-
-    payouts: bool
-    """Whether the organization can withdraw its balance."""
 
     refunds: bool
     """Whether the organization can issue refunds."""
@@ -9302,9 +8774,6 @@ class OrganizationFeatureSettings:
 
     dispute_auto_accept_enabled: bool = False
     """If this organization can set a threshold below which Polar concedes disputes on its behalf."""
-
-    merchant_migration_enabled: bool = False
-    """If this organization can migrate its billing from another provider (e.g. Stripe) to Polar."""
 
     config_as_code_enabled: bool = False
     """If this organization can manage its configuration from a declarative config document."""
@@ -9773,9 +9242,6 @@ class ProductPriceCustom:
     price_currency: str
     """The currency in which the customer will be charged."""
 
-    tax_behavior: TaxBehaviorOption | None
-    """The tax behavior of the price. If null, it defaults to the organization's default tax behavior."""
-
     is_archived: bool
     """Whether the price is archived and no longer available."""
 
@@ -9812,9 +9278,6 @@ class ProductPriceFixed:
 
     price_currency: str
     """The currency in which the customer will be charged."""
-
-    tax_behavior: TaxBehaviorOption | None
-    """The tax behavior of the price. If null, it defaults to the organization's default tax behavior."""
 
     is_archived: bool
     """Whether the price is archived and no longer available."""
@@ -9867,9 +9330,6 @@ class ProductPriceMeteredTiers:
     price_currency: str
     """The currency in which the customer will be charged."""
 
-    tax_behavior: TaxBehaviorOption | None
-    """The tax behavior of the price. If null, it defaults to the organization's default tax behavior."""
-
     is_archived: bool
     """Whether the price is archived and no longer available."""
 
@@ -9909,9 +9369,6 @@ class ProductPriceMeteredUnit:
 
     price_currency: str
     """The currency in which the customer will be charged."""
-
-    tax_behavior: TaxBehaviorOption | None
-    """The tax behavior of the price. If null, it defaults to the organization's default tax behavior."""
 
     is_archived: bool
     """Whether the price is archived and no longer available."""
@@ -9953,9 +9410,6 @@ class ProductPriceSeatBased:
     price_currency: str
     """The currency in which the customer will be charged."""
 
-    tax_behavior: TaxBehaviorOption | None
-    """The tax behavior of the price. If null, it defaults to the organization's default tax behavior."""
-
     is_archived: bool
     """Whether the price is archived and no longer available."""
 
@@ -9993,9 +9447,6 @@ class ProductPriceUnitBased:
 
     price_currency: str
     """The currency in which the customer will be charged."""
-
-    tax_behavior: TaxBehaviorOption | None
-    """The tax behavior of the price. If null, it defaults to the organization's default tax behavior."""
 
     is_archived: bool
     """Whether the price is archived and no longer available."""
@@ -10042,8 +9493,6 @@ class Refund:
 
     amount: int
 
-    tax_amount: int
-
     currency: str
 
     organization_id: str
@@ -10085,9 +9534,6 @@ class RefundDispute:
     amount: int
     """Amount in cents disputed."""
 
-    tax_amount: int
-    """Tax amount in cents disputed."""
-
     currency: str
     """Currency code of the dispute."""
 
@@ -10108,8 +9554,8 @@ class RefundDispute:
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
-class RefundPaymentAlreadyRefundedByStripe:
-    error: typing.Literal["RefundPaymentAlreadyRefundedByStripe"]
+class RefundPendingCreation:
+    error: typing.Literal["RefundPendingCreation"]
 
     detail: str
 
@@ -10616,8 +10062,6 @@ class SubscriptionCustomer:
     """The name that should appear on the customer's invoices. Falls back to the customer name when not explicitly set."""
 
     billing_address: Address | None
-
-    tax_id: list[typing.Any] | None
 
     locale: str | None = None
 
@@ -12202,22 +11646,10 @@ SystemEvent: typing.TypeAlias = typing.Annotated[
     | CheckoutCreatedEvent
     | CustomerCreatedEvent
     | CustomerUpdatedEvent
-    | CustomerDeletedEvent
-    | BalanceOrderEvent
-    | BalanceCreditOrderEvent
-    | BalanceRefundEvent
-    | BalanceRefundReversalEvent
-    | BalanceDisputeEvent
-    | BalanceDisputeReversalEvent,
+    | CustomerDeletedEvent,
     _Discriminator(
         "name",
         (
-            ("balance.credit_order", BalanceCreditOrderEvent),
-            ("balance.dispute", BalanceDisputeEvent),
-            ("balance.dispute_reversal", BalanceDisputeReversalEvent),
-            ("balance.order", BalanceOrderEvent),
-            ("balance.refund", BalanceRefundEvent),
-            ("balance.refund_reversal", BalanceRefundReversalEvent),
             ("benefit.cycled", BenefitCycledEvent),
             ("benefit.granted", BenefitGrantedEvent),
             ("benefit.manually_granted", BenefitManuallyGrantedEvent),

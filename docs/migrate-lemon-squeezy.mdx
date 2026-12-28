@@ -118,46 +118,6 @@ Once a key is on Polar, only Polar's answer counts: changes to the key on Lemon 
 
 If your app limits devices, see [Devices and activations](#devices-and-activations) below.
 
-## Migration details
+## Check provider support
 
-<AccordionGroup>
-  <Accordion title="Devices and activations">
-    Activated devices stay activated. Polar keeps each Lemon Squeezy activation under the same ID, so the `instance_id` your app saved works as the `activation_id` in Polar's [validate](/features/benefits/validate-license-keys#validate-a-key) and [deactivate](/features/benefits/validate-license-keys#deactivate-a-device) endpoints. Devices count toward the key's activation limit, as they did on Lemon Squeezy.
-
-    - **Devices activated on Lemon Squeezy after the key moved** aren't on Polar. [Activate them on Polar](/features/benefits/validate-license-keys#activate-a-device) once. The same goes for the rare activation whose ID isn't a standard UUID.
-    - **Keys with unlimited activations** have no device limit on Polar. Their existing devices keep working, but Polar doesn't activate new ones: validate these keys without a device ID.
-    - **A key moves** when you set up benefits for past buyers, and when the subscription switches for subscribers.
-  </Accordion>
-
-  <Accordion title="A license key that's already on Polar">
-    License keys are unique within a Polar organization. In the rare case that a Lemon Squeezy key has the same value as a key already in your Polar organization, that customer gets a new key instead. Their old key doesn't work on Polar, so they need the new one from the customer portal.
-  </Accordion>
-
-  <Accordion title="What you can sell">
-    Polar is built for software and digital products: SaaS, apps, plugins, templates, courses, premium content and similar. Some categories aren't supported, such as physical goods and human services, and others need a closer look before approval. Our [Acceptable Use Policy](/merchant-of-record/acceptable-use/introduction) explains what is and isn't allowed.
-  </Accordion>
-
-  <Accordion title="PayPal at checkout">
-    Lemon Squeezy offers PayPal at checkout, and Polar doesn't yet. It's on our radar, but we can't share a timeline. Polar supports cards, Apple Pay, Google Pay and a growing set of local payment methods. See [Payment Methods](/features/checkout/payment-methods).
-  </Accordion>
-
-  <Accordion title="Supported countries">
-    You can sign up as an individual or as a registered company. Check the list of [supported countries](/merchant-of-record/supported-countries) to see whether Polar pays out to your country and what you need to set up a payout account.
-  </Accordion>
-
-  <Accordion title="Fees">
-    The free Starter plan charges 5% + 50¢ per transaction. If you sell more, the Pro ($20/mo, 3.8% + 40¢), Growth ($100/mo, 3.6% + 35¢) and Scale ($400/mo, 3.4% + 30¢) plans lower your rate in exchange for a monthly fee. You can switch plans at any time. Cards issued outside the US add 1.5%.
-
-    Payouts go through Stripe with no markup from Polar: $2 per month with active payouts, 0.25% + $0.25 per payout, and between 0.25% and 1% for currency conversion depending on your country.
-
-    The [pricing page](https://polar.sh/resources/pricing) has the full breakdown. See [Fees](/merchant-of-record/fees) for refunds, disputes and payouts.
-  </Accordion>
-
-  <Accordion title="Trying Polar first">
-    Create an account in our [sandbox environment](/integrate/sandbox) to try Polar without moving real money. When you're ready, [sign up for Polar](https://polar.sh/signup) and go through onboarding. For anything the migration doesn't cover, connect your coding assistant to Polar with the [Polar CLI](/integrate/cli/introduction) or our [MCP server](/integrate/mcp).
-  </Accordion>
-</AccordionGroup>
-
-## Questions
-
-If your question isn't answered here, [contact our support team](/support). Please include your current Lemon Squeezy setup (products, subscriptions and license keys) so we can help you faster.
+Check supported countries, currencies, payment methods and fees with your provider. Don't activate billing until you've verified the new connection and stopped the previous schedule.

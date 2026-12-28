@@ -2,9 +2,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-import stripe as stripe_lib
 from pytest_mock import MockerFixture
-from sqlalchemy import select
 
 from polar.auth.models import AuthSubject
 from polar.config import settings
@@ -26,9 +24,8 @@ from polar.models import Customer, DiscountRedemption, Order, Organization, Prod
 from polar.models.discount import DiscountDuration, DiscountType
 from polar.models.order import OrderStatus
 from polar.models.subscription import SubscriptionStatus
-from polar.order.service import OrderNotEligibleForRetry, PaymentError
+from polar.order.service import OrderNotEligibleForRetry
 from polar.order.service import order as order_service
-from polar.tax.calculation import InvalidTaxIDError
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
@@ -49,7 +46,6 @@ class TestPay:
         customer: Customer,
         product: Product,
     ) -> Order:
-        product.is_tax_applicable = False
         customer.stripe_customer_id = "cus_test"
         subscription = await create_subscription(
             save_fixture,
@@ -105,7 +101,6 @@ class TestPay:
         product: Product,
         mocker: MockerFixture,
     ) -> None:
-        product.is_tax_applicable = False
         order = await create_order(
             save_fixture,
             customer=customer,
@@ -204,146 +199,6 @@ class TestPay:
             ),
         )
 
-    async def test_saves_customer_billing_when_draft_payment_requires_action(
-        self, session: AsyncSession, draft_order: Order, mocker: MockerFixture
-    ) -> None:
-        customer = draft_order.customer
-        customer.stripe_customer_id = None
-        create_stripe_customer = mocker.patch(
-            "polar.order.service.stripe_service.create_customer",
-            return_value=stripe_lib.Customer.construct_from({"id": "cus_new"}, None),
-        )
-        submit = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent",
-            return_value=stripe_lib.PaymentIntent.construct_from(
-                {
-                    "id": "pi_test",
-                    "status": "requires_action",
-                    "client_secret": "pi_test_secret",
-                },
-                None,
-            ),
-        )
-        order_pay = CustomerOrderPayConfirmationToken(
-            billing_name="Updated billing name",
-            billing_address=AddressInput.model_validate({"country": "FR"}),
-            tax_id="FR61954506077",
-            payment_processor=PaymentProcessor.stripe,
-            confirmation_token_id="ctoken_test",
-        )
-
-        result = await customer_order_service.pay(session, draft_order, order_pay)
-
-        create_stripe_customer.assert_awaited_once()
-        submit.assert_awaited_once()
-        assert submit.call_args.kwargs["customer"] == "cus_new"
-        await session.flush()
-        await session.refresh(customer)
-        assert customer.stripe_customer_id == "cus_new"
-        assert customer.billing_name == "Updated billing name"
-        assert customer.billing_address == result.billing_address
-        assert customer.tax_id == ("FR61954506077", "eu_vat")
-        assert result.status == OrderStatus.pending
-        assert result.next_payment_attempt_at is None
-        assert result.payment_processor_metadata["intent_status"] == "requires_action"
-        assert result.invoice_number is None
-        assert result.subscription is not None
-        assert result.subscription.status == SubscriptionStatus.trial_ended
-
-    async def test_declined_payment_rolls_back_to_draft(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        draft_order: Order,
-        mocker: MockerFixture,
-    ) -> None:
-        customer = draft_order.customer
-        original_billing_name = draft_order.billing_name
-        discount = await create_discount(
-            save_fixture,
-            type=DiscountType.percentage,
-            duration=DiscountDuration.once,
-            organization=draft_order.organization,
-            basis_points=2500,
-            code="ORDER25",
-        )
-        submit = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent",
-            side_effect=stripe_lib.CardError(
-                "Your card was declined.", None, "card_declined"
-            ),
-        )
-        order_pay = CustomerOrderPayConfirmationToken(
-            billing_name="Updated billing name",
-            billing_address=AddressInput.model_validate({"country": "FR"}),
-            discount_code="ORDER25",
-            payment_processor=PaymentProcessor.stripe,
-            confirmation_token_id="ctoken_test",
-        )
-
-        with pytest.raises(PaymentError):
-            async with session.begin_nested():
-                await customer_order_service.pay(session, draft_order, order_pay)
-
-        submit.assert_awaited_once()
-        await session.refresh(draft_order)
-        await session.refresh(customer)
-        assert draft_order.status == OrderStatus.draft
-        assert draft_order.billing_name == original_billing_name
-        assert draft_order.payment_processor_metadata == {}
-        assert customer.billing_name == original_billing_name
-        await session.refresh(discount, {"redemptions_count"})
-        assert discount.redemptions_count == 0
-
-    async def test_reserves_draft_discount_for_payment(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        draft_order: Order,
-        mocker: MockerFixture,
-    ) -> None:
-        discount = await create_discount(
-            save_fixture,
-            type=DiscountType.percentage,
-            duration=DiscountDuration.once,
-            organization=draft_order.organization,
-            basis_points=2500,
-            code="ORDER25",
-            max_redemptions=1,
-        )
-        undiscounted_amount = draft_order.due_amount
-        submit = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent",
-            return_value=stripe_lib.PaymentIntent.construct_from(
-                {"id": "pi_test", "status": "requires_action", "client_secret": None},
-                None,
-            ),
-        )
-
-        order = await customer_order_service.pay(
-            session,
-            draft_order,
-            CustomerOrderPayConfirmationToken(
-                billing_address=AddressInput.model_validate({"country": "FR"}),
-                discount_code="ORDER25",
-                payment_processor=PaymentProcessor.stripe,
-                confirmation_token_id="ctoken_test",
-            ),
-        )
-
-        redemption = (
-            await session.scalars(
-                select(DiscountRedemption).where(
-                    DiscountRedemption.order_id == order.id
-                )
-            )
-        ).one()
-        assert redemption.discount_id == discount.id
-        assert redemption.subscription_id == order.subscription_id
-        assert discount.redemptions_count == 1
-        assert submit.call_args.kwargs["amount"] == order.due_amount
-        assert order.due_amount < undiscounted_amount
-
     async def test_rechecks_discount_applied_to_draft(
         self,
         session: AsyncSession,
@@ -361,7 +216,7 @@ class TestPay:
         )
         draft_order.discount = discount
         submit = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent"
+            "polar.order.service.OrderService.handle_on_session_payment"
         )
 
         with pytest.raises(PolarRequestValidationError) as exc_info:
@@ -410,7 +265,7 @@ class TestPay:
             )
         )
         submit = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent"
+            "polar.order.service.OrderService.handle_on_session_payment"
         )
 
         with pytest.raises(PolarRequestValidationError) as exc_info:
@@ -438,7 +293,7 @@ class TestPay:
     ) -> None:
         draft_order.status = status
         submit = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent"
+            "polar.order.service.OrderService.handle_on_session_payment"
         )
         order_pay = CustomerOrderPayConfirmationToken(
             billing_address=AddressInput.model_validate({"country": "FR"}),
@@ -458,7 +313,7 @@ class TestPay:
         assert draft_order.subscription is not None
         draft_order.subscription.status = SubscriptionStatus.active
         submit = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent"
+            "polar.order.service.OrderService.handle_on_session_payment"
         )
         order_pay = CustomerOrderPayConfirmationToken(
             billing_address=AddressInput.model_validate({"country": "FR"}),
@@ -499,7 +354,7 @@ class TestPay:
             "polar.customer_portal.service.order.order_service.update"
         )
         submit = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent"
+            "polar.order.service.OrderService.handle_on_session_payment"
         )
         order_pay = CustomerOrderPayConfirmationToken(
             billing_address=AddressInput.model_validate({"country": "FR"}),
@@ -513,49 +368,6 @@ class TestPay:
         assert order.status == OrderStatus.pending
         update.assert_not_called()
         submit.assert_not_awaited()
-
-    async def test_taxable_draft_requires_billing_address(
-        self, session: AsyncSession, draft_order: Order, mocker: MockerFixture
-    ) -> None:
-        assert draft_order.product is not None
-        draft_order.product.is_tax_applicable = True
-        draft_order.billing_address = None
-        submit = mocker.patch(
-            "polar.order.service.OrderService.handle_on_session_payment"
-        )
-
-        with pytest.raises(PolarRequestValidationError):
-            await customer_order_service.pay(
-                session,
-                draft_order,
-                CustomerOrderPayConfirmationToken(
-                    payment_processor=PaymentProcessor.stripe,
-                    confirmation_token_id="ctoken_test",
-                ),
-            )
-
-        submit.assert_not_awaited()
-
-    async def test_invalid_tax_id_reported_on_tax_id(
-        self, session: AsyncSession, draft_order: Order, mocker: MockerFixture
-    ) -> None:
-        mocker.patch(
-            "polar.order.service.OrderService.update",
-            side_effect=InvalidTaxIDError(),
-        )
-
-        with pytest.raises(PolarRequestValidationError) as e:
-            await customer_order_service.pay(
-                session,
-                draft_order,
-                CustomerOrderPayConfirmationToken(
-                    billing_address=AddressInput.model_validate({"country": "FR"}),
-                    payment_processor=PaymentProcessor.stripe,
-                    confirmation_token_id="ctoken_test",
-                ),
-            )
-
-        assert [error["loc"] for error in e.value.errors()] == [("body", "tax_id")]
 
     async def test_payment_required_without_credentials(
         self, session: AsyncSession, draft_order: Order, mocker: MockerFixture

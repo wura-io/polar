@@ -7,8 +7,7 @@ import {
 } from '@/components/Orders/OrderSection'
 import { formatCountry } from '@/utils/formatters'
 import { schemas } from '@polar-sh/client'
-import { Grid, Text } from '@polar-sh/orbit'
-import { Box } from '@polar-sh/orbit/Box'
+import { Grid } from '@polar-sh/orbit'
 
 export const SubscriptionSecondaryDetails = ({
   subscription,
@@ -25,20 +24,6 @@ export const SubscriptionSecondaryDetails = ({
       key: 'billing_name',
       label: 'Billing name',
       value: customer.billing_name,
-    })
-  }
-  if (customer.tax_id) {
-    billingItems.push({
-      key: 'tax_id',
-      label: 'Tax ID',
-      value: (
-        <Box as="span" display="inline-flex" alignItems="center" columnGap="m">
-          <Text as="span">{customer.tax_id[0]}</Text>
-          <Text as="span" color="muted" monospace>
-            {customer.tax_id[1].toUpperCase().replace('_', ' ')}
-          </Text>
-        </Box>
-      ),
     })
   }
   if (customer.billing_address) {

@@ -43,7 +43,7 @@ class TestBuildCacheKey:
             metrics=None,
         )
 
-        assert key.startswith("metrics:response:v1:")
+        assert key.startswith("metrics:response:v2:")
         assert len(key.split(":")[-1]) == 64
 
     def test_identical_params_produce_identical_key(self) -> None:
@@ -227,7 +227,7 @@ class TestBuildCacheKey:
 class TestGetSetCache:
     async def test_roundtrip(self, redis: Redis) -> None:
         response = _empty_metrics_response()
-        key = "metrics:response:v1:test-roundtrip"
+        key = "metrics:response:v2:test-roundtrip"
 
         assert await get_cached_metrics(redis, key) is None
 

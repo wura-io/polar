@@ -21,7 +21,6 @@ IMAGES=(
   redis:alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
   bitnamilegacy/minio:2024.5.28
   bitnamilegacy/minio-client:2024.5.24
-  tinybirdco/tinybird-local:latest
 )
 
 # Replaces the image's uv in place. Without one, uv goes to ~/.local/bin.
@@ -136,8 +135,6 @@ warm_repo_caches() {
   local repo attempt rc=0
   repo=$(find_repo) || { echo "no polar checkout found under $PWD"; return 1; }
   uv sync --dev --frozen --directory "$repo/server" || rc=1
-  uv sync --frozen --no-install-project --project "$repo/.github/tinybird-test-image" \
-    --python 3.11 || rc=1
   for attempt in 1 2 3; do
     uv run --directory "$repo/server" task emails && break
     [ "$attempt" -lt 3 ] || rc=1

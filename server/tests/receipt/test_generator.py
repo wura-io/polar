@@ -24,7 +24,6 @@ def _build_receipt(
     *,
     payments: list[ReceiptPayment] | None = None,
     refunds: list[ReceiptRefund] | None = None,
-    applied_balance_amount: int | None = None,
 ) -> Receipt:
     addr = Address(
         line1="123 Test St",
@@ -47,10 +46,7 @@ def _build_receipt(
         customer_address=addr,
         customer_additional_info="buyer@example.com",
         subtotal_amount=10000,
-        applied_balance_amount=applied_balance_amount,
         discount_amount=0,
-        tax_breakdown=[],
-        tax_amount=0,
         net_amount=10000,
         currency="usd",
         items=[
@@ -96,8 +92,8 @@ class TestReceiptGenerator:
         now = utc_now()
         receipt = _build_receipt(
             refunds=[
-                ReceiptRefund(date=now, amount=5000, tax_amount=0),
-                ReceiptRefund(date=now, amount=5000, tax_amount=0),
+                ReceiptRefund(date=now, amount=5000),
+                ReceiptRefund(date=now, amount=5000),
             ],
         )
         generator = ReceiptGenerator(
@@ -135,7 +131,7 @@ class TestReceiptGenerator:
         now = utc_now()
         receipt = _build_receipt(
             refunds=[
-                ReceiptRefund(date=now, amount=4000, tax_amount=0),
+                ReceiptRefund(date=now, amount=4000),
             ],
         )
         totals = {t.label: t.amount for t in receipt.totals_items}
@@ -146,16 +142,6 @@ class TestReceiptGenerator:
         receipt = _build_receipt()
         totals_labels = [t.label for t in receipt.totals_items]
         assert "Amount refunded" not in totals_labels
-
-    def test_renders_payment_history_with_only_applied_balance(self) -> None:
-        receipt = _build_receipt(payments=[], applied_balance_amount=-10000)
-        generator = ReceiptGenerator(
-            receipt, heading_title="Receipt", add_sandbox_warning=False
-        )
-        generator.generate()
-        output = generator.output()
-
-        assert bytes(output).startswith(b"%PDF-")
 
     def test_renders_without_customer_address(self) -> None:
         receipt = _build_receipt().model_copy(update={"customer_address": None})

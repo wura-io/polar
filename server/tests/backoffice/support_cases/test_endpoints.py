@@ -21,7 +21,6 @@ from polar.support_case.repository import SupportCaseAttachmentRepository
 from polar.support_case.service import support_case as support_case_service
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_appeal_case,
     create_dispute_case,
     create_support_case_attachment_file,
 )
@@ -79,18 +78,11 @@ def _active_nav_label(html: str) -> str:
 
 @pytest.mark.anyio
 class TestCaseLists:
-    async def test_appeals_list_hides_dispute_filters(
+    async def test_appeals_route_removed(
         self, backoffice_client: httpx2.AsyncClient
     ) -> None:
         response = await backoffice_client.get("/support-cases/appeals")
-
-        assert response.status_code == 200
-        assert '<h1 class="text-4xl">Appeals</h1>' in response.text
-        assert _active_nav_label(response.text) == "Appeals"
-        assert 'name="dispute_status"' not in response.text
-        assert 'href="http://test/support-cases/appeals?status=needs_action' in (
-            response.text
-        )
+        assert response.status_code in (404, 422)
 
     async def test_disputes_list(self, backoffice_client: httpx2.AsyncClient) -> None:
         response = await backoffice_client.get("/support-cases/disputes")
@@ -102,9 +94,9 @@ class TestCaseLists:
     @pytest.mark.parametrize(
         ("query", "location"),
         [
-            ("", "/support-cases/appeals"),
+            ("", "/support-cases/disputes"),
             ("?type=dispute&status=closed", "/support-cases/disputes?status=closed"),
-            ("?type=review_appeal", "/support-cases/appeals"),
+            ("?type=review_appeal", "/support-cases/disputes"),
         ],
     )
     async def test_root_redirects_to_one_list(
@@ -125,35 +117,6 @@ class TestCaseLists:
         assert response.status_code == 200
         assert '<h1 class="text-4xl">Cases</h1>' in response.text
         assert "/support-cases/?status=needs_action&amp;type=all" in response.text
-
-    async def test_tab_badges_count_their_own_status(
-        self,
-        backoffice_client: httpx2.AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-    ) -> None:
-        await create_appeal_case(save_fixture, organization)
-
-        response = await backoffice_client.get(
-            "/support-cases/appeals", params={"status": "closed"}
-        )
-
-        open_tab = response.text.split(">Open", 1)[1]
-        assert open_tab.split('ml-2">', 1)[1].split("<", 1)[0] == "1"
-
-    async def test_case_page_points_back_to_its_list(
-        self,
-        backoffice_client: httpx2.AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-    ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
-
-        response = await backoffice_client.get(f"/support-cases/{case.id}")
-
-        assert response.status_code == 200
-        assert _active_nav_label(response.text) == "Appeals"
-        assert 'href="http://test/support-cases/appeals"' in response.text
 
 
 @pytest.mark.anyio
@@ -188,6 +151,7 @@ class TestCaseQueue:
         assert "Merchant" in listing.text
         assert "No cases in this view." in empty.text
         assert detail.status_code == 200
+        assert _active_nav_label(detail.text) == "Disputes"
         assert "Waiting on merchant" in detail.text
         assert "Needs response" not in detail.text
         assert "10 days left" in detail.text

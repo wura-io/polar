@@ -4,7 +4,6 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
-from pathlib import Path
 from time import monotonic
 from typing import Any, Literal, NotRequired, TypedDict
 from uuid import UUID, uuid4
@@ -18,41 +17,28 @@ from sqlalchemy.orm import joinedload, selectinload
 
 import polar.tasks  # noqa: F401
 from polar.auth.models import AuthSubject
-from polar.auth.scope import ENABLED_SCOPES, Scope
+from polar.auth.scope import ENABLED_SCOPES
 from polar.benefit.schemas import BenefitCreate
 from polar.benefit.strategies.custom.schemas import BenefitCustomCreate
 from polar.benefit.strategies.downloadables.schemas import BenefitDownloadablesCreate
-from polar.benefit.strategies.feature_flag.schemas import (
-    BenefitFeatureFlagCreate,
-    BenefitFeatureFlagCreateProperties,
-)
 
 # Import tasks to register all dramatiq actors
 from polar.benefit.strategies.license_keys.schemas import BenefitLicenseKeysCreate
-from polar.config import settings
 from polar.customer.schemas.customer import CustomerIndividualCreate
 from polar.customer.service import customer as customer_service
 from polar.customer_session.service import CUSTOMER_SESSION_TOKEN_PREFIX
 from polar.dispute.dispute_case import dispute_case as dispute_case_service
 from polar.enums import (
     PaymentProcessor,
-    PayoutAccountType,
-    SubscriptionProrationBehavior,
     SubscriptionRecurringInterval,
-    TaxBehavior,
-    TaxBehaviorOption,
 )
 from polar.event.repository import EventRepository
 from polar.event.system import SystemEvent as SystemEventEnum
 from polar.event_type.repository import EventTypeRepository
-from polar.integrations.tinybird.client import client as tinybird_client
-from polar.integrations.tinybird.service import DATASOURCE_EVENTS
-from polar.integrations.tinybird.service import ingest_events as tinybird_ingest_events
 from polar.kit.crypto import generate_token, generate_token_hash_pair
 from polar.kit.db.postgres import create_async_sessionmaker  # lint-skip: dry-run
 from polar.kit.trial import TrialInterval
 from polar.kit.utils import generate_uuid, utc_now
-from polar.kit.visibility import Visibility
 from polar.meter.aggregation import CountAggregation
 from polar.meter.filter import Filter, FilterClause, FilterConjunction, FilterOperator
 from polar.models.benefit import Benefit, BenefitType
@@ -76,14 +62,11 @@ from polar.models.organization import (
     OrganizationDetails,
     OrganizationStatus,
 )
-from polar.models.organization_access_token import OrganizationAccessToken
 from polar.models.organization_domain import OrganizationDomain
-from polar.models.organization_review import OrganizationReview
 from polar.models.organization_sso_connection import (
     OrganizationSSOConnection,
     OrganizationSSOConnectionType,
 )
-from polar.models.payout_account import PayoutAccount
 from polar.models.product import Product
 from polar.models.product_benefit import ProductBenefit
 from polar.models.product_price import (
@@ -100,19 +83,8 @@ from polar.models.support_case import (
     SupportCaseMessageAuthorKind,
     SupportCaseType,
 )
-from polar.models.user import IdentityVerificationStatus, User
-from polar.models.user_organization import UserOrganization
-from polar.models.webhook_endpoint import (
-    WebhookEndpoint,
-    WebhookEventType,
-    WebhookFormat,
-)
 from polar.organization.schemas import OrganizationCreate
 from polar.organization.service import organization as organization_service
-from polar.organization_access_token.repository import (
-    OrganizationAccessTokenRepository,
-)
-from polar.organization_review.appeal_case import appeal_case as appeal_case_service
 from polar.postgres import AsyncSession, create_async_engine
 from polar.product.schemas import (
     ProductCreate,
@@ -126,24 +98,9 @@ from polar.product.service import product as product_service
 from polar.product.tiers import TiersInput, TierType
 from polar.redis import Redis, create_redis
 from polar.support_case.service import support_case as support_case_service
-from polar.user.repository import UserRepository
 from polar.user.service import user as user_service
-from polar.version import CURRENT_API_VERSION
-from polar.webhook.service import generate_webhook_secret
 from polar.worker import JobQueueManager
 from scripts.db import assert_dev_or_testing
-from scripts.seed_polar_for_polar import (
-    BENEFITS as POLAR_SELF_BENEFITS,
-)
-from scripts.seed_polar_for_polar import (
-    EXTERNAL_BENEFITS as POLAR_SELF_EXTERNAL_BENEFITS,
-)
-from scripts.seed_polar_for_polar import (
-    MONTHLY_PRODUCTS as POLAR_SELF_MONTHLY_PRODUCTS,
-)
-from scripts.seed_polar_for_polar import (
-    PRODUCTS as POLAR_SELF_PRODUCTS,
-)
 from tests.fixtures.database import save_fixture_factory
 from tests.fixtures.random_objects import (
     create_dispute,
@@ -153,16 +110,11 @@ from tests.fixtures.random_objects import (
 
 cli = typer.Typer(invoke_without_command=True)
 
-# Chosen to stay well under Tinybird's 10MB payload limit at ~2KB/event.
-TINYBIRD_FLUSH_CHUNK = 2500
 SEED_RANDOM_SEED = 20250814
 SIMPLE_COMPLEMENT_SEED_VERSION = "v1"
 SIMPLE_COMPLEMENT_EVENT_NAMESPACE = "polar_seed_simple_complement:"
 SIMPLE_COMPLEMENT_EVENT_PREFIX = (
     f"{SIMPLE_COMPLEMENT_EVENT_NAMESPACE}{SIMPLE_COMPLEMENT_SEED_VERSION}:"
-)
-SEEDED_APPEAL_MESSAGE = (
-    "Sure — https://example.com. We sell developer tooling subscriptions."
 )
 SEEDED_DISPUTE_MESSAGE = (
     "This was a legitimate purchase — receipt and delivery attached."
@@ -183,17 +135,6 @@ class SeedPhase(StrEnum):
     all = "all"
     simple = "simple"
     simple_complement = "simple-complement"
-
-
-async def _flush_tinybird_events(
-    events: Sequence[EventModel],
-    ancestors_by_event: dict[UUID, list[str]],
-) -> None:
-    """Send accumulated events to Tinybird, chunked under the payload limit."""
-    for start in range(0, len(events), TINYBIRD_FLUSH_CHUNK):
-        await tinybird_ingest_events(
-            events[start : start + TINYBIRD_FLUSH_CHUNK], ancestors_by_event
-        )
 
 
 class SeatBasedCustomerDict(TypedDict):
@@ -296,36 +237,6 @@ def create_benefit_schema(
         )
 
 
-async def create_fake_payout_account(
-    session: AsyncSession,
-    organization: Organization,
-    admin: User,
-    *,
-    country: str = "US",
-    currency: str = "usd",
-) -> PayoutAccount:
-    """Attach a fake, fully-enabled Stripe PayoutAccount to `organization`.
-
-    Mirrors `tests/fixtures/random_objects.create_payout_account` so seeded orgs
-    pass `Organization.get_ready_payout_account()` checks out of the box.
-    """
-    payout_account = PayoutAccount(
-        type=PayoutAccountType.stripe,
-        admin=admin,
-        stripe_id=f"acct_seed_{organization.slug or organization.id}",
-        country=country,
-        currency=currency,
-        is_details_submitted=True,
-        is_charges_enabled=True,
-        is_payouts_enabled=True,
-    )
-    session.add(payout_account)
-    await session.flush()
-    organization.payout_account = payout_account
-    session.add(organization)
-    return payout_account
-
-
 def _create_seed_customer(
     session: AsyncSession,
     organization: Organization,
@@ -376,15 +287,11 @@ def _create_seed_benefit(
     organization: Organization,
     schema: BenefitCreate,
 ) -> Benefit:
-    is_tax_applicable = getattr(
-        schema, "is_tax_applicable", schema.type.is_tax_applicable()
-    )
     benefit = Benefit(
         id=generate_uuid(),
         type=schema.type,
         description=schema.description,
         organization=organization,
-        is_tax_applicable=is_tax_applicable,
         properties=schema.properties.model_dump(mode="json", by_alias=True),
         visibility=schema.type.resolve_visibility(schema.visibility),
         user_metadata=schema.metadata,
@@ -542,7 +449,6 @@ def _build_customer_timeline_events(
                     "amount": price_amount,
                     "currency": "usd",
                     "net_amount": int(price_amount * 0.95),
-                    "tax_amount": int(price_amount * 0.05),
                     "subscription_id": fake_sub_id,
                     "recurring_interval": str(interval),
                     "recurring_interval_count": 1,
@@ -601,7 +507,6 @@ def _build_customer_timeline_events(
                         "amount": price_amount,
                         "currency": "usd",
                         "net_amount": int(price_amount * 0.95),
-                        "tax_amount": int(price_amount * 0.05),
                         "subscription_id": fake_sub_id,
                         "recurring_interval": str(interval),
                         "recurring_interval_count": 1,
@@ -755,7 +660,6 @@ def _build_customer_timeline_events(
                         "amount": otp_price,
                         "currency": "usd",
                         "net_amount": int(otp_price * 0.95),
-                        "tax_amount": int(otp_price * 0.05),
                     },
                 )
             )
@@ -1068,263 +972,8 @@ def _build_user_cost_span_events(
     return events
 
 
-async def _seed_polar_self_billing_catalog(
-    session: AsyncSession,
-    organization: Organization,
-    auth_subject: AuthSubject[User],
-) -> None:
-    """Materialize the Polar self-billing benefits and tier products in the DB."""
-    benefits_by_description: dict[str, Benefit] = {}
-    for benefit_data in POLAR_SELF_BENEFITS:
-        description = benefit_data["description"]
-        metadata = benefit_data["metadata"]
-        assert isinstance(description, str)
-        assert isinstance(metadata, dict)
-        benefit = _create_seed_benefit(
-            session,
-            organization,
-            BenefitFeatureFlagCreate(
-                type=BenefitType.feature_flag,
-                description=description,
-                organization_id=organization.id,
-                metadata=metadata,
-                properties=BenefitFeatureFlagCreateProperties(),
-            ),
-        )
-        benefits_by_description[description] = benefit
-
-    for product_data in POLAR_SELF_PRODUCTS:
-        name = product_data["name"]
-        description = product_data.get("description")
-        metadata = product_data["metadata"]
-        price_amount = product_data["price_amount"]
-        benefit_descriptions = product_data["benefits"]
-        visibility_value = product_data.get("visibility")
-        recurring_interval = product_data.get("recurring_interval", "month")
-        visibility = (
-            Visibility(visibility_value)
-            if isinstance(visibility_value, str)
-            else Visibility.public
-        )
-        assert isinstance(name, str)
-        assert description is None or isinstance(description, str)
-        assert isinstance(metadata, dict)
-        assert isinstance(benefit_descriptions, list)
-        assert price_amount is None or isinstance(price_amount, int)
-        assert isinstance(recurring_interval, str)
-
-        price_create: ProductPriceFixedCreate
-        price_create = ProductPriceFixedCreate(
-            amount_type=ProductPriceAmountType.fixed,
-            tax_behavior=TaxBehaviorOption.exclusive,
-            price_amount=0 if price_amount is None else price_amount,
-            price_currency=PresentmentCurrency.usd,
-        )
-
-        product = await product_service.create(
-            session=session,
-            create_schema=ProductCreateRecurring(
-                name=name,
-                description=description,
-                organization_id=organization.id,
-                recurring_interval=SubscriptionRecurringInterval(recurring_interval),
-                prices=[price_create],
-                metadata=metadata,
-                visibility=visibility,
-            ),
-            auth_subject=auth_subject,
-            notify=False,
-        )
-
-        product.product_benefits = [
-            ProductBenefit(
-                benefit=benefits_by_description[benefit_description], order=order
-            )
-            for order, benefit_description in enumerate(
-                description
-                for description in benefit_descriptions
-                if description not in POLAR_SELF_EXTERNAL_BENEFITS
-            )
-        ]
-
-
-async def _subscribe_seeded_orgs_to_polar_self(
-    session: AsyncSession,
-) -> int:
-    """Add every other seeded org as a team customer of the Polar self org.
-
-    The free plan is subscriptionless, so no Polar subscription is created here —
-    customers default to the synthesized free plan until they pick a paid one.
-    """
-    polar_self_org = (
-        await session.execute(
-            select(Organization).where(
-                Organization.platform_id.is_(None), Organization.slug == POLAR_ORG_SLUG
-            )
-        )
-    ).scalar_one_or_none()
-    if polar_self_org is None:
-        return 0
-
-    other_orgs = (
-        (
-            await session.execute(
-                select(Organization)
-                .where(
-                    Organization.id != polar_self_org.id,
-                    Organization.platform_id.is_(None),
-                    Organization.deleted_at.is_(None),
-                    Organization.status != OrganizationStatus.BLOCKED,
-                )
-                .order_by(Organization.created_at)
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    subscribed = 0
-    for organization in other_orgs:
-        owner_row = (
-            (
-                await session.execute(
-                    select(User)
-                    .join(UserOrganization, UserOrganization.user_id == User.id)
-                    .where(
-                        UserOrganization.organization_id == organization.id,
-                        UserOrganization.deleted_at.is_(None),
-                        User.deleted_at.is_(None),
-                    )
-                    .order_by(UserOrganization.created_at)
-                )
-            )
-            .unique()
-            .first()
-        )
-        if owner_row is None:
-            continue
-        owner = owner_row[0]
-
-        _create_seed_customer(
-            session,
-            polar_self_org,
-            email=None,
-            name=organization.display_name,
-            customer_type=CustomerType.team,
-            external_id=str(organization.id),
-            owner_email=owner.email,
-            owner_name=owner.public_name,
-            owner_external_id=str(owner.id),
-            created_at=organization.created_at,
-        )
-        subscribed += 1
-
-    return subscribed
-
-
 async def create_support_cases_seed(session: AsyncSession) -> None:
-    """Seed one open review-appeal case and one open dispute case, so the
-    backoffice Support Cases views have data to look at in development.
-
-    Reuses the test fixtures to mint the order/payment/dispute the dispute case
-    needs — the seed otherwise creates no orders.
-    """
     save = save_fixture_factory(session)
-
-    # -- Review appeal case --------------------------------------------------
-    # Deny a seeded org and open a human-review appeal case, as if the AI had
-    # rejected the appeal and the merchant escalated to a human.
-    appeal_case_exists = await session.scalar(
-        select(SupportCase.id)
-        .join(Organization, Organization.id == SupportCase.organization_id)
-        .join(SupportCaseMessage, SupportCaseMessage.case_id == SupportCase.id)
-        .where(
-            SupportCase.type == SupportCaseType.review_appeal,
-            Organization.platform_id.is_(None),
-            Organization.slug == "widget-industries",
-            SupportCaseMessage.body == SEEDED_APPEAL_MESSAGE,
-        )
-        .limit(1)
-    )
-    appeal_org = None
-    if appeal_case_exists is None:
-        appeal_org = await session.scalar(
-            select(Organization).where(
-                Organization.platform_id.is_(None),
-                Organization.slug == "widget-industries",
-            )
-        )
-    appeal_user = None
-    if appeal_org is not None:
-        appeal_user = (
-            (
-                await session.execute(
-                    select(User)
-                    .join(UserOrganization, UserOrganization.user_id == User.id)
-                    .where(
-                        UserOrganization.organization_id == appeal_org.id,
-                        UserOrganization.deleted_at.is_(None),
-                    )
-                    .order_by(UserOrganization.created_at)
-                    .limit(1)
-                )
-            )
-            .unique()
-            .scalar_one_or_none()
-        )
-
-    if appeal_org is not None and appeal_user is not None:
-        reason = "We are a legitimate SaaS business — please review our appeal."
-        appeal_org.set_status(OrganizationStatus.DENIED)
-        session.add(appeal_org)
-        # Repurpose the org's review if it already has one (one review per org).
-        review = (
-            await session.execute(
-                select(OrganizationReview).where(
-                    OrganizationReview.organization_id == appeal_org.id,
-                    OrganizationReview.deleted_at.is_(None),
-                )
-            )
-        ).unique().scalar_one_or_none() or OrganizationReview(
-            organization_id=appeal_org.id
-        )
-        review.verdict = OrganizationReview.Verdict.FAIL
-        review.risk_score = 88.0
-        review.violated_sections = ["acceptable_use"]
-        review.reason = "Automated review flagged the business for verification."
-        review.timed_out = False
-        review.model_used = "seed"
-        review.validated_at = utc_now()
-        review.organization_details_snapshot = {}
-        review.appeal_submitted_at = utc_now()
-        review.appeal_reason = reason
-        review.appeal_reviewed_at = utc_now()
-        review.appeal_decision = OrganizationReview.AppealDecision.REJECTED
-        await save(review)
-        if await appeal_case_service.get_case(session, review) is None:
-            appeal_case = await appeal_case_service.request_human_review(
-                session,
-                review,
-                organization=appeal_org,
-                reason=reason,
-                requested_by_user=appeal_user,
-            )
-            await support_case_service.post_message(
-                session,
-                appeal_case,
-                author_kind=SupportCaseMessageAuthorKind.platform,
-                body="Thanks for reaching out. Could you share your website and what you sell?",
-                audience=[SupportCaseAudience.merchant],
-            )
-            await support_case_service.post_message(
-                session,
-                appeal_case,
-                author_kind=SupportCaseMessageAuthorKind.merchant,
-                author_user=appeal_user,
-                body=SEEDED_APPEAL_MESSAGE,
-                audience=[SupportCaseAudience.merchant],
-            )
-            print(f"Seeded review-appeal case on org '{appeal_org.slug}'")
 
     # -- Dispute case --------------------------------------------------------
     # Mint an order/payment/dispute from a seeded customer + product, then open
@@ -1842,15 +1491,6 @@ async def _create_simple_fixture_graph(session: AsyncSession) -> None:
             session=session,
             email=org_data["email"],
         )
-        user_repository = UserRepository.from_session(session)
-        await user_repository.update(
-            user,
-            update_dict={
-                "identity_verification_status": IdentityVerificationStatus.verified,
-                "identity_verification_id": f"vs_{org_data['slug']}_test",
-            },
-        )
-
         auth_subject = AuthSubject(subject=user, scopes=set(), session=None)
 
         # Create organization
@@ -1909,25 +1549,6 @@ async def _create_simple_fixture_graph(session: AsyncSession) -> None:
                 )
             )
 
-        # Attach a fake payout account so seeded orgs are payout-ready
-        await create_fake_payout_account(session, organization, user)
-
-        # Create OrganizationReview with PASS verdict for ACTIVE organizations
-        if organization.status == OrganizationStatus.ACTIVE:
-            organization.initially_reviewed_at = utc_now()
-            organization_review = OrganizationReview(
-                organization_id=organization.id,
-                verdict=OrganizationReview.Verdict.PASS,
-                risk_score=0.0,
-                violated_sections=[],
-                reason="Seed data - automatically approved",
-                timed_out=False,
-                model_used="seed",
-                validated_at=utc_now(),
-                organization_details_snapshot=org_data.get("details", {}),
-            )
-            session.add(organization_review)
-
         # Create benefits for organization
         org_benefits = {}
         for key, benefit_data in org_data.get("benefits", {}).items():
@@ -1983,38 +1604,6 @@ async def _create_simple_fixture_graph(session: AsyncSession) -> None:
             )
             session.add(coldmail_meter)
 
-        # Create meter for Polar organization
-        if org_data["slug"] == "polar":
-            session.add(
-                Meter(
-                    id=generate_uuid(),
-                    name="Events Ingested",
-                    filter=Filter(
-                        conjunction=FilterConjunction.and_,
-                        clauses=[
-                            FilterClause(
-                                property="name",
-                                operator=FilterOperator.eq,
-                                value="events_ingested",
-                            )
-                        ],
-                    ),
-                    aggregation=CountAggregation(),
-                    organization=organization,
-                ),
-            )
-
-            await _seed_polar_self_billing_catalog(
-                session=session,
-                organization=organization,
-                auth_subject=auth_subject,
-            )
-            organization.subscription_settings = {
-                **organization.subscription_settings,
-                "proration_behavior": SubscriptionProrationBehavior.invoice,
-            }
-            session.add(organization)
-
         # Create products for organization
         org_products = []
         seat_based_product = None
@@ -2030,7 +1619,6 @@ async def _create_simple_fixture_graph(session: AsyncSession) -> None:
                 price_create = ProductPriceMeteredUnitCreate(
                     amount_type=ProductPriceAmountType.metered_unit,
                     price_currency=PresentmentCurrency.usd,
-                    tax_behavior=TaxBehaviorOption.exclusive,
                     unit_amount=Decimal(str(product_data["unit_amount"])),
                     meter_id=coldmail_meter.id,
                     cap_amount=product_data.get("cap_amount"),
@@ -2041,7 +1629,6 @@ async def _create_simple_fixture_graph(session: AsyncSession) -> None:
                 price_create = ProductPriceSeatBasedCreate(
                     amount_type=ProductPriceAmountType.seat_based,
                     price_currency=PresentmentCurrency.usd,
-                    tax_behavior=TaxBehaviorOption.exclusive,
                     tiers=TiersInput.model_validate(
                         {
                             "type": TierType.volume,
@@ -2055,7 +1642,6 @@ async def _create_simple_fixture_graph(session: AsyncSession) -> None:
                 # Create fixed price for product
                 price_create = ProductPriceFixedCreate(
                     amount_type=ProductPriceAmountType.fixed,
-                    tax_behavior=TaxBehaviorOption.exclusive,
                     price_amount=product_data["price"],
                     price_currency=PresentmentCurrency.usd,
                 )
@@ -2196,7 +1782,6 @@ async def _create_simple_fixture_graph(session: AsyncSession) -> None:
                         amount=fixed_price.price_amount,
                         net_amount=fixed_price.price_amount,
                         currency=fixed_price.price_currency,
-                        tax_behavior=TaxBehavior.exclusive,
                         recurring_interval=product.recurring_interval,
                         recurring_interval_count=1,
                         status=status,
@@ -2247,7 +1832,6 @@ async def _create_simple_fixture_graph(session: AsyncSession) -> None:
                     amount=amount,
                     net_amount=amount,
                     currency=seat_based_price.price_currency,
-                    tax_behavior=TaxBehavior.exclusive,
                     recurring_interval=seat_based_product.recurring_interval,
                     recurring_interval_count=1,
                     status=SubscriptionStatus.active,
@@ -2333,10 +1917,6 @@ async def _create_simple_fixture_graph(session: AsyncSession) -> None:
                     session.add(seat)
 
                 await session.flush()
-
-    subscribed = await _subscribe_seeded_orgs_to_polar_self(session)
-    if subscribed:
-        print(f"Subscribed {subscribed} organization(s) to the Polar self free plan")
 
 
 async def _get_seeded_organizations(
@@ -2432,35 +2012,7 @@ def _namespace_simple_complement_events(
             event["parent_id"] = id_mapping[parent_id]
 
 
-async def _delete_simple_complement_tinybird_events() -> int:
-    if settings.TINYBIRD_API_TOKEN is None:
-        return 0
-
-    result = await tinybird_client.delete(
-        DATASOURCE_EVENTS,
-        f"startsWith(external_id, '{SIMPLE_COMPLEMENT_EVENT_NAMESPACE}')",
-    )
-    job_id = result.get("job_id")
-    if job_id is None:
-        return int(result.get("rows_affected", 0))
-
-    deadline = monotonic() + 300
-    while monotonic() < deadline:
-        job = await tinybird_client.get_job(str(job_id))
-        status = job.get("status")
-        if status == "done":
-            return int(job.get("rows_affected", 0))
-        if status == "error":
-            raise RuntimeError(
-                f"Tinybird seed cleanup failed: {job.get('error', 'unknown error')}"
-            )
-        await asyncio.sleep(0.25)
-    raise TimeoutError("Timed out waiting for Tinybird seed cleanup")
-
-
 async def _simple_complement_seed_is_complete(session: AsyncSession) -> bool:
-    # The phase commits its events and deferred PostgreSQL fixtures together,
-    # after Tinybird ingestion succeeds.
     namespaced_event_id = await session.scalar(
         select(EventModel.id)
         .where(
@@ -2470,27 +2022,7 @@ async def _simple_complement_seed_is_complete(session: AsyncSession) -> bool:
         )
         .limit(1)
     )
-    if namespaced_event_id is not None:
-        return True
-    if SIMPLE_COMPLEMENT_SEED_VERSION != "v1":
-        return False
-
-    acme = await session.scalar(
-        select(Organization).where(
-            Organization.platform_id.is_(None), Organization.slug == "acme-corp"
-        )
-    )
-    if acme is None:
-        return False
-
-    legacy_compass_customer_count = await session.scalar(
-        select(func.count(Customer.id)).where(
-            Customer.organization_id == acme.id,
-            Customer.email.like(r"compass\_%@acme-corp.com", escape="\\"),
-            Customer.deleted_at.is_(None),
-        )
-    )
-    return legacy_compass_customer_count == 18
+    return namespaced_event_id is not None
 
 
 async def _create_simple_complement_event_history(
@@ -2601,11 +2133,6 @@ async def _create_simple_complement_event_history(
         event_ids, _ = await event_repository.insert_batch(
             pending_events, render_nulls=True
         )
-        inserted = await event_repository.get_all(
-            select(EventModel).where(EventModel.id.in_(event_ids))
-        )
-        ancestors_by_event = await event_repository.get_ancestors_batch(event_ids)
-        await _flush_tinybird_events(inserted, ancestors_by_event)
         event_count += len(event_ids)
 
     return event_count
@@ -2673,7 +2200,6 @@ async def _create_compass_seed(session: AsyncSession, acme: Organization) -> Non
                 amount=amount,
                 net_amount=amount,
                 currency=price.price_currency,
-                tax_behavior=TaxBehavior.exclusive,
                 recurring_interval=product.recurring_interval,
                 recurring_interval_count=1,
                 status=status,
@@ -2753,7 +2279,6 @@ async def create_simple_complement_seed_data(
     try:
         broker = dramatiq.get_broker()
         async with JobQueueManager.open(broker, redis, session) as manager:
-            tinybird_deleted = await _delete_simple_complement_tinybird_events()
             result = await session.execute(
                 delete(EventModel).where(
                     EventModel.external_id.startswith(
@@ -2785,7 +2310,6 @@ async def create_simple_complement_seed_data(
         f"version={SIMPLE_COMPLEMENT_SEED_VERSION} "
         f"elapsed_seconds={monotonic() - started_at:.2f} "
         f"events={event_count} postgres_deleted={postgres_deleted} "
-        f"tinybird_deleted={tinybird_deleted}"
     )
     return True
 
@@ -2829,68 +2353,6 @@ async def create_seed_data(session: AsyncSession, redis: Redis) -> None:
     )
 
 
-POLAR_ORG_SLUG = "polar"
-TOKEN_COMMENT = "Polar self-integration (dev seed)"
-TOKEN_SCOPE_VALUES = (
-    Scope.customers_read,
-    Scope.customers_write,
-    Scope.customer_sessions_write,
-    Scope.subscriptions_write,
-    Scope.events_write,
-    Scope.members_read,
-    Scope.members_write,
-    Scope.products_read,
-    Scope.checkouts_write,
-    Scope.benefits_read,
-    # Startup Program: claim flow creates/reads the per-customer
-    # discount via SDK and reads/updates the resulting subscription's
-    # discount + matching orders.
-    Scope.discounts_read,
-    Scope.discounts_write,
-    Scope.orders_read,
-    Scope.orders_write,
-)
-TOKEN_SCOPES = " ".join(TOKEN_SCOPE_VALUES)
-
-WEBHOOK_NAME = "Polar self-integration (dev seed)"
-WEBHOOK_URL = "http://127.0.0.1:8000/v1/integrations/polar/webhook"
-WEBHOOK_EVENTS: list[WebhookEventType] = [
-    WebhookEventType.benefit_grant_created,
-    WebhookEventType.benefit_grant_updated,
-    WebhookEventType.benefit_grant_revoked,
-    WebhookEventType.subscription_revoked,
-    WebhookEventType.order_created,
-]
-SERVER_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
-WEBHOOK_SECRET_ENV_KEY = "POLAR_POLAR_WEBHOOK_SECRET"
-SCALE_PRODUCT_NAME = str(POLAR_SELF_MONTHLY_PRODUCTS[-1]["name"])
-
-
-def _write_webhook_secret_to_env(secret: str) -> None:
-    if not SERVER_ENV_PATH.exists():
-        print(
-            f"# warn: {SERVER_ENV_PATH} not found; "
-            f"skipping {WEBHOOK_SECRET_ENV_KEY} write"
-        )
-        return
-
-    lines = SERVER_ENV_PATH.read_text().splitlines(keepends=True)
-    new_line = f'{WEBHOOK_SECRET_ENV_KEY}="{secret}"\n'
-    replaced = False
-    for i, line in enumerate(lines):
-        if line.startswith(f"{WEBHOOK_SECRET_ENV_KEY}="):
-            lines[i] = new_line
-            replaced = True
-            break
-
-    if not replaced:
-        if lines and not lines[-1].endswith("\n"):
-            lines[-1] += "\n"
-        lines.append(new_line)
-
-    SERVER_ENV_PATH.write_text("".join(lines))
-
-
 async def create_single_org_seed(
     session: AsyncSession, redis: Redis, slug: str
 ) -> None:
@@ -2901,15 +2363,6 @@ async def create_single_org_seed(
         session=session,
         email=f"{slug}@polar.sh",
     )
-    user_repository = UserRepository.from_session(session)
-    await user_repository.update(
-        user,
-        update_dict={
-            "identity_verification_status": IdentityVerificationStatus.verified,
-            "identity_verification_id": f"vs_{slug}_test",
-        },
-    )
-
     auth_subject = AuthSubject(subject=user, scopes=set(), session=None)
 
     organization = await organization_service.create(
@@ -2921,24 +2374,7 @@ async def create_single_org_seed(
     organization.bio = f"Seeded organization: {name}"
     organization.set_status(OrganizationStatus.ACTIVE)
     organization.details_submitted_at = utc_now()
-    organization.initially_reviewed_at = utc_now()
     session.add(organization)
-
-    organization_review = OrganizationReview(
-        organization_id=organization.id,
-        verdict=OrganizationReview.Verdict.PASS,
-        risk_score=0.0,
-        violated_sections=[],
-        reason="Seed data - automatically approved",
-        timed_out=False,
-        model_used="seed",
-        validated_at=utc_now(),
-        organization_details_snapshot={},
-    )
-    session.add(organization_review)
-
-    # Attach a fake payout account so the seeded org is payout-ready
-    await create_fake_payout_account(session, organization, user)
 
     # Create a mix of recurring and one-time products
     products_data = [
@@ -2968,7 +2404,6 @@ async def create_single_org_seed(
     for prod_name, prod_desc, price, interval in products_data:
         price_create = ProductPriceFixedCreate(
             amount_type=ProductPriceAmountType.fixed,
-            tax_behavior=TaxBehaviorOption.exclusive,
             price_amount=price,
             price_currency=PresentmentCurrency.usd,
         )
@@ -2999,9 +2434,6 @@ async def create_single_org_seed(
     for p in org_products:
         await session.refresh(p, ["all_prices"])
 
-    # Create customers with timeline events. Accumulate events across
-    # customers and flush to Tinybird once at the end to avoid per-customer
-    # synchronous HTTP round-trips (wait=true is ~4s each).
     pending_events: list[dict[str, Any]] = []
 
     num_customers = random.randint(5, 10)
@@ -3036,12 +2468,6 @@ async def create_single_org_seed(
             pending_events, render_nulls=True
         )
         inserted_event_count = len(event_ids)
-        if event_ids:
-            inserted = await event_repository.get_all(
-                select(EventModel).where(EventModel.id.in_(event_ids))
-            )
-            ancestors_by_event = await event_repository.get_ancestors_batch(event_ids)
-            await _flush_tinybird_events(inserted, ancestors_by_event)
 
     await JobQueueManager.get().flush_to_database(dramatiq.get_broker(), session)
     await session.commit()
@@ -3104,163 +2530,6 @@ def seeds_load(
                 engine.sync_engine, "before_cursor_execute", count_sql_executions
             )
             print(f"seed.sql executions={sql_executions}")
-
-    asyncio.run(run())
-
-
-@cli.command(name="polar-self-env")
-def polar_self_env(
-    keep_valid: bool = typer.Option(
-        False,
-        "--keep-valid",
-        help="Output nothing when the configured access token still works.",
-    ),
-) -> None:
-    """Output Polar self-integration env vars for the seeded Polar org."""
-
-    async def run() -> None:
-        engine = create_async_engine("script")
-        sessionmaker = create_async_sessionmaker(engine)
-        async with sessionmaker() as session:
-            org = (
-                await session.execute(
-                    select(Organization).where(
-                        Organization.platform_id.is_(None),
-                        Organization.slug == POLAR_ORG_SLUG,
-                    )
-                )
-            ).scalar_one_or_none()
-            if org is None:
-                raise typer.Exit(1)
-
-            if keep_valid and settings.POLAR_ACCESS_TOKEN:
-                configured = await OrganizationAccessTokenRepository.from_session(
-                    session
-                ).get_by_token(settings.POLAR_ACCESS_TOKEN)
-                if configured is not None and configured.organization_id == org.id:
-                    return
-
-            scale_product = (
-                await session.execute(
-                    select(Product).where(
-                        Product.organization_id == org.id,
-                        Product.name == SCALE_PRODUCT_NAME,
-                        Product.recurring_interval
-                        == SubscriptionRecurringInterval.month,
-                    )
-                )
-            ).scalar_one_or_none()
-            if scale_product is None:
-                raise typer.Exit(1)
-
-            # Keep the token already in .env when it is still valid, so a
-            # running API and worker don't start failing with 401.
-            existing = (
-                (
-                    await session.execute(
-                        select(OrganizationAccessToken).where(
-                            OrganizationAccessToken.organization_id == org.id,
-                            OrganizationAccessToken.comment == TOKEN_COMMENT,
-                        )
-                    )
-                )
-                .scalars()
-                .all()
-            )
-            current_token = settings.POLAR_ACCESS_TOKEN
-            kept_oat = (
-                await OrganizationAccessTokenRepository.from_session(
-                    session
-                ).get_by_token(current_token)
-                if current_token
-                else None
-            )
-            if kept_oat is not None and (
-                kept_oat.organization_id != org.id or kept_oat.comment != TOKEN_COMMENT
-            ):
-                kept_oat = None
-
-            for t in existing:
-                if kept_oat is None or t.id != kept_oat.id:
-                    await session.delete(t)
-
-            if kept_oat is not None:
-                kept_oat.scope = TOKEN_SCOPES
-                token = current_token
-            else:
-                token, token_hash = generate_token_hash_pair(prefix="polar_oat_")
-                session.add(
-                    OrganizationAccessToken(
-                        organization=org,
-                        token=token_hash,
-                        scope=TOKEN_SCOPES,
-                        comment=TOKEN_COMMENT,
-                    )
-                )
-
-            existing_webhooks = (
-                (
-                    await session.execute(
-                        select(WebhookEndpoint).where(
-                            WebhookEndpoint.organization_id == org.id,
-                            WebhookEndpoint.name == WEBHOOK_NAME,
-                        )
-                    )
-                )
-                .scalars()
-                .all()
-            )
-            current_webhook_secret = settings.POLAR_WEBHOOK_SECRET
-            kept_webhook: WebhookEndpoint | None = None
-            for w in existing_webhooks:
-                if (
-                    kept_webhook is None
-                    and current_webhook_secret
-                    and (await w.get_secret()) == current_webhook_secret
-                    and w.deleted_at is None
-                ):
-                    w.url = WEBHOOK_URL
-                    w.format = WebhookFormat.raw
-                    w.events = WEBHOOK_EVENTS
-                    w.api_version = CURRENT_API_VERSION
-                    w.enabled = True
-                    w.expires_at = None
-                    kept_webhook = w
-                else:
-                    await session.delete(w)
-
-            if kept_webhook is not None:
-                webhook_secret = current_webhook_secret
-            else:
-                webhook_secret = generate_webhook_secret()
-                webhook_id = WebhookEndpoint.generate_id()
-                session.add(
-                    WebhookEndpoint(
-                        id=webhook_id,
-                        organization=org,
-                        url=WEBHOOK_URL,
-                        name=WEBHOOK_NAME,
-                        format=WebhookFormat.raw,
-                        secret_encrypted=await WebhookEndpoint.encrypt_secret(
-                            webhook_id, webhook_secret
-                        ),
-                        secret_generated_at=utc_now(),
-                        events=WEBHOOK_EVENTS,
-                        enabled=True,
-                    )
-                )
-
-            await session.commit()
-
-            _write_webhook_secret_to_env(webhook_secret)
-
-            print(f"POLAR_POLAR_ORGANIZATION_ID={org.id}")
-            print(f"POLAR_POLAR_SCALE_PRODUCT_ID={scale_product.id}")
-            print(f"POLAR_POLAR_ACCESS_TOKEN={token}")
-            print(f"{WEBHOOK_SECRET_ENV_KEY}={webhook_secret}")
-            print("POLAR_POLAR_API_URL=http://127.0.0.1:8000")
-
-        await engine.dispose()
 
     asyncio.run(run())
 

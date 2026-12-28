@@ -1,8 +1,17 @@
+from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Literal, Self
 from uuid import UUID
 
-from sqlalchemy import BigInteger, ColumnElement, ForeignKey, SmallInteger, String, Uuid
+from sqlalchemy import (
+    TIMESTAMP,
+    BigInteger,
+    ColumnElement,
+    ForeignKey,
+    SmallInteger,
+    String,
+    Uuid,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
@@ -45,7 +54,6 @@ if TYPE_CHECKING:
     from .checkout import Checkout
     from .order import Order
     from .organization import Organization
-    from .wallet import Wallet
 
 
 class PaymentTrigger(StrEnum):
@@ -100,6 +108,7 @@ class PaymentStatus(StrEnum):
 
 class Payment(RecordModel):
     __tablename__ = "payments"
+    confirmed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
 
     processor: Mapped[PaymentProcessor] = mapped_column(
         StringEnum(PaymentProcessor), index=True, nullable=False
@@ -107,7 +116,7 @@ class Payment(RecordModel):
     status: Mapped[PaymentStatus] = mapped_column(
         StringEnum(PaymentStatus), index=True, nullable=False
     )
-    amount: Mapped[int] = mapped_column("amount_v2", BigInteger, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     method: Mapped[str] = mapped_column(String, index=True, nullable=False)
     method_metadata: Mapped[dict[str, Any]] = mapped_column(
@@ -156,17 +165,6 @@ class Payment(RecordModel):
     def checkout(cls) -> Mapped["Checkout | None"]:
         return relationship("Checkout", lazy="raise")
 
-    wallet_id: Mapped[UUID | None] = mapped_column(
-        Uuid,
-        ForeignKey("wallets.id", ondelete="set null"),
-        nullable=True,
-        index=True,
-    )
-
-    @declared_attr
-    def wallet(cls) -> Mapped["Wallet | None"]:
-        return relationship("Wallet", lazy="raise")
-
     order_id: Mapped[UUID | None] = mapped_column(
         Uuid,
         ForeignKey("orders.id", ondelete="set null"),
@@ -177,6 +175,16 @@ class Payment(RecordModel):
     @declared_attr
     def order(cls) -> Mapped["Order | None"]:
         return relationship("Order", lazy="raise")
+
+    @staticmethod
+    def asaas_key(connection_id: UUID, payment_id: str) -> str:
+        # processor_id is globally unique; provider identifiers are account-local.
+        return f"asaas:{connection_id}:{payment_id}"
+
+    @property
+    def asaas_payment_id(self) -> str:
+        # Historical rows stored the provider ID without an account prefix.
+        return self.processor_id.rsplit(":", 1)[-1]
 
     @hybrid_property
     def is_succeeded(self) -> bool:

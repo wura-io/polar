@@ -47,7 +47,7 @@ import { CheckoutLinkSeatsField } from './CheckoutLinkSeatsField'
 
 type CheckoutLinkCreateForm = Omit<
   schemas['CheckoutLinkCreateProducts'],
-  'payment_processor' | 'metadata'
+  'metadata'
 > &
   MetadataFormValues
 

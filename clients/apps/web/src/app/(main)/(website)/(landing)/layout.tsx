@@ -18,7 +18,7 @@ const jsonLd = {
         url: 'https://polar.sh/assets/brand/app-icon.png',
       },
       description:
-        'Polar is an open source, developer-first monetization platform and Merchant of Record for software companies — handling payments, subscriptions, usage-based billing, and global tax compliance.',
+        'Polar orchestrates direct payments, subscriptions and usage-based billing for software companies.',
       sameAs: ['https://github.com/polarsource', 'https://x.com/polar_sh'],
       contactPoint: {
         '@type': 'ContactPoint',

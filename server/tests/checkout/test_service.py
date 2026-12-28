@@ -1,17 +1,13 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from types import SimpleNamespace
-from typing import Any
-from unittest.mock import ANY, AsyncMock, MagicMock, call
+from typing import Any, Literal
+from unittest.mock import ANY, MagicMock
 
 import pytest
-import stripe as stripe_lib
 from polar_currency import PresentmentCurrency
 from pydantic import HttpUrl, TypeAdapter, ValidationError
 from pytest_mock import MockerFixture
-from sqlalchemy import inspect as orm_inspect
-from sqlalchemy.orm import joinedload
 
 from polar.auth.models import Anonymous, AuthSubject
 from polar.checkout import legacy_schemas
@@ -19,7 +15,6 @@ from polar.checkout.guard import has_product_checkout
 from polar.checkout.repository import CheckoutRepository
 from polar.checkout.schemas import (
     CheckoutConfirm,
-    CheckoutConfirmSharedPaymentToken,
     CheckoutConfirmStripe,
     CheckoutPriceCreate,
     CheckoutProductCreate,
@@ -37,32 +32,23 @@ from polar.checkout.service import (
     ExpiredCheckoutError,
     NotConfirmedCheckout,
     NotOpenCheckout,
-    PaymentError,
-    SharedPaymentTokenError,
-    TrialAlreadyRedeemed,
 )
 from polar.checkout.service import checkout as checkout_service
 from polar.config import Environment, settings
 from polar.customer_seat.service import SeatService
-from polar.customer_session.service import customer_session as customer_session_service
 from polar.discount.repository import DiscountRedemptionRepository
 from polar.discount.service import discount as discount_service
 from polar.enums import (
     PaymentProcessor,
     SubscriptionRecurringInterval,
-    TaxBehavior,
-    TaxProcessor,
 )
 from polar.event.system import SystemEvent
 from polar.exceptions import NotPermitted, PaymentNotReady, PolarRequestValidationError
-from polar.integrations.stripe.service import StripeService
 from polar.kit.address import Address, AddressInput, CountryAlpha2
 from polar.kit.trial import TrialInterval
 from polar.kit.utils import utc_now
 from polar.kit.versioning import api_version_context
-from polar.mcp_event.service import CallbackEndpointError
 from polar.models import (
-    Account,
     Checkout,
     CheckoutProduct,
     Customer,
@@ -72,7 +58,6 @@ from polar.models import (
     Meter,
     Organization,
     Payment,
-    PayoutAccount,
     Product,
     User,
     UserOrganization,
@@ -96,10 +81,8 @@ from polar.models.product_price import (
     ProductPriceUnit,
 )
 from polar.models.subscription import SubscriptionStatus
-from polar.models.user import IdentityVerificationStatus
 from polar.models.webhook_endpoint import WebhookEventType
 from polar.order.service import OrderService
-from polar.payment_method.repository import PaymentMethodRepository
 from polar.postgres import AsyncSession
 from polar.product.guard import (
     is_fixed_price,
@@ -114,13 +97,6 @@ from polar.product.schemas import (
 )
 from polar.product.tiers import Tiers, TiersInput, TierType
 from polar.subscription.service import SubscriptionService
-from polar.tax.calculation import (
-    InvalidTaxIDError,
-    TaxabilityReason,
-    TaxCalculationLogicalError,
-    TaxCalculationService,
-)
-from polar.tax.tax_id import TaxIDFormat
 from polar.trial_redemption.repository import TrialRedemptionRepository
 from polar.version import VERSIONS
 from tests.fixtures.auth import AuthSubjectFixture
@@ -159,16 +135,6 @@ PRESET_AMOUNT = 5000
 
 
 @pytest.fixture(autouse=True)
-def stripe_service_mock(mocker: MockerFixture) -> MagicMock:
-    mock = MagicMock(spec=StripeService)
-    mock.get_confirmation_token.return_value = SimpleNamespace(
-        payment_method_preview=None
-    )
-    mocker.patch("polar.checkout.service.stripe_service", new=mock)
-    return mock
-
-
-@pytest.fixture(autouse=True)
 def subscription_service_mock(mocker: MockerFixture) -> MagicMock:
     mock = MagicMock(spec=SubscriptionService)
     mocker.patch("polar.checkout.service.subscription_service", new=mock)
@@ -187,34 +153,6 @@ def seat_service_mock(mocker: MockerFixture) -> MagicMock:
     mock = MagicMock(spec=SeatService)
     mocker.patch("polar.checkout.service.seat_service", new=mock)
     return mock
-
-
-@pytest.fixture(autouse=True)
-def calculate_tax_mock(mocker: MockerFixture) -> AsyncMock:
-    mock = mocker.patch(
-        "polar.checkout.service.tax_calculation_service", spec=TaxCalculationService
-    )
-    mock.calculate.return_value = (
-        {
-            "processor_id": "TAX_PROCESSOR_ID",
-            "amount": 0,
-            "tax_behavior": TaxBehavior.exclusive,
-            "tax_breakdown": [
-                {
-                    "rate_type": "percentage",
-                    "rate": 0.2,
-                    "display_name": "Tax",
-                    "country": "US",
-                    "state": None,
-                    "subdivision": None,
-                    "amount": 0,
-                    "taxability_reason": TaxabilityReason.standard_rated,
-                }
-            ],
-        },
-        TaxProcessor.numeral,
-    )
-    return mock.calculate
 
 
 @pytest.fixture
@@ -391,25 +329,6 @@ async def checkout_metered(
 @pytest.fixture
 def checkout_parametrization_helper(request: pytest.FixtureRequest) -> Checkout:
     return request.getfixturevalue(request.param)
-
-
-@pytest.fixture
-async def product_tax_not_applicable(
-    save_fixture: SaveFixture, organization: Organization
-) -> Product:
-    return await create_product(
-        save_fixture,
-        organization=organization,
-        recurring_interval=SubscriptionRecurringInterval.month,
-        is_tax_applicable=False,
-    )
-
-
-@pytest.fixture
-async def checkout_tax_not_applicable(
-    save_fixture: SaveFixture, product_tax_not_applicable: Product
-) -> Checkout:
-    return await create_checkout(save_fixture, products=[product_tax_not_applicable])
 
 
 @pytest.fixture
@@ -758,41 +677,6 @@ class TestCreate:
         AuthSubjectFixture(subject="user"),
         AuthSubjectFixture(subject="organization"),
     )
-    @pytest.mark.parametrize(
-        "payload",
-        [
-            {"customer_tax_id": "123"},
-            {"customer_billing_address": {"country": "FR"}, "customer_tax_id": "123"},
-        ],
-    )
-    async def test_invalid_tax_id(
-        self,
-        payload: dict[str, Any],
-        session: AsyncSession,
-        auth_subject: AuthSubject[User | Organization],
-        user_organization: UserOrganization,
-        product_one_time: Product,
-    ) -> None:
-        price = product_one_time.prices[0]
-        assert isinstance(price, ProductPriceFixed)
-
-        with pytest.raises(PolarRequestValidationError):
-            await checkout_service.create(
-                session,
-                CheckoutPriceCreate.model_validate(
-                    {
-                        "payment_processor": PaymentProcessor.stripe,
-                        "product_price_id": price.id,
-                        **payload,
-                    }
-                ),
-                auth_subject,
-            )
-
-    @pytest.mark.auth(
-        AuthSubjectFixture(subject="user"),
-        AuthSubjectFixture(subject="organization"),
-    )
     async def test_invalid_not_existing_subscription(
         self,
         session: AsyncSession,
@@ -1093,32 +977,6 @@ class TestCreate:
         assert checkout.has_metered_prices is True
         assert checkout.is_payment_setup_required is True
 
-    @pytest.mark.auth(
-        AuthSubjectFixture(subject="user"),
-        AuthSubjectFixture(subject="organization"),
-    )
-    async def test_valid_tax_id(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[User | Organization],
-        user_organization: UserOrganization,
-        product_one_time: Product,
-    ) -> None:
-        price = product_one_time.prices[0]
-        assert isinstance(price, ProductPriceFixed)
-        checkout = await checkout_service.create(
-            session,
-            CheckoutPriceCreate(
-                product_price_id=price.id,
-                customer_billing_address=AddressInput.model_validate({"country": "FR"}),
-                customer_tax_id="FR61954506077",
-            ),
-            auth_subject,
-        )
-
-        assert checkout.customer_tax_id == ("FR61954506077", TaxIDFormat.eu_vat)
-        assert checkout.customer_tax_id_number == "FR61954506077"
-
     @pytest.mark.auth
     async def test_valid_success_url_with_interpolation(
         self,
@@ -1171,117 +1029,12 @@ class TestCreate:
             == "https://example.com/success?checkout_id={CHECKOUT_SESSION_ID}"
         )
 
-    @pytest.mark.auth
-    async def test_silent_calculate_tax_error(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[User | Organization],
-        calculate_tax_mock: AsyncMock,
-        user_organization: UserOrganization,
-        product_one_time: Product,
-    ) -> None:
-        calculate_tax_mock.side_effect = TaxCalculationLogicalError("ERROR")
-
-        price = product_one_time.prices[0]
-        assert isinstance(price, ProductPriceFixed)
-
-        checkout = await checkout_service.create(
-            session,
-            CheckoutPriceCreate(
-                product_price_id=price.id,
-                customer_billing_address=AddressInput.model_validate({"country": "US"}),
-            ),
-            auth_subject,
-        )
-
-        assert checkout.tax_amount is None
-        assert checkout.customer_billing_address is not None
-        assert checkout.customer_billing_address.country == "US"
-
-    @pytest.mark.parametrize(
-        ("tax_behavior", "amount", "tax_amount", "expected_net_amount"),
-        [
-            (TaxBehavior.exclusive, 1000, 100, 1000),
-            (TaxBehavior.inclusive, 1000, 100, 900),
-        ],
-    )
-    @pytest.mark.auth
-    async def test_valid_calculate_tax(
-        self,
-        tax_behavior: TaxBehavior,
-        amount: int,
-        tax_amount: int,
-        expected_net_amount: int,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        auth_subject: AuthSubject[User | Organization],
-        calculate_tax_mock: AsyncMock,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        product = await create_product(
-            save_fixture,
-            organization=organization,
-            recurring_interval=None,
-            prices=[(amount, "usd")],
-        )
-        calculate_tax_mock.return_value = (
-            {
-                "processor_id": "TAX_PROCESSOR_ID",
-                "amount": tax_amount,
-                "tax_behavior": tax_behavior,
-                "tax_breakdown": [
-                    {
-                        "rate_type": "percentage",
-                        "rate": 0.2,
-                        "display_name": "Tax",
-                        "country": "US",
-                        "state": None,
-                        "subdivision": None,
-                        "amount": tax_amount,
-                        "taxability_reason": TaxabilityReason.standard_rated,
-                    }
-                ],
-            },
-            TaxProcessor.numeral,
-        )
-
-        checkout = await checkout_service.create(
-            session,
-            CheckoutProductsCreate(
-                products=[product.id],
-                customer_billing_address=AddressInput.model_validate({"country": "FR"}),
-            ),
-            auth_subject,
-        )
-
-        assert checkout.tax_amount == tax_amount
-        assert checkout.net_amount == expected_net_amount
-        assert checkout.total_amount == expected_net_amount + tax_amount
-        assert checkout.tax_behavior == tax_behavior
-        assert checkout.tax_processor_id == "TAX_PROCESSOR_ID"
-        assert checkout.tax_breakdown == [
-            {
-                "rate_type": "percentage",
-                "rate": 0.2,
-                "display_name": "Tax",
-                "country": "US",
-                "state": None,
-                "subdivision": None,
-                "amount": tax_amount,
-                "taxability_reason": TaxabilityReason.standard_rated,
-            }
-        ]
-        assert checkout.customer_billing_address is not None
-        assert checkout.customer_billing_address.country == "FR"
-
     @pytest.mark.auth(
         AuthSubjectFixture(subject="user"),
         AuthSubjectFixture(subject="organization"),
     )
     async def test_valid_subscription_upgrade(
         self,
-        stripe_service_mock: MagicMock,
         save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User | Organization],
@@ -1290,9 +1043,6 @@ class TestCreate:
         product_recurring_free_price: Product,
         customer: Customer,
     ) -> None:
-        stripe_service_mock.create_customer_session.return_value = SimpleNamespace(
-            client_secret="STRIPE_CUSTOMER_SESSION_SECRET",
-        )
         subscription = await create_subscription(
             save_fixture, product=product_recurring_free_price, customer=customer
         )
@@ -1314,8 +1064,7 @@ class TestCreate:
         assert checkout.product == product
         assert checkout.subscription == subscription
         assert (
-            checkout.payment_processor_metadata["customer_session_client_secret"]
-            == "STRIPE_CUSTOMER_SESSION_SECRET"
+            "customer_session_client_secret" not in checkout.payment_processor_metadata
         )
 
     @pytest.mark.parametrize(
@@ -1416,31 +1165,6 @@ class TestCreate:
         )
 
         assert checkout.embed_origin == "https://example.com"
-
-    @pytest.mark.auth
-    async def test_valid_tax_not_applicable(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[User | Organization],
-        user_organization: UserOrganization,
-        product_tax_not_applicable: Product,
-    ) -> None:
-        price = product_tax_not_applicable.prices[0]
-        assert isinstance(price, ProductPriceFixed)
-
-        checkout = await checkout_service.create(
-            session,
-            CheckoutPriceCreate(
-                product_price_id=price.id,
-                customer_billing_address=AddressInput.model_validate({"country": "FR"}),
-            ),
-            auth_subject,
-        )
-
-        assert checkout.tax_amount == 0
-        assert checkout.tax_processor_id is None
-        assert checkout.customer_billing_address is not None
-        assert checkout.customer_billing_address.country == "FR"
 
     @pytest.mark.auth
     async def test_valid_discount(
@@ -1770,16 +1494,12 @@ class TestCreate:
     )
     async def test_valid_customer(
         self,
-        stripe_service_mock: MagicMock,
         session: AsyncSession,
         auth_subject: AuthSubject[User | Organization],
         user_organization: UserOrganization,
         product_one_time: Product,
         customer: Customer,
     ) -> None:
-        stripe_service_mock.create_customer_session.return_value = SimpleNamespace(
-            client_secret="STRIPE_CUSTOMER_SESSION_SECRET",
-        )
 
         price = product_one_time.prices[0]
         assert isinstance(price, ProductPriceFixed)
@@ -1797,10 +1517,8 @@ class TestCreate:
         assert checkout.customer_email == customer.email
         assert checkout.customer_name == customer.name
         assert checkout.customer_billing_address == customer.billing_address
-        assert checkout.customer_tax_id == customer.tax_id
         assert (
-            checkout.payment_processor_metadata["customer_session_client_secret"]
-            == "STRIPE_CUSTOMER_SESSION_SECRET"
+            "customer_session_client_secret" not in checkout.payment_processor_metadata
         )
 
     @pytest.mark.auth(
@@ -1811,7 +1529,6 @@ class TestCreate:
     async def test_customer_trial_already_redeemed(
         self,
         save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
         session: AsyncSession,
         auth_subject: AuthSubject[User | Organization],
         user_organization: UserOrganization,
@@ -1829,9 +1546,6 @@ class TestCreate:
         if email_changed:
             customer.email = "updated@example.com"
             await save_fixture(customer)
-        stripe_service_mock.create_customer_session.return_value = SimpleNamespace(
-            client_secret="STRIPE_CUSTOMER_SESSION_SECRET",
-        )
 
         checkout = await checkout_service.create(
             session,
@@ -1853,7 +1567,6 @@ class TestCreate:
     async def test_customer_on_previous_meter_version(
         self,
         upgrade: bool,
-        stripe_service_mock: MagicMock,
         save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User | Organization],
@@ -1862,9 +1575,6 @@ class TestCreate:
         customer: Customer,
         pro_versions: tuple[Product, Product],
     ) -> None:
-        stripe_service_mock.create_customer_session.return_value = SimpleNamespace(
-            client_secret="STRIPE_CUSTOMER_SESSION_SECRET",
-        )
         pro_v1, pro_v2 = pro_versions
         subscription = await create_subscription(
             save_fixture, product=product_recurring_free_price, customer=customer
@@ -1940,7 +1650,6 @@ class TestCreate:
     )
     async def test_valid_team_customer_skips_name_prefill(
         self,
-        stripe_service_mock: MagicMock,
         save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User | Organization],
@@ -1948,9 +1657,6 @@ class TestCreate:
         product_one_time: Product,
         customer: Customer,
     ) -> None:
-        stripe_service_mock.create_customer_session.return_value = SimpleNamespace(
-            client_secret="STRIPE_CUSTOMER_SESSION_SECRET",
-        )
 
         customer.type = CustomerType.team
         await save_fixture(customer)
@@ -1971,7 +1677,6 @@ class TestCreate:
         assert checkout.customer_email == customer.email
         assert checkout.customer_name is None
         assert checkout.customer_billing_address == customer.billing_address
-        assert checkout.customer_tax_id == customer.tax_id
 
     @pytest.mark.auth(
         AuthSubjectFixture(subject="user"),
@@ -1979,7 +1684,6 @@ class TestCreate:
     )
     async def test_valid_team_customer_without_email_uses_owner_email(
         self,
-        stripe_service_mock: MagicMock,
         save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[User | Organization],
@@ -1988,9 +1692,6 @@ class TestCreate:
         customer: Customer,
         organization: Organization,
     ) -> None:
-        stripe_service_mock.create_customer_session.return_value = SimpleNamespace(
-            client_secret="STRIPE_CUSTOMER_SESSION_SECRET",
-        )
 
         customer.type = CustomerType.team
         customer.email = None
@@ -2046,16 +1747,12 @@ class TestCreate:
     )
     async def test_existing_external_customer_id(
         self,
-        stripe_service_mock: MagicMock,
         session: AsyncSession,
         auth_subject: AuthSubject[User | Organization],
         user_organization: UserOrganization,
         product_one_time: Product,
         customer_external_id: Customer,
     ) -> None:
-        stripe_service_mock.create_customer_session.return_value = SimpleNamespace(
-            client_secret="STRIPE_CUSTOMER_SESSION_SECRET",
-        )
 
         checkout = await checkout_service.create(
             session,
@@ -2070,10 +1767,8 @@ class TestCreate:
         assert checkout.customer_email == customer_external_id.email
         assert checkout.customer_name == customer_external_id.name
         assert checkout.customer_billing_address == customer_external_id.billing_address
-        assert checkout.customer_tax_id == customer_external_id.tax_id
         assert (
-            checkout.payment_processor_metadata["customer_session_client_secret"]
-            == "STRIPE_CUSTOMER_SESSION_SECRET"
+            "customer_session_client_secret" not in checkout.payment_processor_metadata
         )
 
     @pytest.mark.auth(
@@ -3716,45 +3411,6 @@ class TestUpdate:
                 ),
             )
 
-    @pytest.mark.parametrize(
-        ("initial_values", "updated_values"),
-        [
-            ({"customer_billing_address": None}, {"customer_tax_id": "FR61954506077"}),
-            (
-                {
-                    "customer_tax_id": ("FR61954506077", TaxIDFormat.eu_vat),
-                    "customer_billing_address": {"country": "FR"},
-                },
-                {"customer_billing_address": {"country": "US"}},
-            ),
-            (
-                {},
-                {
-                    "customer_tax_id": "123",
-                    "customer_billing_address": {"country": "FR"},
-                },
-            ),
-        ],
-    )
-    async def test_invalid_tax_id(
-        self,
-        initial_values: dict[str, Any],
-        updated_values: dict[str, Any],
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        for key, value in initial_values.items():
-            setattr(checkout_recurring_fixed, key, value)
-        await save_fixture(checkout_recurring_fixed)
-
-        with pytest.raises(PolarRequestValidationError):
-            await checkout_service.update(
-                session,
-                checkout_recurring_fixed,
-                CheckoutUpdate.model_validate(updated_values),
-            )
-
     async def test_invalid_discount_id(
         self,
         session: AsyncSession,
@@ -4036,71 +3692,6 @@ class TestUpdate:
         assert checkout.amount == 0
         assert checkout.currency == "usd"
 
-    async def test_valid_tax_id(
-        self,
-        session: AsyncSession,
-        checkout_one_time_custom: Checkout,
-    ) -> None:
-        checkout = await checkout_service.update(
-            session,
-            checkout_one_time_custom,
-            CheckoutUpdate(
-                customer_billing_address=AddressInput.model_validate({"country": "FR"}),
-                customer_tax_id="FR61954506077",
-            ),
-        )
-
-        assert checkout.customer_tax_id == ("FR61954506077", TaxIDFormat.eu_vat)
-        assert checkout.customer_tax_id_number == "FR61954506077"
-
-    async def test_valid_unset_tax_id(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        checkout_one_time_custom: Checkout,
-    ) -> None:
-        checkout_one_time_custom.customer_tax_id = ("FR61954506077", TaxIDFormat.eu_vat)
-        await save_fixture(checkout_one_time_custom)
-
-        checkout = await checkout_service.update(
-            session,
-            checkout_one_time_custom,
-            CheckoutUpdate(
-                customer_billing_address=AddressInput.model_validate({"country": "US"}),
-                customer_tax_id=None,
-            ),
-        )
-
-        assert checkout.customer_tax_id is None
-        assert checkout.customer_tax_id_number is None
-        assert checkout.customer_billing_address is not None
-        assert checkout.customer_billing_address.country == "US"
-
-    async def test_disabling_business_customer_clears_tax_id(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        checkout_one_time_custom: Checkout,
-    ) -> None:
-        checkout_one_time_custom.is_business_customer = True
-        checkout_one_time_custom.customer_billing_name = "ACME Inc."
-        checkout_one_time_custom.customer_tax_id = (
-            "FR61954506077",
-            TaxIDFormat.eu_vat,
-        )
-        await save_fixture(checkout_one_time_custom)
-
-        checkout = await checkout_service.update(
-            session,
-            checkout_one_time_custom,
-            CheckoutUpdate(is_business_customer=False),
-        )
-
-        assert checkout.is_business_customer is False
-        assert checkout.customer_tax_id is None
-        assert checkout.customer_tax_id_number is None
-        assert checkout.customer_billing_name is None
-
     async def test_disabling_business_customer_clears_billing_name_sent_in_request(
         self,
         session: AsyncSession,
@@ -4122,102 +3713,6 @@ class TestUpdate:
 
         assert checkout.is_business_customer is False
         assert checkout.customer_billing_name is None
-
-    async def test_silent_calculate_tax_error(
-        self,
-        session: AsyncSession,
-        calculate_tax_mock: AsyncMock,
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        calculate_tax_mock.side_effect = TaxCalculationLogicalError("ERROR")
-
-        checkout = await checkout_service.update(
-            session,
-            checkout_one_time_fixed,
-            CheckoutUpdate(
-                customer_billing_address=AddressInput.model_validate({"country": "US"}),
-            ),
-        )
-
-        assert checkout.tax_amount is None
-        assert checkout.tax_processor_id is None
-        assert checkout.tax_breakdown is None
-        assert checkout.customer_billing_address is not None
-        assert checkout.customer_billing_address.country == "US"
-
-    @pytest.mark.parametrize(
-        ("tax_behavior", "amount", "tax_amount", "expected_net_amount"),
-        [
-            (TaxBehavior.exclusive, 1000, 100, 1000),
-            (TaxBehavior.inclusive, 1000, 100, 900),
-        ],
-    )
-    async def test_valid_calculate_tax(
-        self,
-        tax_behavior: TaxBehavior,
-        amount: int,
-        tax_amount: int,
-        expected_net_amount: int,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        calculate_tax_mock: AsyncMock,
-        organization: Organization,
-    ) -> None:
-        product = await create_product(
-            save_fixture,
-            organization=organization,
-            recurring_interval=None,
-            prices=[(amount, "usd")],
-        )
-        checkout = await create_checkout(save_fixture, products=[product])
-        calculate_tax_mock.return_value = (
-            {
-                "processor_id": "TAX_PROCESSOR_ID",
-                "amount": tax_amount,
-                "tax_behavior": tax_behavior,
-                "tax_breakdown": [
-                    {
-                        "rate_type": "percentage",
-                        "rate": 0.2,
-                        "display_name": "Tax",
-                        "country": "US",
-                        "state": None,
-                        "subdivision": None,
-                        "amount": tax_amount,
-                        "taxability_reason": TaxabilityReason.standard_rated,
-                    }
-                ],
-            },
-            TaxProcessor.numeral,
-        )
-
-        checkout = await checkout_service.update(
-            session,
-            checkout,
-            CheckoutUpdate(
-                customer_billing_address=AddressInput.model_validate({"country": "FR"}),
-            ),
-        )
-
-        assert checkout.tax_amount == tax_amount
-        assert checkout.net_amount == expected_net_amount
-        assert checkout.total_amount == expected_net_amount + tax_amount
-        assert checkout.tax_behavior == tax_behavior
-        assert checkout.tax_processor_id == "TAX_PROCESSOR_ID"
-        assert checkout.tax_breakdown == [
-            {
-                "rate_type": "percentage",
-                "rate": 0.2,
-                "display_name": "Tax",
-                "country": "US",
-                "state": None,
-                "subdivision": None,
-                "amount": tax_amount,
-                "taxability_reason": TaxabilityReason.standard_rated,
-            }
-        ]
-        assert checkout.customer_billing_address is not None
-        assert checkout.customer_billing_address.country == "FR"
 
     async def test_ignore_email_update_if_customer_set(
         self,
@@ -4391,24 +3886,6 @@ class TestUpdate:
 
         assert checkout.embed_origin == "https://example.com"
 
-    async def test_valid_tax_not_applicable(
-        self,
-        session: AsyncSession,
-        checkout_tax_not_applicable: Checkout,
-    ) -> None:
-        checkout = await checkout_service.update(
-            session,
-            checkout_tax_not_applicable,
-            CheckoutUpdate(
-                customer_billing_address=AddressInput.model_validate({"country": "FR"}),
-            ),
-        )
-
-        assert checkout.tax_amount == 0
-        assert checkout.tax_processor_id is None
-        assert checkout.customer_billing_address is not None
-        assert checkout.customer_billing_address.country == "FR"
-
     async def test_valid_discount_id(
         self,
         session: AsyncSession,
@@ -4547,34 +4024,6 @@ class TestUpdate:
         assert checkout.discount == discount_percentage_100
         assert checkout.is_payment_form_required is False
         assert checkout.is_business_customer is False
-
-    async def test_full_discount_clears_business_tax_fields(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        checkout_one_time_fixed: Checkout,
-        discount_percentage_100: Discount,
-    ) -> None:
-        checkout_one_time_fixed.is_business_customer = True
-        checkout_one_time_fixed.customer_billing_name = "ACME Inc."
-        checkout_one_time_fixed.customer_billing_address = AddressInput.model_validate(
-            {"country": "FR"}
-        )
-        checkout_one_time_fixed.customer_tax_id = (
-            "FR61954506077",
-            TaxIDFormat.eu_vat,
-        )
-        await save_fixture(checkout_one_time_fixed)
-
-        checkout = await checkout_service.update(
-            session,
-            checkout_one_time_fixed,
-            CheckoutUpdatePublic(discount_code=discount_percentage_100.code),
-        )
-
-        assert checkout.is_business_customer is False
-        assert checkout.customer_tax_id is None
-        assert checkout.customer_billing_name is None
 
     async def test_full_discount_resets_payment_method(
         self,
@@ -5318,6 +4767,7 @@ class TestUpdate:
             currency="eur",
         )
 
+        checkout.payment_processor = "unconfigured"
         updated_checkout = await checkout_service.update(
             session,
             checkout,
@@ -5346,6 +4796,7 @@ class TestUpdate:
             currency="eur",
         )
 
+        checkout.payment_processor = "unconfigured"
         updated_checkout = await checkout_service.update(
             session,
             checkout,
@@ -5381,104 +4832,6 @@ class TestUpdate:
 
 @pytest.mark.anyio
 class TestConfirm:
-    @pytest.mark.parametrize(
-        ("payload", "missing_fields"),
-        [
-            (
-                {},
-                {
-                    ("customer_email",),
-                    ("customer_billing_address",),
-                    ("customer_billing_address", "country"),
-                    ("confirmation_token_id",),
-                },
-            ),
-            (
-                {"confirmation_token_id": "CONFIRMATION_TOKEN_ID"},
-                {
-                    ("customer_email",),
-                    ("customer_billing_address",),
-                    ("customer_billing_address", "country"),
-                },
-            ),
-            pytest.param(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "US"},
-                },
-                {
-                    ("customer_billing_address", "state"),
-                    ("customer_billing_address", "line1"),
-                    ("customer_billing_address", "city"),
-                    ("customer_billing_address", "postal_code"),
-                },
-                id="missing US state and address",
-            ),
-            pytest.param(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {
-                        "country": "US",
-                        "state": "NY",
-                    },
-                },
-                {
-                    ("customer_billing_address", "line1"),
-                    ("customer_billing_address", "city"),
-                    ("customer_billing_address", "postal_code"),
-                },
-                id="missing US address",
-            ),
-            pytest.param(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {
-                        "country": "CA",
-                    },
-                },
-                {
-                    ("customer_billing_address", "state"),
-                },
-                id="missing CA state",
-            ),
-        ],
-    )
-    async def test_missing_required_field(
-        self,
-        payload: dict[str, str],
-        missing_fields: set[tuple[str, ...]],
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = MagicMock()
-        confirmation_token.payment_method_preview.billing_details = MagicMock()
-        confirmation_token.payment_method_preview.billing_details.name = None
-        confirmation_token.payment_method_preview.type = "card"
-        confirmation_token.payment_method_preview.card = None
-        stripe_service_mock.get_confirmation_token.return_value = confirmation_token
-
-        with pytest.raises(PolarRequestValidationError) as e:
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_one_time_fixed,
-                CheckoutConfirmStripe.model_validate(payload),
-            )
-
-        errors = e.value.errors()
-        error_locations = {error["loc"] for error in errors}
-        for missing_field in missing_fields:
-            assert ("body", *missing_field) in error_locations
-
     async def test_price_changed_for_the_customer(
         self,
         save_fixture: SaveFixture,
@@ -5503,121 +4856,6 @@ class TestConfirm:
 
         assert e.value.errors()[0]["loc"] == ("body", "customer_email")
 
-    async def test_full_billing_address_required_for_payment_method(
-        self,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = MagicMock()
-        confirmation_token.payment_method_preview.billing_details = MagicMock()
-        confirmation_token.payment_method_preview.billing_details.name = None
-        confirmation_token.payment_method_preview.type = "card"
-        confirmation_token.payment_method_preview.card = None
-        stripe_service_mock.get_confirmation_token.return_value = confirmation_token
-
-        with pytest.raises(PolarRequestValidationError) as e:
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_one_time_fixed,
-                CheckoutConfirmStripe.model_validate(
-                    {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "payment_method_type": "upi",
-                        "customer_billing_address": {"country": "IN"},
-                    }
-                ),
-            )
-
-        errors = e.value.errors()
-        error_locations = {error["loc"] for error in errors}
-        assert ("body", "customer_billing_address") in error_locations
-
-    async def test_wallet_name_from_confirmation_token(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        """Wallet payments (Apple Pay, Google Pay, Link) extract the customer
-        name from the Stripe confirmation token when the field is not provided."""
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = MagicMock()
-        confirmation_token.payment_method_preview.billing_details = MagicMock()
-        confirmation_token.payment_method_preview.billing_details.name = "Beppe Boris"
-        confirmation_token.payment_method_preview.type = "card"
-        confirmation_token.payment_method_preview.card = None
-        stripe_service_mock.get_confirmation_token.return_value = confirmation_token
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer_name == "Beppe Boris"
-
-    async def test_wallet_name_missing_succeeds(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        """Checkout succeeds even when confirmation token has no name,
-        since customer_name is optional."""
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = MagicMock()
-        confirmation_token.payment_method_preview.billing_details = MagicMock()
-        confirmation_token.payment_method_preview.billing_details.name = None
-        confirmation_token.payment_method_preview.type = "card"
-        confirmation_token.payment_method_preview.card = None
-        stripe_service_mock.get_confirmation_token.return_value = confirmation_token
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer_name is None
-
     async def test_not_open(
         self,
         session: AsyncSession,
@@ -5639,23 +4877,22 @@ class TestConfirm:
         save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
+        checkout_one_time_free: Checkout,
         organization: Organization,
     ) -> None:
         customer = await create_customer(save_fixture, organization=organization)
         customer.set_deleted_at()
         await save_fixture(customer)
-        checkout_one_time_fixed.customer = customer
-        await save_fixture(checkout_one_time_fixed)
+        checkout_one_time_free.customer = customer
+        await save_fixture(checkout_one_time_free)
 
         with pytest.raises(CheckoutCustomerDeleted):
             await checkout_service.confirm(
                 session,
                 auth_subject,
-                checkout_one_time_fixed,
+                checkout_one_time_free,
                 CheckoutConfirmStripe.model_validate(
                     {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
                         "customer_name": "Customer Name",
                         "customer_email": customer.email,
                         "customer_billing_address": {"country": "FR"},
@@ -5668,7 +4905,7 @@ class TestConfirm:
         save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
+        checkout_one_time_free: Checkout,
         organization: Organization,
     ) -> None:
         await create_customer(
@@ -5678,17 +4915,16 @@ class TestConfirm:
             email="existing@example.com",
         )
 
-        checkout_one_time_fixed.external_customer_id = "EXTERNAL_ID"
-        await save_fixture(checkout_one_time_fixed)
+        checkout_one_time_free.external_customer_id = "EXTERNAL_ID"
+        await save_fixture(checkout_one_time_free)
 
         with pytest.raises(CheckoutCustomerExternalIdMismatch):
             await checkout_service.confirm(
                 session,
                 auth_subject,
-                checkout_one_time_fixed,
+                checkout_one_time_free,
                 CheckoutConfirmStripe.model_validate(
                     {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
                         "customer_name": "Customer Name",
                         "customer_email": "different@example.com",
                         "customer_billing_address": {"country": "FR"},
@@ -5696,74 +4932,27 @@ class TestConfirm:
                 ),
             )
 
-    async def test_external_id_no_mismatch_same_email(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-        organization: Organization,
-    ) -> None:
-        """When the email matches an existing customer with the same external_id,
-        the checkout should proceed normally (matched by email lookup)."""
-        existing = await create_customer(
-            save_fixture,
-            organization=organization,
-            external_id="EXTERNAL_ID",
-            email="same@example.com",
-        )
-
-        checkout_one_time_fixed.external_customer_id = "EXTERNAL_ID"
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.update_customer.return_value = SimpleNamespace(
-            id=existing.stripe_customer_id
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "same@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer is not None
-        assert checkout.customer.id == existing.id
-
     async def test_archived_price(
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
+        checkout_one_time_free: Checkout,
     ) -> None:
-        assert has_product_checkout(checkout_one_time_fixed)
+        assert has_product_checkout(checkout_one_time_free)
         archived_price = await create_product_price_fixed(
-            save_fixture, product=checkout_one_time_fixed.product, is_archived=True
+            save_fixture, product=checkout_one_time_free.product, is_archived=True
         )
-        checkout_one_time_fixed.product_price = archived_price
-        await save_fixture(checkout_one_time_fixed)
+        checkout_one_time_free.product_price = archived_price
+        await save_fixture(checkout_one_time_free)
 
         with pytest.raises(PolarRequestValidationError):
             await checkout_service.confirm(
                 session,
                 auth_subject,
-                checkout_one_time_fixed,
+                checkout_one_time_free,
                 CheckoutConfirmStripe.model_validate(
                     {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
                         "customer_name": "Customer Name",
                         "customer_email": "customer@example.com",
                         "customer_billing_address": {"country": "FR"},
@@ -5784,7 +4973,6 @@ class TestConfirm:
                 checkout_custom_fields,
                 CheckoutConfirmStripe.model_validate(
                     {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
                         "customer_name": "Customer Name",
                         "customer_email": "customer@example.com",
                         "customer_billing_address": {"country": "FR"},
@@ -5810,34 +4998,9 @@ class TestConfirm:
                 checkout_custom_fields,
                 CheckoutConfirmStripe.model_validate(
                     {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
                         "customer_name": "Customer Name",
                         "customer_email": "customer@example.com",
                         "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-    async def test_calculate_tax_error(
-        self,
-        calculate_tax_mock: AsyncMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        calculate_tax_mock.side_effect = TaxCalculationLogicalError("ERROR")
-
-        with pytest.raises(PolarRequestValidationError):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_one_time_fixed,
-                CheckoutConfirmStripe.model_validate(
-                    {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {"country": "US"},
                     }
                 ),
             )
@@ -5872,19 +5035,19 @@ class TestConfirm:
         session: AsyncSession,
         save_fixture: SaveFixture,
         auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
+        checkout_one_time_free: Checkout,
     ) -> None:
-        checkout_one_time_fixed.is_business_customer = True
-        await save_fixture(checkout_one_time_fixed)
+        checkout_one_time_free.require_billing_address = True
+        checkout_one_time_free.is_business_customer = True
+        await save_fixture(checkout_one_time_free)
 
         with pytest.raises(PolarRequestValidationError):
             await checkout_service.confirm(
                 session,
                 auth_subject,
-                checkout_one_time_fixed,
+                checkout_one_time_free,
                 CheckoutConfirmStripe.model_validate(
                     {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
                         "customer_name": "Customer Name",
                         "customer_email": "customer@example.com",
                         **payload,
@@ -5892,1573 +5055,54 @@ class TestConfirm:
                 ),
             )
 
-    @pytest.mark.parametrize(
-        ("customer_billing_address", "expected_tax_metadata"),
-        [
-            ({"country": "FR"}, {"tax_country": "FR"}),
-            (
-                {"country": "CA", "state": "CA-QC"},
-                {"tax_country": "CA", "tax_state": "QC"},
-            ),
-        ],
-    )
-    async def test_valid_stripe(
+    async def test_free_without_processor(
         self,
-        save_fixture: SaveFixture,
-        customer_billing_address: dict[str, str],
-        expected_tax_metadata: dict[str, str],
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        checkout_one_time_fixed.customer_metadata = {"key": "value"}
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": customer_billing_address,
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.payment_processor_metadata == {
-            "intent_id": "STRIPE_INTENT_ID",
-            "intent_client_secret": "CLIENT_SECRET",
-            "intent_status": "succeeded",
-            "customer_id": "STRIPE_CUSTOMER_ID",
-        }
-
-        stripe_service_mock.create_customer.assert_called_once()
-        stripe_service_mock.create_payment_intent.assert_called_once()
-        assert stripe_service_mock.create_payment_intent.call_args[1]["metadata"] == {
-            "organization_id": str(checkout.organization_id),
-            "checkout_id": str(checkout.id),
-            "type": "product",
-            "tax_amount": "0",
-            **expected_tax_metadata,
-        }
-
-        assert checkout.customer is not None
-        assert checkout.customer.user_metadata == {"key": "value"}
-
-        assert checkout.customer_session_token is not None
-        customer_session = await customer_session_service.get_by_token(
-            session, checkout.customer_session_token
-        )
-        assert customer_session is not None
-        assert customer_session.customer == checkout.customer
-
-    @pytest.mark.parametrize(
-        (
-            "ip_address",
-            "ip_country",
-            "expected_customer_signals",
-            "expected_confirmation_token_fetched",
-        ),
-        [
-            pytest.param(
-                "1.2.3.4",
-                "FR",
-                {"ip_address": "1.2.3.4", "ip_country": "FR"},
-                False,
-                id="resolved country",
-            ),
-            pytest.param(
-                "1.2.3.4",
-                "",
-                {"ip_address": "1.2.3.4", "ip_country": None},
-                True,
-                id="unresolved country",
-            ),
-            pytest.param(None, "FR", None, True, id="no ip address"),
-            pytest.param(
-                "1.2.3.4",
-                "US",
-                {"ip_address": "1.2.3.4", "ip_country": "US"},
-                True,
-                id="ip country mismatch",
-            ),
-        ],
-    )
-    async def test_customer_signals(
-        self,
-        ip_address: str | None,
-        ip_country: str,
-        expected_customer_signals: dict[str, str | None] | None,
-        expected_confirmation_token_fetched: bool,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        ip_geolocation_client = MagicMock()
-        ip_geolocation_client.getCountry.return_value = ip_country
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-            ip_geolocation_client,
-            ip_address,
-        )
-
-        assert checkout.customer_signals == expected_customer_signals
-        assert (
-            stripe_service_mock.get_confirmation_token.called
-            is expected_confirmation_token_fetched
-        )
-
-    @pytest.mark.parametrize(
-        (
-            "billing_country",
-            "ip_country",
-            "payment_method_preview",
-            "expected_log",
-        ),
-        [
-            pytest.param(
-                "UG",
-                "SE",
-                SimpleNamespace(type="card", card=SimpleNamespace(country="SE")),
-                ("checkout.billing_country_mismatch", "SE"),
-                id="no match",
-            ),
-            pytest.param(
-                "GP",
-                "FR",
-                SimpleNamespace(type="card", card=SimpleNamespace(country="US")),
-                None,
-                id="territory seen as parent",
-            ),
-            pytest.param(
-                "AD",
-                "US",
-                SimpleNamespace(type="card", card=SimpleNamespace(country="ES")),
-                None,
-                id="territory with two parents",
-            ),
-            pytest.param(
-                "FR",
-                "CY",
-                SimpleNamespace(type="card", card=SimpleNamespace(country="GP")),
-                None,
-                id="parent seen as territory",
-            ),
-            pytest.param(
-                "BE",
-                "SE",
-                SimpleNamespace(type="bancontact", bancontact=SimpleNamespace()),
-                None,
-                id="implied payment method country matches",
-            ),
-            pytest.param(
-                "BE",
-                "SE",
-                SimpleNamespace(type="link", link=SimpleNamespace()),
-                ("checkout.billing_country_mismatch", None),
-                id="no payment method country and ip mismatch",
-            ),
-            pytest.param(
-                "BE",
-                "",
-                SimpleNamespace(type="card", card=SimpleNamespace(country="US")),
-                ("checkout.billing_country_mismatch", "US"),
-                id="unresolved ip and card mismatch",
-            ),
-            pytest.param(
-                "BE",
-                "",
-                SimpleNamespace(type="link", link=SimpleNamespace()),
-                ("checkout.billing_country_unverified", None),
-                id="no known country",
-            ),
-        ],
-    )
-    async def test_billing_country_mismatch_is_only_logged(
-        self,
-        billing_country: str,
-        ip_country: str,
-        payment_method_preview: SimpleNamespace,
-        expected_log: tuple[str, str | None] | None,
-        mocker: MockerFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        log_mock = mocker.patch("polar.checkout.service.log")
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        stripe_service_mock.get_confirmation_token.return_value = SimpleNamespace(
-            payment_method_preview=payment_method_preview
-        )
-        ip_geolocation_client = MagicMock()
-        ip_geolocation_client.getCountry.return_value = ip_country
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": billing_country},
-                }
-            ),
-            ip_geolocation_client,
-            "1.2.3.4",
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        billing_country_events = [
-            logged
-            for logged in log_mock.info.call_args_list
-            if logged.args[0].startswith("checkout.billing_country_")
-        ]
-        assert billing_country_events == (
-            [
-                call(
-                    expected_log[0],
-                    checkout_id=str(checkout.id),
-                    organization_id=str(checkout.organization_id),
-                    payment_method_country=expected_log[1],
-                    ip_country=ip_country or None,
-                    billing_country=billing_country,
-                )
-            ]
-            if expected_log is not None
-            else []
-        )
-
-    @pytest.mark.parametrize(
-        ("customer_billing_address", "expected_tax_metadata"),
-        [
-            ({"country": "FR"}, {"tax_country": "FR"}),
-            (
-                {"country": "CA", "state": "CA-QC"},
-                {"tax_country": "CA", "tax_state": "QC"},
-            ),
-        ],
-    )
-    async def test_valid_fully_discounted_subscription(
-        self,
-        customer_billing_address: dict[str, str],
-        expected_tax_metadata: dict[str, str],
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_discount_percentage_100: Checkout,
-        discount_percentage_100: Discount,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_setup_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_discount_percentage_100,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": customer_billing_address,
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.payment_processor_metadata == {
-            "intent_id": "STRIPE_INTENT_ID",
-            "intent_client_secret": "CLIENT_SECRET",
-            "intent_status": "succeeded",
-            "customer_id": "STRIPE_CUSTOMER_ID",
-        }
-
-        stripe_service_mock.create_customer.assert_called_once()
-        stripe_service_mock.create_setup_intent.assert_called_once()
-        assert stripe_service_mock.create_setup_intent.call_args[1]["metadata"] == {
-            "organization_id": str(checkout.organization_id),
-            "checkout_id": str(checkout.id),
-            "type": "product",
-            "tax_amount": "0",
-            **expected_tax_metadata,
-        }
-
-        updated_discount = await discount_service.get(
-            session,
-            discount_percentage_100.id,
-            options=(joinedload(Discount.discount_redemptions),),
-        )
-        assert updated_discount is not None
-        assert len(updated_discount.discount_redemptions) == 1
-        assert updated_discount.discount_redemptions[0].checkout_id == checkout.id
-
-    async def test_payment_method_types(
-        self,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        params = stripe_service_mock.create_payment_intent.call_args.kwargs
-        assert params["allowed_payment_method_types"] == ["card", "link"]
-        assert "automatic_payment_methods" not in params
-
-    async def test_setup_intent_payment_method_types(
-        self,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_discount_percentage_100: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_setup_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_discount_percentage_100,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "BE"},
-                }
-            ),
-        )
-
-        params = stripe_service_mock.create_setup_intent.call_args.kwargs
-        assert params["allowed_payment_method_types"] == ["card", "link"]
-        assert "automatic_payment_methods" not in params
-
-    async def test_valid_fully_discounted_forever_subscription(
-        self,
-        stripe_service_mock: MagicMock,
-        mocker: MockerFixture,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_discount_percentage_100_forever: Checkout,
-        discount_percentage_100_forever: Discount,
-    ) -> None:
-        enqueue_job_mock = mocker.patch("polar.checkout.service.enqueue_job")
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-
-        # A 100% forever discount means no payment form is required
-        assert checkout_discount_percentage_100_forever.is_payment_required is False
-        assert (
-            checkout_discount_percentage_100_forever.is_payment_setup_required is False
-        )
-        assert (
-            checkout_discount_percentage_100_forever.is_payment_form_required is False
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_discount_percentage_100_forever,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.payment_processor_metadata == {
-            "customer_id": "STRIPE_CUSTOMER_ID"
-        }
-
-        stripe_service_mock.create_customer.assert_called_once()
-        stripe_service_mock.create_payment_intent.assert_not_called()
-        stripe_service_mock.create_setup_intent.assert_not_called()
-
-        enqueue_job_mock.assert_called_once_with(
-            "checkout.handle_free_success", checkout_id=checkout.id
-        )
-
-        updated_discount = await discount_service.get(
-            session,
-            discount_percentage_100_forever.id,
-            options=(joinedload(Discount.discount_redemptions),),
-        )
-        assert updated_discount is not None
-        assert len(updated_discount.discount_redemptions) == 1
-        assert updated_discount.discount_redemptions[0].checkout_id == checkout.id
-
-    async def test_full_discount_resets_payment_method(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        mocker: MockerFixture,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-        discount_percentage_100: Discount,
-    ) -> None:
-        enqueue_job_mock = mocker.patch("polar.checkout.service.enqueue_job")
-
-        checkout_one_time_fixed.payment_method_type = "upi"
-        await save_fixture(checkout_one_time_fixed)
-
-        assert checkout_one_time_fixed.is_billing_address_required is True
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "IN"},
-                    "discount_code": discount_percentage_100.code,
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.is_payment_form_required is False
-        assert checkout.payment_method_type is None
-        assert checkout.is_billing_address_required is False
-
-        stripe_service_mock.create_payment_intent.assert_not_called()
-        enqueue_job_mock.assert_called_once_with(
-            "checkout.handle_free_success", checkout_id=checkout.id
-        )
-
-    async def test_full_discount_resets_is_business_customer(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        mocker: MockerFixture,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-        discount_percentage_100: Discount,
-    ) -> None:
-        mocker.patch("polar.checkout.service.enqueue_job")
-
-        checkout_one_time_fixed.is_business_customer = True
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "discount_code": discount_percentage_100.code,
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.is_business_customer is False
-
-    async def test_valid_custom_pricing_discount(
-        self,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_custom: Checkout,
-        discount_percentage_50: Discount,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_custom,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "amount": 2000,
-                    "discount_code": discount_percentage_50.code,
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.payment_processor_metadata == {
-            "intent_id": "STRIPE_INTENT_ID",
-            "intent_client_secret": "CLIENT_SECRET",
-            "intent_status": "succeeded",
-            "customer_id": "STRIPE_CUSTOMER_ID",
-        }
-        assert checkout.total_amount == 1000
-
-        stripe_service_mock.create_customer.assert_called_once()
-        stripe_service_mock.create_payment_intent.assert_called_once()
-        assert stripe_service_mock.create_payment_intent.call_args[1]["metadata"] == {
-            "organization_id": str(checkout.organization_id),
-            "checkout_id": str(checkout.id),
-            "type": "product",
-            "tax_amount": "0",
-            "tax_country": "FR",
-        }
-
-        updated_discount = await discount_service.get(
-            session,
-            discount_percentage_50.id,
-            options=(joinedload(Discount.discount_redemptions),),
-        )
-        assert updated_discount is not None
-        assert len(updated_discount.discount_redemptions) == 1
-        assert updated_discount.discount_redemptions[0].checkout_id == checkout.id
-
-    async def test_valid_stripe_free(
-        self,
-        stripe_service_mock: MagicMock,
         mocker: MockerFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[Anonymous],
         checkout_one_time_free: Checkout,
     ) -> None:
-        enqueue_job_mock = mocker.patch("polar.checkout.service.enqueue_job")
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-
+        enqueue = mocker.patch("polar.checkout.service.enqueue_job")
+        stripe_customer = mocker.patch("stripe.Customer.create_async")
         checkout = await checkout_service.confirm(
             session,
             auth_subject,
             checkout_one_time_free,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                }
+            CheckoutConfirmStripe(
+                customer_name="Customer Name", customer_email="customer@example.com"
             ),
         )
-
         assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.payment_processor_metadata == {
-            "customer_id": "STRIPE_CUSTOMER_ID"
-        }
+        assert not checkout.payment_processor_metadata
+        stripe_customer.assert_not_awaited()
+        enqueue.assert_called_once_with("checkout.success", checkout_id=checkout.id)
 
-        stripe_service_mock.create_customer.assert_called_once()
-        stripe_service_mock.create_payment_intent.assert_not_called()
-
-        enqueue_job_mock.assert_called_once_with(
-            "checkout.handle_free_success", checkout_id=checkout.id
-        )
-
-    async def test_valid_stripe_existing_customer(
+    @pytest.mark.parametrize("processor", ["unconfigured", "stripe"])
+    async def test_reject_central_payment(
         self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            stripe_customer_id="CHECKOUT_CUSTOMER_ID",
-            user_metadata={"key": "value"},
-        )
-        checkout_one_time_fixed.customer = customer
-        checkout_one_time_fixed.customer_email = customer.email
-        checkout_one_time_fixed.customer_metadata = {"key": "updated", "key2": "value2"}
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        stripe_service_mock.update_customer.assert_called_once()
-
-        assert checkout.customer is not None
-        assert checkout.customer.user_metadata == {"key": "updated", "key2": "value2"}
-
-    async def test_existing_customer_name_not_overridden(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            name="ACME Corp Inc.",
-            stripe_customer_id="CHECKOUT_CUSTOMER_ID",
-        )
-        checkout_one_time_fixed.customer = customer
-        checkout_one_time_fixed.customer_email = customer.email
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "John Smith",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer is not None
-        assert checkout.customer.name == "ACME Corp Inc."
-
-        # Stripe still receives the checkout-provided name (which may be the
-        # cardholder name); only Polar's customer.name is protected.
-        update_call = stripe_service_mock.update_customer.call_args
-        assert update_call.kwargs.get("name") == "John Smith"
-
-    async def test_existing_customer_billing_name_updated(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            name="Existing Person",
-            stripe_customer_id="CHECKOUT_CUSTOMER_ID",
-        )
-        checkout_one_time_fixed.customer = customer
-        checkout_one_time_fixed.customer_email = customer.email
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Cardholder Name",
-                    "is_business_customer": True,
-                    "customer_billing_name": "ACME Corp Inc.",
-                    "customer_billing_address": {
-                        "line1": "123 Main St",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer is not None
-        assert checkout.customer.name == "Existing Person"
-        assert checkout.customer.billing_name == "ACME Corp Inc."
-
-        update_call = stripe_service_mock.update_customer.call_args
-        assert update_call.kwargs.get("name") == "ACME Corp Inc."
-
-    async def test_existing_customer_without_name_gets_cardholder_name(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            stripe_customer_id="CHECKOUT_CUSTOMER_ID",
-        )
-        customer.name = None
-        await save_fixture(customer)
-        owner = await create_member(
-            save_fixture,
-            customer=customer,
-            organization=organization,
-            role=MemberRole.owner,
-        )
-        checkout_one_time_fixed.customer = customer
-        checkout_one_time_fixed.customer_email = customer.email
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "John Smith",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer is not None
-        # An existing customer with no name yet gets an initial value from the
-        # cardholder name, so billing_name resolves and invoices can generate.
-        assert checkout.customer.name == "John Smith"
-        assert checkout.customer.billing_name == "John Smith"
-
-        await session.refresh(owner)
-        assert owner.name == "John Smith"
-
-    async def test_valid_stripe_existing_customer_email(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-        customer: Customer,
-    ) -> None:
-        customer.user_metadata = {"key": "value"}
-        await save_fixture(customer)
-
-        checkout_one_time_fixed.customer_metadata = {"key": "updated", "key2": "value2"}
-
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_email": customer.email,
-                    "customer_name": "Customer Name",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer is not None
-        assert checkout.customer == customer
-        assert checkout.customer.user_metadata == {"key": "updated", "key2": "value2"}
-        stripe_service_mock.update_customer.assert_called_once()
-
-    async def test_valid_stripe_new_customer_external_id(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        checkout_one_time_fixed.external_customer_id = "EXTERNAL_ID"
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_email": "customer@example.com",
-                    "customer_name": "Customer Name",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer is not None
-        assert checkout.customer.external_id == "EXTERNAL_ID"
-
-    async def test_valid_stripe_business_customer(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "is_business_customer": True,
-                    "customer_billing_name": "Example Inc",
-                    "customer_billing_address": {
-                        "line1": "123 Main St",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer is not None
-        assert checkout.customer.billing_name == "Example Inc"
-
-    @pytest.mark.parametrize(
-        "payment_method",
-        [
-            SimpleNamespace(type="link"),
-            SimpleNamespace(type="card", card={}),
-            SimpleNamespace(type="cashapp", cashapp={}),
-        ],
-    )
-    async def test_valid_trial(
-        self,
-        payment_method: SimpleNamespace,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        organization.subscription_settings["prevent_trial_abuse"] = True
-        await save_fixture(organization)
-
-        checkout_recurring_fixed.trial_interval = TrialInterval.day
-        checkout_recurring_fixed.trial_interval_count = 7
-        await save_fixture(checkout_recurring_fixed)
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.get_confirmation_token.return_value = SimpleNamespace(
-            payment_method_preview=payment_method
-        )
-        stripe_service_mock.create_setup_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID",
-            client_secret="CLIENT_SECRET",
-            status="succeeded",
-        )
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_recurring_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-
-    @pytest.mark.parametrize(
-        ("email", "fingerprint"),
-        [
-            pytest.param("customer@example.com", None, id="same email"),
-            pytest.param("customer@bar.com", "FINGERPRINT", id="same fingerprint"),
-            pytest.param("customer+alias@example.com", None, id="email alias"),
-        ],
-    )
-    async def test_valid_trial_already_redeemed(
-        self,
-        email: str,
-        fingerprint: str | None,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        organization.subscription_settings["prevent_trial_abuse"] = True
-        await save_fixture(organization)
-
-        checkout_recurring_fixed.trial_interval = TrialInterval.day
-        checkout_recurring_fixed.trial_interval_count = 7
-        await save_fixture(checkout_recurring_fixed)
-
-        existing_customer = await create_customer(
-            save_fixture, organization=organization, email="customer@example.com"
-        )
-        assert existing_customer.email is not None
-        await create_trial_redemption(
-            save_fixture,
-            customer=existing_customer,
-            customer_email=existing_customer.email,
-            payment_method_fingerprint="FINGERPRINT",
-        )
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.get_confirmation_token.return_value = SimpleNamespace(
-            payment_method_preview=SimpleNamespace(
-                type="card", card=SimpleNamespace(fingerprint=fingerprint)
-            )
-        )
-
-        with pytest.raises(TrialAlreadyRedeemed):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_recurring_fixed,
-                CheckoutConfirmStripe.model_validate(
-                    {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                        "customer_name": "Customer Name",
-                        "customer_email": email,
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-    async def test_trial_payment_setup_required(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        checkout_recurring_fixed.trial_interval = TrialInterval.day
-        checkout_recurring_fixed.trial_interval_count = 7
-        await save_fixture(checkout_recurring_fixed)
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-
-        with pytest.raises(PolarRequestValidationError) as e:
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_recurring_fixed,
-                CheckoutConfirmStripe.model_validate(
-                    {
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                    }
-                ),
-            )
-
-        locs = {error["loc"] for error in e.value.errors()}
-        assert ("body", "confirmation_token_id") in locs
-        assert ("body", "customer_billing_address") in locs
-        assert checkout_recurring_fixed.trial_end is not None
-        assert checkout_recurring_fixed.is_payment_form_required is True
-
-    async def test_valid_trial_without_payment_method(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
         mocker: MockerFixture,
         session: AsyncSession,
         auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        product: Product,
-        checkout_recurring_fixed: Checkout,
+        checkout_one_time_fixed: Checkout,
+        processor: str,
     ) -> None:
-        enqueue_job_mock = mocker.patch("polar.checkout.service.enqueue_job")
-
-        organization.subscription_settings["prevent_trial_abuse"] = True
-        await save_fixture(organization)
-
-        product.trial_payment_setup_required = False
-        await save_fixture(product)
-
-        checkout_recurring_fixed.trial_interval = TrialInterval.day
-        checkout_recurring_fixed.trial_interval_count = 7
-        await save_fixture(checkout_recurring_fixed)
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
+        intent = mocker.patch("stripe.PaymentIntent.create_async")
+        customer = mocker.patch("stripe.Customer.create_async")
+        checkout_one_time_fixed.payment_processor = (
+            PaymentProcessor.stripe if processor == "stripe" else "unconfigured"
         )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_recurring_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.trial_end is not None
-        assert checkout.is_payment_setup_required is False
-        assert checkout.is_payment_form_required is False
-        assert checkout.customer_billing_address is None
-
-        stripe_service_mock.create_payment_intent.assert_not_called()
-        stripe_service_mock.create_setup_intent.assert_not_called()
-        enqueue_job_mock.assert_called_once_with(
-            "checkout.handle_free_success", checkout_id=checkout.id
-        )
-
-    @pytest.mark.parametrize("email", ["customer@example.com", "updated@example.com"])
-    async def test_trial_without_payment_method_already_redeemed(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        product: Product,
-        checkout_recurring_fixed: Checkout,
-        email: str,
-    ) -> None:
-        organization.subscription_settings["prevent_trial_abuse"] = True
-        await save_fixture(organization)
-
-        product.trial_payment_setup_required = False
-        await save_fixture(product)
-
-        checkout_recurring_fixed.trial_interval = TrialInterval.day
-        checkout_recurring_fixed.trial_interval_count = 7
-        await save_fixture(checkout_recurring_fixed)
-
-        existing_customer = await create_customer(
-            save_fixture, organization=organization, email=email
-        )
-        await create_trial_redemption(
-            save_fixture,
-            customer=existing_customer,
-            customer_email="customer@example.com",
-        )
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-
-        with pytest.raises(TrialAlreadyRedeemed):
+        with pytest.raises(PaymentNotReady, match="No direct payment"):
             await checkout_service.confirm(
                 session,
                 auth_subject,
-                checkout_recurring_fixed,
-                CheckoutConfirmStripe.model_validate(
-                    {
-                        "customer_name": "Customer Name",
-                        "customer_email": email,
-                    }
+                checkout_one_time_fixed,
+                CheckoutConfirmStripe(
+                    customer_email="customer@example.com",
+                    confirmation_token_id="ct_test",
                 ),
             )
-
-        stripe_service_mock.create_setup_intent.assert_not_called()
-
-    async def test_discount_per_customer_limit_reached(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        product: Product,
-    ) -> None:
-        discount = await create_discount(
-            save_fixture,
-            type=DiscountType.fixed,
-            amounts={"usd": 1000},
-            duration=DiscountDuration.once,
-            organization=organization,
-            code="LIMITEDPERCUSTOMER",
-            max_redemptions_per_customer=1,
-        )
-
-        # The same customer already redeemed this discount once.
-        existing_customer = await create_customer(
-            save_fixture, organization=organization, email="customer@example.com"
-        )
-        prior_checkout = await create_checkout(
-            save_fixture,
-            products=[product],
-            customer=existing_customer,
-            discount=discount,
-        )
-        prior_checkout.customer_email = "customer@example.com"
-        await save_fixture(prior_checkout)
-        await create_discount_redemption(
-            save_fixture, discount=discount, checkout=prior_checkout
-        )
-
-        checkout = await create_checkout(
-            save_fixture, products=[product], discount=discount
-        )
-
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = MagicMock()
-        confirmation_token.payment_method_preview.type = "card"
-        confirmation_token.payment_method_preview.billing_details = MagicMock()
-        confirmation_token.payment_method_preview.billing_details.name = "Customer Name"
-        confirmation_token.payment_method_preview.card = SimpleNamespace(
-            fingerprint="FINGERPRINT"
-        )
-        stripe_service_mock.get_confirmation_token.return_value = confirmation_token
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        stripe_service_mock.create_setup_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        with pytest.raises(DiscountRedemptionLimitReached):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout,
-                CheckoutConfirmStripe.model_validate(
-                    {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-    async def test_discount_per_customer_limit_reached_by_fingerprint(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        product: Product,
-    ) -> None:
-        discount = await create_discount(
-            save_fixture,
-            type=DiscountType.fixed,
-            amounts={"usd": 1000},
-            duration=DiscountDuration.once,
-            organization=organization,
-            code="LIMITEDPERCUSTOMER",
-            max_redemptions_per_customer=1,
-        )
-
-        # Different email, but the same card fingerprint as the prior redemption.
-        prior_customer = await create_customer(
-            save_fixture, organization=organization, email="other@example.com"
-        )
-        prior_checkout = await create_checkout(
-            save_fixture,
-            products=[product],
-            customer=prior_customer,
-            discount=discount,
-        )
-        prior_checkout.customer_email = "other@example.com"
-        await save_fixture(prior_checkout)
-        await create_payment(
-            save_fixture,
-            organization,
-            checkout=prior_checkout,
-            method_metadata={"fingerprint": "FINGERPRINT"},
-        )
-        await create_discount_redemption(
-            save_fixture, discount=discount, checkout=prior_checkout
-        )
-
-        checkout = await create_checkout(
-            save_fixture, products=[product], discount=discount
-        )
-
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = MagicMock()
-        confirmation_token.payment_method_preview.type = "card"
-        confirmation_token.payment_method_preview.billing_details = MagicMock()
-        confirmation_token.payment_method_preview.billing_details.name = "Customer Name"
-        confirmation_token.payment_method_preview.card = SimpleNamespace(
-            fingerprint="FINGERPRINT"
-        )
-        stripe_service_mock.get_confirmation_token.return_value = confirmation_token
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        stripe_service_mock.create_setup_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        # `customer_name` is set, so the token is only fetched because the discount
-        # carries a per-customer limit.
-        with pytest.raises(DiscountRedemptionLimitReached):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout,
-                CheckoutConfirmStripe.model_validate(
-                    {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                        "customer_name": "Customer Name",
-                        "customer_email": "unrelated@example.com",
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-    async def test_new_customer_flushed_before_payment_intent_charge(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        product: Product,
-    ) -> None:
-        discount = await create_discount(
-            save_fixture,
-            type=DiscountType.fixed,
-            amounts={"usd": 100},
-            duration=DiscountDuration.once,
-            organization=organization,
-            code="FLUSHBEFORECHARGE",
-        )
-        checkout = await create_checkout(
-            save_fixture, products=[product], discount=discount
-        )
-
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = MagicMock()
-        confirmation_token.payment_method_preview.type = "card"
-        confirmation_token.payment_method_preview.billing_details = MagicMock()
-        confirmation_token.payment_method_preview.billing_details.name = "Customer Name"
-        confirmation_token.payment_method_preview.card = SimpleNamespace(
-            fingerprint="FINGERPRINT"
-        )
-        stripe_service_mock.get_confirmation_token.return_value = confirmation_token
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_setup_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        seen_customer_states: list[bool] = []
-
-        async def _capture_intent(*args: Any, **kwargs: Any) -> Any:
-            assert checkout.customer is not None
-            state = orm_inspect(checkout.customer)
-            seen_customer_states.append(state.persistent)
-            return SimpleNamespace(
-                id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-            )
-
-        stripe_service_mock.create_payment_intent.side_effect = _capture_intent
-
-        confirmed = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "flushbeforecharge@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert confirmed.status == CheckoutStatus.confirmed
-        assert stripe_service_mock.create_payment_intent.called
-        assert seen_customer_states == [True]
-
-    async def test_existing_email_external_id_provided(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        product: Product,
-    ) -> None:
-        """
-        Customer exists, no external ID set.
-
-        Checkout should link to the existing customer by email, but not set the external ID.
-        """
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            email="customer1@example.com",
-        )
-        checkout = await create_checkout(
-            save_fixture, products=[product], external_customer_id="external_id_1"
-        )
-
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer1@example.com",
-                    "customer_billing_address": {
-                        "country": "FR",
-                    },
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer is not None
-        assert checkout.customer == customer
-        assert checkout.customer.email == customer.email
-        assert checkout.customer.external_id is None
-
-    async def test_existing_customer_email_changed(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        product: Product,
-    ) -> None:
-        """
-        Customer exists and linked to checkout. Email shouldn't be updated.
-        """
-        customer = await create_customer(save_fixture, organization=organization)
-        checkout = await create_checkout(
-            save_fixture, products=[product], customer=customer
-        )
-
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer.updated@example.com",
-                    "customer_billing_address": {
-                        "country": "FR",
-                    },
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer is not None
-        assert checkout.customer == customer
-        assert checkout.customer.email == customer.email
-
-    async def test_setup_intent_address_validation(
-        self,
-        calculate_tax_mock: AsyncMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_discount_percentage_100: Checkout,
-    ) -> None:
-        calculate_tax_mock.side_effect = TaxCalculationLogicalError("ERROR")
-
-        # Verify this is a setup intent scenario
-        assert checkout_discount_percentage_100.is_payment_required is False
-        assert checkout_discount_percentage_100.is_payment_setup_required is True
-        assert checkout_discount_percentage_100.is_payment_form_required is True
-
-        with pytest.raises(PolarRequestValidationError) as e:
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_discount_percentage_100,
-                CheckoutConfirmStripe.model_validate(
-                    {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {
-                            "line1": "123 Main St",
-                            "postal_code": "12345",
-                            "city": "New York",
-                            "state": "US-CA",
-                            "country": "US",
-                        },
-                    }
-                ),
-            )
-
-    async def test_invalid_tax_id_reported_on_tax_id(
-        self,
-        calculate_tax_mock: AsyncMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_discount_percentage_100: Checkout,
-    ) -> None:
-        calculate_tax_mock.side_effect = InvalidTaxIDError()
-
-        with pytest.raises(PolarRequestValidationError) as e:
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_discount_percentage_100,
-                CheckoutConfirmStripe.model_validate(
-                    {
-                        "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-        assert [error["loc"] for error in e.value.errors()] == [
-            ("body", "customer_tax_id")
-        ]
+        intent.assert_not_awaited()
+        customer.assert_not_awaited()
 
     async def test_payment_not_ready_trial_without_payment_method(
         self,
@@ -7515,62 +5159,6 @@ class TestConfirm:
                 ),
             )
 
-    async def test_payment_not_ready_sandbox_allows_payments(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        checkout_one_time_fixed: Checkout,
-        mocker: MockerFixture,
-        stripe_service_mock: MagicMock,
-    ) -> None:
-        # Make organization not payment ready
-        organization.created_at = datetime(2025, 8, 4, 12, 0, tzinfo=UTC)
-        organization.status = OrganizationStatus.CREATED
-        await save_fixture(organization)
-
-        # Mock environment to be sandbox
-        mocker.patch("polar.checkout.service.settings.ENV", Environment.sandbox)
-
-        # Setup Stripe mocks
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = {"id": "pm_test"}
-
-        payment_intent = MagicMock(spec=stripe_lib.PaymentIntent)
-        payment_intent.id = "pi_test"
-        payment_intent.client_secret = "pi_test_secret"
-        payment_intent.status = "requires_payment_method"
-        stripe_service_mock.create_payment_intent.return_value = payment_intent
-
-        stripe_customer = MagicMock(spec=stripe_lib.Customer)
-        stripe_customer.id = "cus_test"
-        stripe_service_mock.create_customer.return_value = stripe_customer
-
-        # Should be allowed since account setup is complete (is_details_submitted=True)
-        confirmed_checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {
-                        "line1": "123 Main St",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert confirmed_checkout.status == CheckoutStatus.confirmed
-        stripe_service_mock.create_payment_intent.assert_called_once()
-
     async def test_payment_not_ready_free_product_allowed(
         self,
         save_fixture: SaveFixture,
@@ -7585,13 +5173,6 @@ class TestConfirm:
         organization.status = OrganizationStatus.CREATED
         await save_fixture(organization)
 
-        # Mock Stripe service for customer creation
-        stripe_service_mock = mocker.patch("polar.checkout.service.stripe_service")
-        stripe_service_mock.create_customer = AsyncMock(
-            return_value=SimpleNamespace(id="STRIPE_CUSTOMER_ID")
-        )
-
-        # Mock the free checkout success flow
         mocker.patch("polar.checkout.service.enqueue_job")
 
         # Free products should be allowed even when payment not ready
@@ -7663,118 +5244,6 @@ class TestConfirm:
                 ),
             )
 
-    async def test_payment_not_ready_grandfathered_organization(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        checkout_one_time_fixed: Checkout,
-        stripe_service_mock: MagicMock,
-    ) -> None:
-        # Make organization grandfathered (created before cutoff)
-        organization.created_at = datetime(2025, 8, 4, 8, 0, tzinfo=UTC)
-        organization.status = OrganizationStatus.CREATED
-        await save_fixture(organization)
-
-        # Setup Stripe mocks
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = {"id": "pm_test"}
-
-        payment_intent = MagicMock(spec=stripe_lib.PaymentIntent)
-        payment_intent.id = "pi_test"
-        payment_intent.client_secret = "pi_test_secret"
-        payment_intent.status = "requires_payment_method"
-        stripe_service_mock.create_payment_intent.return_value = payment_intent
-
-        stripe_customer = MagicMock(spec=stripe_lib.Customer)
-        stripe_customer.id = "cus_test"
-        stripe_service_mock.create_customer.return_value = stripe_customer
-
-        # Grandfathered organizations should be allowed
-        confirmed_checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {
-                        "line1": "123 Main St",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert confirmed_checkout.status == CheckoutStatus.confirmed
-        stripe_service_mock.create_payment_intent.assert_called_once()
-
-    async def test_payment_ready_with_account_setup_complete(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        account: Account,
-        stripe_payout_account: PayoutAccount,
-        user: User,
-        checkout_one_time_fixed: Checkout,
-        stripe_service_mock: MagicMock,
-    ) -> None:
-        # Make organization new (not grandfathered)
-        organization.created_at = datetime(2025, 8, 4, 12, 0, tzinfo=UTC)
-        organization.status = OrganizationStatus.ACTIVE
-        organization.details_submitted_at = datetime.now(UTC)
-        organization.details = {"about": "Test"}
-
-        # Setup user verification first
-        user.identity_verification_status = IdentityVerificationStatus.verified
-        await save_fixture(user)
-
-        # Setup Stripe mocks
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = {"id": "pm_test"}
-
-        payment_intent = MagicMock(spec=stripe_lib.PaymentIntent)
-        payment_intent.id = "pi_test"
-        payment_intent.client_secret = "pi_test_secret"
-        payment_intent.status = "requires_payment_method"
-        stripe_service_mock.create_payment_intent.return_value = payment_intent
-
-        stripe_customer = MagicMock(spec=stripe_lib.Customer)
-        stripe_customer.id = "cus_test"
-        stripe_service_mock.create_customer.return_value = stripe_customer
-
-        # Should be allowed since setup is complete (active and payout account exists)
-        confirmed_checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {
-                        "line1": "123 Main St",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert confirmed_checkout.status == CheckoutStatus.confirmed
-        stripe_service_mock.create_payment_intent.assert_called_once()
-
     async def test_payment_not_ready_non_forever_discount_recurring(
         self,
         save_fixture: SaveFixture,
@@ -7817,75 +5286,6 @@ class TestConfirm:
                 ),
             )
 
-    async def test_payment_not_ready_forever_discount_recurring_allowed(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        organization: Organization,
-        product: Product,
-        mocker: MockerFixture,
-        stripe_service_mock: MagicMock,
-    ) -> None:
-        # Create a forever 100% discount
-        forever_discount = await create_discount(
-            save_fixture,
-            type=DiscountType.percentage,
-            basis_points=10_000,
-            duration=DiscountDuration.forever,
-            organization=organization,
-        )
-        checkout = await create_checkout(
-            save_fixture,
-            products=[product],
-            discount=forever_discount,
-        )
-
-        # Make organization not payment ready
-        organization.created_at = datetime(2025, 8, 4, 12, 0, tzinfo=UTC)
-        organization.status = OrganizationStatus.CREATED
-        await save_fixture(organization)
-
-        # Verify preconditions
-        assert checkout.is_payment_required is False
-        assert checkout.is_payment_setup_required is False
-        assert checkout.discount is not None
-        assert checkout.discount.duration == DiscountDuration.forever
-
-        # Mock Stripe service for customer creation
-        stripe_service_mock.create_customer = AsyncMock(
-            return_value=SimpleNamespace(id="STRIPE_CUSTOMER_ID")
-        )
-        setup_intent = MagicMock(spec=stripe_lib.SetupIntent)
-        setup_intent.client_secret = "si_test_secret"
-        setup_intent.status = "succeeded"
-        setup_intent.payment_method = MagicMock(spec=stripe_lib.PaymentMethod)
-        setup_intent.payment_method.id = "pm_test"
-        stripe_service_mock.create_setup_intent.return_value = setup_intent
-
-        # Should be allowed: forever discount won't expire
-        confirmed_checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {
-                        "line1": "123 Main St",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert confirmed_checkout.status == CheckoutStatus.confirmed
-
     async def test_payment_not_ready_non_forever_discount_one_time_allowed(
         self,
         save_fixture: SaveFixture,
@@ -7918,13 +5318,6 @@ class TestConfirm:
         assert checkout.is_payment_required is False
         assert checkout.is_payment_setup_required is False
 
-        # Mock Stripe service for customer creation
-        stripe_service_mock = mocker.patch("polar.checkout.service.stripe_service")
-        stripe_service_mock.create_customer = AsyncMock(
-            return_value=SimpleNamespace(id="STRIPE_CUSTOMER_ID")
-        )
-
-        # Mock the free checkout success flow
         mocker.patch("polar.checkout.service.enqueue_job")
 
         # Should be allowed: one-time products have no future charges
@@ -7940,284 +5333,6 @@ class TestConfirm:
 
         assert confirmed_checkout.status == CheckoutStatus.confirmed
 
-    async def test_wallet_payment_extracts_name_from_confirmation_token(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        """
-        Test that when customer_name is not provided (wallet payment like Apple Pay),
-        the name is extracted from the Stripe confirmation token.
-        """
-        await save_fixture(checkout_one_time_fixed)
-
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = MagicMock()
-        confirmation_token.payment_method_preview.billing_details = MagicMock()
-        confirmation_token.payment_method_preview.billing_details.name = (
-            "John Appleseed"
-        )
-        confirmation_token.payment_method_preview.type = "card"
-        confirmation_token.payment_method_preview.card = None
-        stripe_service_mock.get_confirmation_token.return_value = confirmation_token
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_email": "beppe@example.com",
-                    "customer_billing_address": {
-                        "line1": "Some Street",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer_name == "John Appleseed"
-        stripe_service_mock.get_confirmation_token.assert_called_once_with(
-            "CONFIRMATION_TOKEN_ID"
-        )
-
-    async def test_wallet_payment_uses_provided_name_over_token(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        """
-        Test that when customer_name IS provided, it takes precedence over
-        the name in the confirmation token (backwards compatibility).
-        """
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Provided Name",
-                    "customer_email": "beppe@example.com",
-                    "customer_billing_address": {
-                        "line1": "Some Street",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer_name == "Provided Name"
-
-    async def test_wallet_payment_succeeds_on_stripe_error(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        """
-        Checkout succeeds even if fetching the confirmation token fails,
-        since customer_name is optional.
-        """
-        await save_fixture(checkout_one_time_fixed)
-
-        stripe_service_mock.get_confirmation_token.side_effect = stripe_lib.StripeError(
-            "API Error"
-        )
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_email": "beppe@example.com",
-                    "customer_billing_address": {
-                        "line1": "Some Street",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer_name is None
-
-    async def test_wallet_payment_succeeds_on_missing_billing_details(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        """
-        Checkout succeeds when confirmation token has no billing details,
-        since customer_name is optional.
-        """
-        await save_fixture(checkout_one_time_fixed)
-
-        confirmation_token = MagicMock(spec=stripe_lib.ConfirmationToken)
-        confirmation_token.payment_method_preview = MagicMock()
-        confirmation_token.payment_method_preview.billing_details = None
-        confirmation_token.payment_method_preview.type = "card"
-        confirmation_token.payment_method_preview.card = None
-        stripe_service_mock.get_confirmation_token.return_value = confirmation_token
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_email": "beppe@example.com",
-                    "customer_billing_address": {
-                        "line1": "Some Street",
-                        "postal_code": "12345",
-                        "city": "New York",
-                        "state": "US-NY",
-                        "country": "US",
-                    },
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer_name is None
-
-    async def test_customer_email_association(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-        customer: Customer,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmStripe.model_validate(
-                {
-                    "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                    "customer_name": "Customer Name",
-                    "customer_email": customer.email,
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.customer == customer
-        assert checkout.customer_email == customer.email
-        assert checkout.customer_session_token is None
-        assert "agent_channel" not in (checkout.analytics_metadata or {})
-
-    async def test_shared_payment_token_valid(
-        self,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmSharedPaymentToken.model_validate(
-                {
-                    "shared_payment_token_id": "spt_123",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.payment_processor_metadata["intent_id"] == "STRIPE_INTENT_ID"
-        assert checkout.analytics_metadata is not None
-        assert checkout.analytics_metadata["agent_channel"] == "shared_payment_token"
-        stripe_service_mock.get_confirmation_token.assert_not_called()
-        stripe_service_mock.create_payment_intent.assert_not_called()
-        create_mock = (
-            stripe_service_mock.create_payment_intent_from_shared_payment_token
-        )
-        create_mock.assert_awaited_once()
-        assert create_mock.call_args.args == ("spt_123",)
-        params = create_mock.call_args.kwargs
-        assert params["amount"] == checkout.total_amount
-        assert params["currency"] == checkout.currency
-        assert params["customer"] == "STRIPE_CUSTOMER_ID"
-        assert params["confirm"] is True
-        assert "confirmation_token" not in params
-        assert "setup_future_usage" not in params
-
     def test_shared_payment_token_with_confirmation_token(self) -> None:
         with pytest.raises(ValidationError):
             TypeAdapter(CheckoutConfirm).validate_python(
@@ -8226,734 +5341,6 @@ class TestConfirm:
                     "shared_payment_token_id": "spt_123",
                 }
             )
-
-    async def test_shared_payment_token_satisfies_required_payment_token(
-        self,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        with pytest.raises(PolarRequestValidationError) as e:
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_one_time_fixed,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {"shared_payment_token_id": "spt_123"}
-                ),
-            )
-
-        error_locations = {error["loc"] for error in e.value.errors()}
-        assert ("body", "customer_email") in error_locations
-        assert ("body", "confirmation_token_id") not in error_locations
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.assert_not_called()
-
-    async def test_shared_payment_token_subscription(
-        self,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.get_shared_payment_granted_token.return_value = {
-            "id": "spt_123",
-            "deactivated_at": None,
-            "usage_limits": {
-                "currency": checkout_recurring_fixed.currency,
-                "max_amount": checkout_recurring_fixed.total_amount,
-                "expires_at": None,
-                "recurring": {"interval": "month", "interval_count": 1},
-                "recurring_interval": "month",
-            },
-        }
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_recurring_fixed,
-            CheckoutConfirmSharedPaymentToken.model_validate(
-                {
-                    "shared_payment_token_id": "spt_123",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        create_mock = (
-            stripe_service_mock.create_payment_intent_from_shared_payment_token
-        )
-        create_mock.assert_awaited_once()
-        params = create_mock.call_args.kwargs
-        assert "setup_future_usage" not in params
-        assert params["metadata"]["shared_payment_token_id"] == "spt_123"
-        stripe_service_mock.create_setup_intent.assert_not_called()
-
-    @pytest.mark.parametrize(
-        "usage_limits",
-        [
-            pytest.param({"currency": "usd"}, id="not_recurring"),
-            pytest.param(
-                {
-                    "currency": "usd",
-                    "recurring": {"interval": "year", "interval_count": 1},
-                    "recurring_interval": "year",
-                },
-                id="interval_mismatch",
-            ),
-            pytest.param(
-                {
-                    "currency": "usd",
-                    "recurring": {"interval": "month", "interval_count": 3},
-                    "recurring_interval": "month",
-                },
-                id="interval_count_mismatch",
-            ),
-            pytest.param(
-                {
-                    "currency": "eur",
-                    "recurring": {"interval": "month", "interval_count": 1},
-                    "recurring_interval": "month",
-                },
-                id="currency_mismatch",
-            ),
-        ],
-    )
-    async def test_shared_payment_token_subscription_invalid_grant(
-        self,
-        usage_limits: dict[str, Any],
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        assert checkout_recurring_fixed.currency == "usd"
-        assert checkout_recurring_fixed.product is not None
-        assert checkout_recurring_fixed.product.recurring_interval == "month"
-        stripe_service_mock.get_shared_payment_granted_token.return_value = {
-            "id": "spt_123",
-            "usage_limits": usage_limits,
-        }
-
-        with pytest.raises(SharedPaymentTokenError):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_recurring_fixed,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {
-                        "shared_payment_token_id": "spt_123",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.assert_not_called()
-
-    @pytest.mark.parametrize(
-        ("stripe_error", "expected_error"),
-        [
-            pytest.param(
-                stripe_lib.InvalidRequestError("No such token.", param="id"),
-                SharedPaymentTokenError,
-                id="invalid_token",
-            ),
-            pytest.param(
-                stripe_lib.APIConnectionError("Network error."),
-                stripe_lib.APIConnectionError,
-                id="stripe_unavailable",
-            ),
-        ],
-    )
-    async def test_shared_payment_token_subscription_lookup_error(
-        self,
-        stripe_error: stripe_lib.StripeError,
-        expected_error: type[Exception],
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.get_shared_payment_granted_token.side_effect = stripe_error
-
-        with pytest.raises(expected_error):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_recurring_fixed,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {
-                        "shared_payment_token_id": "spt_123",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.assert_not_called()
-
-    @pytest.mark.parametrize(
-        ("shared_metadata", "challenged"),
-        [
-            pytest.param(
-                {
-                    "polar_callback_url": AGENT_CALLBACK_URL,
-                    "polar_callback_secret": AGENT_CALLBACK_SECRET,
-                },
-                True,
-                id="callback",
-            ),
-            pytest.param({"other": "value"}, False, id="no_callback"),
-        ],
-    )
-    async def test_shared_payment_token_callback(
-        self,
-        shared_metadata: dict[str, str],
-        challenged: bool,
-        mocker: MockerFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        verify_callback_mock = mocker.patch(
-            "polar.shared_payment_token.service.verify_callback", autospec=True
-        )
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.get_shared_payment_granted_token.return_value = {
-            "id": "spt_123",
-            "usage_limits": {
-                "currency": checkout_recurring_fixed.currency,
-                "recurring": {"interval": "month", "interval_count": 1},
-            },
-            "shared_metadata": shared_metadata,
-        }
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_recurring_fixed,
-            CheckoutConfirmSharedPaymentToken.model_validate(
-                {
-                    "shared_payment_token_id": "spt_123",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert AGENT_CALLBACK_SECRET not in checkout.payment_processor_metadata.values()
-        if challenged:
-            verify_callback_mock.assert_awaited_once_with(
-                AGENT_CALLBACK_URL, AGENT_CALLBACK_SECRET, None, ANY
-            )
-        else:
-            verify_callback_mock.assert_not_awaited()
-
-    @pytest.mark.parametrize(
-        "shared_metadata",
-        [
-            pytest.param({"polar_callback_url": AGENT_CALLBACK_URL}, id="url_only"),
-            pytest.param(
-                {"polar_callback_secret": AGENT_CALLBACK_SECRET}, id="secret_only"
-            ),
-            pytest.param(
-                {
-                    "polar_callback_url": "http://agent.example.com/polar/spt",
-                    "polar_callback_secret": AGENT_CALLBACK_SECRET,
-                },
-                id="url_not_https",
-            ),
-            pytest.param(
-                {
-                    "polar_callback_url": AGENT_CALLBACK_URL,
-                    "polar_callback_secret": "not-a-webhook-secret",
-                },
-                id="secret_format",
-            ),
-        ],
-    )
-    async def test_shared_payment_token_callback_invalid(
-        self,
-        shared_metadata: dict[str, str],
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.get_shared_payment_granted_token.return_value = {
-            "id": "spt_123",
-            "usage_limits": {
-                "currency": checkout_recurring_fixed.currency,
-                "recurring": {"interval": "month", "interval_count": 1},
-            },
-            "shared_metadata": shared_metadata,
-        }
-
-        with pytest.raises(SharedPaymentTokenError) as e:
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_recurring_fixed,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {
-                        "shared_payment_token_id": "spt_123",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-        assert all(value not in e.value.message for value in shared_metadata.values())
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.assert_not_called()
-
-    async def test_shared_payment_token_callback_challenge_failed(
-        self,
-        mocker: MockerFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        mocker.patch(
-            "polar.shared_payment_token.service.verify_callback",
-            autospec=True,
-            side_effect=CallbackEndpointError("challenge_failed"),
-        )
-        stripe_service_mock.get_shared_payment_granted_token.return_value = {
-            "id": "spt_123",
-            "usage_limits": {
-                "currency": checkout_recurring_fixed.currency,
-                "recurring": {"interval": "month", "interval_count": 1},
-            },
-            "shared_metadata": {
-                "polar_callback_url": AGENT_CALLBACK_URL,
-                "polar_callback_secret": AGENT_CALLBACK_SECRET,
-            },
-        }
-
-        with pytest.raises(SharedPaymentTokenError):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_recurring_fixed,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {
-                        "shared_payment_token_id": "spt_123",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.assert_not_called()
-
-    @pytest.mark.parametrize(
-        ("public_key", "accepted"),
-        [
-            pytest.param(AGENT_PUBLIC_KEY, True, id="ed25519"),
-            pytest.param("not-a-jwk", False, id="not_json"),
-            pytest.param('{"kty":"RSA","n":"abc","e":"AQAB"}', False, id="rsa"),
-            pytest.param(
-                '{"kty":"OKP","crv":"Ed448","x":"abc"}', False, id="unsupported_curve"
-            ),
-            pytest.param('{"kty":"OKP","crv":"Ed25519"}', False, id="missing_x"),
-            pytest.param(
-                AGENT_PUBLIC_KEY[:-1]
-                + ',"d":"nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A"}',
-                False,
-                id="private_key",
-            ),
-        ],
-    )
-    async def test_shared_payment_token_public_key(
-        self,
-        public_key: str,
-        accepted: bool,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_recurring_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.get_shared_payment_granted_token.return_value = {
-            "id": "spt_123",
-            "usage_limits": {
-                "currency": checkout_recurring_fixed.currency,
-                "recurring": {"interval": "month", "interval_count": 1},
-            },
-            "shared_metadata": {"polar_public_key": public_key},
-        }
-        create_mock = (
-            stripe_service_mock.create_payment_intent_from_shared_payment_token
-        )
-        create_mock.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        confirm = checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_recurring_fixed,
-            CheckoutConfirmSharedPaymentToken.model_validate(
-                {
-                    "shared_payment_token_id": "spt_123",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        if accepted:
-            checkout = await confirm
-            assert checkout.status == CheckoutStatus.confirmed
-            return
-        with pytest.raises(SharedPaymentTokenError):
-            await confirm
-        create_mock.assert_not_called()
-
-    async def test_shared_payment_token_free(
-        self,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_free: Checkout,
-    ) -> None:
-        with pytest.raises(SharedPaymentTokenError):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_one_time_free,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {
-                        "shared_payment_token_id": "spt_123",
-                        "customer_email": "customer@example.com",
-                    }
-                ),
-            )
-
-    @pytest.mark.parametrize("trial_payment_setup_required", [True, False])
-    async def test_shared_payment_token_trial(
-        self,
-        trial_payment_setup_required: bool,
-        mocker: MockerFixture,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        product: Product,
-    ) -> None:
-        enqueue_job_mock = mocker.patch("polar.checkout.service.enqueue_job")
-        product.trial_payment_setup_required = trial_payment_setup_required
-        await save_fixture(product)
-        checkout = await create_checkout(
-            save_fixture,
-            products=[product],
-            trial_interval=TrialInterval.day,
-            trial_interval_count=7,
-        )
-        assert checkout.trial_end is not None
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.get_shared_payment_granted_token.return_value = {
-            "id": "spt_123",
-            "usage_limits": {
-                "currency": checkout.currency,
-                "max_amount": checkout.total_amount,
-                "expires_at": int(checkout.trial_end.timestamp()) + 86400,
-                "recurring": {"interval": "month", "interval_count": 1},
-            },
-        }
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout,
-            CheckoutConfirmSharedPaymentToken.model_validate(
-                {
-                    "shared_payment_token_id": "spt_123",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.analytics_metadata is not None
-        assert checkout.analytics_metadata["agent_channel"] == "shared_payment_token"
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.assert_not_called()
-        stripe_service_mock.create_setup_intent.assert_not_called()
-
-        assert checkout.customer is not None
-        payment_method = await PaymentMethodRepository.from_session(
-            session
-        ).get_by_customer_and_processor_id(
-            checkout.customer.id, PaymentProcessor.stripe, "spt_123"
-        )
-        assert payment_method is not None
-        assert payment_method.is_shared_payment_token
-        enqueue_job_mock.assert_called_once_with(
-            "checkout.success",
-            checkout_id=checkout.id,
-            payment_method_id=payment_method.id,
-        )
-
-    async def test_shared_payment_token_trial_requires_billing_address(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        product: Product,
-    ) -> None:
-        product.trial_payment_setup_required = False
-        await save_fixture(product)
-        checkout = await create_checkout(
-            save_fixture,
-            products=[product],
-            trial_interval=TrialInterval.day,
-            trial_interval_count=7,
-        )
-
-        with pytest.raises(PolarRequestValidationError) as e:
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {
-                        "shared_payment_token_id": "spt_123",
-                        "customer_email": "customer@example.com",
-                    }
-                ),
-            )
-
-        error_locations = {error["loc"] for error in e.value.errors()}
-        assert ("body", "customer_billing_address") in error_locations
-
-    @pytest.mark.parametrize(
-        "limits",
-        [
-            pytest.param({"expires_at": -86400}, id="expires_before_trial_end"),
-            pytest.param({"max_amount": -1}, id="max_amount_under_first_charge"),
-        ],
-    )
-    async def test_shared_payment_token_trial_invalid_grant(
-        self,
-        limits: dict[str, int],
-        mocker: MockerFixture,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        product: Product,
-    ) -> None:
-        enqueue_job_mock = mocker.patch("polar.checkout.service.enqueue_job")
-        checkout = await create_checkout(
-            save_fixture,
-            products=[product],
-            trial_interval=TrialInterval.day,
-            trial_interval_count=7,
-        )
-        assert checkout.trial_end is not None
-        usage_limits: dict[str, Any] = {
-            "currency": checkout.currency,
-            "max_amount": checkout.total_amount,
-            "expires_at": None,
-            "recurring": {"interval": "month", "interval_count": 1},
-        }
-        if "expires_at" in limits:
-            usage_limits["expires_at"] = (
-                int(checkout.trial_end.timestamp()) + limits["expires_at"]
-            )
-        if "max_amount" in limits:
-            usage_limits["max_amount"] = checkout.total_amount + limits["max_amount"]
-        stripe_service_mock.get_shared_payment_granted_token.return_value = {
-            "id": "spt_123",
-            "usage_limits": usage_limits,
-        }
-
-        with pytest.raises(SharedPaymentTokenError):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {
-                        "shared_payment_token_id": "spt_123",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-        enqueue_job_mock.assert_not_called()
-
-    async def test_shared_payment_token_trial_max_amount_includes_tax(
-        self,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        calculate_tax_mock: AsyncMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        product: Product,
-    ) -> None:
-        product.trial_payment_setup_required = False
-        await save_fixture(product)
-        checkout = await create_checkout(
-            save_fixture,
-            products=[product],
-            trial_interval=TrialInterval.day,
-            trial_interval_count=7,
-        )
-        assert checkout.trial_end is not None
-        tax_amount = 100
-        calculate_tax_mock.return_value = (
-            {
-                "processor_id": "TAX_PROCESSOR_ID",
-                "amount": tax_amount,
-                "tax_behavior": TaxBehavior.exclusive,
-                "tax_breakdown": [],
-            },
-            TaxProcessor.numeral,
-        )
-        stripe_service_mock.get_shared_payment_granted_token.return_value = {
-            "id": "spt_123",
-            "usage_limits": {
-                "currency": checkout.currency,
-                "max_amount": checkout.net_amount,
-                "expires_at": None,
-                "recurring": {"interval": "month", "interval_count": 1},
-            },
-        }
-
-        with pytest.raises(SharedPaymentTokenError):
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {
-                        "shared_payment_token_id": "spt_123",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {
-                            "country": "US",
-                            "line1": "123 Main St",
-                            "city": "San Francisco",
-                            "state": "US-CA",
-                            "postal_code": "94105",
-                        },
-                    }
-                ),
-            )
-
-        assert checkout.tax_amount == tax_amount
-        calculate_tax_mock.assert_awaited_once()
-
-    async def test_shared_payment_token_rejected_by_stripe(
-        self,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.side_effect = stripe_lib.InvalidRequestError(
-            "The shared payment token has expired.",
-            "payment_method_data[shared_payment_granted_token]",
-            json_body={
-                "error": {
-                    "type": "invalid_request_error",
-                    "message": "The shared payment token has expired.",
-                }
-            },
-        )
-
-        with pytest.raises(PaymentError) as e:
-            await checkout_service.confirm(
-                session,
-                auth_subject,
-                checkout_one_time_fixed,
-                CheckoutConfirmSharedPaymentToken.model_validate(
-                    {
-                        "shared_payment_token_id": "spt_123",
-                        "customer_name": "Customer Name",
-                        "customer_email": "customer@example.com",
-                        "customer_billing_address": {"country": "FR"},
-                    }
-                ),
-            )
-
-        assert e.value.error_type == "invalid_request_error"
-        assert e.value.error == "The shared payment token has expired."
-
-    async def test_shared_payment_token_requires_action(
-        self,
-        stripe_service_mock: MagicMock,
-        session: AsyncSession,
-        auth_subject: AuthSubject[Anonymous],
-        checkout_one_time_fixed: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent_from_shared_payment_token.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID",
-            client_secret="CLIENT_SECRET",
-            status="requires_action",
-            next_action=SimpleNamespace(type="shared_payment_token_action"),
-        )
-
-        checkout = await checkout_service.confirm(
-            session,
-            auth_subject,
-            checkout_one_time_fixed,
-            CheckoutConfirmSharedPaymentToken.model_validate(
-                {
-                    "shared_payment_token_id": "spt_123",
-                    "customer_name": "Customer Name",
-                    "customer_email": "customer@example.com",
-                    "customer_billing_address": {"country": "FR"},
-                }
-            ),
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        assert checkout.payment_processor_metadata["intent_status"] == (
-            "requires_action"
-        )
-        assert checkout.payment_processor_metadata["intent_next_action_type"] == (
-            "shared_payment_token_action"
-        )
-        stripe_service_mock.cancel_payment_intent.assert_not_called()
 
 
 @pytest.mark.anyio
@@ -8970,8 +5357,15 @@ class TestHandleSuccess:
         subscription_service_mock: MagicMock,
         session: AsyncSession,
         checkout_confirmed_one_time: Checkout,
-        payment: Payment,
+        save_fixture: SaveFixture,
     ) -> None:
+        payment = await create_payment(
+            save_fixture,
+            checkout_confirmed_one_time.organization,
+            checkout=checkout_confirmed_one_time,
+            amount=checkout_confirmed_one_time.total_amount,
+            currency=checkout_confirmed_one_time.currency,
+        )
         checkout = await checkout_service.handle_success(
             session, checkout_confirmed_one_time, payment
         )
@@ -8988,7 +5382,6 @@ class TestHandleSuccess:
         order_service_mock: MagicMock,
         session: AsyncSession,
         checkout_confirmed_one_time: Checkout,
-        payment: Payment,
     ) -> None:
         checkout_confirmed_one_time.payment_processor_metadata = {
             **checkout_confirmed_one_time.payment_processor_metadata,
@@ -8997,6 +5390,13 @@ class TestHandleSuccess:
         }
         await save_fixture(checkout_confirmed_one_time)
 
+        payment = await create_payment(
+            save_fixture,
+            checkout_confirmed_one_time.organization,
+            checkout=checkout_confirmed_one_time,
+            amount=checkout_confirmed_one_time.total_amount,
+            currency=checkout_confirmed_one_time.currency,
+        )
         checkout = await checkout_service.handle_success(
             session, checkout_confirmed_one_time, payment
         )
@@ -9011,13 +5411,19 @@ class TestHandleSuccess:
         subscription_service_mock: MagicMock,
         session: AsyncSession,
         checkout_confirmed_one_time: Checkout,
-        payment: Payment,
     ) -> None:
         product_price = checkout_confirmed_one_time.product_price
         assert product_price is not None
         product_price.is_archived = True
         await save_fixture(product_price)
 
+        payment = await create_payment(
+            save_fixture,
+            checkout_confirmed_one_time.organization,
+            checkout=checkout_confirmed_one_time,
+            amount=checkout_confirmed_one_time.total_amount,
+            currency=checkout_confirmed_one_time.currency,
+        )
         checkout = await checkout_service.handle_success(
             session, checkout_confirmed_one_time, payment
         )
@@ -9034,7 +5440,7 @@ class TestHandleSuccess:
         subscription_service_mock: MagicMock,
         session: AsyncSession,
         checkout_confirmed_recurring: Checkout,
-        payment: Payment,
+        save_fixture: SaveFixture,
     ) -> None:
         subscription_mock = MagicMock()
         subscription_service_mock.create_or_update_from_checkout.return_value = (
@@ -9042,6 +5448,13 @@ class TestHandleSuccess:
             True,
         )
 
+        payment = await create_payment(
+            save_fixture,
+            checkout_confirmed_recurring.organization,
+            checkout=checkout_confirmed_recurring,
+            amount=checkout_confirmed_recurring.total_amount,
+            currency=checkout_confirmed_recurring.currency,
+        )
         checkout = await checkout_service.handle_success(
             session, checkout_confirmed_recurring, payment
         )
@@ -9125,7 +5538,14 @@ class TestHandleSuccess:
             True,
         )
 
-        await checkout_service.handle_success(session, checkout)
+        payment = await create_payment(
+            save_fixture,
+            checkout.organization,
+            checkout=checkout,
+            amount=checkout.total_amount,
+            currency=checkout.currency,
+        )
+        await checkout_service.handle_success(session, checkout, payment)
 
         seat_service_mock.assign_seat.assert_called_once_with(
             ANY,
@@ -9156,7 +5576,14 @@ class TestHandleSuccess:
             True,
         )
 
-        await checkout_service.handle_success(session, checkout)
+        payment = await create_payment(
+            save_fixture,
+            checkout.organization,
+            checkout=checkout,
+            amount=checkout.total_amount,
+            currency=checkout.currency,
+        )
+        await checkout_service.handle_success(session, checkout, payment)
 
         # A single seat is claimed for the buyer; the remaining seats stay
         # available for them to invite teammates.
@@ -9190,7 +5617,14 @@ class TestHandleSuccess:
             True,
         )
 
-        await checkout_service.handle_success(session, checkout)
+        payment = await create_payment(
+            save_fixture,
+            checkout.organization,
+            checkout=checkout,
+            amount=checkout.total_amount,
+            currency=checkout.currency,
+        )
+        await checkout_service.handle_success(session, checkout, payment)
 
         seat_service_mock.assign_seat.assert_not_called()
 
@@ -9201,13 +5635,20 @@ class TestHandleSuccess:
         seat_service_mock: MagicMock,
         session: AsyncSession,
         checkout_confirmed_recurring: Checkout,
-        payment: Payment,
+        save_fixture: SaveFixture,
     ) -> None:
         subscription_service_mock.create_or_update_from_checkout.return_value = (
             MagicMock(),
             True,
         )
 
+        payment = await create_payment(
+            save_fixture,
+            checkout_confirmed_recurring.organization,
+            checkout=checkout_confirmed_recurring,
+            amount=checkout_confirmed_recurring.total_amount,
+            currency=checkout_confirmed_recurring.currency,
+        )
         await checkout_service.handle_success(
             session, checkout_confirmed_recurring, payment
         )
@@ -9273,7 +5714,14 @@ class TestHandleSuccess:
         )
         order_service_mock.create_from_checkout_one_time.return_value = order
 
-        await checkout_service.handle_success(session, checkout)
+        payment = await create_payment(
+            save_fixture,
+            checkout.organization,
+            checkout=checkout,
+            amount=checkout.total_amount,
+            currency=checkout.currency,
+        )
+        await checkout_service.handle_success(session, checkout, payment)
 
         # A single seat is claimed for the buyer; the remaining seats stay
         # available for them to invite teammates.
@@ -9324,7 +5772,14 @@ class TestHandleSuccess:
         )
         order_service_mock.create_from_checkout_one_time.return_value = order
 
-        await checkout_service.handle_success(session, checkout)
+        payment = await create_payment(
+            save_fixture,
+            checkout.organization,
+            checkout=checkout,
+            amount=checkout.total_amount,
+            currency=checkout.currency,
+        )
+        await checkout_service.handle_success(session, checkout, payment)
 
         seat_service_mock.assign_seat.assert_not_called()
 
@@ -9420,7 +5875,6 @@ class TestCancelPayment:
         status: CheckoutStatus,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        stripe_service_mock: MagicMock,
         product_one_time: Product,
     ) -> None:
         checkout = await create_checkout(
@@ -9433,116 +5887,21 @@ class TestCancelPayment:
         checkout = await checkout_service.cancel_payment(session, checkout)
 
         assert checkout.status == status
-        stripe_service_mock.cancel_payment_intent.assert_not_called()
 
-    async def test_no_intent(
+    @pytest.mark.parametrize("processor", [PaymentProcessor.stripe, "unconfigured"])
+    async def test_cannot_cancel_without_direct_route(
         self,
         session: AsyncSession,
-        stripe_service_mock: MagicMock,
         checkout_confirmed_one_time: Checkout,
+        processor: PaymentProcessor | Literal["unconfigured"],
     ) -> None:
-        checkout = await checkout_service.cancel_payment(
-            session, checkout_confirmed_one_time
-        )
-
-        assert checkout.status == CheckoutStatus.confirmed
-        stripe_service_mock.cancel_payment_intent.assert_not_called()
-        stripe_service_mock.cancel_setup_intent.assert_not_called()
-
-    async def test_payment_intent_canceled(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        stripe_service_mock: MagicMock,
-        product_one_time: Product,
-    ) -> None:
-        checkout = await create_checkout(
-            save_fixture,
-            products=[product_one_time],
-            status=CheckoutStatus.confirmed,
-            payment_processor_metadata={
-                "intent_id": "pi_current",
-                "intent_client_secret": "pi_current_secret_test",
-                "intent_status": "requires_action",
-            },
-        )
-        stripe_service_mock.cancel_payment_intent.return_value = SimpleNamespace(
-            status="canceled"
-        )
-
-        checkout = await checkout_service.cancel_payment(session, checkout)
-
-        stripe_service_mock.cancel_payment_intent.assert_called_once_with("pi_current")
-        assert checkout.status == CheckoutStatus.open
-        assert checkout.payment_processor_metadata == {"intent_id": "pi_current"}
-
-    async def test_setup_intent_canceled(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        stripe_service_mock: MagicMock,
-        product: Product,
-    ) -> None:
-        checkout = await create_checkout(
-            save_fixture,
-            products=[product],
-            status=CheckoutStatus.confirmed,
-            trial_interval=TrialInterval.month,
-            trial_interval_count=1,
-            payment_processor_metadata={
-                "intent_id": "seti_current",
-                "intent_client_secret": "seti_current_secret_test",
-                "intent_status": "requires_action",
-            },
-        )
-        stripe_service_mock.cancel_setup_intent.return_value = SimpleNamespace(
-            status="canceled"
-        )
-
-        checkout = await checkout_service.cancel_payment(session, checkout)
-
-        stripe_service_mock.cancel_setup_intent.assert_called_once_with("seti_current")
-        stripe_service_mock.cancel_payment_intent.assert_not_called()
-        assert checkout.status == CheckoutStatus.open
-
-    @pytest.mark.parametrize(
-        ("intent_status", "expected_status"),
-        [
-            ("succeeded", CheckoutStatus.confirmed),
-            ("processing", CheckoutStatus.confirmed),
-            ("canceled", CheckoutStatus.open),
-        ],
-    )
-    async def test_intent_not_cancelable(
-        self,
-        intent_status: str,
-        expected_status: CheckoutStatus,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        stripe_service_mock: MagicMock,
-        product_one_time: Product,
-    ) -> None:
-        checkout = await create_checkout(
-            save_fixture,
-            products=[product_one_time],
-            status=CheckoutStatus.confirmed,
-            payment_processor_metadata={
-                "intent_id": "pi_current",
-                "intent_client_secret": "pi_current_secret_test",
-                "intent_status": "requires_action",
-            },
-        )
-        stripe_service_mock.cancel_payment_intent.side_effect = (
-            stripe_lib.InvalidRequestError("Cannot cancel", param=None)
-        )
-        stripe_service_mock.get_payment_intent.return_value = SimpleNamespace(
-            status=intent_status
-        )
-
-        checkout = await checkout_service.cancel_payment(session, checkout)
-
-        stripe_service_mock.get_payment_intent.assert_called_once_with("pi_current")
-        assert checkout.status == expected_status
+        checkout_confirmed_one_time.payment_processor = processor
+        checkout_confirmed_one_time.payment_processor_metadata = {
+            "intent_id": "pi_current"
+        }
+        with pytest.raises(PaymentNotReady):
+            await checkout_service.cancel_payment(session, checkout_confirmed_one_time)
+        assert checkout_confirmed_one_time.status == CheckoutStatus.confirmed
 
 
 @pytest.mark.anyio
@@ -9716,11 +6075,18 @@ class TestHandleSuccessPostHogTracking:
         order_service_mock: MagicMock,
         session: AsyncSession,
         checkout_confirmed_one_time: Checkout,
-        payment: Payment,
+        save_fixture: SaveFixture,
     ) -> None:
         posthog_mock = mocker.patch("polar.checkout.service.posthog")
         checkout_confirmed_one_time.customer_email = "customer@example.com"
 
+        payment = await create_payment(
+            save_fixture,
+            checkout_confirmed_one_time.organization,
+            checkout=checkout_confirmed_one_time,
+            amount=checkout_confirmed_one_time.total_amount,
+            currency=checkout_confirmed_one_time.currency,
+        )
         checkout = await checkout_service.handle_success(
             session, checkout_confirmed_one_time, payment
         )
@@ -9739,12 +6105,19 @@ class TestHandleSuccessPostHogTracking:
         order_service_mock: MagicMock,
         session: AsyncSession,
         checkout_confirmed_one_time: Checkout,
-        payment: Payment,
+        save_fixture: SaveFixture,
     ) -> None:
         """When no distinct_id or email, falls back to checkout:{id} for A/B test consistency."""
         posthog_mock = mocker.patch("polar.checkout.service.posthog")
         checkout_confirmed_one_time.customer_email = None
 
+        payment = await create_payment(
+            save_fixture,
+            checkout_confirmed_one_time.organization,
+            checkout=checkout_confirmed_one_time,
+            amount=checkout_confirmed_one_time.total_amount,
+            currency=checkout_confirmed_one_time.currency,
+        )
         await checkout_service.handle_success(
             session, checkout_confirmed_one_time, payment
         )
@@ -9762,13 +6135,20 @@ class TestHandleSuccessPostHogTracking:
         order_service_mock: MagicMock,
         session: AsyncSession,
         checkout_confirmed_one_time: Checkout,
-        payment: Payment,
+        save_fixture: SaveFixture,
     ) -> None:
         """PostHog failures should be caught and logged, not break the checkout flow."""
         posthog_mock = mocker.patch("polar.checkout.service.posthog")
         posthog_mock.capture.side_effect = Exception("PostHog is down")
         log_mock = mocker.patch("polar.checkout.service.log")
 
+        payment = await create_payment(
+            save_fixture,
+            checkout_confirmed_one_time.organization,
+            checkout=checkout_confirmed_one_time,
+            amount=checkout_confirmed_one_time.total_amount,
+            currency=checkout_confirmed_one_time.currency,
+        )
         checkout = await checkout_service.handle_success(
             session, checkout_confirmed_one_time, payment
         )

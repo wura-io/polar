@@ -5,12 +5,7 @@ import {
 } from '@/app/actions'
 import { getQueryClient } from '@/utils/api/query'
 import { api } from '@/utils/client'
-import {
-  ClientResponseError,
-  operations,
-  schemas,
-  unwrap,
-} from '@polar-sh/client'
+import { operations, schemas, unwrap } from '@polar-sh/client'
 import * as Sentry from '@sentry/nextjs'
 import {
   keepPreviousData,
@@ -147,9 +142,6 @@ export const useUpdateOrganization = () =>
       getQueryClient().invalidateQueries({
         queryKey: ['organizations', data.id],
       })
-      await getQueryClient().invalidateQueries({
-        queryKey: ['organizationReviewState', data.id],
-      })
       getQueryClient().invalidateQueries({
         queryKey: ['organization_email', { organizationId: data.id }],
       })
@@ -233,40 +225,6 @@ export const useOrganizationSlugCheck = (
       ? () => unwrap(api.POST('/v1/organizations/check-slug', { body }))
       : skipToken,
     retry: defaultRetry,
-  })
-
-export const useOrganizationKYC = (id: string, enabled: boolean = true) =>
-  useQuery({
-    queryKey: ['organizations', id, 'kyc'],
-    queryFn: () =>
-      unwrap(
-        api.GET('/v1/organizations/{id}/kyc', {
-          params: { path: { id } },
-        }),
-      ),
-    retry: defaultRetry,
-    enabled: enabled && !!id,
-  })
-
-export const useOrganizationAccount = (id?: string) =>
-  useQuery({
-    queryKey: ['organizations', 'account', id],
-    queryFn: () =>
-      unwrap(
-        api.GET('/v1/organizations/{id}/account', {
-          params: { path: { id: id ?? '' } },
-        }),
-      ),
-    retry: (failureCount, error) => {
-      if (
-        error instanceof ClientResponseError &&
-        (error.response.status === 403 || error.response.status === 404)
-      ) {
-        return false
-      }
-      return defaultRetry(failureCount, error as ClientResponseError)
-    },
-    enabled: !!id,
   })
 
 export const useOrganizationAccessTokens = (
@@ -424,96 +382,6 @@ export const useOrganizationPaymentStatus = (id: string) =>
     enabled: !!id,
   })
 
-export const useOrganizationAppeal = (id: string) =>
-  useMutation({
-    mutationFn: ({ reason }: { reason: string }) => {
-      return api.POST('/v1/organizations/{id}/appeal', {
-        params: { path: { id } },
-        body: { reason },
-      })
-    },
-    retry: defaultRetry,
-    onSuccess: async (result) => {
-      if (result.error) return
-      await getQueryClient().invalidateQueries({
-        queryKey: ['organizationReviewStatus', id],
-      })
-    },
-  })
-
-export const useOrganizationReviewState = (
-  id: string,
-  enabled: boolean = true,
-) =>
-  useQuery({
-    queryKey: ['organizationReviewState', id],
-    queryFn: () =>
-      unwrap(
-        api.GET('/v1/organizations/{id}/review', {
-          params: { path: { id } },
-        }),
-      ),
-    retry: defaultRetry,
-    enabled: enabled && !!id,
-    refetchOnMount: 'always',
-  })
-
-export const useSubmitOrganizationReview = (id: string) =>
-  useMutation({
-    mutationFn: () =>
-      api.POST('/v1/organizations/{id}/submit-review', {
-        params: { path: { id } },
-      }),
-    onSuccess: async (result) => {
-      if (result.error) return
-      getQueryClient().invalidateQueries({
-        queryKey: ['organizations', id],
-      })
-      getQueryClient().invalidateQueries({
-        queryKey: ['organizationReviewState', id],
-      })
-      getQueryClient().invalidateQueries({
-        queryKey: ['organizationReviewStatus', id],
-      })
-      await refreshUser()
-    },
-  })
-
-export const useOrganizationReviewStatus = (
-  id: string,
-  enabled: boolean = true,
-  refetchInterval?: number,
-  initialData?: schemas['OrganizationReviewStatus'],
-) =>
-  useQuery({
-    queryKey: ['organizationReviewStatus', id],
-    queryFn: () =>
-      unwrap(
-        api.GET('/v1/organizations/{id}/review-status', {
-          params: { path: { id } },
-        }),
-      ),
-    retry: defaultRetry,
-    enabled: enabled && !!id,
-    refetchInterval,
-    initialData,
-  })
-
-export const useRequestHumanReview = (id: string) =>
-  useMutation({
-    mutationFn: ({ reason }: { reason: string }) =>
-      api.POST('/v1/organizations/{id}/appeal/human-review', {
-        params: { path: { id } },
-        body: { reason },
-      }),
-    onSuccess: (result) => {
-      if (result.error) return
-      getQueryClient().invalidateQueries({
-        queryKey: ['organizationReviewStatus', id],
-      })
-    },
-  })
-
 export const useSupportCase = (
   id: string | undefined,
   enabled: boolean = true,
@@ -544,7 +412,7 @@ export const useReplyToSupportCase = () =>
     mutationFn: ({
       caseId,
       ...payload
-    }: { caseId: string } & schemas['SupportCaseMessageCreate']) =>
+    }: { caseId: string } & schemas['DisputeSupportCaseMessageCreate']) =>
       api.POST('/v1/support-cases/{id}/messages', {
         params: { path: { id: caseId } },
         body: { ...payload, body: payload.body || null },

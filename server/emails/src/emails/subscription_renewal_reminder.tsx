@@ -1,4 +1,3 @@
-import BillingMigrationNotice from '../components/BillingMigrationNotice'
 import {
   Button,
   FooterCustomer,
@@ -17,7 +16,6 @@ export function SubscriptionRenewalReminder({
   subscription,
   url,
   renewal_date,
-  previous_billing_provider,
 }: schemas['SubscriptionRenewalReminderProps']) {
   const charge = formatSubscriptionCharge(subscription)
   return (
@@ -45,12 +43,6 @@ export function SubscriptionRenewalReminder({
         )}
         .
       </Intro>
-      {previous_billing_provider && (
-        <BillingMigrationNotice
-          organizationName={organization.display_name}
-          previousBillingProvider={previous_billing_provider}
-        />
-      )}
       <Text>
         If you&rsquo;d like to make any changes to your subscription, you can do
         so from your customer portal.
@@ -74,10 +66,8 @@ SubscriptionRenewalReminder.PreviewProps = {
     recurring_interval_count: 1,
     current_period_end: '2026-04-15T10:30:00Z',
     trial_end: null,
-    tax_behavior: 'exclusive',
   },
   renewal_date: 'April 15, 2026',
-  previous_billing_provider: 'Stripe',
   url: 'https://polar.sh/acme-inc/portal/subscriptions/12345',
 }
 

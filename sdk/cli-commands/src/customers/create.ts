@@ -45,10 +45,6 @@ export const command = Command.make(
           'billing_address JSON: {"country": "AD" | "AE" | "AF" | "AG" | "AI" | ..., ...}',
         ),
       ),
-      tax_id: nullableStringFlag('tax-id').pipe(
-        Flag.optional,
-        Flag.withDescription('tax_id'),
-      ),
       locale: nullableStringFlag('locale').pipe(
         Flag.optional,
         Flag.withDescription('locale'),
@@ -89,7 +85,6 @@ export const command = Command.make(
           name: config.input.name,
           billing_name: config.input.billing_name,
           billing_address: config.input.billing_address,
-          tax_id: config.input.tax_id,
           locale: config.input.locale,
           organization_id: config.input.organization_id,
           owner: config.input.owner,

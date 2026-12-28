@@ -2,7 +2,6 @@
 
 import * as Sentry from '@sentry/nextjs'
 import { useCreateOrganization } from '@/hooks/queries'
-import { AupVerdict, useAupValidation } from '@/hooks/useAupValidation'
 import { schemas } from '@polar-sh/client'
 import { Box } from '@polar-sh/orbit/Box'
 import { Alert, Button, Text } from '@polar-sh/orbit'
@@ -23,13 +22,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch, useFormState } from 'react-hook-form'
 import { ChipSelect } from '@/components/Form/ChipSelect'
 import { PRICING_MODELS, SELLING_CATEGORIES } from '@/utils/productCategories'
-import { AUPBlocker } from './AUPBlocker'
 import { LaunchSequence } from './LaunchSequence'
 import { useOnboardingData } from './OnboardingContext'
 import { OnboardingShell } from './OnboardingShell'
 
 const SELLING_PLATFORMS: [
-  NonNullable<schemas['OrganizationDetails']['switching_from']>,
+  NonNullable<schemas['OrganizationDetailsInput']['switching_from']>,
   string,
 ][] = [
   ['paddle', 'Paddle'],
@@ -52,7 +50,6 @@ const MIN_LENGTH = 30
 
 const LAUNCH_STATUSES = [
   'Initializing organization',
-  'Configuring payments',
   'Preparing your dashboard',
   'Ready',
 ]
@@ -65,9 +62,6 @@ export function ProductDetailsStep() {
   const { trackStepViewed, trackStepCompleted, trackCompleted } =
     useOnboardingV2Tracking()
   const createOrganization = useCreateOrganization()
-  const [loading, setLoading] = useState<
-    'submitting' | 'submitting-anyway' | null
-  >(null)
   // Starts with the request to create the organization, and plays on once
   // it's made.
   const [launch, setLaunch] = useState<
@@ -88,7 +82,6 @@ export function ProductDetailsStep() {
     clearData()
   }
   trackStepViewed('product')
-  const aup = useAupValidation()
 
   const form = useForm<FormSchema>({
     defaultValues: {
@@ -131,18 +124,7 @@ export function ProductDetailsStep() {
     updateData,
   ])
 
-  const blockedSelected = useMemo(
-    () =>
-      sellingCategories.filter((name) =>
-        SELLING_CATEGORIES.some((c) => c.name === name && c.prohibited),
-      ),
-    [sellingCategories],
-  )
-
-  const submitOrg = async (
-    formData: FormSchema,
-    verdict: AupVerdict | null,
-  ) => {
+  const submitOrg = async (formData: FormSchema) => {
     setApiLoading(true)
 
     if (!data.orgName || !data.orgSlug) {
@@ -157,7 +139,7 @@ export function ProductDetailsStep() {
     const switching = formData.currentlySellingOn.length > 0
     const switchingFrom = (
       switching ? formData.currentlySellingOn[0] : null
-    ) as schemas['OrganizationDetails']['switching_from']
+    ) as schemas['OrganizationDetailsInput']['switching_from']
 
     const { data: organization, error } = await createOrganization.mutateAsync({
       name: data.orgName,
@@ -167,7 +149,6 @@ export function ProductDetailsStep() {
       country: (data.businessCountry || undefined) as
         | schemas['OrganizationCreate']['country']
         | undefined,
-      default_tax_behavior: 'location',
       legal_entity:
         data.organizationType === 'company'
           ? {
@@ -183,7 +164,7 @@ export function ProductDetailsStep() {
         pricing_models: formData.pricingModel,
         switching,
         switching_from: switchingFrom,
-      } satisfies schemas['OrganizationDetails'],
+      } satisfies schemas['OrganizationDetailsInput'],
     })
 
     if (error) {
@@ -220,7 +201,6 @@ export function ProductDetailsStep() {
 
     trackStepCompleted('product', {
       organization_id: organization.id,
-      ...(verdict && { aup_verdict: verdict }),
     })
     await showApiResponse(201, 'Created')
     setCreated({ id: organization.id, slug })
@@ -231,12 +211,9 @@ export function ProductDetailsStep() {
 
   // Launches as the organization is requested; any failure, a request that
   // never got through included, brings the form back with what went wrong.
-  const launchOrg = async (
-    formData: FormSchema,
-    verdict: AupVerdict | null,
-  ) => {
+  const onSubmit = async (formData: FormSchema) => {
     setLaunch('creating')
-    const success = await submitOrg(formData, verdict).catch((error) => {
+    const success = await submitOrg(formData).catch((error) => {
       Sentry.captureException(error)
       form.setError('root', {
         message: 'Something went wrong, please try again.',
@@ -244,43 +221,11 @@ export function ProductDetailsStep() {
       return false
     })
     if (!success) {
-      setLoading(null)
       setLaunch('idle')
     }
   }
 
-  const onSubmit = async (formData: FormSchema) => {
-    const result = await aup.validate({
-      product_description: formData.productDescription,
-      selling_categories: formData.sellingCategories,
-      pricing_models: formData.pricingModel,
-    })
-
-    if (!result.ok) {
-      form.setError('root', {
-        message: 'Something went wrong, please try again.',
-      })
-      return
-    }
-
-    if (result.verdict === 'DENY' || result.verdict === 'CLARIFY') return
-
-    setLoading('submitting')
-    await launchOrg(formData, result.verdict)
-  }
-
-  const onContinueAnyway = async () => {
-    setLoading('submitting-anyway')
-    await launchOrg(form.getValues(), aup.verdict)
-  }
-
   const charCount = productDescription?.length ?? 0
-  const canContinueAnyway =
-    Boolean(aup.verdict) &&
-    aup.history.length >= 2 &&
-    productDescription.trim().length >= MIN_LENGTH &&
-    !aup.isValidating
-
   const counterColor = useMemo(() => {
     if (charCount > MAX_LENGTH) return 'danger'
     if (charCount > 0 && charCount < MIN_LENGTH) return 'warning'
@@ -304,39 +249,20 @@ export function ProductDetailsStep() {
           )
         }
         actions={
-          <Box alignItems="center" justifyContent="end" flexWrap="wrap" gap="s">
-            <Box alignSelf="end">
-              <Button
-                type="submit"
-                form="product-details"
-                onClick={() => form.clearErrors()}
-                loading={aup.isValidating || loading === 'submitting'}
-                disabled={
-                  loading === 'submitting-anyway' ||
-                  blockedSelected.length > 0 ||
-                  sellingCategories.length === 0 ||
-                  pricingModel.length === 0 ||
-                  productDescription.trim().length < MIN_LENGTH
-                }
-              >
-                {aup.verdict ? 'Review again' : 'Launch Dashboard'}
-              </Button>
-            </Box>
-
-            {canContinueAnyway && (
-              <Box alignSelf="end">
-                <Button
-                  variant="ghost"
-                  type="button"
-                  onClick={onContinueAnyway}
-                  disabled={loading === 'submitting'}
-                  loading={loading === 'submitting-anyway'}
-                >
-                  Continue anyway
-                </Button>
-              </Box>
-            )}
-          </Box>
+          <Button
+            type="submit"
+            form="product-details"
+            onClick={() => form.clearErrors()}
+            loading={launch === 'creating'}
+            disabled={
+              launch !== 'idle' ||
+              sellingCategories.length === 0 ||
+              pricingModel.length === 0 ||
+              productDescription.trim().length < MIN_LENGTH
+            }
+          >
+            Launch Dashboard
+          </Button>
         }
       >
         <Box
@@ -349,15 +275,11 @@ export function ProductDetailsStep() {
           <Box flexDirection="column" rowGap="m">
             <FormLabel>What are you selling?</FormLabel>
             <ChipSelect
-              options={SELLING_CATEGORIES.map((c) => c.name)}
+              options={SELLING_CATEGORIES}
               selected={sellingCategories}
               onChange={(val) => setValue('sellingCategories', val)}
             />
           </Box>
-
-          {blockedSelected.length > 0 && (
-            <AUPBlocker categories={blockedSelected} />
-          )}
 
           <FormField
             control={control}
@@ -384,25 +306,6 @@ export function ProductDetailsStep() {
               </FormItem>
             )}
           />
-
-          {aup.verdict && (
-            <Alert
-              variant="warning"
-              title={
-                aup.verdict === 'CLARIFY'
-                  ? 'Please clarify your use case'
-                  : 'Use case not supported'
-              }
-              description={aup.message}
-            />
-          )}
-
-          {canContinueAnyway && (
-            <Text variant="caption" color="muted">
-              You can continue setting up your account, but it may require
-              manual review before you can accept payments.
-            </Text>
-          )}
 
           <Box flexDirection="column" rowGap="m">
             <FormLabel>Pricing model</FormLabel>

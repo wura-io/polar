@@ -23,7 +23,7 @@ Polar is especially interested in vulnerabilities that let an attacker do any of
 
 - Bypass authentication, gain privileges, or take over an account.
 - Access another organization's resources or expose private customer data.
-- Redirect payouts, issue unauthorized refunds, or otherwise move funds without permission.
+- Route charges to the wrong provider account or issue unauthorized refunds.
 - Bypass payment or entitlement checks to obtain paid products or benefits.
 
 ## Test safely
@@ -45,7 +45,7 @@ Include these details so Polar can reproduce the result.
 5. **Observed result.** Show what you could read, change, or obtain. Redact secrets and personal data from requests, responses, and screenshots.
 6. **Business impact and limitations.** Who could be affected? Explain any timing constraints or controls that limit the impact.
 
-For example, if you could change a payout setting, say which role you used and whether a separate approval was still required. Changing a setting alone doesn't establish that an attacker can redirect funds.
+For example, if you could change a provider connection, say which role you used and whether that change affected payment routing.
 
 Verify each finding yourself, including findings suggested by AI. Unverified tool output, speculative attack chains, and code excerpts alone don't qualify for a reward.
 
@@ -67,7 +67,7 @@ Polar considers two factors. **Business impact** measures the harm an attacker c
 | Limited | Exposure of non-sensitive metadata or a minor, reversible permission violation |
 | Material | Unauthorized access to a single sensitive customer record or a paid product |
 | Severe | Takeover of one organization or exposure of many sensitive customer records |
-| Critical | Takeover of arbitrary organizations or diversion of payouts across merchants |
+| Critical | Takeover of arbitrary organizations or diversion of payments across merchants |
 
 ### Practical exploitability
 

@@ -292,33 +292,6 @@ class TestDeleteOrganizationDomain:
         assert response.json()["pagination"]["total_count"] == 0
 
     @pytest.mark.auth
-    async def test_unregisters_payment_method_domains(
-        self,
-        mocker: MockerFixture,
-        client: AsyncClient,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        enqueue_job_mock = mocker.patch("polar.organization_domain.service.enqueue_job")
-        organization.embed_hosts = ["acme.com", "*.acme.com"]
-        await save_fixture(organization)
-        domain = OrganizationDomain(
-            organization=organization, domain="acme.com", verified_at=utc_now()
-        )
-        await save_fixture(domain)
-
-        response = await client.delete(
-            f"/v1/organizations/{organization.id}/domains/{domain.id}"
-        )
-
-        assert response.status_code == 204
-        enqueue_job_mock.assert_called_once_with(
-            "organization_domain.unregister_payment_method_domains",
-            domains=["acme.com"],
-        )
-
-    @pytest.mark.auth
     async def test_last_verified_domain_sso_enforced(
         self,
         client: AsyncClient,
@@ -555,7 +528,6 @@ class TestVerifyOrganizationDomain:
             "polar.organization_domain.service._lookup_txt",
             return_value={"v=spf1 -all", "TOKEN"},
         )
-        enqueue_job_mock = mocker.patch("polar.organization_domain.service.enqueue_job")
         organization.embed_hosts = [
             "localhost:3000",
             "acme.com",
@@ -584,10 +556,6 @@ class TestVerifyOrganizationDomain:
             "notacme.com",
             "*.acme.com",
         ]
-        enqueue_job_mock.assert_called_once_with(
-            "organization_domain.register_payment_method_domains",
-            domains=["acme.com", "shop.acme.com"],
-        )
 
     @pytest.mark.auth
     async def test_valid_subdomain(
@@ -601,7 +569,6 @@ class TestVerifyOrganizationDomain:
         mocker.patch(
             "polar.organization_domain.service._lookup_txt", return_value={"TOKEN"}
         )
-        enqueue_job_mock = mocker.patch("polar.organization_domain.service.enqueue_job")
         domain = OrganizationDomain(
             organization=organization,
             domain="shop.acme.com",
@@ -613,10 +580,6 @@ class TestVerifyOrganizationDomain:
             f"/v1/organizations/{organization.id}/domains/{domain.id}/verify"
         )
         assert response.status_code == 200
-        enqueue_job_mock.assert_called_once_with(
-            "organization_domain.register_payment_method_domains",
-            domains=["shop.acme.com"],
-        )
 
     @pytest.mark.auth
     async def test_valid_concurrent_embed_hosts_update(

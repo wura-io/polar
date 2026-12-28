@@ -70,10 +70,6 @@ export const command = Command.make(
           'customer_billing_address JSON: {"country": "AD" | "AE" | "AF" | "AG" | "AI" | ..., ...}',
         ),
       ),
-      customer_tax_id: nullableStringFlag('customer-tax-id').pipe(
-        Flag.optional,
-        Flag.withDescription('customer_tax_id'),
-      ),
       locale: nullableStringFlag('locale').pipe(
         Flag.optional,
         Flag.withDescription('locale'),
@@ -299,7 +295,6 @@ export const command = Command.make(
         customer_email: config.input.customer_email,
         customer_billing_name: config.input.customer_billing_name,
         customer_billing_address: config.input.customer_billing_address,
-        customer_tax_id: config.input.customer_tax_id,
         locale: config.input.locale,
         trial_interval: config.input.trial_interval,
         trial_interval_count: config.input.trial_interval_count,

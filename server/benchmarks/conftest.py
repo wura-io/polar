@@ -27,10 +27,8 @@ from tests.fixtures.database import (
     save_fixture_factory,
 )
 from tests.fixtures.random_objects import (
-    create_account,
     create_meter,
     create_organization,
-    create_user,
 )
 
 DATABASE = "benchmarks"
@@ -125,9 +123,7 @@ def save_fixture(session: AsyncSession) -> SaveFixture:
 @pytest.fixture
 def organization(run: Run[typing.Any], save_fixture: SaveFixture) -> Organization:
     async def seed() -> Organization:
-        user = await create_user(save_fixture)
-        account = await create_account(save_fixture, user)
-        return await create_organization(save_fixture, account)
+        return await create_organization(save_fixture)
 
     return run(seed())
 

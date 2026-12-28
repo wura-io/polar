@@ -1832,7 +1832,6 @@ export interface paths {
      *     - Base subscription amount
      *     - Metered usage charges
      *     - Applied discounts
-     *     - Calculated taxes
      *     - Total amount
      *
      *     For trialing subscriptions, shows what the first charge will be when the trial ends.
@@ -2034,46 +2033,6 @@ export interface paths {
     patch: operations['products:update']
     trace?: never
   }
-  '/v1/products/name-check': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Check Product Name
-     * @description Warn when a product name suggests a use case the Acceptable Use Policy forbids.
-     */
-    post: operations['products:name_check']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/products/{id}/flagged-name': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Report Flagged Product Name
-     * @description Record that a product was created after its name showed the warning.
-     */
-    post: operations['products:report_flagged_name']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/v1/products/{id}/benefits': {
     parameters: {
       query?: never
@@ -2120,7 +2079,6 @@ export interface paths {
      *     - User's email is anonymized
      *     - User's avatar and metadata are cleared
      *     - User's OAuth accounts are deleted (cascade)
-     *     - User's Account (payout account) is deleted if present
      *
      *     **Scopes**: `user:write`
      */
@@ -2170,23 +2128,6 @@ export interface paths {
     get: operations['users:scopes']
     put?: never
     post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/users/me/identity-verification': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Create Identity Verification */
-    post: operations['users:create_identity_verification']
     delete?: never
     options?: never
     head?: never
@@ -2598,12 +2539,7 @@ export interface paths {
      * Delete Organization
      * @description Request deletion of an organization.
      *
-     *     If the organization has no orders or active subscriptions, it will be
-     *     immediately soft-deleted. If it has an account, the Stripe account will
-     *     be deleted first.
-     *
-     *     If deletion cannot proceed immediately (has orders, subscriptions, or
-     *     Stripe deletion fails), a support ticket will be created for manual handling.
+     *     Organizations with paid orders or active paid subscriptions require support.
      *
      *     **Scopes**: `organizations:write`
      */
@@ -2647,50 +2583,6 @@ export interface paths {
     patch: operations['organizations:update_external']
     trace?: never
   }
-  '/v1/organizations/{id}/account': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Organization Account
-     * @description Get the account for an organization.
-     *
-     *     **Scopes**: `payouts:read` `payouts:write` `transactions:read` `transactions:write`
-     */
-    get: operations['organizations:get_account']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/payout-account': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    /**
-     * Set Organization Payout Account
-     * @description Set the payout account for an organization.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    patch: operations['organizations:set_payout_account']
-    trace?: never
-  }
   '/v1/organizations/{id}/slug': {
     parameters: {
       query?: never
@@ -2717,28 +2609,6 @@ export interface paths {
      *     **Scopes**: `organizations:write`
      */
     patch: operations['organizations:update_slug']
-    trace?: never
-  }
-  '/v1/organizations/{id}/kyc': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Organization KYC Details
-     * @description Get an organization's KYC/compliance details.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['organizations:get_kyc']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
     trace?: never
   }
   '/v1/organizations/{id}/embed-status': {
@@ -2848,28 +2718,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/v1/organizations/{id}/submit-review': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Submit Organization for Review
-     * @description Submit an organization's saved details for review.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    post: operations['organizations:submit_review']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/v1/organizations/{id}/payment-status': {
     parameters: {
       query?: never
@@ -2877,10 +2725,7 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /**
-     * Get Organization Payment Status
-     * @description Get payment status and onboarding steps for an organization.
-     */
+    /** Get Organization Payment Status */
     get: operations['organizations:get_payment_status']
     put?: never
     post?: never
@@ -3019,119 +2864,6 @@ export interface paths {
     patch: operations['organizations:set_member_role']
     trace?: never
   }
-  '/v1/organizations/{id}/ai-validation': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Get AI Validation Status
-     * @description Get the AI validation status. Review runs asynchronously in the background.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    post: operations['organizations:validate_with_ai']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/appeal': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Submit Appeal for Organization Review
-     * @description Submit an appeal for organization review after AI validation failure.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    post: operations['organizations:submit_appeal']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/appeal/human-review': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Request Human Review
-     * @description Open a human-review case after the AI appeal was denied.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    post: operations['organizations:request_human_review']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/review-status': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Organization Review Status
-     * @description Get the current review status and appeal information for an organization.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['organizations:get_review_status']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/review': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Organization Self-Review Checklist
-     * @description Get the merchant self-review checklist state.
-     *
-     *     Powers the account review UI: pre-submission gating checks plus,
-     *     after submission, the AI verdict and appeal state.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['organizations:get_review']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/v1/organizations/{id}/validate-website': {
     parameters: {
       query?: never
@@ -3152,337 +2884,6 @@ export interface paths {
     options?: never
     head?: never
     patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/plans': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List Available Plans
-     * @description List the plans this organization can subscribe to.
-     *
-     *     The free plan is synthesized (no underlying Polar product); selecting it in
-     *     the UI cancels the active subscription instead of creating one.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['organizations:list_plans']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/subscription': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Organization Subscription
-     * @description Get the current Polar subscription for this organization.
-     *
-     *     Returns a synthesized free-plan representation when the organization has no
-     *     active paid subscription. Grandfathered orgs get the "Early Member" variant.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['organizations:get_subscription']
-    put?: never
-    /**
-     * Start Subscription Checkout
-     * @description Create a Polar checkout session for an initial paid subscription.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    post: operations['organizations:start_subscription_checkout']
-    /**
-     * Cancel Organization Subscription
-     * @description Cancel the organization's active subscription at the end of the current period.
-     *
-     *     The organization stays on its paid plan until period end, then transitions
-     *     to the synthesized free plan.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    delete: operations['organizations:cancel_subscription_endpoint']
-    options?: never
-    head?: never
-    /**
-     * Change Organization Plan
-     * @description Change the plan for an organization's existing subscription.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    patch: operations['organizations:change_subscription_plan']
-    trace?: never
-  }
-  '/v1/organizations/{id}/subscription/uncancel': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Uncancel Organization Subscription
-     * @description **Scopes**: `organizations:write`
-     */
-    post: operations['organizations:uncancel_subscription_endpoint']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/startup-program/claim': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Claim Startup Program Discount
-     * @description Claim the Startup Program discount on the Scale plan.
-     *
-     *     Single entry point for the "Switch to Scale" callout regardless of
-     *     current plan:
-     *
-     *     - Free orgs receive a checkout to set up payment (discount attached).
-     *     - Paid orgs get their subscription switched to Scale + discount applied
-     *       directly via PATCH, no checkout needed.
-     *
-     *     Caller passes ``success_url`` / ``return_url`` defensively; they're only
-     *     used on the Free-plan branch.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    post: operations['organizations:claim_startup_program']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/orders': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List Organization Orders
-     * @description List Polar orders billed to this organization.
-     *
-     *     **Scopes**: `payouts:read` `payouts:write` `transactions:read` `transactions:write`
-     */
-    get: operations['organizations:list_orders']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/billing-details': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Organization Billing Details
-     * @description Get the billing name, address, and tax ID used on Polar invoices.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['organizations:get_billing_details']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    /**
-     * Update Organization Billing Details
-     * @description Update the billing name, address, and tax ID used on Polar invoices.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    patch: operations['organizations:update_billing_details']
-    trace?: never
-  }
-  '/v1/organizations/{id}/payment-methods': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List Organization Payment Methods
-     * @description List the saved payment methods used to pay Polar invoices.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['organizations:list_payment_methods']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/customer-session': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Create Organization Customer Session
-     * @description Create a customer session token bound to this org's Polar billing
-     *     customer. The returned token authenticates against
-     *     `/v1/customer-portal/customers/me/*` for the duration of its TTL.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    post: operations['organizations:create_customer_session']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/payment-methods/{payment_method_id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    post?: never
-    /**
-     * Delete Organization Payment Method
-     * @description Delete a saved payment method used to pay Polar invoices.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    delete: operations['organizations:delete_payment_method']
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/payment-methods/{payment_method_id}/default': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Set Default Organization Payment Method
-     * @description Set the default payment method used to pay Polar invoices.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    post: operations['organizations:set_default_payment_method']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/orders/{order_id}/invoice': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Organization Order Invoice
-     * @description Get the invoice URL for a Polar order belonging to this organization.
-     *
-     *     **Scopes**: `payouts:read` `payouts:write` `transactions:read` `transactions:write`
-     */
-    get: operations['organizations:get_order_invoice']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/benefit-grants': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List Organization Benefit Grants
-     * @description List Slack shared channel benefit grants attached to this org's Polar
-     *     subscription.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['organizations:list_benefit_grants']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/organizations/{id}/benefit-grants/{benefit_grant_id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    /**
-     * Update Organization Benefit Grant
-     * @description Set the Slack admin email that should receive the Slack Connect invite
-     *     for this benefit grant.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    patch: operations['organizations:update_benefit_grant']
     trace?: never
   }
   '/v1/customer-meters/': {
@@ -3575,6 +2976,70 @@ export interface paths {
      *     **Scopes**: `customers:write`
      */
     post: operations['customer_meters:reverse_credit']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/metrics/net-sales': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Net Sales
+     * @description Sales before provider fees, in minor units. Not a settlement statement.
+     *
+     *     **Scopes**: `metrics:read`
+     */
+    get: operations['metrics:net_sales']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/metrics/net-sales/export': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Export Net Sales
+     * @description **Scopes**: `metrics:read`
+     */
+    get: operations['metrics:export_net_sales']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/metrics/net-sales/activity': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Export Net Sales Activity
+     * @description Trace the report to orders, payments and adjustments without customer details.
+     *
+     *     **Scopes**: `metrics:read`
+     */
+    get: operations['metrics:export_net_sales_activity']
+    put?: never
+    post?: never
     delete?: never
     options?: never
     head?: never
@@ -4450,31 +3915,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/v1/disputes/{id}/accept': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Accept Dispute
-     * @description Accept a dispute, conceding the chargeback.
-     *
-     *     Closes the dispute with the processor (settling it as `lost`) and records
-     *     the merchant's decision on the dispute's support case.
-     *
-     *     **Scopes**: `disputes:write`
-     */
-    post: operations['disputes:accept']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/v1/refunds/': {
     parameters: {
       query?: never
@@ -4492,7 +3932,7 @@ export interface paths {
     put?: never
     /**
      * Create Refund
-     * @description Create a refund.
+     * @description Request a full refund of a payment on its original Asaas connection.
      *
      *     **Scopes**: `refunds:write`
      */
@@ -4958,162 +4398,6 @@ export interface paths {
     patch: operations['checkout-links:update']
     trace?: never
   }
-  '/v1/payouts/': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List
-     * @description List payouts.
-     *
-     *     **Scopes**: `payouts:read`
-     */
-    get: operations['payouts:list']
-    put?: never
-    /**
-     * Create
-     * @description **Scopes**: `payouts:write`
-     */
-    post: operations['payouts:create']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/payouts/estimate': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Estimate
-     * @description **Scopes**: `payouts:read`
-     */
-    get: operations['payouts:get_estimate']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/payouts/{id}/csv': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Export Payout as CSV
-     * @description **Scopes**: `payouts:read`
-     */
-    get: operations['payouts:get_csv']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/payouts/{id}/invoice': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Invoice
-     * @description Get an order's invoice data.
-     *
-     *     **Scopes**: `payouts:read`
-     */
-    get: operations['payouts:invoice']
-    put?: never
-    /**
-     * Generate Invoice
-     * @description Trigger generation of an order's invoice.
-     *
-     *     **Scopes**: `payouts:write`
-     */
-    post: operations['payouts:generate_invoice']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/transactions/search': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Search Transactions
-     * @description **Scopes**: `transactions:read`
-     */
-    get: operations['transactions:search_transactions']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/transactions/export': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Export Transactions
-     * @description Export transactions as a CSV file.
-     *
-     *     **Scopes**: `transactions:read`
-     */
-    get: operations['transactions:export']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/transactions/summary': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Summary
-     * @description **Scopes**: `transactions:read`
-     */
-    get: operations['transactions:get_summary']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/v1/auth/{slug}/start': {
     parameters: {
       query?: never
@@ -5415,111 +4699,6 @@ export interface paths {
      *     **Scopes**: `customer_sessions:write`
      */
     post: operations['customer-sessions:create']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/payout-accounts/': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List
-     * @description List payout accounts accessible to the authenticated user.
-     */
-    get: operations['payout_accounts:list']
-    put?: never
-    /** Create */
-    post: operations['payout_accounts:create']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/payout-accounts/{id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get
-     * @description **Scopes**: `payouts:read` `payouts:write`
-     */
-    get: operations['payout_accounts:get']
-    put?: never
-    post?: never
-    /**
-     * Delete
-     * @description **Scopes**: `payouts:write`
-     */
-    delete: operations['payout_accounts:delete']
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/payout-accounts/{id}/sync': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Sync
-     * @description **Scopes**: `payouts:write`
-     */
-    post: operations['payout_accounts:sync']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/payout-accounts/{id}/onboarding-link': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Onboarding Link
-     * @description **Scopes**: `payouts:write`
-     */
-    post: operations['payout_accounts:onboarding_link']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/payout-accounts/{id}/dashboard-link': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Dashboard Link
-     * @description **Scopes**: `payouts:write`
-     */
-    post: operations['payout_accounts:dashboard_link']
     delete?: never
     options?: never
     head?: never
@@ -6180,50 +5359,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/v1/wallets/': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List Wallets
-     * @description List wallets.
-     *
-     *     **Scopes**: `wallets:read`
-     */
-    get: operations['wallets:list']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/wallets/{id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Wallet
-     * @description Get a wallet by ID.
-     *
-     *     **Scopes**: `wallets:read`
-     */
-    get: operations['wallets:get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/v1/event-types/': {
     parameters: {
       query?: never
@@ -6395,350 +5530,6 @@ export interface paths {
      *     **Scopes**: `members:write`
      */
     patch: operations['customers:members:update_external']
-    trace?: never
-  }
-  '/v1/taxes/jurisdictions': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List Tax Jurisdictions
-     * @description **Scopes**: `transactions:read`
-     */
-    get: operations['taxes:list_jurisdictions']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/taxes/summary': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Tax Summary
-     * @description **Scopes**: `transactions:read`
-     */
-    get: operations['taxes:get_summary']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List Merchant Migrations
-     * @description **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['merchant-migrations:list']
-    put?: never
-    /**
-     * Create Merchant Migration
-     * @description **Scopes**: `organizations:write`
-     */
-    post: operations['merchant-migrations:create']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Merchant Migration
-     * @description **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['merchant-migrations:get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    /**
-     * Update Merchant Migration
-     * @description **Scopes**: `organizations:write`
-     */
-    patch: operations['merchant-migrations:update']
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/precheck': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Run Merchant Migration Pre-check
-     * @description **Scopes**: `organizations:write`
-     */
-    post: operations['merchant-migrations:precheck']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/import': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Import Merchant Migration Catalog
-     * @description **Scopes**: `organizations:write`
-     */
-    post: operations['merchant-migrations:import_catalog']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/customer-ids.csv': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Export Merchant Migration Customer IDs
-     * @description One imported Stripe customer ID per row, no header — for Stripe Copy upload.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    get: operations['merchant-migrations:export_customer_ids']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/benefits': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List Merchant Migration Benefits
-     * @description **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['merchant-migrations:benefits']
-    put?: never
-    /**
-     * Set Up Merchant Migration Benefits
-     * @description **Scopes**: `organizations:write`
-     */
-    post: operations['merchant-migrations:set_up_benefits']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/finish': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Finish Merchant Migration Without Subscriptions
-     * @description **Scopes**: `organizations:write`
-     */
-    post: operations['merchant-migrations:finish']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/pan-transfer': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Merchant Migration Card Transfer
-     * @description **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['merchant-migrations:pan_transfer']
-    put?: never
-    /**
-     * Start Merchant Migration Card Transfer
-     * @description **Scopes**: `organizations:write`
-     */
-    post: operations['merchant-migrations:start_pan_transfer']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/pan-transfer/steps/{key}/complete': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Complete Merchant Migration Card Transfer Step
-     * @description **Scopes**: `organizations:write`
-     */
-    post: operations['merchant-migrations:complete_pan_transfer_step']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/cutover': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Merchant Migration Switch
-     * @description **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['merchant-migrations:get_cutover']
-    put?: never
-    /**
-     * Switch Merchant Migration Subscriptions
-     * @description **Scopes**: `organizations:write`
-     */
-    post: operations['merchant-migrations:start_cutover']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/records/summary': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Summarize Merchant Migration Records
-     * @description **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['merchant-migrations:records_summary']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/records': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * List Merchant Migration Records
-     * @description **Scopes**: `organizations:read` `organizations:write`
-     */
-    get: operations['merchant-migrations:records']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/records/tax-behavior': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Set Tax Behavior on Merchant Migration Subscriptions
-     * @description Set the tax behavior on every subscription that hasn't switched yet.
-     *
-     *     **Scopes**: `organizations:write`
-     */
-    post: operations['merchant-migrations:set_tax_behavior']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/merchant-migrations/{id}/records/{record_id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    /**
-     * Update Merchant Migration Record
-     * @description **Scopes**: `organizations:write`
-     */
-    patch: operations['merchant-migrations:update_record']
     trace?: never
   }
   '/v1/search': {
@@ -6960,50 +5751,6 @@ export interface paths {
     }
     /** Integrations.Github Repository Benefit.Installation Callback */
     get: operations['integrations_github_repository_benefit:integrations.github_repository_benefit.installation_callback']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/v1/accounts/{id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get
-     * @description **Scopes**: `payouts:read` `payouts:write` `transactions:read` `transactions:write`
-     */
-    get: operations['accounts:get']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    /**
-     * Patch
-     * @description **Scopes**: `payouts:write` `transactions:write`
-     */
-    patch: operations['accounts:patch']
-    trace?: never
-  }
-  '/v1/accounts/{id}/credits': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Get Credits
-     * @description **Scopes**: `payouts:read` `payouts:write` `transactions:read` `transactions:write`
-     */
-    get: operations['accounts:get_credits']
     put?: never
     post?: never
     delete?: never
@@ -9017,93 +7764,6 @@ export interface webhooks {
 }
 export interface components {
   schemas: {
-    /** Account */
-    Account: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /** Billing Name */
-      billing_name: string | null
-      billing_address: components['schemas']['Address'] | null
-      /** Billing Additional Info */
-      billing_additional_info: string | null
-      /** Billing Notes */
-      billing_notes: string | null
-      /** Currency */
-      currency: string
-      /** Credit Balance */
-      credit_balance: number
-      /**
-       * Payout Interval
-       * @description Minimum delay, in seconds, between two payout requests.
-       */
-      payout_interval: number
-      /**
-       * Payout Transaction Delay
-       * Format: duration
-       * @description Delay after which a transaction becomes available for payout.
-       */
-      payout_transaction_delay: string
-    }
-    /** AccountCredit */
-    AccountCredit: {
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string
-      /** Title */
-      title: string
-      /** Amount */
-      amount: number
-      /** Used */
-      used: number
-      /**
-       * Granted At
-       * Format: date-time
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      granted_at: string
-      /** Expires At */
-      expires_at: string | null
-      /** Revoked At */
-      revoked_at: string | null
-    }
-    /** AccountUpdate */
-    AccountUpdate: {
-      /**
-       * Billing Name
-       * @description Billing name that should appear on the reverse invoice.
-       */
-      billing_name?: string | null
-      /** @description Billing address that should appear on the reverse invoice. */
-      billing_address?: components['schemas']['AddressInput'] | null
-      /**
-       * Billing Additional Info
-       * @description Additional information that should appear on the reverse invoice.
-       */
-      billing_additional_info?: string | null
-      /**
-       * Billing Notes
-       * @description Notes that should appear on the reverse invoice.
-       */
-      billing_notes?: string | null
-    }
     /** Address */
     Address: {
       /** Line1 */
@@ -9886,22 +8546,6 @@ export interface components {
       /** Detail */
       detail: string
     }
-    /**
-     * AppealDecision
-     * @enum {string}
-     */
-    AppealDecision: 'approved' | 'rejected'
-    /** AppealNotRejectedError */
-    AppealNotRejectedError: {
-      /**
-       * Error
-       * @example AppealNotRejectedError
-       * @constant
-       */
-      error: 'AppealNotRejectedError'
-      /** Detail */
-      detail: string
-    }
     /** AsaasClientError */
     AsaasClientError: {
       /**
@@ -10040,10 +8684,6 @@ export interface components {
        *       "checkout_links:write": "Create or modify checkout links",
        *       "checkouts:read": "Read checkout sessions",
        *       "checkouts:write": "Create or modify checkout sessions",
-       *       "transactions:read": "Read transactions",
-       *       "transactions:write": "Create or modify transactions",
-       *       "payouts:read": "Read payouts",
-       *       "payouts:write": "Create or modify payouts",
        *       "products:read": "Read products",
        *       "products:write": "Create or modify products",
        *       "benefits:read": "Read benefits",
@@ -10062,8 +8702,6 @@ export interface components {
        *       "customers:write": "Create or modify customers",
        *       "members:read": "Read members",
        *       "members:write": "Create or modify members",
-       *       "wallets:read": "Read wallets",
-       *       "wallets:write": "Create or modify wallets",
        *       "disputes:read": "Read disputes",
        *       "disputes:write": "Create or modify disputes",
        *       "customer_meters:read": "Read customer meters",
@@ -10133,10 +8771,6 @@ export interface components {
        *       "checkout_links:write": "Create or modify checkout links",
        *       "checkouts:read": "Read checkout sessions",
        *       "checkouts:write": "Create or modify checkout sessions",
-       *       "transactions:read": "Read transactions",
-       *       "transactions:write": "Create or modify transactions",
-       *       "payouts:read": "Read payouts",
-       *       "payouts:write": "Create or modify payouts",
        *       "products:read": "Read products",
        *       "products:write": "Create or modify products",
        *       "benefits:read": "Read benefits",
@@ -10155,8 +8789,6 @@ export interface components {
        *       "customers:write": "Create or modify customers",
        *       "members:read": "Read members",
        *       "members:write": "Create or modify members",
-       *       "wallets:read": "Read wallets",
-       *       "wallets:write": "Create or modify wallets",
        *       "disputes:read": "Read disputes",
        *       "disputes:write": "Create or modify disputes",
        *       "customer_meters:read": "Read customer meters",
@@ -10224,10 +8856,6 @@ export interface components {
       | 'checkout_links:write'
       | 'checkouts:read'
       | 'checkouts:write'
-      | 'transactions:read'
-      | 'transactions:write'
-      | 'payouts:read'
-      | 'payouts:write'
       | 'products:read'
       | 'products:write'
       | 'benefits:read'
@@ -10246,8 +8874,6 @@ export interface components {
       | 'customers:write'
       | 'members:read'
       | 'members:write'
-      | 'wallets:read'
-      | 'wallets:write'
       | 'disputes:read'
       | 'disputes:write'
       | 'customer_meters:read'
@@ -10299,584 +8925,6 @@ export interface components {
       error: 'BadRequest'
       /** Detail */
       detail: string
-    }
-    /**
-     * BalanceCreditOrderEvent
-     * @description An event created by Polar when an order is paid via customer balance.
-     */
-    BalanceCreditOrderEvent: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Timestamp
-       * Format: date-time
-       * @description The timestamp of the event.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      timestamp: string
-      /**
-       * Organization Id
-       * Format: uuid4
-       * @description The ID of the organization owning the event.
-       * @example 1dbfc517-0bbf-4301-9ba8-555ca42b9737
-       */
-      organization_id: string
-      /**
-       * Customer Id
-       * @description ID of the customer in your Polar organization associated with the event.
-       */
-      customer_id: string | null
-      /** @description The customer associated with the event. */
-      customer: components['schemas']['Customer'] | null
-      /**
-       * External Customer Id
-       * @description ID of the customer in your system associated with the event.
-       */
-      external_customer_id: string | null
-      /**
-       * Member Id
-       * @description ID of the member within the customer's organization who performed the action inside B2B.
-       */
-      member_id?: string | null
-      /**
-       * External Member Id
-       * @description ID of the member in your system within the customer's organization who performed the action inside B2B.
-       */
-      external_member_id?: string | null
-      /**
-       * Child Count
-       * @description Number of direct child events linked to this event.
-       * @default 0
-       */
-      child_count: number
-      /**
-       * Parent Id
-       * @description The ID of the parent event.
-       */
-      parent_id?: string | null
-      /**
-       * Label
-       * @description Human readable label of the event type.
-       */
-      label: string
-      /**
-       * Source
-       * @description The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-       * @constant
-       */
-      source: 'system'
-      /**
-       * @description The name of the event. (enum property replaced by openapi-typescript)
-       * @enum {string}
-       */
-      name: 'balance.credit_order'
-      metadata: components['schemas']['BalanceCreditOrderMetadata']
-    }
-    /** BalanceCreditOrderMetadata */
-    BalanceCreditOrderMetadata: {
-      /** Order Id */
-      order_id: string
-      /** Product Id */
-      product_id?: string
-      /** Subscription Id */
-      subscription_id?: string
-      /** Amount */
-      amount: number
-      /** Currency */
-      currency: string
-      /** Tax Amount */
-      tax_amount: number
-      /** Tax State */
-      tax_state?: string | null
-      /** Tax Country */
-      tax_country?: string | null
-      /** Fee */
-      fee: number
-      /** Exchange Rate */
-      exchange_rate?: number
-    }
-    /**
-     * BalanceDisputeEvent
-     * @description An event created by Polar when an order is disputed.
-     */
-    BalanceDisputeEvent: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Timestamp
-       * Format: date-time
-       * @description The timestamp of the event.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      timestamp: string
-      /**
-       * Organization Id
-       * Format: uuid4
-       * @description The ID of the organization owning the event.
-       * @example 1dbfc517-0bbf-4301-9ba8-555ca42b9737
-       */
-      organization_id: string
-      /**
-       * Customer Id
-       * @description ID of the customer in your Polar organization associated with the event.
-       */
-      customer_id: string | null
-      /** @description The customer associated with the event. */
-      customer: components['schemas']['Customer'] | null
-      /**
-       * External Customer Id
-       * @description ID of the customer in your system associated with the event.
-       */
-      external_customer_id: string | null
-      /**
-       * Member Id
-       * @description ID of the member within the customer's organization who performed the action inside B2B.
-       */
-      member_id?: string | null
-      /**
-       * External Member Id
-       * @description ID of the member in your system within the customer's organization who performed the action inside B2B.
-       */
-      external_member_id?: string | null
-      /**
-       * Child Count
-       * @description Number of direct child events linked to this event.
-       * @default 0
-       */
-      child_count: number
-      /**
-       * Parent Id
-       * @description The ID of the parent event.
-       */
-      parent_id?: string | null
-      /**
-       * Label
-       * @description Human readable label of the event type.
-       */
-      label: string
-      /**
-       * Source
-       * @description The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-       * @constant
-       */
-      source: 'system'
-      /**
-       * @description The name of the event. (enum property replaced by openapi-typescript)
-       * @enum {string}
-       */
-      name: 'balance.dispute'
-      metadata: components['schemas']['BalanceDisputeMetadata']
-    }
-    /** BalanceDisputeMetadata */
-    BalanceDisputeMetadata: {
-      /** Transaction Id */
-      transaction_id: string
-      /** Dispute Id */
-      dispute_id: string
-      /** Order Id */
-      order_id?: string
-      /** Order Created At */
-      order_created_at?: string
-      /** Product Id */
-      product_id?: string
-      /** Subscription Id */
-      subscription_id?: string
-      /** Amount */
-      amount: number
-      /** Currency */
-      currency: string
-      /** Presentment Amount */
-      presentment_amount: number
-      /** Presentment Currency */
-      presentment_currency: string
-      /** Tax Amount */
-      tax_amount: number
-      /** Tax State */
-      tax_state?: string | null
-      /** Tax Country */
-      tax_country?: string | null
-      /** Fee */
-      fee: number
-      /** Exchange Rate */
-      exchange_rate?: number
-    }
-    /**
-     * BalanceDisputeReversalEvent
-     * @description An event created by Polar when a dispute is won and funds are reinstated.
-     */
-    BalanceDisputeReversalEvent: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Timestamp
-       * Format: date-time
-       * @description The timestamp of the event.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      timestamp: string
-      /**
-       * Organization Id
-       * Format: uuid4
-       * @description The ID of the organization owning the event.
-       * @example 1dbfc517-0bbf-4301-9ba8-555ca42b9737
-       */
-      organization_id: string
-      /**
-       * Customer Id
-       * @description ID of the customer in your Polar organization associated with the event.
-       */
-      customer_id: string | null
-      /** @description The customer associated with the event. */
-      customer: components['schemas']['Customer'] | null
-      /**
-       * External Customer Id
-       * @description ID of the customer in your system associated with the event.
-       */
-      external_customer_id: string | null
-      /**
-       * Member Id
-       * @description ID of the member within the customer's organization who performed the action inside B2B.
-       */
-      member_id?: string | null
-      /**
-       * External Member Id
-       * @description ID of the member in your system within the customer's organization who performed the action inside B2B.
-       */
-      external_member_id?: string | null
-      /**
-       * Child Count
-       * @description Number of direct child events linked to this event.
-       * @default 0
-       */
-      child_count: number
-      /**
-       * Parent Id
-       * @description The ID of the parent event.
-       */
-      parent_id?: string | null
-      /**
-       * Label
-       * @description Human readable label of the event type.
-       */
-      label: string
-      /**
-       * Source
-       * @description The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-       * @constant
-       */
-      source: 'system'
-      /**
-       * @description The name of the event. (enum property replaced by openapi-typescript)
-       * @enum {string}
-       */
-      name: 'balance.dispute_reversal'
-      metadata: components['schemas']['BalanceDisputeMetadata']
-    }
-    /**
-     * BalanceOrderEvent
-     * @description An event created by Polar when an order is paid.
-     */
-    BalanceOrderEvent: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Timestamp
-       * Format: date-time
-       * @description The timestamp of the event.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      timestamp: string
-      /**
-       * Organization Id
-       * Format: uuid4
-       * @description The ID of the organization owning the event.
-       * @example 1dbfc517-0bbf-4301-9ba8-555ca42b9737
-       */
-      organization_id: string
-      /**
-       * Customer Id
-       * @description ID of the customer in your Polar organization associated with the event.
-       */
-      customer_id: string | null
-      /** @description The customer associated with the event. */
-      customer: components['schemas']['Customer'] | null
-      /**
-       * External Customer Id
-       * @description ID of the customer in your system associated with the event.
-       */
-      external_customer_id: string | null
-      /**
-       * Member Id
-       * @description ID of the member within the customer's organization who performed the action inside B2B.
-       */
-      member_id?: string | null
-      /**
-       * External Member Id
-       * @description ID of the member in your system within the customer's organization who performed the action inside B2B.
-       */
-      external_member_id?: string | null
-      /**
-       * Child Count
-       * @description Number of direct child events linked to this event.
-       * @default 0
-       */
-      child_count: number
-      /**
-       * Parent Id
-       * @description The ID of the parent event.
-       */
-      parent_id?: string | null
-      /**
-       * Label
-       * @description Human readable label of the event type.
-       */
-      label: string
-      /**
-       * Source
-       * @description The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-       * @constant
-       */
-      source: 'system'
-      /**
-       * @description The name of the event. (enum property replaced by openapi-typescript)
-       * @enum {string}
-       */
-      name: 'balance.order'
-      metadata: components['schemas']['BalanceOrderMetadata']
-    }
-    /** BalanceOrderMetadata */
-    BalanceOrderMetadata: {
-      /** Transaction Id */
-      transaction_id: string
-      /** Order Id */
-      order_id: string
-      /** Product Id */
-      product_id?: string
-      /** Subscription Id */
-      subscription_id?: string
-      /** Amount */
-      amount: number
-      /** Net Amount */
-      net_amount?: number
-      /** Currency */
-      currency: string
-      /** Presentment Amount */
-      presentment_amount: number
-      /** Presentment Currency */
-      presentment_currency: string
-      /** Tax Amount */
-      tax_amount: number
-      /** Tax State */
-      tax_state?: string | null
-      /** Tax Country */
-      tax_country?: string | null
-      /** Fee */
-      fee: number
-      /** Exchange Rate */
-      exchange_rate?: number
-    }
-    /**
-     * BalanceRefundEvent
-     * @description An event created by Polar when an order is refunded.
-     */
-    BalanceRefundEvent: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Timestamp
-       * Format: date-time
-       * @description The timestamp of the event.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      timestamp: string
-      /**
-       * Organization Id
-       * Format: uuid4
-       * @description The ID of the organization owning the event.
-       * @example 1dbfc517-0bbf-4301-9ba8-555ca42b9737
-       */
-      organization_id: string
-      /**
-       * Customer Id
-       * @description ID of the customer in your Polar organization associated with the event.
-       */
-      customer_id: string | null
-      /** @description The customer associated with the event. */
-      customer: components['schemas']['Customer'] | null
-      /**
-       * External Customer Id
-       * @description ID of the customer in your system associated with the event.
-       */
-      external_customer_id: string | null
-      /**
-       * Member Id
-       * @description ID of the member within the customer's organization who performed the action inside B2B.
-       */
-      member_id?: string | null
-      /**
-       * External Member Id
-       * @description ID of the member in your system within the customer's organization who performed the action inside B2B.
-       */
-      external_member_id?: string | null
-      /**
-       * Child Count
-       * @description Number of direct child events linked to this event.
-       * @default 0
-       */
-      child_count: number
-      /**
-       * Parent Id
-       * @description The ID of the parent event.
-       */
-      parent_id?: string | null
-      /**
-       * Label
-       * @description Human readable label of the event type.
-       */
-      label: string
-      /**
-       * Source
-       * @description The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-       * @constant
-       */
-      source: 'system'
-      /**
-       * @description The name of the event. (enum property replaced by openapi-typescript)
-       * @enum {string}
-       */
-      name: 'balance.refund'
-      metadata: components['schemas']['BalanceRefundMetadata']
-    }
-    /** BalanceRefundMetadata */
-    BalanceRefundMetadata: {
-      /** Transaction Id */
-      transaction_id: string
-      /** Refund Id */
-      refund_id: string
-      /** Order Id */
-      order_id?: string
-      /** Order Created At */
-      order_created_at?: string
-      /** Product Id */
-      product_id?: string
-      /** Subscription Id */
-      subscription_id?: string
-      /** Amount */
-      amount: number
-      /** Currency */
-      currency: string
-      /** Presentment Amount */
-      presentment_amount: number
-      /** Presentment Currency */
-      presentment_currency: string
-      /** Refundable Amount */
-      refundable_amount?: number
-      /** Tax Amount */
-      tax_amount: number
-      /** Tax State */
-      tax_state?: string | null
-      /** Tax Country */
-      tax_country?: string | null
-      /** Fee */
-      fee: number
-      /** Exchange Rate */
-      exchange_rate?: number
-    }
-    /**
-     * BalanceRefundReversalEvent
-     * @description An event created by Polar when a refund is reverted.
-     */
-    BalanceRefundReversalEvent: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Timestamp
-       * Format: date-time
-       * @description The timestamp of the event.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      timestamp: string
-      /**
-       * Organization Id
-       * Format: uuid4
-       * @description The ID of the organization owning the event.
-       * @example 1dbfc517-0bbf-4301-9ba8-555ca42b9737
-       */
-      organization_id: string
-      /**
-       * Customer Id
-       * @description ID of the customer in your Polar organization associated with the event.
-       */
-      customer_id: string | null
-      /** @description The customer associated with the event. */
-      customer: components['schemas']['Customer'] | null
-      /**
-       * External Customer Id
-       * @description ID of the customer in your system associated with the event.
-       */
-      external_customer_id: string | null
-      /**
-       * Member Id
-       * @description ID of the member within the customer's organization who performed the action inside B2B.
-       */
-      member_id?: string | null
-      /**
-       * External Member Id
-       * @description ID of the member in your system within the customer's organization who performed the action inside B2B.
-       */
-      external_member_id?: string | null
-      /**
-       * Child Count
-       * @description Number of direct child events linked to this event.
-       * @default 0
-       */
-      child_count: number
-      /**
-       * Parent Id
-       * @description The ID of the parent event.
-       */
-      parent_id?: string | null
-      /**
-       * Label
-       * @description Human readable label of the event type.
-       */
-      label: string
-      /**
-       * Source
-       * @description The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestion API.
-       * @constant
-       */
-      source: 'system'
-      /**
-       * @description The name of the event. (enum property replaced by openapi-typescript)
-       * @enum {string}
-       */
-      name: 'balance.refund_reversal'
-      metadata: components['schemas']['BalanceRefundMetadata']
     }
     /** BaseFactor */
     BaseFactor: {
@@ -15094,28 +13142,6 @@ export interface components {
      * @enum {string}
      */
     BenefitVisibility: 'draft' | 'private' | 'public'
-    /** BenefitsNotReady */
-    BenefitsNotReady: {
-      /**
-       * Error
-       * @example BenefitsNotReady
-       * @constant
-       */
-      error: 'BenefitsNotReady'
-      /** Detail */
-      detail: string
-    }
-    /** BenefitsUnavailable */
-    BenefitsUnavailable: {
-      /**
-       * Error
-       * @example BenefitsUnavailable
-       * @constant
-       */
-      error: 'BenefitsUnavailable'
-      /** Detail */
-      detail: string
-    }
     /**
      * BillingAddressFieldMode
      * @enum {string}
@@ -15187,24 +13213,6 @@ export interface components {
       /** Detail */
       detail: string
     }
-    /**
-     * CanonicalDiscountDuration
-     * @enum {string}
-     */
-    CanonicalDiscountDuration: 'once' | 'forever' | 'repeating'
-    /**
-     * CanonicalPaymentMethodType
-     * @enum {string}
-     */
-    CanonicalPaymentMethodType:
-      | 'card'
-      | 'kr_card'
-      | 'us_bank_account'
-      | 'sepa_debit'
-      | 'bacs_debit'
-      | 'link'
-      | 'paypal'
-      | 'other'
     /**
      * CardPayment
      * @description Schema of a payment with a card payment method.
@@ -15328,17 +13336,6 @@ export interface components {
        * @example google_pay
        */
       wallet: string | null
-    }
-    /** CaseAlreadyExistsError */
-    CaseAlreadyExistsError: {
-      /**
-       * Error
-       * @example CaseAlreadyExistsError
-       * @constant
-       */
-      error: 'CaseAlreadyExistsError'
-      /** Detail */
-      detail: string
     }
     /** CaseClosedError */
     CaseClosedError: {
@@ -15470,28 +13467,6 @@ export interface components {
       benefits: components['schemas']['CatalogChangeCounts']
       /** @description Changes to meters. */
       meters: components['schemas']['CatalogChangeCounts']
-    }
-    /** CatalogImportBlocked */
-    CatalogImportBlocked: {
-      /**
-       * Error
-       * @example CatalogImportBlocked
-       * @constant
-       */
-      error: 'CatalogImportBlocked'
-      /** Detail */
-      detail: string
-    }
-    /** CatalogImportNotReady */
-    CatalogImportNotReady: {
-      /**
-       * Error
-       * @example CatalogImportNotReady
-       * @constant
-       */
-      error: 'CatalogImportNotReady'
-      /** Detail */
-      detail: string
     }
     /** CatalogMeter */
     CatalogMeter: {
@@ -15952,8 +13927,13 @@ export interface components {
       custom_field_data?: {
         [key: string]: string | number | boolean | null
       }
-      /** @description Payment processor used. */
-      payment_processor: components['schemas']['PaymentProcessor']
+      /**
+       * Payment Processor
+       * @description The selected processor. Unconfigured sessions cannot collect payments or save cards.
+       */
+      payment_processor:
+        | components['schemas']['PaymentProcessor']
+        | 'unconfigured'
       /**
        * @description Status of the checkout session.
        *
@@ -15998,7 +13978,7 @@ export interface components {
       embed_origin: string | null
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes.
+       * @description Amount in cents, before discounts.
        */
       amount: number
       /**
@@ -16038,19 +14018,12 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Amount in cents, after discounts but before taxes.
+       * @description Amount in cents, after discounts.
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it.
-       */
-      tax_amount: number | null
-      /** @description Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated. */
-      tax_behavior: components['schemas']['TaxBehavior'] | null
-      /**
        * Total Amount
-       * @description Amount in cents, after discounts and taxes.
+       * @description Amount in cents, after discounts.
        */
       total_amount: number
       /**
@@ -16148,8 +14121,6 @@ export interface components {
       /** Customer Billing Name */
       customer_billing_name: string | null
       customer_billing_address: components['schemas']['Address'] | null
-      /** Customer Tax Id */
-      customer_tax_id: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -16249,7 +14220,7 @@ export interface components {
       product_id?: string
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       * @description Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices.
        */
       amount?: number
       /**
@@ -16272,8 +14243,6 @@ export interface components {
       customer_billing_name?: string | null
       /** @description Billing address of the customer. */
       customer_billing_address?: components['schemas']['AddressInput']
-      /** Customer Tax Id */
-      customer_tax_id?: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -16327,7 +14296,7 @@ export interface components {
       product_id?: string
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       * @description Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices.
        */
       amount?: number
       /**
@@ -16350,8 +14319,6 @@ export interface components {
       customer_billing_name?: string | null
       /** @description Billing address of the customer. */
       customer_billing_address?: components['schemas']['AddressInput']
-      /** Customer Tax Id */
-      customer_tax_id?: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -16396,7 +14363,7 @@ export interface components {
       product_id?: string
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       * @description Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices.
        */
       amount?: number
       /**
@@ -16419,8 +14386,6 @@ export interface components {
       customer_billing_name?: string | null
       /** @description Billing address of the customer. */
       customer_billing_address?: components['schemas']['AddressInput']
-      /** Customer Tax Id */
-      customer_tax_id?: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -16683,8 +14648,13 @@ export interface components {
        */
       trial_interval_count: number | null
       metadata: components['schemas']['MetadataOutputType']
-      /** @description Payment processor used. */
-      payment_processor: components['schemas']['PaymentProcessor']
+      /**
+       * Payment Processor
+       * @description Processor for the default currency when this link was created. Each new checkout resolves its own connection.
+       */
+      payment_processor:
+        | components['schemas']['PaymentProcessor']
+        | 'unconfigured'
       /**
        * Trial Payment Setup Required
        * @description Whether customers must provide a payment method to start a trial. If `false`, customers can start a trial without entering payment details. If `null`, the product's setting is used.
@@ -16790,12 +14760,6 @@ export interface components {
        * @description Whether customers must provide a payment method to start a trial. If `false`, customers can start a trial without entering payment details. If `null`, the product's setting is used.
        */
       trial_payment_setup_required?: boolean | null
-      /**
-       * Payment Processor
-       * @description Legacy field. Omit it to let the organization and checkout currency determine the payment processor. It cannot override that selection.
-       * @constant
-       */
-      payment_processor?: 'stripe'
       /**
        * Label
        * @description Optional label to distinguish links internally
@@ -17322,8 +15286,6 @@ export interface components {
       /** Customer Billing Name */
       customer_billing_name?: string | null
       customer_billing_address?: components['schemas']['AddressInput'] | null
-      /** Customer Tax Id */
-      customer_tax_id?: string | null
       /**
        * Customer Metadata
        * @description Key-value object allowing you to store additional information that'll be copied to the created customer.
@@ -17505,8 +15467,6 @@ export interface components {
       /** Customer Billing Name */
       customer_billing_name?: string | null
       customer_billing_address?: components['schemas']['AddressInput'] | null
-      /** Customer Tax Id */
-      customer_tax_id?: string | null
       /**
        * Customer Metadata
        * @description Key-value object allowing you to store additional information that'll be copied to the created customer.
@@ -17597,8 +15557,13 @@ export interface components {
       custom_field_data?: {
         [key: string]: string | number | boolean | null
       }
-      /** @description Payment processor used. */
-      payment_processor: components['schemas']['PaymentProcessor']
+      /**
+       * Payment Processor
+       * @description The selected processor. Unconfigured sessions cannot collect payments or save cards.
+       */
+      payment_processor:
+        | components['schemas']['PaymentProcessor']
+        | 'unconfigured'
       /**
        * @description Status of the checkout session.
        *
@@ -17643,7 +15608,7 @@ export interface components {
       embed_origin: string | null
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes.
+       * @description Amount in cents, before discounts.
        */
       amount: number
       /**
@@ -17683,19 +15648,12 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Amount in cents, after discounts but before taxes.
+       * @description Amount in cents, after discounts.
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it.
-       */
-      tax_amount: number | null
-      /** @description Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated. */
-      tax_behavior: components['schemas']['TaxBehavior'] | null
-      /**
        * Total Amount
-       * @description Amount in cents, after discounts and taxes.
+       * @description Amount in cents, after discounts.
        */
       total_amount: number
       /**
@@ -17793,8 +15751,6 @@ export interface components {
       /** Customer Billing Name */
       customer_billing_name: string | null
       customer_billing_address: components['schemas']['Address'] | null
-      /** Customer Tax Id */
-      customer_tax_id: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -17887,8 +15843,13 @@ export interface components {
       custom_field_data?: {
         [key: string]: string | number | boolean | null
       }
-      /** @description Payment processor used. */
-      payment_processor: components['schemas']['PaymentProcessor']
+      /**
+       * Payment Processor
+       * @description The selected processor. Unconfigured sessions cannot collect payments or save cards.
+       */
+      payment_processor:
+        | components['schemas']['PaymentProcessor']
+        | 'unconfigured'
       /**
        * Status
        * @constant
@@ -17928,7 +15889,7 @@ export interface components {
       embed_origin: string | null
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes.
+       * @description Amount in cents, before discounts.
        */
       amount: number
       /**
@@ -17968,19 +15929,12 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Amount in cents, after discounts but before taxes.
+       * @description Amount in cents, after discounts.
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Sales tax amount in cents. If `null`, it means there is no enough information yet to calculate it.
-       */
-      tax_amount: number | null
-      /** @description Tax behavior of the checkout. `inclusive` means the price includes tax, `exclusive` means tax is added on top. If `null`, tax is not yet calculated. */
-      tax_behavior: components['schemas']['TaxBehavior'] | null
-      /**
        * Total Amount
-       * @description Amount in cents, after discounts and taxes.
+       * @description Amount in cents, after discounts.
        */
       total_amount: number
       /**
@@ -18078,8 +16032,6 @@ export interface components {
       /** Customer Billing Name */
       customer_billing_name: string | null
       customer_billing_address: components['schemas']['Address'] | null
-      /** Customer Tax Id */
-      customer_tax_id: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -18177,7 +16129,7 @@ export interface components {
       product_id?: string
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       * @description Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices.
        */
       amount?: number
       /**
@@ -18200,8 +16152,6 @@ export interface components {
       customer_billing_name?: string | null
       /** @description Billing address of the customer. */
       customer_billing_address?: components['schemas']['AddressInput']
-      /** Customer Tax Id */
-      customer_tax_id?: string | null
       /** Locale */
       locale?: string | null
       /** @description The interval unit for the trial period. */
@@ -18310,7 +16260,7 @@ export interface components {
       product_id?: string
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       * @description Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices.
        */
       amount?: number
       /**
@@ -18333,8 +16283,6 @@ export interface components {
       customer_billing_name?: string | null
       /** @description Billing address of the customer. */
       customer_billing_address?: components['schemas']['AddressInput']
-      /** Customer Tax Id */
-      customer_tax_id?: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -19612,8 +17560,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Price Amount
        * @description The price in cents. Set to `0` for a free price. Must be at least the currency's minimum amount.
@@ -19628,7 +17574,6 @@ export interface components {
        */
       amount_type: 'fixed'
       price_currency: components['schemas']['PresentmentCurrency']
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       /** Price Amount */
       price_amount: number
     }
@@ -19644,8 +17589,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Meter
        * @description The `external_id` of a meter declared in the same config.
@@ -19666,7 +17609,6 @@ export interface components {
        */
       amount_type: 'metered_tiers'
       price_currency: components['schemas']['PresentmentCurrency']
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       /** Meter */
       meter: string
       tiers: components['schemas']['ConfigTiersRead']
@@ -19685,8 +17627,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Meter
        * @description The `external_id` of a meter declared in the same config.
@@ -19711,7 +17651,6 @@ export interface components {
        */
       amount_type: 'metered_unit'
       price_currency: components['schemas']['PresentmentCurrency']
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       /** Meter */
       meter: string
       /** Unit Amount */
@@ -19737,8 +17676,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /** @description Tiered pricing based on the purchased seat quantity. */
       tiers: components['schemas']['TiersInput']
       /**
@@ -19756,7 +17693,6 @@ export interface components {
        */
       amount_type: 'seat_based'
       price_currency: components['schemas']['PresentmentCurrency']
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       tiers: components['schemas']['ConfigTiersRead']
       /** Minimum Units */
       minimum_units: number
@@ -19773,8 +17709,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /** @description Tiered pricing based on the purchased unit quantity. */
       tiers: components['schemas']['TiersInput']
       /**
@@ -19801,7 +17735,6 @@ export interface components {
        */
       amount_type: 'unit_based'
       price_currency: components['schemas']['PresentmentCurrency']
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       tiers: components['schemas']['ConfigTiersRead']
       /** Minimum Units */
       minimum_units: number
@@ -20125,16 +18058,10 @@ export interface components {
        * @default usd
        */
       currency: components['schemas']['PresentmentCurrency']
-      /**
-       * @description The organization's default tax behavior, used by prices without their own. Defaults to `location`.
-       * @default location
-       */
-      tax: components['schemas']['TaxBehaviorOption']
     }
     /** ConfigSettingsPaymentsRead */
     ConfigSettingsPaymentsRead: {
       currency: components['schemas']['PresentmentCurrency']
-      tax: components['schemas']['TaxBehaviorOption']
     }
     /** ConfigSettingsRead */
     ConfigSettingsRead: {
@@ -22728,8 +20655,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /** Locale */
       locale?: string | null
       /**
@@ -22790,8 +20715,6 @@ export interface components {
       /** Billing Name */
       billing_name?: string | null
       billing_address?: components['schemas']['AddressInput'] | null
-      /** Tax Id */
-      tax_id?: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -23051,7 +20974,7 @@ export interface components {
       paid: boolean
       /**
        * Subtotal Amount
-       * @description Amount in cents, before discounts and taxes.
+       * @description Amount in cents, before discounts.
        * @example 10000
        */
       subtotal_amount: number
@@ -23063,30 +20986,16 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Amount in cents, after discounts but before taxes.
+       * @description Amount in cents, after discounts.
        * @example 9000
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Sales tax amount in cents.
-       * @example 720
-       */
-      tax_amount: number
-      /** @description Tax behavior of the order. `inclusive` means the price includes tax, `exclusive` means tax is added on top. `null` if tax was not calculated. */
-      tax_behavior: components['schemas']['TaxBehavior'] | null
-      /**
        * Total Amount
-       * @description Amount in cents, after discounts and taxes.
-       * @example 9720
+       * @description Amount in cents, after discounts.
+       * @example 9000
        */
       total_amount: number
-      /**
-       * Applied Balance Amount
-       * @description Customer's balance amount applied to this invoice. Can increase the total amount paid, if the customer has a negative balance,  or decrease it, if the customer has a positive balance.Amount in cents.
-       * @example 0
-       */
-      applied_balance_amount: number
       /**
        * Due Amount
        * @description Amount in cents that is due for this order.
@@ -23100,12 +21009,6 @@ export interface components {
        */
       refunded_amount: number
       /**
-       * Refunded Tax Amount
-       * @description Sales tax refunded in cents.
-       * @example 0
-       */
-      refunded_tax_amount: number
-      /**
        * Currency
        * @example usd
        */
@@ -23117,8 +21020,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /**
        * Invoice Number
        * @description The invoice number associated with this order. `null` while the order is in `draft` status; assigned at finalize.
@@ -23177,7 +21078,7 @@ export interface components {
       description: string
       /**
        * Is Payment Required
-       * @description Whether the order has a positive amount due after discounts, taxes, and applied balance.
+       * @description Whether the order has a positive amount due after discounts.
        */
       is_payment_required: boolean
       /**
@@ -23196,16 +21097,10 @@ export interface components {
       payment_method_types: string[]
       /**
        * Refundable Amount
-       * @description Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds.
+       * @description Amount in cents remaining after previous refunds.
        * @example 9000
        */
       readonly refundable_amount: number
-      /**
-       * Refundable Tax Amount
-       * @description Sales tax in cents that would be refunded if the full refundable amount is refunded.
-       * @example 720
-       */
-      readonly refundable_tax_amount: number
     }
     /** CustomerOrderCreate */
     CustomerOrderCreate: {
@@ -23244,13 +21139,8 @@ export interface components {
        * @description The name of the customer that should appear on the invoice.
        */
       billing_name?: string | null
-      /** @description The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders. */
+      /** @description The address of the customer that should appear on the invoice. */
       billing_address?: components['schemas']['AddressInput']
-      /**
-       * Tax Id
-       * @description Tax ID for the billing address on a draft order. Set to null to remove it.
-       */
-      tax_id?: string | null
       /**
        * Discount Code
        * @description Discount code to apply to the draft order. Set to null to remove it.
@@ -23272,13 +21162,8 @@ export interface components {
        * @description The name of the customer that should appear on the invoice.
        */
       billing_name?: string | null
-      /** @description The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders. */
+      /** @description The address of the customer that should appear on the invoice. */
       billing_address?: components['schemas']['AddressInput']
-      /**
-       * Tax Id
-       * @description Tax ID for the billing address on a draft order. Set to null to remove it.
-       */
-      tax_id?: string | null
       /**
        * Discount Code
        * @description Discount code to apply to the draft order. Set to null to remove it.
@@ -23305,13 +21190,8 @@ export interface components {
        * @description The name of the customer that should appear on the invoice.
        */
       billing_name?: string | null
-      /** @description The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders. */
+      /** @description The address of the customer that should appear on the invoice. */
       billing_address?: components['schemas']['AddressInput']
-      /**
-       * Tax Id
-       * @description Tax ID for the billing address on a draft order. Set to null to remove it.
-       */
-      tax_id?: string | null
       /**
        * Discount Code
        * @description Discount code to apply to the draft order. Set to null to remove it.
@@ -23333,13 +21213,8 @@ export interface components {
        * @description The name of the customer that should appear on the invoice.
        */
       billing_name?: string | null
-      /** @description The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders. */
+      /** @description The address of the customer that should appear on the invoice. */
       billing_address?: components['schemas']['AddressInput']
-      /**
-       * Tax Id
-       * @description Tax ID for the billing address on a draft order. Set to null to remove it.
-       */
-      tax_id?: string | null
       /**
        * Discount Code
        * @description Discount code to apply to the draft order. Set to null to remove it.
@@ -23631,13 +21506,8 @@ export interface components {
        * @description The name of the customer that should appear on the invoice.
        */
       billing_name?: string | null
-      /** @description The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders. */
+      /** @description The address of the customer that should appear on the invoice. */
       billing_address?: components['schemas']['AddressInput']
-      /**
-       * Tax Id
-       * @description Tax ID for the billing address on a draft order. Set to null to remove it.
-       */
-      tax_id?: string | null
       /**
        * Discount Code
        * @description Discount code to apply to the draft order. Set to null to remove it.
@@ -23907,8 +21777,6 @@ export interface components {
       /** Billing Name */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /** Oauth Accounts */
       oauth_accounts: {
         [key: string]: components['schemas']['CustomerPortalOAuthAccount']
@@ -23929,8 +21797,6 @@ export interface components {
       /** Billing Name */
       billing_name?: string
       billing_address?: components['schemas']['AddressInput']
-      /** Tax Id */
-      tax_id?: string | null
       /**
        * Default Payment Method Id
        * Format: uuid4
@@ -24656,8 +22522,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /** Locale */
       locale?: string | null
       /**
@@ -25013,8 +22877,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /** Locale */
       locale?: string | null
       /**
@@ -25302,7 +23164,7 @@ export interface components {
       prorations: components['schemas']['SubscriptionChargePreviewProration'][]
       /**
        * Subtotal Amount
-       * @description Subtotal amount in cents (base + metered + prorations, before discount and tax)
+       * @description Subtotal amount in cents (base + metered + prorations, before discount)
        */
       subtotal_amount: number
       /**
@@ -25312,27 +23174,17 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Net amount in cents before taxes
+       * @description Net amount in cents
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Tax amount in cents
-       */
-      tax_amount: number
-      /**
        * Total Amount
-       * @description Total amount in cents (net + tax, before applying wallet balance)
+       * @description Total amount in cents
        */
       total_amount: number
       /**
-       * Applied Balance Amount
-       * @description Wallet balance applied to this charge in cents: negative when the customer's account credit reduces the amount due, positive when the charge clears outstanding debt, zero otherwise.
-       */
-      applied_balance_amount: number
-      /**
        * Due Amount
-       * @description Amount actually due in cents: total_amount plus the applied wallet balance, floored at zero. This is the figure charged today.
+       * @description Amount due in cents, floored at zero.
        */
       due_amount: number
       /** @description How the change would be billed. */
@@ -25682,8 +23534,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /** Locale */
       locale?: string | null
       /**
@@ -25744,8 +23594,6 @@ export interface components {
       /** Billing Name */
       billing_name?: string | null
       billing_address?: components['schemas']['AddressInput'] | null
-      /** Tax Id */
-      tax_id?: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -25803,8 +23651,6 @@ export interface components {
       /** Billing Name */
       billing_name?: string | null
       billing_address?: components['schemas']['AddressInput']
-      /** Tax Id */
-      tax_id?: string | null
       /** Locale */
       locale?: string | null
       /**
@@ -25850,8 +23696,6 @@ export interface components {
       /** Billing Name */
       billing_name?: string | null
       billing_address?: components['schemas']['AddressInput']
-      /** Tax Id */
-      tax_id?: string | null
       /** Locale */
       locale?: string | null
     }
@@ -25940,8 +23784,6 @@ export interface components {
       /** Email */
       email?: string | null
       billing_address?: components['schemas']['AddressDict'] | null
-      /** Tax Id */
-      tax_id?: string | null
       /** Metadata */
       metadata?: {
         [key: string]: string | number | boolean
@@ -25958,17 +23800,6 @@ export interface components {
       /** Customer External Id */
       customer_external_id: string | null
       updated_fields: components['schemas']['CustomerUpdatedFields']
-    }
-    /** CutoverNotStarted */
-    CutoverNotStarted: {
-      /**
-       * Error
-       * @example CutoverNotStarted
-       * @constant
-       */
-      error: 'CutoverNotStarted'
-      /** Detail */
-      detail: string
     }
     /** DiscordGuild */
     DiscordGuild: {
@@ -27039,12 +24870,6 @@ export interface components {
        */
       amount: number
       /**
-       * Tax Amount
-       * @description Tax amount in cents disputed.
-       * @example 200
-       */
-      tax_amount: number
-      /**
        * Currency
        * @description Currency code of the dispute.
        * @example usd
@@ -27163,8 +24988,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /** Locale */
       locale?: string | null
       /**
@@ -27278,17 +25101,6 @@ export interface components {
       /** Text */
       text: string
     }
-    /** DisputeNotOpenError */
-    DisputeNotOpenError: {
-      /**
-       * Error
-       * @example DisputeNotOpenError
-       * @constant
-       */
-      error: 'DisputeNotOpenError'
-      /** Detail */
-      detail: string
-    }
     /**
      * DisputeSortProperty
      * @enum {string}
@@ -27305,34 +25117,6 @@ export interface components {
       | 'under_review'
       | 'lost'
       | 'won'
-    /** DisputeSupportCaseListItem */
-    DisputeSupportCaseListItem: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'dispute'
-      /** @description The dispute this case handles. */
-      dispute: components['schemas']['Dispute']
-    }
     /**
      * DisputeSupportCaseMessageCreate
      * @description A reply on a dispute case.
@@ -27343,8 +25127,8 @@ export interface components {
       /** File Ids */
       file_ids?: string[]
       /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
+       * Type
+       * @constant
        */
       type: 'dispute'
       /** @description The merchant's stated grounds for contesting, set on the counter submission. */
@@ -28135,18 +25919,12 @@ export interface components {
       | 'organizations:read'
       | 'organizations:write'
       | 'payments:read'
-      | 'payouts:read'
-      | 'payouts:write'
       | 'products:read'
       | 'products:write'
       | 'refunds:read'
       | 'refunds:write'
       | 'subscriptions:read'
       | 'subscriptions:write'
-      | 'transactions:read'
-      | 'transactions:write'
-      | 'wallets:read'
-      | 'wallets:write'
       | 'webhooks:read'
       | 'webhooks:write'
     /** FederationPolicyUpdate */
@@ -28641,27 +26419,6 @@ export interface components {
       /** Detail */
       detail: string
     }
-    /** HumanReviewRequest */
-    HumanReviewRequest: {
-      /** Reason */
-      reason: string
-    }
-    /**
-     * IdentityVerificationStatus
-     * @enum {string}
-     */
-    IdentityVerificationStatus: 'unverified' | 'pending' | 'verified' | 'failed'
-    /** ImportScopeLocked */
-    ImportScopeLocked: {
-      /**
-       * Error
-       * @example ImportScopeLocked
-       * @constant
-       */
-      error: 'ImportScopeLocked'
-      /** Detail */
-      detail: string
-    }
     /** InactiveSubscription */
     InactiveSubscription: {
       /**
@@ -28670,17 +26427,6 @@ export interface components {
        * @constant
        */
       error: 'InactiveSubscription'
-      /** Detail */
-      detail: string
-    }
-    /** InsufficientBalance */
-    InsufficientBalance: {
-      /**
-       * Error
-       * @example InsufficientBalance
-       * @constant
-       */
-      error: 'InsufficientBalance'
       /** Detail */
       detail: string
     }
@@ -28719,17 +26465,6 @@ export interface components {
        * @constant
        */
       error: 'InvalidAuthenticationSession'
-      /** Detail */
-      detail: string
-    }
-    /** InvalidSourceCredentials */
-    InvalidSourceCredentials: {
-      /**
-       * Error
-       * @example InvalidSourceCredentials
-       * @constant
-       */
-      error: 'InvalidSourceCredentials'
       /** Detail */
       detail: string
     }
@@ -28962,28 +26697,6 @@ export interface components {
       /** Detail */
       detail: string
     }
-    /** LemonSqueezyStoreNotFound */
-    LemonSqueezyStoreNotFound: {
-      /**
-       * Error
-       * @example LemonSqueezyStoreNotFound
-       * @constant
-       */
-      error: 'LemonSqueezyStoreNotFound'
-      /** Detail */
-      detail: string
-    }
-    /** LemonSqueezyStoreRequired */
-    LemonSqueezyStoreRequired: {
-      /**
-       * Error
-       * @example LemonSqueezyStoreRequired
-       * @constant
-       */
-      error: 'LemonSqueezyStoreRequired'
-      /** Detail */
-      detail: string
-    }
     /** LicenseKeyActivate */
     LicenseKeyActivate: {
       /** Key */
@@ -29171,8 +26884,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /** Locale */
       locale?: string | null
       /**
@@ -29694,18 +27405,6 @@ export interface components {
       items: components['schemas']['Member'][]
       pagination: components['schemas']['Pagination']
     }
-    /** ListResource[MerchantMigrationRecordItem] */
-    ListResource_MerchantMigrationRecordItem_: {
-      /** Items */
-      items: components['schemas']['MerchantMigrationRecordItem'][]
-      pagination: components['schemas']['Pagination']
-    }
-    /** ListResource[MerchantMigration] */
-    ListResource_MerchantMigration_: {
-      /** Items */
-      items: components['schemas']['MerchantMigration'][]
-      pagination: components['schemas']['Pagination']
-    }
     /** ListResource[Meter] */
     ListResource_Meter_: {
       /** Items */
@@ -29736,12 +27435,6 @@ export interface components {
       items: components['schemas']['OrganizationAccessToken'][]
       pagination: components['schemas']['Pagination']
     }
-    /** ListResource[OrganizationBenefitGrant] */
-    ListResource_OrganizationBenefitGrant_: {
-      /** Items */
-      items: components['schemas']['OrganizationBenefitGrant'][]
-      pagination: components['schemas']['Pagination']
-    }
     /** ListResource[OrganizationDomain] */
     ListResource_OrganizationDomain_: {
       /** Items */
@@ -29758,12 +27451,6 @@ export interface components {
     ListResource_OrganizationMember_: {
       /** Items */
       items: components['schemas']['OrganizationMember'][]
-      pagination: components['schemas']['Pagination']
-    }
-    /** ListResource[OrganizationOrder] */
-    ListResource_OrganizationOrder_: {
-      /** Items */
-      items: components['schemas']['OrganizationOrder'][]
       pagination: components['schemas']['Pagination']
     }
     /** ListResource[OrganizationSSOConnection] */
@@ -29788,18 +27475,6 @@ export interface components {
     ListResource_Payment_: {
       /** Items */
       items: components['schemas']['Payment'][]
-      pagination: components['schemas']['Pagination']
-    }
-    /** ListResource[PayoutAccountWithOrganizations] */
-    ListResource_PayoutAccountWithOrganizations_: {
-      /** Items */
-      items: components['schemas']['PayoutAccountWithOrganizations'][]
-      pagination: components['schemas']['Pagination']
-    }
-    /** ListResource[Payout] */
-    ListResource_Payout_: {
-      /** Items */
-      items: components['schemas']['Payout'][]
       pagination: components['schemas']['Pagination']
     }
     /** ListResource[PersonalAccessToken] */
@@ -29838,24 +27513,6 @@ export interface components {
       items: components['schemas']['SupportCaseListItem'][]
       pagination: components['schemas']['Pagination']
     }
-    /** ListResource[TaxJurisdiction] */
-    ListResource_TaxJurisdiction_: {
-      /** Items */
-      items: components['schemas']['TaxJurisdiction'][]
-      pagination: components['schemas']['Pagination']
-    }
-    /** ListResource[Transaction] */
-    ListResource_Transaction_: {
-      /** Items */
-      items: components['schemas']['Transaction'][]
-      pagination: components['schemas']['Pagination']
-    }
-    /** ListResource[Wallet] */
-    ListResource_Wallet_: {
-      /** Items */
-      items: components['schemas']['Wallet'][]
-      pagination: components['schemas']['Pagination']
-    }
     /** ListResource[WebhookDelivery] */
     ListResource_WebhookDelivery_: {
       /** Items */
@@ -29866,15 +27523,6 @@ export interface components {
     ListResource_WebhookEndpoint_: {
       /** Items */
       items: components['schemas']['WebhookEndpoint'][]
-      pagination: components['schemas']['Pagination']
-    }
-    /** ListResource[] */
-    ListResource__: {
-      /** Items */
-      items: (
-        | components['schemas']['OrganizationPaymentMethodCard']
-        | components['schemas']['OrganizationPaymentMethodGeneric']
-      )[]
       pagination: components['schemas']['Pagination']
     }
     /**
@@ -30509,711 +28157,6 @@ export interface components {
        * @example member
        */
       role?: components['schemas']['MemberRole']
-    }
-    /** MerchantMigration */
-    MerchantMigration: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Organization Id
-       * Format: uuid4
-       */
-      organization_id: string
-      /** @description The provider the billing is being migrated from. */
-      source_platform: components['schemas']['MerchantMigrationSourcePlatform']
-      /** @description The current step of the migration. */
-      step: components['schemas']['MerchantMigrationStep']
-      /**
-       * Source Connected
-       * @description Whether the source provider has been connected.
-       */
-      source_connected: boolean
-      /**
-       * Source
-       * @description Non-secret metadata about the connected source. The shape varies by provider: Stripe exposes `stripe_user_id`, `livemode` and `has_connected_accounts`; Lemon Squeezy exposes `store_id` and `store_name`.
-       */
-      source: {
-        [key: string]: unknown
-      } | null
-      /** @description Background work for the current step, if any. None until a run starts. */
-      operation: components['schemas']['MerchantMigrationOperation'] | null
-      /** @description What the import brings over: `subscriptions` (the products, customers and discounts the moving subscriptions need) or `everything` (also one-time products, customers who never subscribed and every discount). */
-      import_scope: components['schemas']['MerchantMigrationImportScope']
-    }
-    /** MerchantMigrationBenefit */
-    MerchantMigrationBenefit: {
-      /**
-       * Id
-       * @description Stable key for this source benefit. Send it back to create it.
-       */
-      id: string
-      /**
-       * Type
-       * @description The Polar benefit type it becomes.
-       * @enum {string}
-       */
-      type: 'license_keys' | 'downloadables' | 'custom'
-      /**
-       * Description
-       * @description The name the benefit gets on Polar.
-       */
-      description: string
-      /**
-       * Activation Limit
-       * @description License keys only: how many devices a key activates. None is no limit.
-       */
-      activation_limit: number | null
-      /**
-       * Expires Ttl
-       * @description License keys only: how long a key lasts. None when it never expires.
-       */
-      expires_ttl: number | null
-      /**
-       * Expires Timeframe
-       * @description License keys only: the unit of `expires_ttl`.
-       */
-      expires_timeframe: ('day' | 'month' | 'year') | null
-      /**
-       * Files
-       * @description File downloads only: the files Polar copies.
-       */
-      files: components['schemas']['MerchantMigrationBenefitFile'][]
-      /**
-       * Link Titles
-       * @description Custom only: the titles of the links buyers get in a note.
-       */
-      link_titles: string[]
-      /**
-       * Products
-       * @description Imported products that get this benefit.
-       */
-      products: components['schemas']['MerchantMigrationBenefitProduct'][]
-      /**
-       * Benefit Id
-       * @description The Polar benefit, once created.
-       */
-      benefit_id: string | null
-      /**
-       * For One Time
-       * @description Buyers of one-time products have it on the source.
-       */
-      for_one_time: boolean
-    }
-    /** MerchantMigrationBenefitFile */
-    MerchantMigrationBenefitFile: {
-      /**
-       * Name
-       * @description The file name.
-       */
-      name: string
-      /**
-       * Size
-       * @description Size in bytes.
-       */
-      size: number
-    }
-    /** MerchantMigrationBenefitProduct */
-    MerchantMigrationBenefitProduct: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The imported Polar product.
-       */
-      id: string
-      /**
-       * Name
-       * @description The product name.
-       */
-      name: string
-    }
-    /** MerchantMigrationBenefits */
-    MerchantMigrationBenefits: {
-      /**
-       * Items
-       * @description What the source gives buyers, as Polar benefits.
-       */
-      items: components['schemas']['MerchantMigrationBenefit'][]
-      /**
-       * Past Buyers Granted
-       * @description How many past one-time buyers hold these benefits, once the latest set-up run gave them out. None before that, and again once a later step runs.
-       */
-      past_buyers_granted: number | null
-    }
-    /** MerchantMigrationBenefitsCreate */
-    MerchantMigrationBenefitsCreate: {
-      /**
-       * Ids
-       * @description `id`s of the benefits to create, from the list. Empty skips this step.
-       */
-      ids: string[]
-      /**
-       * Grant Past Purchases
-       * @description Also give one-time buyers the benefits of what they bought, keeping their license keys.
-       * @default false
-       */
-      grant_past_purchases: boolean
-    }
-    /**
-     * MerchantMigrationCardStatus
-     * @enum {string}
-     */
-    MerchantMigrationCardStatus:
-      | 'ready'
-      | 'india_card'
-      | 'expired_card'
-      | 'no_card'
-    /** MerchantMigrationCardStatusCount */
-    MerchantMigrationCardStatusCount: {
-      /** @description Whether the card Polar would charge can take a renewal. */
-      status: components['schemas']['MerchantMigrationCardStatus']
-      /**
-       * Count
-       * @description How many subscriptions it applies to.
-       */
-      count: number
-    }
-    MerchantMigrationCreate:
-      | components['schemas']['MerchantMigrationStripeCreate']
-      | components['schemas']['MerchantMigrationLemonSqueezyCreate']
-    /**
-     * MerchantMigrationCutoverReport
-     * @description Where the switch has got to, for the imported subscriptions.
-     */
-    MerchantMigrationCutoverReport: {
-      /**
-       * Started
-       * @description Whether the merchant has confirmed the switch.
-       */
-      started: boolean
-      /**
-       * Running
-       * @description Whether a switch run is in progress.
-       */
-      running: boolean
-      /**
-       * Completed
-       * @description Whether the last switch run has finished.
-       */
-      completed: boolean
-      /**
-       * Total
-       * @description Subscriptions whose customer and product are in Polar.
-       */
-      total: number
-      /**
-       * Pending
-       * @description Not switched yet.
-       */
-      pending: number
-      /**
-       * Moved
-       * @description Now billed by Polar.
-       */
-      moved: number
-      /**
-       * Skipped
-       * @description Left on the source.
-       */
-      skipped: number
-      /**
-       * Failed
-       * @description Hit an unexpected error.
-       */
-      failed: number
-      /**
-       * Card Statuses
-       * @description How the subscriptions not switched yet split by whether their card can take a renewal. Statuses with no subscriptions are left out.
-       */
-      card_statuses: components['schemas']['MerchantMigrationCardStatusCount'][]
-    }
-    /** MerchantMigrationCutoverRequest */
-    MerchantMigrationCutoverRequest: {
-      /**
-       * Record Ids
-       * @description Subscription ledger record ids to switch (from the records listing). When omitted, every subscription whose customer and product are in Polar is switched (subject to `exclude_record_ids`).
-       */
-      record_ids?: string[] | null
-      /**
-       * Exclude Record Ids
-       * @description Switch every subscription whose customer and product are in Polar except these — the opt-out selection for large catalogs. Ignored when `record_ids` is set.
-       */
-      exclude_record_ids?: string[] | null
-    }
-    /**
-     * MerchantMigrationCutoverStatus
-     * @description What the cutover did with an imported subscription.
-     *
-     *     Only subscription records ever carry one, and only once the cutover has
-     *     looked at them: ``None`` means "not attempted", which is also what every
-     *     other record type keeps forever.
-     * @enum {string}
-     */
-    MerchantMigrationCutoverStatus: 'moved' | 'skipped' | 'failed'
-    /** MerchantMigrationImportRequest */
-    MerchantMigrationImportRequest: {
-      /**
-       * Record Ids
-       * @description Subscription ledger record ids to prepare (from the records listing). Their customers and products are imported automatically. When omitted, every importable subscription is prepared (subject to `exclude_record_ids`). Polar subscriptions are created at cutover.
-       */
-      record_ids?: string[] | null
-      /**
-       * Exclude Record Ids
-       * @description Prepare every importable subscription except these — the opt-out selection for large catalogs. Ignored when `record_ids` is set.
-       */
-      exclude_record_ids?: string[] | null
-    }
-    /**
-     * MerchantMigrationImportScope
-     * @enum {string}
-     */
-    MerchantMigrationImportScope: 'subscriptions' | 'everything'
-    /** MerchantMigrationImportScopeCount */
-    MerchantMigrationImportScopeCount: {
-      /**
-       * Entity
-       * @description The source entity type.
-       * @enum {string}
-       */
-      entity: 'products' | 'customers' | 'discounts'
-      /**
-       * Subscriptions
-       * @description How many import when only what subscriptions need comes over.
-       */
-      subscriptions: number
-      /**
-       * Everything
-       * @description How many import with the whole catalog.
-       */
-      everything: number
-    }
-    /** MerchantMigrationLemonSqueezyCreate */
-    MerchantMigrationLemonSqueezyCreate: {
-      /**
-       * Organization Id
-       * Format: uuid4
-       * @description The organization the migration belongs to.
-       */
-      organization_id: string
-      /**
-       * @description The provider to migrate the billing from. (enum property replaced by openapi-typescript)
-       * @enum {string}
-       */
-      source_platform: 'lemon_squeezy'
-      /**
-       * Api Key
-       * @description A Lemon Squeezy API key. It is validated against the store before the migration is saved.
-       */
-      api_key: string
-      /**
-       * Store Id
-       * @description The Lemon Squeezy store to migrate. Required when the API key can read more than one store.
-       */
-      store_id?: string | null
-    }
-    /** MerchantMigrationNotEnabled */
-    MerchantMigrationNotEnabled: {
-      /**
-       * Error
-       * @example MerchantMigrationNotEnabled
-       * @constant
-       */
-      error: 'MerchantMigrationNotEnabled'
-      /** Detail */
-      detail: string
-    }
-    /** MerchantMigrationNotFound */
-    MerchantMigrationNotFound: {
-      /**
-       * Error
-       * @example MerchantMigrationNotFound
-       * @constant
-       */
-      error: 'MerchantMigrationNotFound'
-      /** Detail */
-      detail: string
-    }
-    /**
-     * MerchantMigrationOperation
-     * @description Background work for the current migration step.
-     */
-    MerchantMigrationOperation: {
-      /** @description pending or running while Polar works; done or failed when it finishes. */
-      status: components['schemas']['MerchantMigrationOperationStatus']
-      /** @description Which job this is: pre-check, catalog import, or cutover. None when the run has no recorded job type. */
-      kind: components['schemas']['MerchantMigrationOperationKind'] | null
-      /**
-       * Stalled
-       * @description Whether an active operation has stopped making progress.
-       */
-      stalled: boolean
-      /**
-       * Error
-       * @description Why the run failed. None while it is pending, running, or done.
-       */
-      error: string | null
-    }
-    /**
-     * MerchantMigrationOperationKind
-     * @enum {string}
-     */
-    MerchantMigrationOperationKind:
-      | 'precheck'
-      | 'import'
-      | 'cutover'
-      | 'benefits'
-    /**
-     * MerchantMigrationOperationStatus
-     * @enum {string}
-     */
-    MerchantMigrationOperationStatus: 'pending' | 'running' | 'done' | 'failed'
-    /** MerchantMigrationPaymentMethodCount */
-    MerchantMigrationPaymentMethodCount: {
-      /** @description What the source says about charging the method on Polar. */
-      assessment: components['schemas']['PaymentMethodAssessment']
-      /**
-       * Count
-       * @description How many moving subscriptions it applies to.
-       */
-      count: number
-    }
-    /** MerchantMigrationRecordBillingAddressUpdate */
-    MerchantMigrationRecordBillingAddressUpdate: {
-      /** @description Billing address Polar will store on the imported customer. */
-      billing_address: components['schemas']['AddressInput']
-    }
-    /** MerchantMigrationRecordItem */
-    MerchantMigrationRecordItem: {
-      /**
-       * Record Id
-       * @description The ledger record id. For subscriptions this is what the merchant selects for import. Null for price rows, which import with their product.
-       */
-      record_id: string | null
-      /** @description The source entity type. */
-      entity: components['schemas']['PrecheckEntity']
-      /**
-       * Source Id
-       * @description The source identifier (e.g. Stripe `sub_…`).
-       */
-      source_id: string
-      /**
-       * Title
-       * @description Primary label (name, email or product).
-       */
-      title: string
-      /**
-       * Subtitle
-       * @description Secondary detail (lifecycle status, country).
-       */
-      subtitle: string | null
-      /**
-       * Product Name
-       * @description The source product name. None for customer rows, and for a subscription whose product wasn't in the staged catalog.
-       */
-      product_name: string | null
-      /**
-       * Product Source Id
-       * @description The source product identifier (e.g. Stripe `prod_…`). None for customer rows, and for a subscription whose product wasn't staged.
-       */
-      product_source_id: string | null
-      /**
-       * Customer Email
-       * @description The customer email. None for product and price rows, or when the source customer has none.
-       */
-      customer_email: string | null
-      /**
-       * Customer Name
-       * @description The customer name on the source. None for product and price rows, or when the source customer has none.
-       */
-      customer_name: string | null
-      /**
-       * Customer Source Id
-       * @description The source customer identifier (e.g. Stripe `cus_…`). None for product and price rows.
-       */
-      customer_source_id: string | null
-      /**
-       * Customer Country
-       * @description The billing country Polar will import. This is the source customer country, or a payment-method fallback. None for product and price rows, or when neither is available.
-       */
-      customer_country: string | null
-      /**
-       * Customer Country Hint
-       * @description The payment-method country used as the billing-country fallback. Present only to disclose fallback provenance; Polar tax still uses the imported customer billing address.
-       */
-      customer_country_hint: string | null
-      /** @description The billing address Polar will import for the customer. None when only a payment-method country fallback or no address is available. */
-      customer_billing_address: components['schemas']['Address'] | null
-      /**
-       * Amount
-       * @description Recurring price in the currency's smallest unit (cents for USD), for priced rows.
-       */
-      amount: number | null
-      /**
-       * Currency
-       * @description ISO currency for `amount`.
-       */
-      currency: string | null
-      /**
-       * Recurring Interval
-       * @description Billing interval for `amount` (e.g. `month`, `year`).
-       */
-      recurring_interval: string | null
-      /**
-       * Recurring Interval Count
-       * @description How many `recurring_interval` units each billing period spans, so a quarterly price reads as 3 months. None for rows without an interval.
-       */
-      recurring_interval_count: number | null
-      /**
-       * Automatic Tax
-       * @description Whether the source computed tax on this subscription. None for non-subscription rows, or when the source doesn't say.
-       */
-      automatic_tax: boolean | null
-      /** @description Polar tax after the switch. Defaults from the source when Stripe was collecting tax on an inclusive or exclusive price; otherwise inclusive. None for non-subscription rows. */
-      tax_behavior: components['schemas']['TaxBehavior'] | null
-      /**
-       * Discount Name
-       * @description The coupon Polar will keep on this subscription. None for non-subscription rows, or when the subscription has no importable coupon.
-       */
-      discount_name: string | null
-      /**
-       * Discount Code
-       * @description The checkout code of the coupon Polar will keep on this subscription. None when there is no coupon, or the coupon has no Polar-valid code.
-       */
-      discount_code: string | null
-      /** @description How long the kept coupon discounts: `once`, `forever` or `repeating`. None when there is no coupon. */
-      discount_duration:
-        | components['schemas']['CanonicalDiscountDuration']
-        | null
-      /**
-       * Discount Duration In Months
-       * @description For a `repeating` coupon, how many months it discounts from when it was applied. None otherwise.
-       */
-      discount_duration_in_months: number | null
-      /**
-       * Discounted Amount
-       * @description What the next renewal costs once Polar applies the kept coupon, in the smallest unit of `currency`, before tax. None when there is no coupon, it won't discount that renewal, or the discounted amount can't be worked out from the price alone.
-       */
-      discounted_amount: number | null
-      /** @description Whether this record will be imported or stays on the source. */
-      status: components['schemas']['PrecheckRecordStatus']
-      /** @description The ledger status of this record: `pending` (not imported yet), `imported`, `skipped` or `failed`. Null for price rows, which import with their product. */
-      import_status:
-        | components['schemas']['MerchantMigrationRecordStatus']
-        | null
-      /**
-       * Reason
-       * @description Why the record is skipped, or what to know about it if it isn't.
-       */
-      reason: string | null
-      /**
-       * Reason Code
-       * @description Stable code for `reason`, if any.
-       */
-      reason_code: string | null
-      /** @description How urgent `reason` is: `action_required` when the merchant has to fix something, `info` when there is nothing to fix. Null without a reason. */
-      reason_level: components['schemas']['PrecheckReasonLevel'] | null
-      /**
-       * Conflicting Customer Id
-       * @description The Polar customer that already exists for this email, when the skip reason is a Stripe id conflict. None otherwise.
-       */
-      conflicting_customer_id: string | null
-      /** @description What the switch did with this subscription: `moved` (Polar bills it now), `skipped` (left on the source, see `cutover_error`) or `failed` (retryable). Null when the switch hasn't reached it, and for every entity other than subscriptions. */
-      cutover_status:
-        | components['schemas']['MerchantMigrationCutoverStatus']
-        | null
-      /**
-       * Cutover Error
-       * @description Why the switch skipped or failed this subscription.
-       */
-      cutover_error: string | null
-      /**
-       * Renews At
-       * @description When the subscription is expected to next renew on the source, estimated from the import. None for non-subscription rows or when the source reported none.
-       */
-      renews_at: string | null
-      /** @description Whether the card Polar would charge for this subscription can take a renewal, read from the copied card as it is now. None for non-subscription rows. */
-      card_status: components['schemas']['MerchantMigrationCardStatus'] | null
-      /**
-       * Has Payment Method
-       * @description Whether Polar already has a card to charge for this subscription's customer. Null for non-subscription rows.
-       */
-      has_payment_method: boolean | null
-      /** @description The type of payment method the subscription renews with on the source. Null for non-subscription rows, or when the source has none. */
-      payment_method_type:
-        | components['schemas']['CanonicalPaymentMethodType']
-        | null
-      /** @description Whether the source's payment method can be charged on Polar once copied, as far as the source can tell before the copy. None for non-subscription rows. */
-      payment_method_assessment:
-        | components['schemas']['PaymentMethodAssessment']
-        | null
-      /**
-       * Dependencies Imported
-       * @description Whether this subscription's customer and product are already in Polar, so it can be created at cutover. Null for non-subscription rows.
-       */
-      dependencies_imported: boolean | null
-      /**
-       * Cancels At Period End
-       * @description Whether the source subscription is set to cancel at period end. None for non-subscription rows.
-       */
-      cancels_at_period_end: boolean | null
-    }
-    /** MerchantMigrationRecordNotFound */
-    MerchantMigrationRecordNotFound: {
-      /**
-       * Error
-       * @example MerchantMigrationRecordNotFound
-       * @constant
-       */
-      error: 'MerchantMigrationRecordNotFound'
-      /** Detail */
-      detail: string
-    }
-    /**
-     * MerchantMigrationRecordStatus
-     * @enum {string}
-     */
-    MerchantMigrationRecordStatus: 'pending' | 'imported' | 'skipped' | 'failed'
-    /**
-     * MerchantMigrationRecordSummary
-     * @description Every count the review UI needs, from one classification pass.
-     */
-    MerchantMigrationRecordSummary: {
-      /**
-       * Entities
-       * @description Per-entity counts, for the listable entities only.
-       */
-      entities: components['schemas']['MerchantMigrationRecordSummaryEntity'][]
-      /**
-       * Action Required
-       * @description How many records the pre-check flagged for the merchant to fix, across entities. Classification only, so a flagged record that has since been imported still counts.
-       */
-      action_required: number
-      /**
-       * Payment Methods
-       * @description How the subscriptions that will move split by payment method assessment. Assessments with no subscriptions are left out.
-       */
-      payment_methods: components['schemas']['MerchantMigrationPaymentMethodCount'][]
-      /**
-       * Import Scopes
-       * @description Per catalog entity (products, customers, discounts), how many import under each import scope, so the merchant can compare before choosing.
-       */
-      import_scopes: components['schemas']['MerchantMigrationImportScopeCount'][]
-    }
-    /**
-     * MerchantMigrationRecordSummaryEntity
-     * @description The pre-check's per-entity counts, plus where the ledger has got to.
-     */
-    MerchantMigrationRecordSummaryEntity: {
-      /** @description The source entity type. */
-      entity: components['schemas']['PrecheckEntity']
-      /**
-       * Total
-       * @description How many were read from the source.
-       */
-      total: number
-      /**
-       * Importable
-       * @description How many will be imported into Polar.
-       */
-      importable: number
-      /**
-       * Skipped
-       * @description How many won't be imported and stay on the source.
-       */
-      skipped: number
-      /**
-       * Imported
-       * @description How many are already in Polar.
-       */
-      imported: number
-      /**
-       * Ready
-       * @description How many subscriptions are prepared and ready to switch.
-       */
-      ready: number
-      /**
-       * Action Required
-       * @description How many require merchant action before they can be prepared.
-       */
-      action_required: number
-      /**
-       * Selectable
-       * @description How many subscriptions an import would still prepare: importable by the pre-check, pending in the ledger, and not already backed by an imported customer and product. Zero for other entities.
-       */
-      selectable: number
-    }
-    /** MerchantMigrationRecordTaxUpdate */
-    MerchantMigrationRecordTaxUpdate: {
-      /** @description Polar tax after the switch: `inclusive` or `exclusive`. */
-      tax_behavior: components['schemas']['TaxBehavior']
-    }
-    MerchantMigrationRecordUpdate:
-      | components['schemas']['MerchantMigrationRecordTaxUpdate']
-      | components['schemas']['MerchantMigrationRecordBillingAddressUpdate']
-    /**
-     * MerchantMigrationSourcePlatform
-     * @enum {string}
-     */
-    MerchantMigrationSourcePlatform: 'stripe' | 'lemon_squeezy' | 'paddle'
-    /**
-     * MerchantMigrationStep
-     * @enum {string}
-     */
-    MerchantMigrationStep:
-      | 'source_setup'
-      | 'pre_check'
-      | 'create_catalog'
-      | 'set_up_benefits'
-      | 'copy_cards'
-      | 'activate_subscriptions'
-      | 'completed'
-      | 'closed'
-    /** MerchantMigrationStripeCreate */
-    MerchantMigrationStripeCreate: {
-      /**
-       * Organization Id
-       * Format: uuid4
-       * @description The organization the migration belongs to.
-       */
-      organization_id: string
-      /**
-       * @description The provider to migrate the billing from. (enum property replaced by openapi-typescript)
-       * @enum {string}
-       */
-      source_platform: 'stripe'
-      /**
-       * Api Key
-       * @description A Stripe API key for the source account (a restricted `rk_...` key is recommended). It is validated for all required permissions before the migration is saved.
-       */
-      api_key: string
-    }
-    /** MerchantMigrationTaxBehaviorUpdateResult */
-    MerchantMigrationTaxBehaviorUpdateResult: {
-      /**
-       * Updated
-       * @description How many subscriptions were updated.
-       */
-      updated: number
-    }
-    /** MerchantMigrationUpdate */
-    MerchantMigrationUpdate: {
-      /** @description What the import brings over. It can change until the catalog import is done. */
-      import_scope?: components['schemas']['MerchantMigrationImportScope']
     }
     MetadataOutputType: {
       [key: string]: string | number | boolean
@@ -32130,28 +29073,6 @@ export interface components {
       /** Seat Utilization Rate */
       seat_utilization_rate?: number | null
     }
-    /** MigrationNotFinishable */
-    MigrationNotFinishable: {
-      /**
-       * Error
-       * @example MigrationNotFinishable
-       * @constant
-       */
-      error: 'MigrationNotFinishable'
-      /** Detail */
-      detail: string
-    }
-    /** MigrationOperationInProgress */
-    MigrationOperationInProgress: {
-      /**
-       * Error
-       * @example MigrationOperationInProgress
-       * @constant
-       */
-      error: 'MigrationOperationInProgress'
-      /** Detail */
-      detail: string
-    }
     /** MissingInvoiceBillingDetails */
     MissingInvoiceBillingDetails: {
       /**
@@ -32163,16 +29084,64 @@ export interface components {
       /** Detail */
       detail: string
     }
-    /** MissingStripeScopes */
-    MissingStripeScopes: {
+    /** NetSales */
+    NetSales: {
+      /** Currency */
+      currency: string
+      processor: components['schemas']['PaymentProcessor']
+      /** Connection Id */
+      connection_id: string | null
+      /** Confirmed Sales */
+      confirmed_sales: number
+      /** Discounts */
+      discounts: number
+      /** Sales Count */
+      sales_count: number
+      /** Sales With Fee */
+      sales_with_fee: number
+      /** Known Gateway Fees */
+      known_gateway_fees: number
+      /** Refunds */
+      refunds: number
+      /** Chargeback Losses */
+      chargeback_losses: number
+      /** Reversals */
+      reversals: number
+      /** Net Sales */
+      net_sales: number | null
+      /** Gateway Fees */
+      gateway_fees: number | null
+      /** Fee Refunds */
+      fee_refunds: number | null
+      /** Dispute Fees */
+      dispute_fees: number | null
+      /** Net Gateway Fees */
+      net_gateway_fees: number | null
+      /** After Fees */
+      after_fees: number | null
+      /** Open Disputes */
+      open_disputes: number
+      /** Pending Refunds */
+      pending_refunds: number
+      /** Incomplete Payments */
+      incomplete_payments: number
+    }
+    /** NetSalesReport */
+    NetSalesReport: {
       /**
-       * Error
-       * @example MissingStripeScopes
-       * @constant
+       * Start
+       * Format: date-time
+       * @example 2026-01-01T00:00:00.000000Z
        */
-      error: 'MissingStripeScopes'
-      /** Detail */
-      detail: string
+      start: string
+      /**
+       * End
+       * Format: date-time
+       * @example 2026-01-01T00:00:00.000000Z
+       */
+      end: string
+      /** Items */
+      items: components['schemas']['NetSales'][]
     }
     /** NoActiveListener */
     NoActiveListener: {
@@ -32325,7 +29294,7 @@ export interface components {
       id_token_signed_response_alg: 'RS256' | 'ES256'
       /**
        * Scope
-       * @default openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write transactions:read transactions:write payouts:read payouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write wallets:read wallets:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write
+       * @default openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write
        */
       scope: string
       /** Client Name */
@@ -32395,7 +29364,7 @@ export interface components {
       id_token_signed_response_alg?: 'RS256' | 'ES256'
       /**
        * Scope
-       * @default openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write transactions:read transactions:write payouts:read payouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write wallets:read wallets:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write
+       * @default openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write
        */
       scope: string
       /** Client Name */
@@ -32447,7 +29416,7 @@ export interface components {
       id_token_signed_response_alg?: 'RS256' | 'ES256'
       /**
        * Scope
-       * @default openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write transactions:read transactions:write payouts:read payouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write wallets:read wallets:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write
+       * @default openid profile email user:read user:write organizations:read organizations:write custom_fields:read custom_fields:write discounts:read discounts:write checkout_links:read checkout_links:write checkouts:read checkouts:write products:read products:write benefits:read benefits:write catalogs:read events:read events:write meters:read meters:write files:read files:write subscriptions:read subscriptions:write customers:read customers:write members:read members:write disputes:read disputes:write customer_meters:read customer_sessions:write member_sessions:write customer_seats:read customer_seats:write orders:read orders:write refunds:read refunds:write payments:read metrics:read metrics:write webhooks:read webhooks:write license_keys:read license_keys:write customer_portal:read customer_portal:write notifications:read notifications:write notification_recipients:read notification_recipients:write
        */
       scope: string
       /** Client Name */
@@ -32644,7 +29613,7 @@ export interface components {
       paid: boolean
       /**
        * Subtotal Amount
-       * @description Amount in cents, before discounts and taxes.
+       * @description Amount in cents, before discounts.
        * @example 10000
        */
       subtotal_amount: number
@@ -32656,30 +29625,16 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Amount in cents, after discounts but before taxes.
+       * @description Amount in cents, after discounts.
        * @example 9000
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Sales tax amount in cents.
-       * @example 720
-       */
-      tax_amount: number
-      /** @description Tax behavior of the order. `inclusive` means the price includes tax, `exclusive` means tax is added on top. `null` if tax was not calculated. */
-      tax_behavior: components['schemas']['TaxBehavior'] | null
-      /**
        * Total Amount
-       * @description Amount in cents, after discounts and taxes.
-       * @example 9720
+       * @description Amount in cents, after discounts.
+       * @example 9000
        */
       total_amount: number
-      /**
-       * Applied Balance Amount
-       * @description Customer's balance amount applied to this invoice. Can increase the total amount paid, if the customer has a negative balance,  or decrease it, if the customer has a positive balance.Amount in cents.
-       * @example 0
-       */
-      applied_balance_amount: number
       /**
        * Due Amount
        * @description Amount in cents that is due for this order.
@@ -32693,12 +29648,6 @@ export interface components {
        */
       refunded_amount: number
       /**
-       * Refunded Tax Amount
-       * @description Sales tax refunded in cents.
-       * @example 0
-       */
-      refunded_tax_amount: number
-      /**
        * Currency
        * @example usd
        */
@@ -32710,8 +29659,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /**
        * Invoice Number
        * @description The invoice number associated with this order. `null` while the order is in `draft` status; assigned at finalize.
@@ -32763,18 +29710,6 @@ export interface components {
       custom_field_data?: {
         [key: string]: string | number | boolean | null
       }
-      /**
-       * Platform Fee Amount
-       * @description Platform fee amount in cents.
-       * @example 500
-       */
-      platform_fee_amount: number
-      /**
-       * Platform Fee Currency
-       * @description Currency of the platform fee.
-       * @example usd
-       */
-      platform_fee_currency: string | null
       customer: components['schemas']['OrderCustomer']
       product: components['schemas']['OrderProduct'] | null
       /** Discount */
@@ -32800,16 +29735,10 @@ export interface components {
       description: string
       /**
        * Refundable Amount
-       * @description Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds.
+       * @description Amount in cents remaining after previous refunds.
        * @example 9000
        */
       readonly refundable_amount: number
-      /**
-       * Refundable Tax Amount
-       * @description Sales tax in cents that would be refunded if the full refundable amount is refunded.
-       * @example 720
-       */
-      readonly refundable_tax_amount: number
     }
     /**
      * OrderBillingReason
@@ -33163,8 +30092,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /** Locale */
       locale?: string | null
       /**
@@ -33212,7 +30139,6 @@ export interface components {
       | 'billing_country'
       | 'subtotal_amount'
       | 'discount_amount'
-      | 'tax_amount'
       | 'total_amount'
       | 'refunded_amount'
       | 'billing_reason'
@@ -33269,16 +30195,10 @@ export interface components {
       label: string
       /**
        * Amount
-       * @description Amount in cents, before discounts and taxes.
+       * @description Amount in cents, before discounts.
        * @example 10000
        */
       amount: number
-      /**
-       * Tax Amount
-       * @description Sales tax amount in cents.
-       * @example 720
-       */
-      tax_amount: number
       /**
        * Proration
        * @description Whether this charge is due to a proration.
@@ -33424,16 +30344,10 @@ export interface components {
       currency?: string
       /** Net Amount */
       net_amount?: number
-      /** Tax Amount */
-      tax_amount?: number
-      /** Applied Balance Amount */
-      applied_balance_amount?: number
       /** Discount Amount */
       discount_amount?: number
       /** Discount Id */
       discount_id?: string
-      /** Platform Fee */
-      platform_fee?: number
       /** Subscription Id */
       subscription_id?: string
       /** Recurring Interval */
@@ -33911,13 +30825,8 @@ export interface components {
        * @description The name of the customer that should appear on the invoice.
        */
       billing_name?: string | null
-      /** @description The address of the customer that should appear on the invoice. Address fields used for tax calculation can only be updated on draft orders. */
+      /** @description The address of the customer that should appear on the invoice. */
       billing_address?: components['schemas']['AddressInput']
-      /**
-       * Tax Id
-       * @description Tax ID for the billing address on a draft order. Set to null to remove it.
-       */
-      tax_id?: string | null
       /**
        * Discount Code
        * @description Discount code to apply to the draft order. Set to null to remove it.
@@ -34075,14 +30984,9 @@ export interface components {
       status: components['schemas']['OrganizationStatus']
       /**
        * Details Submitted At
-       * @description When the business details were submitted for review.
+       * @description When the business details were submitted.
        */
       details_submitted_at: string | null
-      /**
-       * Onboarding Resubmission Requested At
-       * @description When Polar requested that the organization review and resubmit its onboarding information, if applicable.
-       */
-      onboarding_resubmission_requested_at: string | null
       /**
        * Sso Enforced
        * @description Whether members must access this organization through its SSO connection.
@@ -34093,8 +30997,6 @@ export interface components {
        * @description Default presentment currency. Used as fallback in checkout and customer portal, if the customer's local currency is not available.
        */
       default_presentment_currency: string
-      /** @description Default tax behavior applied on products. */
-      default_tax_behavior: components['schemas']['TaxBehaviorOption']
       /** @description Organization feature settings */
       feature_settings:
         | components['schemas']['OrganizationFeatureSettings']
@@ -34371,16 +31273,6 @@ export interface components {
        * @description ID of the organization in its platform's system.
        */
       external_id: string | null
-      /**
-       * Account Id
-       * @description ID of the transactions account.
-       */
-      account_id: string | null
-      /**
-       * Payout Account Id
-       * @description ID of the payout account.
-       */
-      payout_account_id: string | null
       /** @description Capabilities currently granted to the organization. */
       capabilities: components['schemas']['OrganizationCapabilities']
     }
@@ -34455,34 +31347,6 @@ export interface components {
       comment?: string
       /** Scopes */
       scopes?: components['schemas']['AvailableScope'][]
-    }
-    /** OrganizationAppealRequest */
-    OrganizationAppealRequest: {
-      /**
-       * Reason
-       * @description Detailed explanation of why this organization should be approved. Minimum 50 characters.
-       */
-      reason: string
-    }
-    /** OrganizationAppealResponse */
-    OrganizationAppealResponse: {
-      /**
-       * Success
-       * @description Whether the appeal was successfully submitted
-       */
-      success: boolean
-      /**
-       * Message
-       * @description Success or error message
-       */
-      message: string
-      /**
-       * Appeal Submitted At
-       * Format: date-time
-       * @description When the appeal was submitted
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      appeal_submitted_at: string
     }
     /**
      * OrganizationAvatarFileCreate
@@ -34568,72 +31432,6 @@ export interface components {
       /** Public Url */
       readonly public_url: string
     }
-    /** OrganizationBenefitGrant */
-    OrganizationBenefitGrant: {
-      /** Id */
-      id: string
-      /** Benefit Description */
-      benefit_description: string
-      /**
-       * Is Granted
-       * @description Whether the channel is provisioned and the invite sent.
-       */
-      is_granted: boolean
-      /**
-       * Is Connected
-       * @description Whether the invite was accepted by the customer's workspace.
-       */
-      is_connected: boolean
-      /**
-       * Invited Email
-       * @description Email of the Slack workspace admin the invite was sent to.
-       */
-      invited_email?: string | null
-      /**
-       * Invite Url
-       * @description Slack Connect invite URL. Not always available: Slack omits it for some email invites.
-       */
-      invite_url?: string | null
-      /** Channel Name */
-      channel_name?: string | null
-      /**
-       * Error Message
-       * @description Message of the last provisioning error, if any.
-       */
-      error_message?: string | null
-    }
-    /** OrganizationBenefitGrantUpdate */
-    OrganizationBenefitGrantUpdate: {
-      /**
-       * Invited Email
-       * Format: email
-       * @description Email of an admin in the customer's Slack workspace who should receive the Slack Connect invite.
-       */
-      invited_email: string
-    }
-    /** OrganizationBillingDetails */
-    OrganizationBillingDetails: {
-      /**
-       * Billing Name
-       * @description The name shown on invoices. Falls back to the customer name.
-       */
-      billing_name?: string | null
-      /** @description Postal address used on invoices. */
-      billing_address?: components['schemas']['AddressInput'] | null
-      /**
-       * Tax Id
-       * @description Tax identifier value (without the format suffix).
-       */
-      tax_id?: string | null
-    }
-    /** OrganizationBillingDetailsUpdate */
-    OrganizationBillingDetailsUpdate: {
-      /** Billing Name */
-      billing_name?: string
-      billing_address?: components['schemas']['AddressInput']
-      /** Tax Id */
-      tax_id?: string | null
-    }
     /** OrganizationCapabilities */
     OrganizationCapabilities: {
       /**
@@ -34646,11 +31444,6 @@ export interface components {
        * @description Whether the organization can process subscription renewals.
        */
       subscription_renewals: boolean
-      /**
-       * Payouts
-       * @description Whether the organization can withdraw its balance.
-       */
-      payouts: boolean
       /**
        * Refunds
        * @description Whether the organization can issue refunds.
@@ -34666,33 +31459,6 @@ export interface components {
        * @description Whether the organization can access the dashboard.
        */
       dashboard_access: boolean
-    }
-    /** OrganizationCheckoutRequest */
-    OrganizationCheckoutRequest: {
-      /**
-       * Product Id
-       * @description Polar product ID to subscribe to.
-       */
-      product_id: string
-      /** Success Url */
-      success_url?: string | null
-      /** Return Url */
-      return_url?: string | null
-      /** Embed Origin */
-      embed_origin?: string | null
-    }
-    /** OrganizationCheckoutResponse */
-    OrganizationCheckoutResponse: {
-      /** Checkout Id */
-      checkout_id: string
-      /** Url */
-      url: string
-      /**
-       * Expires At
-       * Format: date-time
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      expires_at: string
     }
     /** OrganizationCompanyLegalEntitySchema */
     OrganizationCompanyLegalEntitySchema: {
@@ -34742,7 +31508,7 @@ export interface components {
        * @description Official website of the organization.
        */
       website?: string | null
-      /** @description Additional, private, business details Polar needs about active organizations for compliance (KYC). */
+      /** @description Private business details provided by the organization. */
       details?: components['schemas']['OrganizationDetailsInput'] | null
       /** @description Two-letter country code (ISO 3166-1 alpha-2). */
       country?:
@@ -35010,11 +31776,6 @@ export interface components {
        * @default usd
        */
       default_presentment_currency: components['schemas']['PresentmentCurrency']
-      /**
-       * @description Default tax behavior applied on products.
-       * @default location
-       */
-      default_tax_behavior: components['schemas']['TaxBehaviorOption']
     }
     /** OrganizationCustomerEmailSettings */
     OrganizationCustomerEmailSettings: {
@@ -35053,23 +31814,12 @@ export interface components {
       subscription: components['schemas']['CustomerPortalSubscriptionSettings']
       customer?: components['schemas']['CustomerPortalCustomerSettings']
     }
-    /** OrganizationCustomerSession */
-    OrganizationCustomerSession: {
-      /**
-       * Token
-       * @description Short-lived customer session token bound to this organization's mirrored Polar billing customer. Authenticates against `/v1/customer-portal/customers/me/*` for the duration of its TTL.
-       */
-      token: string
-    }
     /**
      * OrganizationDeletionBlockedReason
      * @description Reasons why an organization cannot be immediately deleted.
      * @enum {string}
      */
-    OrganizationDeletionBlockedReason:
-      | 'has_orders'
-      | 'has_active_subscriptions'
-      | 'stripe_account_deletion_failed'
+    OrganizationDeletionBlockedReason: 'has_orders' | 'has_active_subscriptions'
     /**
      * OrganizationDeletionResponse
      * @description Response for organization deletion request.
@@ -35090,37 +31840,6 @@ export interface components {
        * @description Reasons why immediate deletion is blocked
        */
       blocked_reasons?: components['schemas']['OrganizationDeletionBlockedReason'][]
-    }
-    /** OrganizationDetails */
-    OrganizationDetails: {
-      /**
-       * Product Description
-       * @description Description of digital products being sold.
-       */
-      product_description?: string | null
-      /**
-       * Selling Categories
-       * @description Categories of products being sold.
-       */
-      selling_categories?: string[]
-      /**
-       * Pricing Models
-       * @description Pricing models used by the organization.
-       */
-      pricing_models?: string[]
-      /**
-       * Switching
-       * @description Switching from another platform?
-       * @default false
-       */
-      switching: boolean
-      /**
-       * Switching From
-       * @description Which platform the organization is migrating from.
-       */
-      switching_from?:
-        | ('paddle' | 'lemon_squeezy' | 'gumroad' | 'stripe' | 'other')
-        | null
     }
     /** OrganizationDetailsInput */
     OrganizationDetailsInput: {
@@ -35400,12 +32119,6 @@ export interface components {
        */
       dispute_auto_accept_enabled: boolean
       /**
-       * Merchant Migration Enabled
-       * @description If this organization can migrate its billing from another provider (e.g. Stripe) to Polar.
-       * @default false
-       */
-      merchant_migration_enabled: boolean
-      /**
        * Config As Code Enabled
        * @description If this organization can manage its configuration from a declarative config document.
        * @default false
@@ -35512,386 +32225,6 @@ export interface components {
        */
       expires_at: string
     }
-    /**
-     * OrganizationKYC
-     * @description Organization with compliance/KYC details. Only returned from the dedicated KYC endpoint.
-     */
-    OrganizationKYC: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Display Name
-       * @description Organization name for display, falling back to the slug and then the ID.
-       */
-      display_name: string
-      /**
-       * Name
-       * @description Organization name shown in checkout, customer portal, emails etc.
-       */
-      name: string | null
-      /**
-       * Slug
-       * @description Organization slug used in checkout, the customer portal and card statements.
-       */
-      slug: string | null
-      /**
-       * Avatar Url
-       * @description Avatar URL shown in checkout, customer portal, emails etc.
-       */
-      avatar_url: string | null
-      /**
-       * Proration Behavior
-       * @description Proration behavior applied when customer updates their subscription from the portal.
-       */
-      proration_behavior:
-        | components['schemas']['SubscriptionProrationBehavior']
-        | 'auto'
-      /**
-       * Allow Customer Updates
-       * @description Whether customers can update their subscriptions from the customer portal.
-       */
-      allow_customer_updates: boolean
-      /**
-       * Email
-       * @description Public support email.
-       */
-      email: string | null
-      /**
-       * Website
-       * @description Official website of the organization.
-       */
-      website: string | null
-      /** @description Current organization status */
-      status: components['schemas']['OrganizationStatus']
-      /**
-       * Details Submitted At
-       * @description When the business details were submitted for review.
-       */
-      details_submitted_at: string | null
-      /**
-       * Onboarding Resubmission Requested At
-       * @description When Polar requested that the organization review and resubmit its onboarding information, if applicable.
-       */
-      onboarding_resubmission_requested_at: string | null
-      /**
-       * Sso Enforced
-       * @description Whether members must access this organization through its SSO connection.
-       */
-      sso_enforced: boolean
-      /**
-       * Default Presentment Currency
-       * @description Default presentment currency. Used as fallback in checkout and customer portal, if the customer's local currency is not available.
-       */
-      default_presentment_currency: string
-      /** @description Default tax behavior applied on products. */
-      default_tax_behavior: components['schemas']['TaxBehaviorOption']
-      /** @description Organization feature settings */
-      feature_settings:
-        | components['schemas']['OrganizationFeatureSettings']
-        | null
-      /** @description Settings related to subscriptions management */
-      subscription_settings: components['schemas']['OrganizationSubscriptionSettings-Output']
-      /** @description Settings related to customer emails */
-      customer_email_settings: components['schemas']['OrganizationCustomerEmailSettings']
-      /** @description Settings related to the customer portal */
-      customer_portal_settings: components['schemas']['OrganizationCustomerPortalSettings']
-      /** @description Settings related to disputes */
-      dispute_settings: components['schemas']['OrganizationDisputeSettings']
-      /** @description Two-letter country code (ISO 3166-1 alpha-2). */
-      country?:
-        | (
-            | 'AD'
-            | 'AE'
-            | 'AF'
-            | 'AG'
-            | 'AI'
-            | 'AL'
-            | 'AM'
-            | 'AO'
-            | 'AQ'
-            | 'AR'
-            | 'AS'
-            | 'AT'
-            | 'AU'
-            | 'AW'
-            | 'AX'
-            | 'AZ'
-            | 'BA'
-            | 'BB'
-            | 'BD'
-            | 'BE'
-            | 'BF'
-            | 'BG'
-            | 'BH'
-            | 'BI'
-            | 'BJ'
-            | 'BL'
-            | 'BM'
-            | 'BN'
-            | 'BO'
-            | 'BQ'
-            | 'BR'
-            | 'BS'
-            | 'BT'
-            | 'BV'
-            | 'BW'
-            | 'BY'
-            | 'BZ'
-            | 'CA'
-            | 'CC'
-            | 'CD'
-            | 'CF'
-            | 'CG'
-            | 'CH'
-            | 'CI'
-            | 'CK'
-            | 'CL'
-            | 'CM'
-            | 'CN'
-            | 'CO'
-            | 'CR'
-            | 'CU'
-            | 'CV'
-            | 'CW'
-            | 'CX'
-            | 'CY'
-            | 'CZ'
-            | 'DE'
-            | 'DJ'
-            | 'DK'
-            | 'DM'
-            | 'DO'
-            | 'DZ'
-            | 'EC'
-            | 'EE'
-            | 'EG'
-            | 'EH'
-            | 'ER'
-            | 'ES'
-            | 'ET'
-            | 'FI'
-            | 'FJ'
-            | 'FK'
-            | 'FM'
-            | 'FO'
-            | 'FR'
-            | 'GA'
-            | 'GB'
-            | 'GD'
-            | 'GE'
-            | 'GF'
-            | 'GG'
-            | 'GH'
-            | 'GI'
-            | 'GL'
-            | 'GM'
-            | 'GN'
-            | 'GP'
-            | 'GQ'
-            | 'GR'
-            | 'GS'
-            | 'GT'
-            | 'GU'
-            | 'GW'
-            | 'GY'
-            | 'HK'
-            | 'HM'
-            | 'HN'
-            | 'HR'
-            | 'HT'
-            | 'HU'
-            | 'ID'
-            | 'IE'
-            | 'IL'
-            | 'IM'
-            | 'IN'
-            | 'IO'
-            | 'IQ'
-            | 'IR'
-            | 'IS'
-            | 'IT'
-            | 'JE'
-            | 'JM'
-            | 'JO'
-            | 'JP'
-            | 'KE'
-            | 'KG'
-            | 'KH'
-            | 'KI'
-            | 'KM'
-            | 'KN'
-            | 'KP'
-            | 'KR'
-            | 'KW'
-            | 'KY'
-            | 'KZ'
-            | 'LA'
-            | 'LB'
-            | 'LC'
-            | 'LI'
-            | 'LK'
-            | 'LR'
-            | 'LS'
-            | 'LT'
-            | 'LU'
-            | 'LV'
-            | 'LY'
-            | 'MA'
-            | 'MC'
-            | 'MD'
-            | 'ME'
-            | 'MF'
-            | 'MG'
-            | 'MH'
-            | 'MK'
-            | 'ML'
-            | 'MM'
-            | 'MN'
-            | 'MO'
-            | 'MP'
-            | 'MQ'
-            | 'MR'
-            | 'MS'
-            | 'MT'
-            | 'MU'
-            | 'MV'
-            | 'MW'
-            | 'MX'
-            | 'MY'
-            | 'MZ'
-            | 'NA'
-            | 'NC'
-            | 'NE'
-            | 'NF'
-            | 'NG'
-            | 'NI'
-            | 'NL'
-            | 'NO'
-            | 'NP'
-            | 'NR'
-            | 'NU'
-            | 'NZ'
-            | 'OM'
-            | 'PA'
-            | 'PE'
-            | 'PF'
-            | 'PG'
-            | 'PH'
-            | 'PK'
-            | 'PL'
-            | 'PM'
-            | 'PN'
-            | 'PR'
-            | 'PS'
-            | 'PT'
-            | 'PW'
-            | 'PY'
-            | 'QA'
-            | 'RE'
-            | 'RO'
-            | 'RS'
-            | 'RU'
-            | 'RW'
-            | 'SA'
-            | 'SB'
-            | 'SC'
-            | 'SD'
-            | 'SE'
-            | 'SG'
-            | 'SH'
-            | 'SI'
-            | 'SJ'
-            | 'SK'
-            | 'SL'
-            | 'SM'
-            | 'SN'
-            | 'SO'
-            | 'SR'
-            | 'SS'
-            | 'ST'
-            | 'SV'
-            | 'SX'
-            | 'SY'
-            | 'SZ'
-            | 'TC'
-            | 'TD'
-            | 'TF'
-            | 'TG'
-            | 'TH'
-            | 'TJ'
-            | 'TK'
-            | 'TL'
-            | 'TM'
-            | 'TN'
-            | 'TO'
-            | 'TR'
-            | 'TT'
-            | 'TV'
-            | 'TW'
-            | 'TZ'
-            | 'UA'
-            | 'UG'
-            | 'UM'
-            | 'US'
-            | 'UY'
-            | 'UZ'
-            | 'VA'
-            | 'VC'
-            | 'VE'
-            | 'VG'
-            | 'VI'
-            | 'VN'
-            | 'VU'
-            | 'WF'
-            | 'WS'
-            | 'YE'
-            | 'YT'
-            | 'ZA'
-            | 'ZM'
-            | 'ZW'
-          )
-        | null
-      /**
-       * Platform Id
-       * @description ID of the platform that manages the organization.
-       */
-      platform_id: string | null
-      /**
-       * External Id
-       * @description ID of the organization in its platform's system.
-       */
-      external_id: string | null
-      /**
-       * Account Id
-       * @description ID of the transactions account.
-       */
-      account_id: string | null
-      /**
-       * Payout Account Id
-       * @description ID of the payout account.
-       */
-      payout_account_id: string | null
-      /** @description Capabilities currently granted to the organization. */
-      capabilities: components['schemas']['OrganizationCapabilities']
-      /** @description Organization compliance details. Only visible to organization members. */
-      details?: components['schemas']['OrganizationDetails'] | null
-    }
     /** OrganizationMember */
     OrganizationMember: {
       /**
@@ -35939,17 +32272,6 @@ export interface components {
        */
       role: 'admin' | 'finance' | 'member'
     }
-    /** OrganizationNotOnboarded */
-    OrganizationNotOnboarded: {
-      /**
-       * Error
-       * @example OrganizationNotOnboarded
-       * @constant
-       */
-      error: 'OrganizationNotOnboarded'
-      /** Detail */
-      detail: string
-    }
     /** OrganizationNotReadyForPayments */
     OrganizationNotReadyForPayments: {
       /**
@@ -35978,82 +32300,6 @@ export interface components {
       /** Exclude Free Products */
       exclude_free_products?: boolean
     }
-    /** OrganizationOrder */
-    OrganizationOrder: {
-      /** Id */
-      id: string
-      /**
-       * Created At
-       * Format: date-time
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /** Invoice Number */
-      invoice_number: string | null
-      /** Status */
-      status: string
-      /** Paid */
-      paid: boolean
-      /**
-       * Total Amount
-       * @description Total amount in cents, after discount and tax.
-       */
-      total_amount: number
-      /**
-       * Refunded Amount
-       * @description Refunded amount in cents.
-       */
-      refunded_amount: number
-      /** Currency */
-      currency: string
-      /** Billing Reason */
-      billing_reason: string
-      /** Product Name */
-      product_name: string
-      /** Is Invoice Generated */
-      is_invoice_generated: boolean
-    }
-    /** OrganizationOrderInvoice */
-    OrganizationOrderInvoice: {
-      /** Url */
-      url: string
-    }
-    /** OrganizationPaymentMethodCard */
-    OrganizationPaymentMethodCard: {
-      /** Id */
-      id: string
-      /**
-       * Type
-       * @default card
-       * @constant
-       */
-      type: 'card'
-      /** Default */
-      default: boolean
-      method_metadata: components['schemas']['OrganizationPaymentMethodCardMetadata']
-    }
-    /** OrganizationPaymentMethodCardMetadata */
-    OrganizationPaymentMethodCardMetadata: {
-      /** Brand */
-      brand: string
-      /** Last4 */
-      last4: string
-      /** Exp Month */
-      exp_month: number
-      /** Exp Year */
-      exp_year: number
-      /** Wallet */
-      wallet: string | null
-    }
-    /** OrganizationPaymentMethodGeneric */
-    OrganizationPaymentMethodGeneric: {
-      /** Id */
-      id: string
-      /** Type */
-      type: string
-      /** Default */
-      default: boolean
-    }
     /** OrganizationPaymentStatus */
     OrganizationPaymentStatus: {
       /**
@@ -36063,26 +32309,12 @@ export interface components {
       payment_ready: boolean
       /** @description Current organization status */
       organization_status: components['schemas']['OrganizationStatus']
-      /**
-       * Onboarding Resubmission Requested At
-       * @description When Polar requested that the organization review and resubmit its onboarding information, if applicable. Null for organizations that have never been reset for review.
-       */
-      onboarding_resubmission_requested_at: string | null
     }
     /**
      * OrganizationPaymentUnavailableReason
      * @enum {string}
      */
     OrganizationPaymentUnavailableReason: 'test_mode' | 'denied' | 'unavailable'
-    /** OrganizationPayoutAccountSet */
-    OrganizationPayoutAccountSet: {
-      /**
-       * Payout Account Id
-       * Format: uuid4
-       * @description ID of the payout account to set on the organization.
-       */
-      payout_account_id: string
-    }
     /**
      * OrganizationPermission
      * @enum {string}
@@ -36103,219 +32335,6 @@ export interface components {
       | 'analytics:read'
       | 'analytics:manage'
       | 'events:ingest'
-      | 'finance:read'
-      | 'finance:manage'
-    /** OrganizationPlan */
-    OrganizationPlan: {
-      /**
-       * Product Id
-       * @description Polar product ID. Null for the synthesized free plan, which has no underlying Polar product.
-       */
-      product_id?: string | null
-      /** Name */
-      name: string
-      /**
-       * Tier
-       * @description Plan tier shared by the monthly and annual variants of the same plan. Read from the product's `tier` metadata, falling back to its name.
-       */
-      tier: string
-      /** Description */
-      description?: string | null
-      /** Recurring Interval */
-      recurring_interval?: string | null
-      price?: components['schemas']['OrganizationPlanPrice'] | null
-      transaction_fee?: components['schemas']['OrganizationPlanFee'] | null
-      /**
-       * Highlight
-       * @default false
-       */
-      highlight: boolean
-      /**
-       * Custom
-       * @default false
-       */
-      custom: boolean
-      /** Features */
-      features?: string[]
-    }
-    /** OrganizationPlanFee */
-    OrganizationPlanFee: {
-      /**
-       * Percent
-       * @description Percent fee in basis points (e.g. 380 = 3.80%).
-       */
-      percent: number
-      /**
-       * Fixed
-       * @description Fixed fee in cents.
-       */
-      fixed: number
-    }
-    /** OrganizationPlanPrice */
-    OrganizationPlanPrice: {
-      /** Amount */
-      amount: number
-      /** Currency */
-      currency: string
-    }
-    /** OrganizationReviewAppeal */
-    OrganizationReviewAppeal: {
-      /**
-       * Submitted At
-       * Format: date-time
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      submitted_at: string
-      /** Reviewed At */
-      reviewed_at?: string | null
-      decision?: components['schemas']['AppealDecision'] | null
-    }
-    /**
-     * OrganizationReviewCheck
-     * @description A single item in the self-review checklist.
-     */
-    OrganizationReviewCheck: {
-      key: components['schemas']['OrganizationReviewCheckKey']
-      status: components['schemas']['OrganizationReviewCheckStatus']
-      /**
-       * Reasons
-       * @description Reasons for the current status. Empty when `passed`.
-       */
-      reasons?: components['schemas']['OrganizationReviewCheckReason'][]
-      /**
-       * Value
-       * @description Optional contextual value associated with the check, e.g. the product URL for the `product_url` check.
-       */
-      value?: string | null
-      /**
-       * Sub Checks
-       * @description Per-component breakdown, populated only for aggregate checks (currently `setup_readiness`). The parent `status` is the source of truth for gating.
-       */
-      sub_checks?: components['schemas']['OrganizationReviewSubCheck'][]
-    }
-    /**
-     * OrganizationReviewCheckKey
-     * @description Stable identifiers for each check. Adding a new key is a coordinated FE+BE change.
-     * @enum {string}
-     */
-    OrganizationReviewCheckKey:
-      | 'identity.email'
-      | 'identity.stripe_identity_verification'
-      | 'product_description'
-      | 'product_url'
-      | 'payout_account'
-      | 'product_configuration'
-      | 'setup_readiness'
-    /**
-     * OrganizationReviewCheckReason
-     * @description Reasons explaining a check's status. Scoped reasons are namespaced
-     *     with the prefix of the check key they apply to.
-     * @enum {string}
-     */
-    OrganizationReviewCheckReason:
-      | 'not_started'
-      | 'not_authorized'
-      | 'in_progress'
-      | 'external_pending'
-      | 'identity.rejected'
-      | 'identity.personal_email'
-      | 'identity.domain_mismatch'
-      | 'identity.email_unverified'
-      | 'product_url.unreachable'
-      | 'payout_account.requirements_due'
-      | 'payout_account.payouts_disabled'
-      | 'setup_readiness.webhook_missing'
-      | 'setup_readiness.checkout_link_not_fulfillable'
-    /**
-     * OrganizationReviewCheckStatus
-     * @enum {string}
-     */
-    OrganizationReviewCheckStatus: 'passed' | 'warning' | 'failed' | 'pending'
-    /**
-     * OrganizationReviewState
-     * @description Merchant self-review checklist. Frozen once `submitted_at` is set.
-     */
-    OrganizationReviewState: {
-      /**
-       * Can Submit
-       * @description True when `submitted_at` is null AND no preliminary check is `failed` or `pending`. Warnings do not block submission.
-       */
-      can_submit: boolean
-      /** Submitted At */
-      submitted_at?: string | null
-      /** Verdict */
-      verdict?: ('pass' | 'fail') | null
-      appeal?: components['schemas']['OrganizationReviewAppeal'] | null
-      /** Preliminary Steps */
-      preliminary_steps?: components['schemas']['OrganizationReviewCheck'][]
-    }
-    /** OrganizationReviewStatus */
-    OrganizationReviewStatus: {
-      /**
-       * Verdict
-       * @description AI validation verdict
-       */
-      verdict?: ('PASS' | 'FAIL' | 'UNCERTAIN') | null
-      /**
-       * Reason
-       * @description Reason for the verdict
-       */
-      reason?: string | null
-      /**
-       * Appeal Submitted At
-       * @description When appeal was submitted
-       */
-      appeal_submitted_at?: string | null
-      /**
-       * Appeal Reason
-       * @description Reason for the appeal
-       */
-      appeal_reason?: string | null
-      /** @description Decision on the appeal (approved/rejected) */
-      appeal_decision?: components['schemas']['AppealDecision'] | null
-      /**
-       * Appeal Reviewed At
-       * @description When appeal was reviewed
-       */
-      appeal_reviewed_at?: string | null
-      /**
-       * Appeal Case Id
-       * @description ID of the human-review support case, if one was opened
-       */
-      appeal_case_id?: string | null
-    }
-    /**
-     * OrganizationReviewSubCheck
-     * @description A nested sub-item that contributes to a parent check's rolled-up status.
-     *
-     *     Sub-checks expose the per-component breakdown for aggregate checks (e.g.
-     *     `setup_readiness`) so the frontend doesn't have to re-derive which path
-     *     is configured. The parent's `status` is the source of truth for gating;
-     *     reasons explaining a sub-item live on the sub-check itself.
-     */
-    OrganizationReviewSubCheck: {
-      key: components['schemas']['OrganizationReviewSubCheckKey']
-      status: components['schemas']['OrganizationReviewCheckStatus']
-      /**
-       * Reasons
-       * @description Reasons for the sub-check's current status. Empty when `passed`.
-       */
-      reasons?: components['schemas']['OrganizationReviewCheckReason'][]
-      /**
-       * Value
-       * @description Optional contextual value associated with the sub-check.
-       */
-      value?: string | null
-    }
-    /**
-     * OrganizationReviewSubCheckKey
-     * @description Stable identifiers for nested sub-checks inside a parent check.
-     * @enum {string}
-     */
-    OrganizationReviewSubCheckKey:
-      | 'setup_readiness.checkout_link'
-      | 'setup_readiness.access_token'
-      | 'setup_readiness.webhook'
     /**
      * OrganizationRole
      * @enum {string}
@@ -36538,158 +32557,19 @@ export interface components {
       | '-slug'
       | 'name'
       | '-name'
-      | 'next_review_threshold'
-      | '-next_review_threshold'
       | 'days_in_status'
       | '-days_in_status'
-    /**
-     * OrganizationStartupProgramClaimRequest
-     * @description Inputs for claiming the Startup Program discount.
-     *
-     *     The checkout URLs are only used when the org is on the Free plan and
-     *     needs a checkout to set up a payment method; they're ignored on the
-     *     PATCH path (already-paid orgs).
-     */
-    OrganizationStartupProgramClaimRequest: {
-      /** Success Url */
-      success_url?: string | null
-      /** Return Url */
-      return_url?: string | null
-      /** Embed Origin */
-      embed_origin?: string | null
-    }
-    /**
-     * OrganizationStartupProgramClaimResponse
-     * @description Result of claiming the Startup Program discount.
-     *
-     *     Exactly one field is set:
-     *     - ``checkout`` — Free → Scale: org needs to complete the checkout. The
-     *       discount is already attached.
-     *     - ``subscription`` — Paid → Scale: the existing paid subscription was
-     *       switched to Scale and the discount applied immediately.
-     */
-    OrganizationStartupProgramClaimResponse: {
-      checkout?: components['schemas']['OrganizationCheckoutResponse'] | null
-      subscription?: components['schemas']['OrganizationSubscription'] | null
-    }
     /**
      * OrganizationStatus
      * @enum {string}
      */
     OrganizationStatus:
       | 'created'
-      | 'review'
-      | 'snoozed'
       | 'denied'
       | 'active'
       | 'blocked'
       | 'offboarding'
       | 'offboarded'
-    /** OrganizationSubscription */
-    OrganizationSubscription: {
-      /**
-       * Subscription Id
-       * @description Polar subscription ID. Null when the organization has no active subscription and is on the free plan.
-       */
-      subscription_id?: string | null
-      /** Status */
-      status: string
-      /** Product Id */
-      product_id?: string | null
-      plan: components['schemas']['OrganizationPlan']
-      /** Amount */
-      amount: number
-      /** Currency */
-      currency: string
-      /** Recurring Interval */
-      recurring_interval?: string | null
-      /** Recurring Interval Count */
-      recurring_interval_count?: number | null
-      /** Current Period Start */
-      current_period_start?: string | null
-      /** Current Period End */
-      current_period_end?: string | null
-      /**
-       * Cancel At Period End
-       * @default false
-       */
-      cancel_at_period_end: boolean
-      /** Canceled At */
-      canceled_at?: string | null
-      /** Started At */
-      started_at?: string | null
-      /** Ends At */
-      ends_at?: string | null
-      pending_change?:
-        | components['schemas']['OrganizationSubscriptionPendingChange']
-        | null
-      discount?:
-        | components['schemas']['OrganizationSubscriptionDiscount']
-        | null
-      /**
-       * Startup Program Status
-       * @description Polar Startup Program status for this organization. Derived from the organization's Startup Program discount: 'invited' when the discount exists and hasn't been redeemed, 'consumed' once it has. Null when the feature is disabled or the organization hasn't been invited.
-       */
-      startup_program_status?: string | null
-      /**
-       * Startup Program Scale Product Id
-       * @description Polar product id of the Scale plan, against which the Startup Program discount applies. Null when the feature is disabled.
-       */
-      startup_program_scale_product_id?: string | null
-    }
-    /**
-     * OrganizationSubscriptionDiscount
-     * @description A discount currently applied to the organization's subscription.
-     */
-    OrganizationSubscriptionDiscount: {
-      /** Discount Id */
-      discount_id: string
-      /** Name */
-      name: string
-      /**
-       * Type
-       * @description Discount type: 'percentage' or 'fixed'.
-       */
-      type: string
-      /**
-       * Duration
-       * @description Discount duration: 'once', 'forever', or 'repeating'.
-       */
-      duration: string
-      /**
-       * Duration In Months
-       * @description Number of months the discount repeats; only set for 'repeating'.
-       */
-      duration_in_months?: number | null
-      /**
-       * Basis Points
-       * @description Percentage in basis points (10000 = 100%); only set for 'percentage'.
-       */
-      basis_points?: number | null
-      /**
-       * Amounts
-       * @description Per-currency fixed amount in cents; only set for 'fixed'.
-       */
-      amounts?: {
-        [key: string]: number
-      } | null
-      /**
-       * Ends At
-       * @description Estimated date the discount stops applying. Computed for 'repeating' discounts from the subscription's started_at + duration_in_months; null for 'once' and 'forever' durations.
-       */
-      ends_at?: string | null
-    }
-    /** OrganizationSubscriptionPendingChange */
-    OrganizationSubscriptionPendingChange: {
-      /** Product Id */
-      product_id: string
-      /**
-       * Applies At
-       * Format: date-time
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      applies_at: string
-    }
     /** OrganizationSubscriptionSettings */
     'OrganizationSubscriptionSettings-Input': {
       /** Allow Multiple Subscriptions */
@@ -36720,14 +32600,6 @@ export interface components {
       /** Allow Customer Updates */
       allow_customer_updates: boolean
     }
-    /** OrganizationSubscriptionUpdate */
-    OrganizationSubscriptionUpdate: {
-      /**
-       * Product Id
-       * @description Polar product ID to switch the plan to.
-       */
-      product_id: string
-    }
     /** OrganizationUpdate */
     OrganizationUpdate: {
       /** Name */
@@ -36744,7 +32616,7 @@ export interface components {
        * @description Official website of the organization.
        */
       website?: string | null
-      /** @description Additional, private, business details Polar needs about active organizations for compliance (KYC). */
+      /** @description Private business details provided by the organization. */
       details?: components['schemas']['OrganizationDetailsInput']
       /** @description Two-letter country code (ISO 3166-1 alpha-2). */
       country?:
@@ -37002,8 +32874,6 @@ export interface components {
       dispute_settings?: components['schemas']['OrganizationDisputeSettingsUpdate']
       /** @description Default presentment currency for the organization */
       default_presentment_currency?: components['schemas']['PresentmentCurrency']
-      /** @description Default tax behavior applied on products. */
-      default_tax_behavior?: components['schemas']['TaxBehaviorOption']
       /**
        * Sso Enforced
        * @description Whether members must access this organization through its SSO connection. Turning this on requires an active SSO session for this organization and at least one enabled SSO connection.
@@ -37107,14 +32977,9 @@ export interface components {
       status: components['schemas']['OrganizationStatus']
       /**
        * Details Submitted At
-       * @description When the business details were submitted for review.
+       * @description When the business details were submitted.
        */
       details_submitted_at: string | null
-      /**
-       * Onboarding Resubmission Requested At
-       * @description When Polar requested that the organization review and resubmit its onboarding information, if applicable.
-       */
-      onboarding_resubmission_requested_at: string | null
       /**
        * Sso Enforced
        * @description Whether members must access this organization through its SSO connection.
@@ -37125,8 +32990,6 @@ export interface components {
        * @description Default presentment currency. Used as fallback in checkout and customer portal, if the customer's local currency is not available.
        */
       default_presentment_currency: string
-      /** @description Default tax behavior applied on products. */
-      default_tax_behavior: components['schemas']['TaxBehaviorOption']
       /** @description Organization feature settings */
       feature_settings:
         | components['schemas']['OrganizationFeatureSettings']
@@ -37400,16 +33263,6 @@ export interface components {
        * @description ID of the organization in its platform's system.
        */
       external_id: string | null
-      /**
-       * Account Id
-       * @description ID of the transactions account.
-       */
-      account_id: string | null
-      /**
-       * Payout Account Id
-       * @description ID of the payout account.
-       */
-      payout_account_id: string | null
       /** @description Capabilities currently granted to the organization. */
       capabilities: components['schemas']['OrganizationCapabilities']
       /** @description The user's role on this organization. */
@@ -37505,199 +33358,6 @@ export interface components {
       /** Max Page */
       max_page: number
     }
-    /**
-     * PanStepActor
-     * @description Who is asking to move a step, which decides what they're allowed to move.
-     * @enum {string}
-     */
-    PanStepActor: 'merchant' | 'ops' | 'system'
-    /**
-     * PanStepKind
-     * @description What the owner has to do, which is what the frontend renders.
-     * @enum {string}
-     */
-    PanStepKind: 'auto' | 'input' | 'confirm'
-    /** PanStepNotActionable */
-    PanStepNotActionable: {
-      /**
-       * Error
-       * @example PanStepNotActionable
-       * @constant
-       */
-      error: 'PanStepNotActionable'
-      /** Detail */
-      detail: string
-    }
-    /** PanStepNotFound */
-    PanStepNotFound: {
-      /**
-       * Error
-       * @example PanStepNotFound
-       * @constant
-       */
-      error: 'PanStepNotFound'
-      /** Detail */
-      detail: string
-    }
-    /** PanStepNotOwned */
-    PanStepNotOwned: {
-      /**
-       * Error
-       * @example PanStepNotOwned
-       * @constant
-       */
-      error: 'PanStepNotOwned'
-      /** Detail */
-      detail: string
-    }
-    /**
-     * PanStepOwner
-     * @description Who moves a step forward.
-     * @enum {string}
-     */
-    PanStepOwner: 'merchant' | 'polar_ops' | 'polar_app' | 'stripe' | 'provider'
-    /**
-     * PanStepStatus
-     * @enum {string}
-     */
-    PanStepStatus: 'blocked' | 'pending' | 'in_progress' | 'completed'
-    /** PanTransferAlreadyStarted */
-    PanTransferAlreadyStarted: {
-      /**
-       * Error
-       * @example PanTransferAlreadyStarted
-       * @constant
-       */
-      error: 'PanTransferAlreadyStarted'
-      /** Detail */
-      detail: string
-    }
-    /** PanTransferChecklist */
-    PanTransferChecklist: {
-      /** @description How the cards move: `pan_copy` for a Stripe source (account to account), `pan_import` for any other vault. */
-      method: components['schemas']['PanTransferMethod']
-      /**
-       * Started
-       * @description Whether the card transfer has been started. Steps are empty until it is.
-       */
-      started: boolean
-      /**
-       * Current Step Key
-       * @description The one step that can be acted on now. Null once every step is done.
-       */
-      current_step_key: string | null
-      /**
-       * Destination Account Id
-       * @description The Stripe account the cards move into. The merchant needs it to address the copy or import to Polar.
-       */
-      destination_account_id: string | null
-      /**
-       * Steps
-       * @description The ordered checklist. Titles and guidance live in the client, keyed by `key`.
-       */
-      steps: components['schemas']['PanTransferStep'][]
-    }
-    /**
-     * PanTransferMethod
-     * @description How the cards reach Polar's Stripe account.
-     * @enum {string}
-     */
-    PanTransferMethod: 'pan_copy' | 'pan_import'
-    /** PanTransferNotReady */
-    PanTransferNotReady: {
-      /**
-       * Error
-       * @example PanTransferNotReady
-       * @constant
-       */
-      error: 'PanTransferNotReady'
-      /** Detail */
-      detail: string
-    }
-    /** PanTransferNotStarted */
-    PanTransferNotStarted: {
-      /**
-       * Error
-       * @example PanTransferNotStarted
-       * @constant
-       */
-      error: 'PanTransferNotStarted'
-      /** Detail */
-      detail: string
-    }
-    /**
-     * PanTransferStep
-     * @description One checklist step, as persisted on `MerchantMigration.pan_transfer_steps`.
-     *
-     *     The row is self-contained: owner and kind are copied off the template so both
-     *     the stored JSONB and the API response can be read without resolving a
-     *     template. The template stays authoritative for the rules that gate a
-     *     transition (`auto_complete`, the accepted inputs), so a step whose key no
-     *     longer has a template can't be completed.
-     */
-    PanTransferStep: {
-      /**
-       * Key
-       * @description Stable identifier. The client keys its copy off it.
-       */
-      key: string
-      /** @description Who moves this step forward. */
-      owner: components['schemas']['PanStepOwner']
-      /** @description What the owner does, so the client knows what to render. */
-      kind: components['schemas']['PanStepKind']
-      /** @description Where the step is. Only one step is actionable at a time. */
-      status: components['schemas']['PanStepStatus']
-      /**
-       * Inputs
-       * @description Values collected on this step.
-       */
-      inputs: {
-        [key: string]: string
-      }
-      /**
-       * Note
-       * @description Free text from Polar Ops, shown to the merchant. How a weeks-long wait on Stripe or the provider gets explained without a support thread.
-       */
-      note: string | null
-      /**
-       * Expected At
-       * @description When Ops expects this step to land.
-       */
-      expected_at: string | null
-      /**
-       * Started At
-       * @description When the step became actionable.
-       */
-      started_at: string | null
-      /**
-       * Completed At
-       * @description When the step was completed.
-       */
-      completed_at: string | null
-      /** @description Who completed the step. */
-      completed_by: components['schemas']['PanStepActor'] | null
-    }
-    /** PanTransferStepComplete */
-    PanTransferStepComplete: {
-      /**
-       * Inputs
-       * @description Values the step collects. Which keys it accepts depends on the step; unknown keys are rejected.
-       */
-      inputs?: {
-        [key: string]: string
-      }
-    }
-    /** PanTransferUnavailable */
-    PanTransferUnavailable: {
-      /**
-       * Error
-       * @example PanTransferUnavailable
-       * @constant
-       */
-      error: 'PanTransferUnavailable'
-      /** Detail */
-      detail: string
-    }
     /** PauseResumeNotAllowed */
     PauseResumeNotAllowed: {
       /**
@@ -37761,18 +33421,6 @@ export interface components {
       | components['schemas']['CustomerPaymentMethodCard']
       | components['schemas']['CustomerPaymentMethodKrCard']
       | components['schemas']['CustomerPaymentMethodGeneric']
-    /**
-     * PaymentMethodAssessment
-     * @description What the source says about charging a subscription's method on Polar,
-     *     before any card has been copied.
-     * @enum {string}
-     */
-    PaymentMethodAssessment:
-      | 'copyable'
-      | 'india_card'
-      | 'paypal'
-      | 'not_copyable'
-      | 'missing'
     /** PaymentMethodCard */
     PaymentMethodCard: {
       /**
@@ -37939,7 +33587,7 @@ export interface components {
     PaymentProcessor: 'stripe' | 'asaas'
     /** PaymentProviderSettings */
     PaymentProviderSettings: {
-      processor: components['schemas']['PaymentProcessor']
+      processor: components['schemas']['PaymentProcessor'] | null
       environment: components['schemas']['AsaasEnvironment']
       /** Account Suffix */
       account_suffix: string | null
@@ -37948,7 +33596,7 @@ export interface components {
     PaymentProviderUpdate: {
       /** Api Key */
       api_key?: string | null
-      processor: components['schemas']['PaymentProcessor']
+      processor: components['schemas']['PaymentProcessor'] | null
       /** Webhook Secret */
       webhook_secret?: string | null
     }
@@ -38002,329 +33650,6 @@ export interface components {
       | 'retry_payment_method_update'
       | 'retry_admin'
       | 'retry_payment_alert'
-    /** Payout */
-    Payout: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      processor: components['schemas']['PayoutAccountType']
-      status: components['schemas']['PayoutStatus']
-      /** Paid At */
-      paid_at: string | null
-      /** Currency */
-      currency: string
-      /** Amount */
-      amount: number
-      /** Fees Amount */
-      fees_amount: number
-      /** Gross Amount */
-      gross_amount: number
-      /** Account Currency */
-      account_currency: string
-      /** Account Amount */
-      account_amount: number
-      /**
-       * Account Id
-       * Format: uuid4
-       */
-      account_id: string
-      /** Invoice Number */
-      invoice_number?: string | null
-      /** Is Invoice Generated */
-      is_invoice_generated: boolean
-      /**
-       * Transaction Id
-       * Format: uuid4
-       */
-      transaction_id: string
-      /** Fees Transactions */
-      fees_transactions: components['schemas']['TransactionEmbedded'][]
-      /** Attempts */
-      attempts: components['schemas']['PayoutAttempt'][]
-    }
-    /** PayoutAccount */
-    PayoutAccount: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      type: components['schemas']['PayoutAccountType']
-      /** Processor Id */
-      processor_id: string | null
-      /** Country */
-      country: string
-      /** Currency */
-      currency: string
-      /** Is Payout Ready */
-      is_payout_ready: boolean
-      status: components['schemas']['PayoutAccountStatus']
-    }
-    /** PayoutAccountAlreadyLinked */
-    PayoutAccountAlreadyLinked: {
-      /**
-       * Error
-       * @example PayoutAccountAlreadyLinked
-       * @constant
-       */
-      error: 'PayoutAccountAlreadyLinked'
-      /** Detail */
-      detail: string
-    }
-    /** PayoutAccountCreate */
-    PayoutAccountCreate: {
-      /**
-       * Type
-       * @constant
-       */
-      type: 'stripe'
-      /**
-       * Organization Id
-       * Format: uuid
-       * @description Organization ID to create or get account for
-       */
-      organization_id: string
-      country: components['schemas']['StripeAccountCountry']
-    }
-    /** PayoutAccountLink */
-    PayoutAccountLink: {
-      /** Url */
-      url: string
-    }
-    /** PayoutAccountOrganization */
-    PayoutAccountOrganization: {
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string
-      /** Slug */
-      slug: string | null
-    }
-    /** PayoutAccountRejected */
-    PayoutAccountRejected: {
-      /**
-       * Error
-       * @example PayoutAccountRejected
-       * @constant
-       */
-      error: 'PayoutAccountRejected'
-      /** Detail */
-      detail: string
-    }
-    /**
-     * PayoutAccountStatus
-     * @enum {string}
-     */
-    PayoutAccountStatus: 'incomplete' | 'under_review' | 'paused' | 'ready'
-    /** PayoutAccountStripeAccountDoesNotExist */
-    PayoutAccountStripeAccountDoesNotExist: {
-      /**
-       * Error
-       * @example PayoutAccountStripeAccountDoesNotExist
-       * @constant
-       */
-      error: 'PayoutAccountStripeAccountDoesNotExist'
-      /** Detail */
-      detail: string
-    }
-    /** PayoutAccountSyncFailed */
-    PayoutAccountSyncFailed: {
-      /**
-       * Error
-       * @example PayoutAccountSyncFailed
-       * @constant
-       */
-      error: 'PayoutAccountSyncFailed'
-      /** Detail */
-      detail: string
-    }
-    /** PayoutAccountSyncUnsupported */
-    PayoutAccountSyncUnsupported: {
-      /**
-       * Error
-       * @example PayoutAccountSyncUnsupported
-       * @constant
-       */
-      error: 'PayoutAccountSyncUnsupported'
-      /** Detail */
-      detail: string
-    }
-    /**
-     * PayoutAccountType
-     * @enum {string}
-     */
-    PayoutAccountType: 'stripe' | 'manual'
-    /** PayoutAccountWithOrganizations */
-    PayoutAccountWithOrganizations: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      type: components['schemas']['PayoutAccountType']
-      /** Processor Id */
-      processor_id: string | null
-      /** Country */
-      country: string
-      /** Currency */
-      currency: string
-      /** Is Payout Ready */
-      is_payout_ready: boolean
-      status: components['schemas']['PayoutAccountStatus']
-      /**
-       * Organizations
-       * @description Organizations this payout account pays out for.
-       */
-      organizations: components['schemas']['PayoutAccountOrganization'][]
-    }
-    /** PayoutAttempt */
-    PayoutAttempt: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Payout Id
-       * Format: uuid
-       */
-      payout_id: string
-      processor: components['schemas']['PayoutAccountType']
-      /** Processor Id */
-      processor_id: string | null
-      status: components['schemas']['PayoutAttemptStatus']
-      /** Amount */
-      amount: number
-      /** Currency */
-      currency: string
-      /** Failed Reason */
-      failed_reason: string | null
-      /** Paid At */
-      paid_at: string | null
-    }
-    /**
-     * PayoutAttemptStatus
-     * @enum {string}
-     */
-    PayoutAttemptStatus: 'pending' | 'in_transit' | 'succeeded' | 'failed'
-    /** PayoutCreate */
-    PayoutCreate: {
-      /**
-       * Organization Id
-       * Format: uuid4
-       */
-      organization_id: string
-    }
-    /** PayoutEstimate */
-    PayoutEstimate: {
-      /**
-       * Account Id
-       * Format: uuid4
-       */
-      account_id: string
-      /**
-       * Payout Account Id
-       * Format: uuid4
-       */
-      payout_account_id: string
-      /** Gross Amount */
-      gross_amount: number
-      /** Fees Amount */
-      fees_amount: number
-      /** Net Amount */
-      net_amount: number
-    }
-    /** PayoutGenerateInvoice */
-    PayoutGenerateInvoice: {
-      /** Invoice Number */
-      invoice_number?: string | null
-    }
-    /** PayoutInvoice */
-    PayoutInvoice: {
-      /** Url */
-      url: string
-    }
-    /**
-     * PayoutSortProperty
-     * @enum {string}
-     */
-    PayoutSortProperty:
-      | 'created_at'
-      | '-created_at'
-      | 'amount'
-      | '-amount'
-      | 'fees_amount'
-      | '-fees_amount'
-      | 'status'
-      | '-status'
-      | 'payout_account_id'
-      | '-payout_account_id'
-    /**
-     * PayoutStatus
-     * @enum {string}
-     */
-    PayoutStatus:
-      | 'pending'
-      | 'in_transit'
-      | 'succeeded'
-      | 'failed'
-      | 'canceled'
-      | 'held'
     /**
      * PendingSubscriptionUpdate
      * @description Pending update to be applied to a subscription at the beginning of the next period.
@@ -38414,22 +33739,6 @@ export interface components {
       /** Last Used At */
       last_used_at: string | null
     }
-    /**
-     * PlatformFeeType
-     * @description Type of fees applied by Polar, and billed to the users.
-     * @enum {string}
-     */
-    PlatformFeeType:
-      | 'payment'
-      | 'international_payment'
-      | 'subscription'
-      | 'invoice'
-      | 'cross_border_transfer'
-      | 'payout'
-      | 'account'
-      | 'dispute'
-      | 'fee_credit'
-      | 'platform'
     /** PlatformWebhookEndpoint */
     PlatformWebhookEndpoint: {
       /**
@@ -38603,18 +33912,6 @@ export interface components {
        */
       secret: string
     }
-    /**
-     * PledgeState
-     * @enum {string}
-     */
-    PledgeState:
-      | 'initiated'
-      | 'created'
-      | 'pending'
-      | 'refunded'
-      | 'disputed'
-      | 'charge_disputed'
-      | 'cancelled'
     /** PolarAuthError */
     PolarAuthError: {
       /**
@@ -38623,83 +33920,6 @@ export interface components {
        * @constant
        */
       error: 'PolarAuthError'
-      /** Detail */
-      detail: string
-    }
-    /** PolarSelfCustomerNotFound */
-    PolarSelfCustomerNotFound: {
-      /**
-       * Error
-       * @example PolarSelfCustomerNotFound
-       * @constant
-       */
-      error: 'PolarSelfCustomerNotFound'
-      /** Detail */
-      detail: string
-    }
-    /** PolarSelfNoActiveSubscription */
-    PolarSelfNoActiveSubscription: {
-      /**
-       * Error
-       * @example PolarSelfNoActiveSubscription
-       * @constant
-       */
-      error: 'PolarSelfNoActiveSubscription'
-      /** Detail */
-      detail: string
-    }
-    /** PolarSelfNotApproved */
-    PolarSelfNotApproved: {
-      /**
-       * Error
-       * @example PolarSelfNotApproved
-       * @constant
-       */
-      error: 'PolarSelfNotApproved'
-      /** Detail */
-      detail: string
-    }
-    /** PolarSelfNotConfigured */
-    PolarSelfNotConfigured: {
-      /**
-       * Error
-       * @example PolarSelfNotConfigured
-       * @constant
-       */
-      error: 'PolarSelfNotConfigured'
-      /** Detail */
-      detail: string
-    }
-    /** PolarSelfPaidSubscriptionAlreadyExists */
-    PolarSelfPaidSubscriptionAlreadyExists: {
-      /**
-       * Error
-       * @example PolarSelfPaidSubscriptionAlreadyExists
-       * @constant
-       */
-      error: 'PolarSelfPaidSubscriptionAlreadyExists'
-      /** Detail */
-      detail: string
-    }
-    /** PolarSelfPaymentMethodInUse */
-    PolarSelfPaymentMethodInUse: {
-      /**
-       * Error
-       * @example PolarSelfPaymentMethodInUse
-       * @constant
-       */
-      error: 'PolarSelfPaymentMethodInUse'
-      /** Detail */
-      detail: string
-    }
-    /** PolarSelfUncancelConflict */
-    PolarSelfUncancelConflict: {
-      /**
-       * Error
-       * @example PolarSelfUncancelConflict
-       * @constant
-       */
-      error: 'PolarSelfUncancelConflict'
       /** Detail */
       detail: string
     }
@@ -38740,26 +33960,6 @@ export interface components {
        */
       role?: string | null
     }
-    /**
-     * PrecheckEntity
-     * @enum {string}
-     */
-    PrecheckEntity:
-      | 'products'
-      | 'prices'
-      | 'customers'
-      | 'discounts'
-      | 'subscriptions'
-    /**
-     * PrecheckReasonLevel
-     * @enum {string}
-     */
-    PrecheckReasonLevel: 'action_required' | 'info'
-    /**
-     * PrecheckRecordStatus
-     * @enum {string}
-     */
-    PrecheckRecordStatus: 'importable' | 'skipped'
     /**
      * PresentmentCurrency
      * @enum {string}
@@ -38891,12 +34091,6 @@ export interface components {
       | 'yer'
       | 'zar'
       | 'zmw'
-    /**
-     * Processor
-     * @description Supported payment or payout processors, i.e rails for transactions.
-     * @enum {string}
-     */
-    Processor: 'stripe' | 'manual'
     /**
      * Product
      * @description A product.
@@ -39210,39 +34404,6 @@ export interface components {
        */
       meter_interval_count?: number | null
     }
-    /** ProductFlaggedNameAttempt */
-    ProductFlaggedNameAttempt: {
-      /**
-       * Name
-       * @description A name that showed the Acceptable Use Policy warning.
-       */
-      name: string
-      /**
-       * Category
-       * @description Category the name check returned for it.
-       */
-      category: string
-      /**
-       * Phrase
-       * @description The word-list phrase that matched, if any.
-       */
-      phrase?: string | null
-      /**
-       * Flagged At
-       * Format: date-time
-       * @description When the name check first flagged this name, from the browser.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      flagged_at: string
-    }
-    /** ProductFlaggedNameReport */
-    ProductFlaggedNameReport: {
-      /**
-       * Attempts
-       * @description Flagged names tried before create, in the order they were typed.
-       */
-      attempts: components['schemas']['ProductFlaggedNameAttempt'][]
-    }
     /**
      * ProductMediaFileCreate
      * @description Schema to create a file to be used as a product media file.
@@ -39327,24 +34488,6 @@ export interface components {
       /** Public Url */
       readonly public_url: string
     }
-    /** ProductNameCheck */
-    ProductNameCheck: {
-      /**
-       * Category
-       * @description Acceptable Use Policy category the name suggests, if any.
-       */
-      category: string | null
-      /**
-       * Phrase
-       * @description The exact phrase that matched, when a word-list rule flagged it.
-       */
-      phrase: string | null
-    }
-    /** ProductNameCheckRequest */
-    ProductNameCheckRequest: {
-      /** Name */
-      name: string
-    }
     /** ProductNotDeletable */
     ProductNotDeletable: {
       /**
@@ -39398,8 +34541,6 @@ export interface components {
        * @description The currency in which the customer will be charged.
        */
       price_currency: string
-      /** @description The tax behavior of the price. If null, it defaults to the organization's default tax behavior. */
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Is Archived
        * @description Whether the price is archived and no longer available.
@@ -39442,8 +34583,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Minimum Amount
        * @description The minimum amount the customer can pay. If set to 0, the price is 'free or pay what you want' and $0 is accepted. If set to a value below the minimum price amount for the currency, it will be rejected. Defaults to the minimum price amount for the currency. Minimum per currency:
@@ -39766,8 +34905,6 @@ export interface components {
        * @description The currency in which the customer will be charged.
        */
       price_currency: string
-      /** @description The tax behavior of the price. If null, it defaults to the organization's default tax behavior. */
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Is Archived
        * @description Whether the price is archived and no longer available.
@@ -39800,8 +34937,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Price Amount
        * @description The price in cents. Set to `0` for a free price.
@@ -40000,8 +35135,6 @@ export interface components {
        * @description The currency in which the customer will be charged.
        */
       price_currency: string
-      /** @description The tax behavior of the price. If null, it defaults to the organization's default tax behavior. */
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Is Archived
        * @description Whether the price is archived and no longer available.
@@ -40044,8 +35177,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Meter Id
        * Format: uuid4
@@ -40095,8 +35226,6 @@ export interface components {
        * @description The currency in which the customer will be charged.
        */
       price_currency: string
-      /** @description The tax behavior of the price. If null, it defaults to the organization's default tax behavior. */
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Is Archived
        * @description Whether the price is archived and no longer available.
@@ -40142,8 +35271,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Meter Id
        * Format: uuid4
@@ -40196,8 +35323,6 @@ export interface components {
        * @description The currency in which the customer will be charged.
        */
       price_currency: string
-      /** @description The tax behavior of the price. If null, it defaults to the organization's default tax behavior. */
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Is Archived
        * @description Whether the price is archived and no longer available.
@@ -40237,8 +35362,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /** @description Tiered pricing based on the purchased seat quantity. */
       tiers: components['schemas']['TiersInput']
       /**
@@ -40288,8 +35411,6 @@ export interface components {
        * @description The currency in which the customer will be charged.
        */
       price_currency: string
-      /** @description The tax behavior of the price. If null, it defaults to the organization's default tax behavior. */
-      tax_behavior: components['schemas']['TaxBehaviorOption'] | null
       /**
        * Is Archived
        * @description Whether the price is archived and no longer available.
@@ -40339,8 +35460,6 @@ export interface components {
        * @default usd
        */
       price_currency: components['schemas']['PresentmentCurrency']
-      /** @description The tax behavior of the price. If not set, it will default to the organization's default tax behavior. */
-      tax_behavior?: components['schemas']['TaxBehaviorOption'] | null
       /** @description Tiered pricing based on the purchased unit quantity. */
       tiers: components['schemas']['TiersInput']
       /**
@@ -40497,39 +35616,6 @@ export interface components {
         [key: string]: string
       }
     }
-    /** ProviderCopyUnavailableInSandbox */
-    ProviderCopyUnavailableInSandbox: {
-      /**
-       * Error
-       * @example ProviderCopyUnavailableInSandbox
-       * @constant
-       */
-      error: 'ProviderCopyUnavailableInSandbox'
-      /** Detail */
-      detail: string
-    }
-    /** RecordNotSubscription */
-    RecordNotSubscription: {
-      /**
-       * Error
-       * @example RecordNotSubscription
-       * @constant
-       */
-      error: 'RecordNotSubscription'
-      /** Detail */
-      detail: string
-    }
-    /** RecordTaxLocked */
-    RecordTaxLocked: {
-      /**
-       * Error
-       * @example RecordTaxLocked
-       * @constant
-       */
-      error: 'RecordTaxLocked'
-      /** Detail */
-      detail: string
-    }
     /**
      * RecurringInterval
      * @enum {string}
@@ -40565,8 +35651,6 @@ export interface components {
       reason: components['schemas']['RefundReason']
       /** Amount */
       amount: number
-      /** Tax Amount */
-      tax_amount: number
       /** Currency */
       currency: string
       /**
@@ -40697,12 +35781,6 @@ export interface components {
        */
       amount: number
       /**
-       * Tax Amount
-       * @description Tax amount in cents disputed.
-       * @example 200
-       */
-      tax_amount: number
-      /**
        * Currency
        * @description Currency code of the dispute.
        * @example usd
@@ -40740,14 +35818,14 @@ export interface components {
        */
       payment_id: string
     }
-    /** RefundPaymentAlreadyRefundedByStripe */
-    RefundPaymentAlreadyRefundedByStripe: {
+    /** RefundPendingCreation */
+    RefundPendingCreation: {
       /**
        * Error
-       * @example RefundPaymentAlreadyRefundedByStripe
+       * @example RefundPendingCreation
        * @constant
        */
-      error: 'RefundPaymentAlreadyRefundedByStripe'
+      error: 'RefundPendingCreation'
       /** Detail */
       detail: string
     }
@@ -40762,8 +35840,6 @@ export interface components {
       | 'service_disruption'
       | 'satisfaction_guarantee'
       | 'dispute_prevention'
-      | 'tax_refund'
-      | 'vat_reverse_charge_correction'
       | 'other'
     /**
      * RefundSortProperty
@@ -40859,47 +35935,6 @@ export interface components {
       error: 'ResourceNotFound'
       /** Detail */
       detail: string
-    }
-    /** ReviewAppealSupportCaseListItem */
-    ReviewAppealSupportCaseListItem: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'review_appeal'
-    }
-    /**
-     * ReviewAppealSupportCaseMessageCreate
-     * @description A reply on a review-appeal case.
-     */
-    ReviewAppealSupportCaseMessageCreate: {
-      /** Body */
-      body?: string | null
-      /** File Ids */
-      file_ids?: string[]
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: 'review_appeal'
     }
     /** RevokeNotAllowed */
     RevokeNotAllowed: {
@@ -41145,10 +36180,6 @@ export interface components {
       | 'checkout_links:write'
       | 'checkouts:read'
       | 'checkouts:write'
-      | 'transactions:read'
-      | 'transactions:write'
-      | 'payouts:read'
-      | 'payouts:write'
       | 'products:read'
       | 'products:write'
       | 'benefits:read'
@@ -41167,8 +36198,6 @@ export interface components {
       | 'customers:write'
       | 'members:read'
       | 'members:write'
-      | 'wallets:read'
-      | 'wallets:write'
       | 'disputes:read'
       | 'disputes:write'
       | 'customer_meters:read'
@@ -41740,61 +36769,6 @@ export interface components {
       last: number | null
       last_at: components['schemas']['EpochMicroseconds-Output'] | null
     }
-    /** SourceAccountAlreadyMigrated */
-    SourceAccountAlreadyMigrated: {
-      /**
-       * Error
-       * @example SourceAccountAlreadyMigrated
-       * @constant
-       */
-      error: 'SourceAccountAlreadyMigrated'
-      /** Detail */
-      detail: string
-    }
-    /** SourceAccountNotMigratable */
-    SourceAccountNotMigratable: {
-      /**
-       * Error
-       * @example SourceAccountNotMigratable
-       * @constant
-       */
-      error: 'SourceAccountNotMigratable'
-      /** Detail */
-      detail: string
-    }
-    /** SourceKeyModeMismatch */
-    SourceKeyModeMismatch: {
-      /**
-       * Error
-       * @example SourceKeyModeMismatch
-       * @constant
-       */
-      error: 'SourceKeyModeMismatch'
-      /** Detail */
-      detail: string
-    }
-    /** SourceNotConnected */
-    SourceNotConnected: {
-      /**
-       * Error
-       * @example SourceNotConnected
-       * @constant
-       */
-      error: 'SourceNotConnected'
-      /** Detail */
-      detail: string
-    }
-    /** SourceVerificationUnavailable */
-    SourceVerificationUnavailable: {
-      /**
-       * Error
-       * @example SourceVerificationUnavailable
-       * @constant
-       */
-      error: 'SourceVerificationUnavailable'
-      /** Detail */
-      detail: string
-    }
     /**
      * StatisticsPeriod
      * @description Event statistics for a single time period.
@@ -41827,129 +36801,6 @@ export interface components {
        */
       stats: components['schemas']['EventStatistics'][]
     }
-    /**
-     * StripeAccountCountry
-     * @enum {string}
-     */
-    StripeAccountCountry:
-      | 'AL'
-      | 'AG'
-      | 'AR'
-      | 'AM'
-      | 'AU'
-      | 'AT'
-      | 'BH'
-      | 'BE'
-      | 'BO'
-      | 'BA'
-      | 'BG'
-      | 'KH'
-      | 'CA'
-      | 'CL'
-      | 'CO'
-      | 'CR'
-      | 'HR'
-      | 'CY'
-      | 'CZ'
-      | 'CI'
-      | 'DK'
-      | 'DO'
-      | 'EC'
-      | 'EG'
-      | 'SV'
-      | 'EE'
-      | 'ET'
-      | 'FI'
-      | 'FR'
-      | 'GM'
-      | 'DE'
-      | 'GH'
-      | 'GR'
-      | 'GT'
-      | 'GY'
-      | 'HK'
-      | 'HU'
-      | 'IS'
-      | 'IN'
-      | 'ID'
-      | 'IE'
-      | 'IL'
-      | 'IT'
-      | 'JM'
-      | 'JP'
-      | 'JO'
-      | 'KE'
-      | 'KW'
-      | 'LV'
-      | 'LI'
-      | 'LT'
-      | 'LU'
-      | 'MO'
-      | 'MG'
-      | 'MY'
-      | 'MT'
-      | 'MU'
-      | 'MX'
-      | 'MD'
-      | 'MN'
-      | 'NA'
-      | 'NL'
-      | 'NZ'
-      | 'NG'
-      | 'MK'
-      | 'NO'
-      | 'OM'
-      | 'PA'
-      | 'PY'
-      | 'PE'
-      | 'PH'
-      | 'PL'
-      | 'PT'
-      | 'QA'
-      | 'RO'
-      | 'RW'
-      | 'SA'
-      | 'SN'
-      | 'RS'
-      | 'SG'
-      | 'SK'
-      | 'SI'
-      | 'ZA'
-      | 'KR'
-      | 'ES'
-      | 'LK'
-      | 'LC'
-      | 'SE'
-      | 'CH'
-      | 'TZ'
-      | 'TH'
-      | 'TT'
-      | 'TN'
-      | 'TR'
-      | 'AE'
-      | 'GB'
-      | 'US'
-      | 'UY'
-      | 'UZ'
-      | 'VN'
-      | 'DZ'
-      | 'AO'
-      | 'AZ'
-      | 'BS'
-      | 'BD'
-      | 'BJ'
-      | 'BT'
-      | 'BW'
-      | 'BN'
-      | 'GA'
-      | 'KZ'
-      | 'LA'
-      | 'MC'
-      | 'MZ'
-      | 'NE'
-      | 'PK'
-      | 'SM'
-      | 'TW'
     /**
      * SubType
      * @enum {string}
@@ -42545,7 +37396,7 @@ export interface components {
       prorations: components['schemas']['SubscriptionChargePreviewProration'][]
       /**
        * Subtotal Amount
-       * @description Subtotal amount in cents (base + metered + prorations, before discount and tax)
+       * @description Subtotal amount in cents (base + metered + prorations, before discount)
        */
       subtotal_amount: number
       /**
@@ -42555,27 +37406,17 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Net amount in cents before taxes
+       * @description Net amount in cents
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Tax amount in cents
-       */
-      tax_amount: number
-      /**
        * Total Amount
-       * @description Total amount in cents (net + tax, before applying wallet balance)
+       * @description Total amount in cents
        */
       total_amount: number
       /**
-       * Applied Balance Amount
-       * @description Wallet balance applied to this charge in cents: negative when the customer's account credit reduces the amount due, positive when the charge clears outstanding debt, zero otherwise.
-       */
-      applied_balance_amount: number
-      /**
        * Due Amount
-       * @description Amount actually due in cents: total_amount plus the applied wallet balance, floored at zero. This is the figure charged today.
+       * @description Amount due in cents, floored at zero.
        */
       due_amount: number
       /** @description How the change would be billed, resolved from the requested or organization setting. */
@@ -42663,7 +37504,7 @@ export interface components {
       prorations: components['schemas']['SubscriptionChargePreviewProration'][]
       /**
        * Subtotal Amount
-       * @description Subtotal amount in cents (base + metered + prorations, before discount and tax)
+       * @description Subtotal amount in cents (base + metered + prorations, before discount)
        */
       subtotal_amount: number
       /**
@@ -42673,27 +37514,17 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Net amount in cents before taxes
+       * @description Net amount in cents
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Tax amount in cents
-       */
-      tax_amount: number
-      /**
        * Total Amount
-       * @description Total amount in cents (net + tax, before applying wallet balance)
+       * @description Total amount in cents
        */
       total_amount: number
       /**
-       * Applied Balance Amount
-       * @description Wallet balance applied to this charge in cents: negative when the customer's account credit reduces the amount due, positive when the charge clears outstanding debt, zero otherwise.
-       */
-      applied_balance_amount: number
-      /**
        * Due Amount
-       * @description Amount actually due in cents: total_amount plus the applied wallet balance, floored at zero. This is the figure charged today.
+       * @description Amount due in cents, floored at zero.
        */
       due_amount: number
     }
@@ -42982,8 +37813,6 @@ export interface components {
        */
       billing_name: string | null
       billing_address: components['schemas']['Address'] | null
-      /** Tax Id */
-      tax_id: [string, components['schemas']['TaxIDFormat']] | null
       /** Locale */
       locale?: string | null
       /**
@@ -43206,7 +38035,7 @@ export interface components {
       metered_amount: number
       /**
        * Subtotal Amount
-       * @description Subtotal amount in cents, before discount and tax.
+       * @description Subtotal amount in cents, before discount.
        */
       subtotal_amount: number
       /**
@@ -43216,17 +38045,12 @@ export interface components {
       discount_amount: number
       /**
        * Net Amount
-       * @description Net amount in cents, before taxes.
+       * @description Net amount in cents.
        */
       net_amount: number
       /**
-       * Tax Amount
-       * @description Tax amount in cents.
-       */
-      tax_amount: number
-      /**
        * Total Amount
-       * @description Total amount in cents, before applying the wallet balance.
+       * @description Total amount in cents.
        */
       total_amount: number
     }
@@ -44797,9 +39621,34 @@ export interface components {
       /** Attachment Id */
       attachment_id: string | null
     }
-    SupportCaseListItem:
-      | components['schemas']['DisputeSupportCaseListItem']
-      | components['schemas']['ReviewAppealSupportCaseListItem']
+    /** SupportCaseListItem */
+    SupportCaseListItem: {
+      /**
+       * Created At
+       * Format: date-time
+       * @description Creation timestamp of the object.
+       * @example 2026-01-01T00:00:00.000000Z
+       */
+      created_at: string
+      /**
+       * Modified At
+       * @description Last modification timestamp of the object.
+       */
+      modified_at: string | null
+      /**
+       * Id
+       * Format: uuid4
+       * @description The ID of the object.
+       */
+      id: string
+      /**
+       * Type
+       * @constant
+       */
+      type: 'dispute'
+      /** @description The dispute this case handles. */
+      dispute: components['schemas']['Dispute']
+    }
     /** SupportCaseMessage */
     SupportCaseMessage: {
       /**
@@ -44834,9 +39683,6 @@ export interface components {
       | 'merchant'
       | 'customer'
       | 'system'
-    SupportCaseMessageCreate:
-      | components['schemas']['ReviewAppealSupportCaseMessageCreate']
-      | components['schemas']['DisputeSupportCaseMessageCreate']
     /**
      * SupportCaseMessageType
      * @description Known message types. Stored as a plain string column (not a DB enum):
@@ -44850,9 +39696,6 @@ export interface components {
       | 'closed'
       | 'assigned'
       | 'released'
-      | 'appeal_approved'
-      | 'appeal_denied'
-      | 'info_requested'
       | 'dispute_under_review'
       | 'dispute_won'
       | 'dispute_lost'
@@ -44882,7 +39725,7 @@ export interface components {
      * SupportCaseType
      * @enum {string}
      */
-    SupportCaseType: 'review_appeal' | 'dispute'
+    SupportCaseType: 'dispute'
     SystemEvent:
       | components['schemas']['MeterCreditEvent']
       | components['schemas']['MeterResetEvent']
@@ -44918,12 +39761,6 @@ export interface components {
       | components['schemas']['CustomerCreatedEvent']
       | components['schemas']['CustomerUpdatedEvent']
       | components['schemas']['CustomerDeletedEvent']
-      | components['schemas']['BalanceOrderEvent']
-      | components['schemas']['BalanceCreditOrderEvent']
-      | components['schemas']['BalanceRefundEvent']
-      | components['schemas']['BalanceRefundReversalEvent']
-      | components['schemas']['BalanceDisputeEvent']
-      | components['schemas']['BalanceDisputeReversalEvent']
     /** TOTPEnable */
     TOTPEnable: {
       /** Code */
@@ -44946,191 +39783,6 @@ export interface components {
     TOTPStatus: {
       /** Enabled */
       enabled: boolean
-    }
-    /**
-     * TaxBehavior
-     * @enum {string}
-     */
-    TaxBehavior: 'inclusive' | 'exclusive'
-    /**
-     * TaxBehaviorOption
-     * @enum {string}
-     */
-    TaxBehaviorOption: 'location' | 'inclusive' | 'exclusive'
-    /**
-     * TaxIDFormat
-     * @description List of supported tax ID formats.
-     *
-     *     Ref: https://docs.stripe.com/billing/customer/tax-ids#supported-tax-id
-     * @enum {string}
-     */
-    TaxIDFormat:
-      | 'ad_nrt'
-      | 'ae_trn'
-      | 'ar_cuit'
-      | 'au_abn'
-      | 'au_arn'
-      | 'bg_uic'
-      | 'bh_vat'
-      | 'bo_tin'
-      | 'br_cnpj'
-      | 'br_cpf'
-      | 'ca_bn'
-      | 'ca_gst_hst'
-      | 'ca_pst_bc'
-      | 'ca_pst_mb'
-      | 'ca_pst_sk'
-      | 'ca_qst'
-      | 'ch_uid'
-      | 'ch_vat'
-      | 'cl_tin'
-      | 'cn_tin'
-      | 'co_nit'
-      | 'cr_tin'
-      | 'de_stn'
-      | 'do_rcn'
-      | 'ec_ruc'
-      | 'eg_tin'
-      | 'es_cif'
-      | 'eu_oss_vat'
-      | 'eu_vat'
-      | 'gb_vat'
-      | 'ge_vat'
-      | 'hk_br'
-      | 'hr_oib'
-      | 'hu_tin'
-      | 'id_npwp'
-      | 'il_vat'
-      | 'in_gst'
-      | 'is_vat'
-      | 'jp_cn'
-      | 'jp_rn'
-      | 'jp_trn'
-      | 'ke_pin'
-      | 'kr_brn'
-      | 'kz_bin'
-      | 'li_uid'
-      | 'mk_vat'
-      | 'mx_rfc'
-      | 'my_frp'
-      | 'my_itn'
-      | 'my_sst'
-      | 'ng_tin'
-      | 'no_vat'
-      | 'no_voec'
-      | 'nz_gst'
-      | 'om_vat'
-      | 'pe_ruc'
-      | 'ph_tin'
-      | 'ro_tin'
-      | 'rs_pib'
-      | 'ru_inn'
-      | 'ru_kpp'
-      | 'sa_vat'
-      | 'sg_gst'
-      | 'sg_uen'
-      | 'si_tin'
-      | 'sv_nit'
-      | 'th_vat'
-      | 'tr_tin'
-      | 'tw_vat'
-      | 'ua_vat'
-      | 'us_ein'
-      | 'uy_ruc'
-      | 've_rif'
-      | 'vn_tin'
-      | 'za_vat'
-      | 'mu_tan'
-    /**
-     * TaxJurisdiction
-     * @description Aggregated tax remitted by Polar for a single jurisdiction.
-     *
-     *     US and Canadian jurisdictions are reported at the state/province level;
-     *     every other country is aggregated at the country level.
-     */
-    TaxJurisdiction: {
-      /**
-       * Id
-       * @description Stable identifier for the jurisdiction. For US/Canada it is `{country}-{state}` (e.g. `US-CA`), otherwise the country code (e.g. `GB`).
-       */
-      id: string
-      /**
-       * Country
-       * @description ISO 3166-1 alpha-2 country code.
-       * @example US
-       * @example GB
-       */
-      country: string
-      /**
-       * State
-       * @description ISO 3166-2 subdivision code, without the country prefix (e.g. `CA`). Only set for US and Canadian jurisdictions.
-       */
-      state?: string | null
-      /**
-       * Currency
-       * @description Currency of the remitted tax amount.
-       */
-      currency: string
-      /**
-       * Tax Amount
-       * @description Net tax remitted by Polar in this jurisdiction, in the currency's minor unit. Refunds and disputes are netted out.
-       */
-      tax_amount: number
-      /**
-       * Order Count
-       * @description Number of orders that contributed tax to this jurisdiction.
-       */
-      order_count: number
-      /**
-       * Country Name
-       * @description Human-readable country name.
-       */
-      readonly country_name: string
-      /**
-       * State Name
-       * @description Human-readable state/province name. Only set for US and Canadian jurisdictions.
-       */
-      readonly state_name: string | null
-    }
-    /**
-     * TaxJurisdictionSortProperty
-     * @enum {string}
-     */
-    TaxJurisdictionSortProperty:
-      | 'tax_amount'
-      | '-tax_amount'
-      | 'order_count'
-      | '-order_count'
-      | 'country'
-      | '-country'
-    /**
-     * TaxSummary
-     * @description Aggregated tax remitted by Polar across all jurisdictions.
-     *
-     *     Totals span the full filtered dataset, independent of the pagination
-     *     applied to the jurisdiction breakdown.
-     */
-    TaxSummary: {
-      /**
-       * Currency
-       * @description Currency of the remitted tax amount.
-       */
-      currency: string
-      /**
-       * Tax Amount
-       * @description Net tax remitted by Polar across all jurisdictions, in the currency's minor unit. Refunds and disputes are netted out.
-       */
-      tax_amount: number
-      /**
-       * Order Count
-       * @description Number of orders that contributed tax across all jurisdictions.
-       */
-      order_count: number
-      /**
-       * Jurisdiction Count
-       * @description Number of distinct jurisdictions tax was remitted in.
-       */
-      jurisdiction_count: number
     }
     /**
      * Tier
@@ -45246,327 +39898,6 @@ export interface components {
        * @description The net revenue from this customer in the period, in USD cents, with refunded amounts subtracted.
        */
       net_revenue: number
-    }
-    /** Transaction */
-    Transaction: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      type: components['schemas']['TransactionType']
-      processor: components['schemas']['Processor'] | null
-      /** Currency */
-      currency: string
-      /** Amount */
-      amount: number
-      /** Tax Amount */
-      tax_amount: number
-      /** Account Currency */
-      account_currency: string
-      /** Account Amount */
-      account_amount: number
-      /** Presentment Amount */
-      presentment_amount: number | null
-      /** Presentment Tax Amount */
-      presentment_tax_amount: number | null
-      /** Presentment Currency */
-      presentment_currency: string | null
-      /** Exchange Rate */
-      exchange_rate: number | null
-      platform_fee_type: components['schemas']['PlatformFeeType'] | null
-      /** Pledge Id */
-      pledge_id: string | null
-      /** Issue Reward Id */
-      issue_reward_id: string | null
-      /** Order Id */
-      order_id: string | null
-      /** Payout Transaction Id */
-      payout_transaction_id: string | null
-      /** Incurred By Transaction Id */
-      incurred_by_transaction_id: string | null
-      pledge: components['schemas']['TransactionPledge'] | null
-      issue_reward: components['schemas']['TransactionIssueReward'] | null
-      order: components['schemas']['TransactionOrder'] | null
-      /** Account Incurred Transactions */
-      account_incurred_transactions: components['schemas']['TransactionEmbedded'][]
-      payment_transaction: components['schemas']['TransactionEmbedded'] | null
-      /** Incurred Amount */
-      incurred_amount: number
-      /** Gross Amount */
-      gross_amount: number
-      /** Net Amount */
-      net_amount: number
-    }
-    /** TransactionEmbedded */
-    TransactionEmbedded: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      type: components['schemas']['TransactionType']
-      processor: components['schemas']['Processor'] | null
-      /** Currency */
-      currency: string
-      /** Amount */
-      amount: number
-      /** Tax Amount */
-      tax_amount: number
-      /** Account Currency */
-      account_currency: string
-      /** Account Amount */
-      account_amount: number
-      /** Presentment Amount */
-      presentment_amount: number | null
-      /** Presentment Tax Amount */
-      presentment_tax_amount: number | null
-      /** Presentment Currency */
-      presentment_currency: string | null
-      /** Exchange Rate */
-      exchange_rate: number | null
-      platform_fee_type: components['schemas']['PlatformFeeType'] | null
-      /** Pledge Id */
-      pledge_id: string | null
-      /** Issue Reward Id */
-      issue_reward_id: string | null
-      /** Order Id */
-      order_id: string | null
-      /** Payout Transaction Id */
-      payout_transaction_id: string | null
-      /** Incurred By Transaction Id */
-      incurred_by_transaction_id: string | null
-    }
-    /**
-     * TransactionExportColumn
-     * @enum {string}
-     */
-    TransactionExportColumn:
-      | 'created_at'
-      | 'type'
-      | 'product'
-      | 'gross_amount'
-      | 'tax_amount'
-      | 'fees'
-      | 'net_amount'
-      | 'currency'
-      | 'status'
-      | 'paid_out_at'
-      | 'invoice_number'
-      | 'order_id'
-    /** TransactionIssueReward */
-    TransactionIssueReward: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /** Issue Reference */
-      issue_reference: string
-      /** Share Thousands */
-      share_thousands: number
-    }
-    /** TransactionOrder */
-    TransactionOrder: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      product: components['schemas']['TransactionProduct'] | null
-      /** Subscription Id */
-      subscription_id: string | null
-    }
-    /** TransactionOrganization */
-    TransactionOrganization: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /** Name */
-      name: string | null
-      /** Slug */
-      slug: string | null
-      /** Avatar Url */
-      avatar_url: string | null
-    }
-    /** TransactionPledge */
-    TransactionPledge: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      state: components['schemas']['PledgeState']
-      /** Issue Reference */
-      issue_reference: string
-    }
-    /** TransactionProduct */
-    TransactionProduct: {
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /** Name */
-      name: string
-      recurring_interval: components['schemas']['RecurringInterval'] | null
-      /** Organization Id */
-      organization_id: string | null
-      organization: components['schemas']['TransactionOrganization'] | null
-    }
-    /**
-     * TransactionSortProperty
-     * @enum {string}
-     */
-    TransactionSortProperty: 'created_at' | '-created_at' | 'amount' | '-amount'
-    /**
-     * TransactionType
-     * @description Type of transactions.
-     * @enum {string}
-     */
-    TransactionType:
-      | 'payment'
-      | 'processor_fee'
-      | 'refund'
-      | 'refund_reversal'
-      | 'dispute'
-      | 'dispute_reversal'
-      | 'balance'
-      | 'payout'
-      | 'payout_reversal'
-    /** TransactionsBalance */
-    TransactionsBalance: {
-      /** Currency */
-      currency: string
-      /** Amount */
-      amount: number
-    }
-    /** TransactionsHeldBalance */
-    TransactionsHeldBalance: {
-      /** Currency */
-      currency: string
-      /** Amount */
-      amount: number
-      /**
-       * Next Release At
-       * @description When the next chunk of the held balance becomes available for payout.
-       */
-      next_release_at: string | null
-      /**
-       * Next Release Amount
-       * @description Amount becoming available for payout at `next_release_at`.
-       */
-      next_release_amount: number
-      /**
-       * Next Release Account Amount
-       * @description Amount becoming available for payout at `next_release_at`, in the account's currency.
-       */
-      next_release_account_amount: number
-      /**
-       * Fully Available At
-       * @description When the whole held balance has become available for payout.
-       */
-      fully_available_at: string | null
-    }
-    /** TransactionsSummary */
-    TransactionsSummary: {
-      balance: components['schemas']['TransactionsBalance']
-      available_balance: components['schemas']['TransactionsBalance']
-      held_balance: components['schemas']['TransactionsHeldBalance']
-      payout: components['schemas']['TransactionsBalance']
     }
     /** TrialAlreadyRedeemed */
     TrialAlreadyRedeemed: {
@@ -45729,17 +40060,6 @@ export interface components {
       /** Property */
       property: string
     }
-    /** UnsupportedMigrationSource */
-    UnsupportedMigrationSource: {
-      /**
-       * Error
-       * @example UnsupportedMigrationSource
-       * @constant
-       */
-      error: 'UnsupportedMigrationSource'
-      /** Detail */
-      detail: string
-    }
     /** UpdateSubscriptionPlanNotAllowed */
     UpdateSubscriptionPlanNotAllowed: {
       /**
@@ -45891,13 +40211,6 @@ export interface components {
       source: 'user'
       metadata: components['schemas']['EventMetadataOutput']
     }
-    /** UserIdentityVerification */
-    UserIdentityVerification: {
-      /** Id */
-      id: string
-      /** Client Secret */
-      client_secret: string
-    }
     /** UserInfoOrganization */
     UserInfoOrganization: {
       /** Sub */
@@ -45947,8 +40260,6 @@ export interface components {
       email: string
       /** Avatar Url */
       avatar_url: string | null
-      /** Account Id */
-      account_id: string | null
       /**
        * Id
        * Format: uuid
@@ -45956,9 +40267,6 @@ export interface components {
       id: string
       /** Accepted Terms Of Service */
       accepted_terms_of_service: boolean
-      /** Identity Verified */
-      identity_verified: boolean
-      identity_verification_status: components['schemas']['IdentityVerificationStatus']
       /** First Name */
       first_name: string | null
       /** Last Name */
@@ -46406,61 +40714,6 @@ export interface components {
      * @enum {string}
      */
     Visibility: 'draft' | 'private' | 'public'
-    /**
-     * Wallet
-     * @description A wallet represents a customer's balance in your organization.
-     *
-     *     The balance can be used to pay for usage.
-     */
-    Wallet: {
-      /**
-       * Id
-       * Format: uuid4
-       * @description The ID of the object.
-       */
-      id: string
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation timestamp of the object.
-       * @example 2026-01-01T00:00:00.000000Z
-       */
-      created_at: string
-      /**
-       * Modified At
-       * @description Last modification timestamp of the object.
-       */
-      modified_at: string | null
-      /**
-       * Customer Id
-       * Format: uuid4
-       * @description The ID of the customer that owns the wallet.
-       * @example 992fae2a-2a17-4b7a-8d9e-e287cf90131b
-       */
-      customer_id: string
-      /**
-       * Balance
-       * @description The current balance of the wallet, in cents.
-       * @example 5000
-       */
-      balance: number
-      /**
-       * Currency
-       * @description The currency of the wallet.
-       * @example usd
-       */
-      currency: string
-    }
-    /**
-     * WalletSortProperty
-     * @enum {string}
-     */
-    WalletSortProperty: 'created_at' | '-created_at' | 'balance' | '-balance'
-    /**
-     * WalletType
-     * @enum {string}
-     */
-    WalletType: 'billing'
     /**
      * WebhookBenefitCreatedPayload
      * @description Sent when a new benefit is created.
@@ -54632,7 +48885,7 @@ export interface operations {
   'customers:delete': {
     parameters: {
       query?: {
-        /** @description If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name (name preserved for businesses with tax_id), clears billing address, and removes OAuth account data. */
+        /** @description If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name, clears billing address, and removes OAuth account data. */
         anonymize?: boolean
       }
       header?: never
@@ -56431,90 +50684,6 @@ export interface operations {
       }
     }
   }
-  'products:name_check': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ProductNameCheckRequest']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ProductNameCheck']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'products:report_flagged_name': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ProductFlaggedNameReport']
-      }
-    }
-    responses: {
-      /** @description Report recorded. */
-      204: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description You don't have the permission to manage this product. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Product not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
   'products:update_benefits': {
     parameters: {
       query?: never
@@ -56741,26 +50910,6 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['UserScopes']
-        }
-      }
-    }
-  }
-  'users:create_identity_verification': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['UserIdentityVerification']
         }
       }
     }
@@ -58068,108 +52217,6 @@ export interface operations {
       }
     }
   }
-  'organizations:get_account': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Account']
-        }
-      }
-      /** @description User lacks `finance:read` permission. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Organization not found or account not set. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:set_payout_account': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrganizationPayoutAccountSet']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Organization']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Payout account already linked to another organization. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccountAlreadyLinked']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
   'organizations:get_slug_state': {
     parameters: {
       query?: never
@@ -58241,46 +52288,6 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SlugChangeLimitReached']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:get_kyc': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationKYC']
         }
       }
       /** @description Organization not found. */
@@ -58530,46 +52537,6 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:submit_review': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Organization submitted for review. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Organization']
         }
       }
       /** @description Organization not found. */
@@ -58905,232 +52872,6 @@ export interface operations {
       }
     }
   }
-  'organizations:validate_with_ai': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description AI validation status returned. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationReviewStatus']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:submit_appeal': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrganizationAppealRequest']
-      }
-    }
-    responses: {
-      /** @description Appeal submitted successfully. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationAppealResponse']
-        }
-      }
-      /** @description Invalid appeal request. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:request_human_review': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['HumanReviewRequest']
-      }
-    }
-    responses: {
-      /** @description Human review case opened. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['SupportCase']
-        }
-      }
-      /** @description Support case not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description The appeal has not been rejected, or a human-review case already exists for this review. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['AppealNotRejectedError']
-            | components['schemas']['CaseAlreadyExistsError']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:get_review_status': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Organization review status retrieved. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationReviewStatus']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:get_review': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Organization self-review checklist returned. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationReviewState']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
   'organizations:validate_website': {
     parameters: {
       query?: never
@@ -59156,749 +52897,6 @@ export interface operations {
         }
       }
       /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:list_plans': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationPlan'][]
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:get_subscription': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationSubscription']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:start_subscription_checkout': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrganizationCheckoutRequest']
-      }
-    }
-    responses: {
-      /** @description Checkout session created. */
-      201: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationCheckoutResponse']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PolarSelfPaidSubscriptionAlreadyExists']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:cancel_subscription_endpoint': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Subscription scheduled for cancellation. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationSubscription']
-        }
-      }
-      /** @description Organization or active subscription not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:change_subscription_plan': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrganizationSubscriptionUpdate']
-      }
-    }
-    responses: {
-      /** @description Plan changed. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationSubscription']
-        }
-      }
-      /** @description Organization or subscription not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:uncancel_subscription_endpoint': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Forbidden */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PolarSelfNotApproved']
-        }
-      }
-      /** @description Not Found */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['ResourceNotFound']
-            | components['schemas']['PolarSelfCustomerNotFound']
-            | components['schemas']['PolarSelfNoActiveSubscription']
-            | components['schemas']['PolarSelfNotConfigured']
-        }
-      }
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PolarSelfUncancelConflict']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:claim_startup_program': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrganizationStartupProgramClaimRequest']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationStartupProgramClaimResponse']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:list_orders': {
-    parameters: {
-      query?: {
-        /** @description Page number, defaults to 1. */
-        page?: number
-        /** @description Size of a page, defaults to 10. Maximum is 100. */
-        limit?: number
-      }
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource_OrganizationOrder_']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:get_billing_details': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationBillingDetails']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:update_billing_details': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrganizationBillingDetailsUpdate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationBillingDetails']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:list_payment_methods': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource__']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:create_customer_session': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationCustomerSession']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:delete_payment_method': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        payment_method_id: string
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Payment method deleted. */
-      204: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Payment method is in use by an active subscription and cannot be deleted. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PolarSelfPaymentMethodInUse']
-        }
-      }
-      /** @description Organization or payment method not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:set_default_payment_method': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        payment_method_id: string
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Default payment method updated. */
-      204: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Organization or payment method not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:get_order_invoice': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        order_id: string
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Order invoice URL returned. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationOrderInvoice']
-        }
-      }
-      /** @description Order or invoice not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:list_benefit_grants': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource_OrganizationBenefitGrant_']
-        }
-      }
-      /** @description Organization not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'organizations:update_benefit_grant': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        benefit_grant_id: string
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['OrganizationBenefitGrantUpdate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['OrganizationBenefitGrant']
-        }
-      }
-      /** @description Organization or benefit grant not found. */
       404: {
         headers: {
           [name: string]: unknown
@@ -60106,6 +53104,117 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CustomerMeterCreditNotReversible']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'metrics:net_sales': {
+    parameters: {
+      query: {
+        organization_id: string
+        /** @description Inclusive start of the reporting period. */
+        start: string
+        /** @description Exclusive end of the reporting period. */
+        end: string
+        product_id?: string | null
+        connection_id?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['NetSalesReport']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'metrics:export_net_sales': {
+    parameters: {
+      query: {
+        organization_id: string
+        /** @description Inclusive start of the reporting period. */
+        start: string
+        /** @description Exclusive end of the reporting period. */
+        end: string
+        product_id?: string | null
+        connection_id?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/csv': string
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'metrics:export_net_sales_activity': {
+    parameters: {
+      query: {
+        organization_id: string
+        /** @description Inclusive start of the reporting period. */
+        start: string
+        /** @description Exclusive end of the reporting period. */
+        end: string
+        product_id?: string | null
+        connection_id?: string | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/csv': string
         }
       }
       /** @description Validation Error */
@@ -63974,56 +57083,6 @@ export interface operations {
       }
     }
   }
-  'disputes:accept': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        /** @description The dispute ID. */
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Dispute']
-        }
-      }
-      /** @description Dispute not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['DisputeNotOpenError']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
   'refunds:list': {
     parameters: {
       query?: {
@@ -64105,13 +57164,13 @@ export interface operations {
           'application/json': components['schemas']['RefundedAlready']
         }
       }
-      /** @description Stripe already refunded the payment at its own expense. */
+      /** @description A refund request is already pending. */
       409: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['RefundPaymentAlreadyRefundedByStripe']
+          'application/json': components['schemas']['RefundPendingCreation']
         }
       }
       /** @description Validation Error */
@@ -65289,950 +58348,6 @@ export interface operations {
       }
     }
   }
-  'payouts:list': {
-    parameters: {
-      query?: {
-        /** @description Filter by account ID. */
-        account_id?: string | string[] | null
-        /** @description Filter by payout status. */
-        status?:
-          | components['schemas']['PayoutStatus']
-          | components['schemas']['PayoutStatus'][]
-          | null
-        /** @description Page number, defaults to 1. */
-        page?: number
-        /** @description Size of a page, defaults to 10. Maximum is 100. */
-        limit?: number
-        /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
-        sorting?: components['schemas']['PayoutSortProperty'][] | null
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource_Payout_']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payouts:create': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['PayoutCreate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Payout']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payouts:get_estimate': {
-    parameters: {
-      query: {
-        organization_id: string
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Payout estimate computed successfully. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutEstimate']
-        }
-      }
-      /** @description The balance is insufficient to create a payout. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['InsufficientBalance']
-        }
-      }
-      /** @description Account not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payouts:get_csv': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'text/csv': string
-        }
-      }
-      /** @description Payout not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'text/csv': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payouts:invoice': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutInvoice']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payouts:generate_invoice': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['PayoutGenerateInvoice']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': unknown
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'transactions:search_transactions': {
-    parameters: {
-      query?: {
-        type?: components['schemas']['TransactionType'] | null
-        account_id?: string | null
-        payment_customer_id?: string | null
-        exclude_platform_fees?: boolean
-        /** @description Page number, defaults to 1. */
-        page?: number
-        /** @description Size of a page, defaults to 10. Maximum is 100. */
-        limit?: number
-        /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
-        sorting?: components['schemas']['TransactionSortProperty'][] | null
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource_Transaction_']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'transactions:export': {
-    parameters: {
-      query: {
-        type?: components['schemas']['TransactionType'] | null
-        exclude_platform_fees?: boolean
-        /** @description Only include transactions created after this date. Must include a UTC offset. */
-        created_after?: string | null
-        /** @description Only include transactions created before this date. Must include a UTC offset. */
-        created_before?: string | null
-        /** @description Time zone used to render dates in the CSV. */
-        timezone?:
-          | 'Africa/Abidjan'
-          | 'Africa/Accra'
-          | 'Africa/Addis_Ababa'
-          | 'Africa/Algiers'
-          | 'Africa/Asmara'
-          | 'Africa/Asmera'
-          | 'Africa/Bamako'
-          | 'Africa/Bangui'
-          | 'Africa/Banjul'
-          | 'Africa/Bissau'
-          | 'Africa/Blantyre'
-          | 'Africa/Brazzaville'
-          | 'Africa/Bujumbura'
-          | 'Africa/Cairo'
-          | 'Africa/Casablanca'
-          | 'Africa/Ceuta'
-          | 'Africa/Conakry'
-          | 'Africa/Dakar'
-          | 'Africa/Dar_es_Salaam'
-          | 'Africa/Djibouti'
-          | 'Africa/Douala'
-          | 'Africa/El_Aaiun'
-          | 'Africa/Freetown'
-          | 'Africa/Gaborone'
-          | 'Africa/Harare'
-          | 'Africa/Johannesburg'
-          | 'Africa/Juba'
-          | 'Africa/Kampala'
-          | 'Africa/Khartoum'
-          | 'Africa/Kigali'
-          | 'Africa/Kinshasa'
-          | 'Africa/Lagos'
-          | 'Africa/Libreville'
-          | 'Africa/Lome'
-          | 'Africa/Luanda'
-          | 'Africa/Lubumbashi'
-          | 'Africa/Lusaka'
-          | 'Africa/Malabo'
-          | 'Africa/Maputo'
-          | 'Africa/Maseru'
-          | 'Africa/Mbabane'
-          | 'Africa/Mogadishu'
-          | 'Africa/Monrovia'
-          | 'Africa/Nairobi'
-          | 'Africa/Ndjamena'
-          | 'Africa/Niamey'
-          | 'Africa/Nouakchott'
-          | 'Africa/Ouagadougou'
-          | 'Africa/Porto-Novo'
-          | 'Africa/Sao_Tome'
-          | 'Africa/Timbuktu'
-          | 'Africa/Tripoli'
-          | 'Africa/Tunis'
-          | 'Africa/Windhoek'
-          | 'America/Adak'
-          | 'America/Anchorage'
-          | 'America/Anguilla'
-          | 'America/Antigua'
-          | 'America/Araguaina'
-          | 'America/Argentina/Buenos_Aires'
-          | 'America/Argentina/Catamarca'
-          | 'America/Argentina/ComodRivadavia'
-          | 'America/Argentina/Cordoba'
-          | 'America/Argentina/Jujuy'
-          | 'America/Argentina/La_Rioja'
-          | 'America/Argentina/Mendoza'
-          | 'America/Argentina/Rio_Gallegos'
-          | 'America/Argentina/Salta'
-          | 'America/Argentina/San_Juan'
-          | 'America/Argentina/San_Luis'
-          | 'America/Argentina/Tucuman'
-          | 'America/Argentina/Ushuaia'
-          | 'America/Aruba'
-          | 'America/Asuncion'
-          | 'America/Atikokan'
-          | 'America/Atka'
-          | 'America/Bahia'
-          | 'America/Bahia_Banderas'
-          | 'America/Barbados'
-          | 'America/Belem'
-          | 'America/Belize'
-          | 'America/Blanc-Sablon'
-          | 'America/Boa_Vista'
-          | 'America/Bogota'
-          | 'America/Boise'
-          | 'America/Buenos_Aires'
-          | 'America/Cambridge_Bay'
-          | 'America/Campo_Grande'
-          | 'America/Cancun'
-          | 'America/Caracas'
-          | 'America/Catamarca'
-          | 'America/Cayenne'
-          | 'America/Cayman'
-          | 'America/Chicago'
-          | 'America/Chihuahua'
-          | 'America/Ciudad_Juarez'
-          | 'America/Coral_Harbour'
-          | 'America/Cordoba'
-          | 'America/Costa_Rica'
-          | 'America/Coyhaique'
-          | 'America/Creston'
-          | 'America/Cuiaba'
-          | 'America/Curacao'
-          | 'America/Danmarkshavn'
-          | 'America/Dawson'
-          | 'America/Dawson_Creek'
-          | 'America/Denver'
-          | 'America/Detroit'
-          | 'America/Dominica'
-          | 'America/Edmonton'
-          | 'America/Eirunepe'
-          | 'America/El_Salvador'
-          | 'America/Ensenada'
-          | 'America/Fort_Nelson'
-          | 'America/Fort_Wayne'
-          | 'America/Fortaleza'
-          | 'America/Glace_Bay'
-          | 'America/Godthab'
-          | 'America/Goose_Bay'
-          | 'America/Grand_Turk'
-          | 'America/Grenada'
-          | 'America/Guadeloupe'
-          | 'America/Guatemala'
-          | 'America/Guayaquil'
-          | 'America/Guyana'
-          | 'America/Halifax'
-          | 'America/Havana'
-          | 'America/Hermosillo'
-          | 'America/Indiana/Indianapolis'
-          | 'America/Indiana/Knox'
-          | 'America/Indiana/Marengo'
-          | 'America/Indiana/Petersburg'
-          | 'America/Indiana/Tell_City'
-          | 'America/Indiana/Vevay'
-          | 'America/Indiana/Vincennes'
-          | 'America/Indiana/Winamac'
-          | 'America/Indianapolis'
-          | 'America/Inuvik'
-          | 'America/Iqaluit'
-          | 'America/Jamaica'
-          | 'America/Jujuy'
-          | 'America/Juneau'
-          | 'America/Kentucky/Louisville'
-          | 'America/Kentucky/Monticello'
-          | 'America/Knox_IN'
-          | 'America/Kralendijk'
-          | 'America/La_Paz'
-          | 'America/Lima'
-          | 'America/Los_Angeles'
-          | 'America/Louisville'
-          | 'America/Lower_Princes'
-          | 'America/Maceio'
-          | 'America/Managua'
-          | 'America/Manaus'
-          | 'America/Marigot'
-          | 'America/Martinique'
-          | 'America/Matamoros'
-          | 'America/Mazatlan'
-          | 'America/Mendoza'
-          | 'America/Menominee'
-          | 'America/Merida'
-          | 'America/Metlakatla'
-          | 'America/Mexico_City'
-          | 'America/Miquelon'
-          | 'America/Moncton'
-          | 'America/Monterrey'
-          | 'America/Montevideo'
-          | 'America/Montreal'
-          | 'America/Montserrat'
-          | 'America/Nassau'
-          | 'America/New_York'
-          | 'America/Nipigon'
-          | 'America/Nome'
-          | 'America/Noronha'
-          | 'America/North_Dakota/Beulah'
-          | 'America/North_Dakota/Center'
-          | 'America/North_Dakota/New_Salem'
-          | 'America/Nuuk'
-          | 'America/Ojinaga'
-          | 'America/Panama'
-          | 'America/Pangnirtung'
-          | 'America/Paramaribo'
-          | 'America/Phoenix'
-          | 'America/Port-au-Prince'
-          | 'America/Port_of_Spain'
-          | 'America/Porto_Acre'
-          | 'America/Porto_Velho'
-          | 'America/Puerto_Rico'
-          | 'America/Punta_Arenas'
-          | 'America/Rainy_River'
-          | 'America/Rankin_Inlet'
-          | 'America/Recife'
-          | 'America/Regina'
-          | 'America/Resolute'
-          | 'America/Rio_Branco'
-          | 'America/Rosario'
-          | 'America/Santa_Isabel'
-          | 'America/Santarem'
-          | 'America/Santiago'
-          | 'America/Santo_Domingo'
-          | 'America/Sao_Paulo'
-          | 'America/Scoresbysund'
-          | 'America/Shiprock'
-          | 'America/Sitka'
-          | 'America/St_Barthelemy'
-          | 'America/St_Johns'
-          | 'America/St_Kitts'
-          | 'America/St_Lucia'
-          | 'America/St_Thomas'
-          | 'America/St_Vincent'
-          | 'America/Swift_Current'
-          | 'America/Tegucigalpa'
-          | 'America/Thule'
-          | 'America/Thunder_Bay'
-          | 'America/Tijuana'
-          | 'America/Toronto'
-          | 'America/Tortola'
-          | 'America/Vancouver'
-          | 'America/Virgin'
-          | 'America/Whitehorse'
-          | 'America/Winnipeg'
-          | 'America/Yakutat'
-          | 'America/Yellowknife'
-          | 'Antarctica/Casey'
-          | 'Antarctica/Davis'
-          | 'Antarctica/DumontDUrville'
-          | 'Antarctica/Macquarie'
-          | 'Antarctica/Mawson'
-          | 'Antarctica/McMurdo'
-          | 'Antarctica/Palmer'
-          | 'Antarctica/Rothera'
-          | 'Antarctica/South_Pole'
-          | 'Antarctica/Syowa'
-          | 'Antarctica/Troll'
-          | 'Antarctica/Vostok'
-          | 'Arctic/Longyearbyen'
-          | 'Asia/Aden'
-          | 'Asia/Almaty'
-          | 'Asia/Amman'
-          | 'Asia/Anadyr'
-          | 'Asia/Aqtau'
-          | 'Asia/Aqtobe'
-          | 'Asia/Ashgabat'
-          | 'Asia/Ashkhabad'
-          | 'Asia/Atyrau'
-          | 'Asia/Baghdad'
-          | 'Asia/Bahrain'
-          | 'Asia/Baku'
-          | 'Asia/Bangkok'
-          | 'Asia/Barnaul'
-          | 'Asia/Beirut'
-          | 'Asia/Bishkek'
-          | 'Asia/Brunei'
-          | 'Asia/Calcutta'
-          | 'Asia/Chita'
-          | 'Asia/Choibalsan'
-          | 'Asia/Chongqing'
-          | 'Asia/Chungking'
-          | 'Asia/Colombo'
-          | 'Asia/Dacca'
-          | 'Asia/Damascus'
-          | 'Asia/Dhaka'
-          | 'Asia/Dili'
-          | 'Asia/Dubai'
-          | 'Asia/Dushanbe'
-          | 'Asia/Famagusta'
-          | 'Asia/Gaza'
-          | 'Asia/Harbin'
-          | 'Asia/Hebron'
-          | 'Asia/Ho_Chi_Minh'
-          | 'Asia/Hong_Kong'
-          | 'Asia/Hovd'
-          | 'Asia/Irkutsk'
-          | 'Asia/Istanbul'
-          | 'Asia/Jakarta'
-          | 'Asia/Jayapura'
-          | 'Asia/Jerusalem'
-          | 'Asia/Kabul'
-          | 'Asia/Kamchatka'
-          | 'Asia/Karachi'
-          | 'Asia/Kashgar'
-          | 'Asia/Kathmandu'
-          | 'Asia/Katmandu'
-          | 'Asia/Khandyga'
-          | 'Asia/Kolkata'
-          | 'Asia/Krasnoyarsk'
-          | 'Asia/Kuala_Lumpur'
-          | 'Asia/Kuching'
-          | 'Asia/Kuwait'
-          | 'Asia/Macao'
-          | 'Asia/Macau'
-          | 'Asia/Magadan'
-          | 'Asia/Makassar'
-          | 'Asia/Manila'
-          | 'Asia/Muscat'
-          | 'Asia/Nicosia'
-          | 'Asia/Novokuznetsk'
-          | 'Asia/Novosibirsk'
-          | 'Asia/Omsk'
-          | 'Asia/Oral'
-          | 'Asia/Phnom_Penh'
-          | 'Asia/Pontianak'
-          | 'Asia/Pyongyang'
-          | 'Asia/Qatar'
-          | 'Asia/Qostanay'
-          | 'Asia/Qyzylorda'
-          | 'Asia/Rangoon'
-          | 'Asia/Riyadh'
-          | 'Asia/Saigon'
-          | 'Asia/Sakhalin'
-          | 'Asia/Samarkand'
-          | 'Asia/Seoul'
-          | 'Asia/Shanghai'
-          | 'Asia/Singapore'
-          | 'Asia/Srednekolymsk'
-          | 'Asia/Taipei'
-          | 'Asia/Tashkent'
-          | 'Asia/Tbilisi'
-          | 'Asia/Tehran'
-          | 'Asia/Tel_Aviv'
-          | 'Asia/Thimbu'
-          | 'Asia/Thimphu'
-          | 'Asia/Tokyo'
-          | 'Asia/Tomsk'
-          | 'Asia/Ujung_Pandang'
-          | 'Asia/Ulaanbaatar'
-          | 'Asia/Ulan_Bator'
-          | 'Asia/Urumqi'
-          | 'Asia/Ust-Nera'
-          | 'Asia/Vientiane'
-          | 'Asia/Vladivostok'
-          | 'Asia/Yakutsk'
-          | 'Asia/Yangon'
-          | 'Asia/Yekaterinburg'
-          | 'Asia/Yerevan'
-          | 'Atlantic/Azores'
-          | 'Atlantic/Bermuda'
-          | 'Atlantic/Canary'
-          | 'Atlantic/Cape_Verde'
-          | 'Atlantic/Faeroe'
-          | 'Atlantic/Faroe'
-          | 'Atlantic/Jan_Mayen'
-          | 'Atlantic/Madeira'
-          | 'Atlantic/Reykjavik'
-          | 'Atlantic/South_Georgia'
-          | 'Atlantic/St_Helena'
-          | 'Atlantic/Stanley'
-          | 'Australia/ACT'
-          | 'Australia/Adelaide'
-          | 'Australia/Brisbane'
-          | 'Australia/Broken_Hill'
-          | 'Australia/Canberra'
-          | 'Australia/Currie'
-          | 'Australia/Darwin'
-          | 'Australia/Eucla'
-          | 'Australia/Hobart'
-          | 'Australia/LHI'
-          | 'Australia/Lindeman'
-          | 'Australia/Lord_Howe'
-          | 'Australia/Melbourne'
-          | 'Australia/NSW'
-          | 'Australia/North'
-          | 'Australia/Perth'
-          | 'Australia/Queensland'
-          | 'Australia/South'
-          | 'Australia/Sydney'
-          | 'Australia/Tasmania'
-          | 'Australia/Victoria'
-          | 'Australia/West'
-          | 'Australia/Yancowinna'
-          | 'Brazil/Acre'
-          | 'Brazil/DeNoronha'
-          | 'Brazil/East'
-          | 'Brazil/West'
-          | 'CET'
-          | 'CST6CDT'
-          | 'Canada/Atlantic'
-          | 'Canada/Central'
-          | 'Canada/Eastern'
-          | 'Canada/Mountain'
-          | 'Canada/Newfoundland'
-          | 'Canada/Pacific'
-          | 'Canada/Saskatchewan'
-          | 'Canada/Yukon'
-          | 'Chile/Continental'
-          | 'Chile/EasterIsland'
-          | 'Cuba'
-          | 'EET'
-          | 'EST'
-          | 'EST5EDT'
-          | 'Egypt'
-          | 'Eire'
-          | 'Etc/GMT'
-          | 'Etc/GMT+0'
-          | 'Etc/GMT+1'
-          | 'Etc/GMT+10'
-          | 'Etc/GMT+11'
-          | 'Etc/GMT+12'
-          | 'Etc/GMT+2'
-          | 'Etc/GMT+3'
-          | 'Etc/GMT+4'
-          | 'Etc/GMT+5'
-          | 'Etc/GMT+6'
-          | 'Etc/GMT+7'
-          | 'Etc/GMT+8'
-          | 'Etc/GMT+9'
-          | 'Etc/GMT-0'
-          | 'Etc/GMT-1'
-          | 'Etc/GMT-10'
-          | 'Etc/GMT-11'
-          | 'Etc/GMT-12'
-          | 'Etc/GMT-13'
-          | 'Etc/GMT-14'
-          | 'Etc/GMT-2'
-          | 'Etc/GMT-3'
-          | 'Etc/GMT-4'
-          | 'Etc/GMT-5'
-          | 'Etc/GMT-6'
-          | 'Etc/GMT-7'
-          | 'Etc/GMT-8'
-          | 'Etc/GMT-9'
-          | 'Etc/GMT0'
-          | 'Etc/Greenwich'
-          | 'Etc/UCT'
-          | 'Etc/UTC'
-          | 'Etc/Universal'
-          | 'Etc/Zulu'
-          | 'Europe/Amsterdam'
-          | 'Europe/Andorra'
-          | 'Europe/Astrakhan'
-          | 'Europe/Athens'
-          | 'Europe/Belfast'
-          | 'Europe/Belgrade'
-          | 'Europe/Berlin'
-          | 'Europe/Bratislava'
-          | 'Europe/Brussels'
-          | 'Europe/Bucharest'
-          | 'Europe/Budapest'
-          | 'Europe/Busingen'
-          | 'Europe/Chisinau'
-          | 'Europe/Copenhagen'
-          | 'Europe/Dublin'
-          | 'Europe/Gibraltar'
-          | 'Europe/Guernsey'
-          | 'Europe/Helsinki'
-          | 'Europe/Isle_of_Man'
-          | 'Europe/Istanbul'
-          | 'Europe/Jersey'
-          | 'Europe/Kaliningrad'
-          | 'Europe/Kiev'
-          | 'Europe/Kirov'
-          | 'Europe/Kyiv'
-          | 'Europe/Lisbon'
-          | 'Europe/Ljubljana'
-          | 'Europe/London'
-          | 'Europe/Luxembourg'
-          | 'Europe/Madrid'
-          | 'Europe/Malta'
-          | 'Europe/Mariehamn'
-          | 'Europe/Minsk'
-          | 'Europe/Monaco'
-          | 'Europe/Moscow'
-          | 'Europe/Nicosia'
-          | 'Europe/Oslo'
-          | 'Europe/Paris'
-          | 'Europe/Podgorica'
-          | 'Europe/Prague'
-          | 'Europe/Riga'
-          | 'Europe/Rome'
-          | 'Europe/Samara'
-          | 'Europe/San_Marino'
-          | 'Europe/Sarajevo'
-          | 'Europe/Saratov'
-          | 'Europe/Simferopol'
-          | 'Europe/Skopje'
-          | 'Europe/Sofia'
-          | 'Europe/Stockholm'
-          | 'Europe/Tallinn'
-          | 'Europe/Tirane'
-          | 'Europe/Tiraspol'
-          | 'Europe/Ulyanovsk'
-          | 'Europe/Uzhgorod'
-          | 'Europe/Vaduz'
-          | 'Europe/Vatican'
-          | 'Europe/Vienna'
-          | 'Europe/Vilnius'
-          | 'Europe/Volgograd'
-          | 'Europe/Warsaw'
-          | 'Europe/Zagreb'
-          | 'Europe/Zaporozhye'
-          | 'Europe/Zurich'
-          | 'Factory'
-          | 'GB'
-          | 'GB-Eire'
-          | 'GMT'
-          | 'GMT+0'
-          | 'GMT-0'
-          | 'GMT0'
-          | 'Greenwich'
-          | 'HST'
-          | 'Hongkong'
-          | 'Iceland'
-          | 'Indian/Antananarivo'
-          | 'Indian/Chagos'
-          | 'Indian/Christmas'
-          | 'Indian/Cocos'
-          | 'Indian/Comoro'
-          | 'Indian/Kerguelen'
-          | 'Indian/Mahe'
-          | 'Indian/Maldives'
-          | 'Indian/Mauritius'
-          | 'Indian/Mayotte'
-          | 'Indian/Reunion'
-          | 'Iran'
-          | 'Israel'
-          | 'Jamaica'
-          | 'Japan'
-          | 'Kwajalein'
-          | 'Libya'
-          | 'MET'
-          | 'MST'
-          | 'MST7MDT'
-          | 'Mexico/BajaNorte'
-          | 'Mexico/BajaSur'
-          | 'Mexico/General'
-          | 'NZ'
-          | 'NZ-CHAT'
-          | 'Navajo'
-          | 'PRC'
-          | 'PST8PDT'
-          | 'Pacific/Apia'
-          | 'Pacific/Auckland'
-          | 'Pacific/Bougainville'
-          | 'Pacific/Chatham'
-          | 'Pacific/Chuuk'
-          | 'Pacific/Easter'
-          | 'Pacific/Efate'
-          | 'Pacific/Enderbury'
-          | 'Pacific/Fakaofo'
-          | 'Pacific/Fiji'
-          | 'Pacific/Funafuti'
-          | 'Pacific/Galapagos'
-          | 'Pacific/Gambier'
-          | 'Pacific/Guadalcanal'
-          | 'Pacific/Guam'
-          | 'Pacific/Honolulu'
-          | 'Pacific/Johnston'
-          | 'Pacific/Kanton'
-          | 'Pacific/Kiritimati'
-          | 'Pacific/Kosrae'
-          | 'Pacific/Kwajalein'
-          | 'Pacific/Majuro'
-          | 'Pacific/Marquesas'
-          | 'Pacific/Midway'
-          | 'Pacific/Nauru'
-          | 'Pacific/Niue'
-          | 'Pacific/Norfolk'
-          | 'Pacific/Noumea'
-          | 'Pacific/Pago_Pago'
-          | 'Pacific/Palau'
-          | 'Pacific/Pitcairn'
-          | 'Pacific/Pohnpei'
-          | 'Pacific/Ponape'
-          | 'Pacific/Port_Moresby'
-          | 'Pacific/Rarotonga'
-          | 'Pacific/Saipan'
-          | 'Pacific/Samoa'
-          | 'Pacific/Tahiti'
-          | 'Pacific/Tarawa'
-          | 'Pacific/Tongatapu'
-          | 'Pacific/Truk'
-          | 'Pacific/Wake'
-          | 'Pacific/Wallis'
-          | 'Pacific/Yap'
-          | 'Poland'
-          | 'Portugal'
-          | 'ROC'
-          | 'ROK'
-          | 'Singapore'
-          | 'Turkey'
-          | 'UCT'
-          | 'US/Alaska'
-          | 'US/Aleutian'
-          | 'US/Arizona'
-          | 'US/Central'
-          | 'US/East-Indiana'
-          | 'US/Eastern'
-          | 'US/Hawaii'
-          | 'US/Indiana-Starke'
-          | 'US/Michigan'
-          | 'US/Mountain'
-          | 'US/Pacific'
-          | 'US/Samoa'
-          | 'UTC'
-          | 'Universal'
-          | 'W-SU'
-          | 'WET'
-          | 'Zulu'
-        /** @description Columns to include in the CSV, in order. Defaults to created_at, type, product, gross_amount, fees, tax_amount, net_amount, currency, status and paid_out_at. */
-        columns?:
-          | components['schemas']['TransactionExportColumn']
-          | components['schemas']['TransactionExportColumn'][]
-          | null
-        account_id: string
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'text/csv': string
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'transactions:get_summary': {
-    parameters: {
-      query: {
-        account_id: string
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['TransactionsSummary']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
   'auth:auth.sso.start': {
     parameters: {
       query?: never
@@ -66815,7 +58930,7 @@ export interface operations {
     }
     requestBody: {
       content: {
-        'application/json': components['schemas']['SupportCaseMessageCreate']
+        'application/json': components['schemas']['DisputeSupportCaseMessageCreate']
       }
     }
     responses: {
@@ -66949,241 +59064,6 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['AmbiguousExternalCustomerID']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payout_accounts:list': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource_PayoutAccountWithOrganizations_']
-        }
-      }
-    }
-  }
-  'payout_accounts:create': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['PayoutAccountCreate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccount']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payout_accounts:get': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccount']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payout_accounts:delete': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payout_accounts:sync': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccount']
-        }
-      }
-      /** @description Not Found */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccountSyncUnsupported']
-        }
-      }
-      /** @description Unprocessable Content */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccountStripeAccountDoesNotExist']
-        }
-      }
-      /** @description Service Unavailable */
-      503: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccountSyncFailed']
-        }
-      }
-    }
-  }
-  'payout_accounts:onboarding_link': {
-    parameters: {
-      query: {
-        return_path: string
-      }
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccountLink']
-        }
-      }
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccountRejected']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'payout_accounts:dashboard_link': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PayoutAccountLink']
         }
       }
       /** @description Validation Error */
@@ -69048,94 +60928,6 @@ export interface operations {
       }
     }
   }
-  'wallets:list': {
-    parameters: {
-      query?: {
-        /** @description Filter by organization ID. */
-        organization_id?: string | string[] | null
-        /** @description Filter by wallet type. */
-        type?:
-          | components['schemas']['WalletType']
-          | components['schemas']['WalletType'][]
-          | null
-        /** @description Filter by customer ID. */
-        customer_id?: string | string[] | null
-        /** @description Filter by customer external ID. */
-        external_customer_id?: string | string[] | null
-        /** @description Page number, defaults to 1. */
-        page?: number
-        /** @description Size of a page, defaults to 10. Maximum is 100. */
-        limit?: number
-        /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
-        sorting?: components['schemas']['WalletSortProperty'][] | null
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource_Wallet_']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'wallets:get': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        /** @description The wallet ID. */
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Wallet']
-        }
-      }
-      /** @description Wallet not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ResourceNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
   'event-types:list': {
     parameters: {
       query?: {
@@ -69741,1271 +61533,6 @@ export interface operations {
       }
     }
   }
-  'taxes:list_jurisdictions': {
-    parameters: {
-      query?: {
-        /** @description Filter by organization ID. */
-        organization_id?: string | string[] | null
-        /** @description Only include tax remitted on or after this date. */
-        start_date?: string | null
-        /** @description Only include tax remitted on or before this date. */
-        end_date?: string | null
-        /** @description Page number, defaults to 1. */
-        page?: number
-        /** @description Size of a page, defaults to 10. Maximum is 100. */
-        limit?: number
-        /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
-        sorting?: components['schemas']['TaxJurisdictionSortProperty'][] | null
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource_TaxJurisdiction_']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'taxes:get_summary': {
-    parameters: {
-      query?: {
-        /** @description Filter by organization ID. */
-        organization_id?: string | string[] | null
-        /** @description Only include tax remitted on or after this date. */
-        start_date?: string | null
-        /** @description Only include tax remitted on or before this date. */
-        end_date?: string | null
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['TaxSummary']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:list': {
-    parameters: {
-      query: {
-        organization_id: string
-        /** @description Page number, defaults to 1. */
-        page?: number
-        /** @description Size of a page, defaults to 10. Maximum is 100. */
-        limit?: number
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource_MerchantMigration_']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:create': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['MerchantMigrationCreate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigration']
-        }
-      }
-      /** @description The API key is invalid, in the wrong mode or missing permissions, the Lemon Squeezy store needs choosing, or the account it belongs to can't be migrated. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['InvalidSourceCredentials']
-            | components['schemas']['MissingStripeScopes']
-            | components['schemas']['SourceAccountNotMigratable']
-            | components['schemas']['SourceKeyModeMismatch']
-            | components['schemas']['LemonSqueezyStoreRequired']
-            | components['schemas']['LemonSqueezyStoreNotFound']
-        }
-      }
-      /** @description Not allowed to manage this organization, migrations aren't enabled for it, or it hasn't finished onboarding. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['NotPermitted']
-            | components['schemas']['MerchantMigrationNotEnabled']
-            | components['schemas']['OrganizationNotOnboarded']
-        }
-      }
-      /** @description The source account is already used by another migration. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['SourceAccountAlreadyMigrated']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-      /** @description Couldn't reach the source provider to validate the key. */
-      502: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['SourceVerificationUnavailable']
-        }
-      }
-    }
-  }
-  'merchant-migrations:get': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigration']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:update': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['MerchantMigrationUpdate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigration']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description A job is running, or the catalog import is behind the migration. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['MigrationOperationInProgress']
-            | components['schemas']['ImportScopeLocked']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:precheck': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigration']
-        }
-      }
-      /** @description The source is not connected or isn't supported. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['SourceNotConnected']
-            | components['schemas']['UnsupportedMigrationSource']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description A pre-check is already running. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MigrationOperationInProgress']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:import_catalog': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: {
-      content: {
-        'application/json':
-          | components['schemas']['MerchantMigrationImportRequest']
-          | null
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigration']
-        }
-      }
-      /** @description The source is not connected or isn't supported. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['SourceNotConnected']
-            | components['schemas']['UnsupportedMigrationSource']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description The pre-check hasn't run yet, it reports a blocker, or another job is still running. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['CatalogImportNotReady']
-            | components['schemas']['CatalogImportBlocked']
-            | components['schemas']['MigrationOperationInProgress']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:export_customer_ids': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'text/csv': string
-        }
-      }
-      /** @description Authentication required. */
-      401: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'text/csv': components['schemas']['Unauthorized']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'text/csv': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'text/csv': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:benefits': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationBenefits']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description Only Lemon Squeezy migrations bring benefits over. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['BenefitsUnavailable']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:set_up_benefits': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['MerchantMigrationBenefitsCreate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigration']
-        }
-      }
-      /** @description The source isn't connected. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['SourceNotConnected']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description Only Lemon Squeezy migrations bring benefits over, the catalog isn't imported yet, or another operation is still running. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['BenefitsUnavailable']
-            | components['schemas']['BenefitsNotReady']
-            | components['schemas']['MigrationOperationInProgress']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:finish': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigration']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description Only Lemon Squeezy migrations bring benefits over, benefits aren't set up yet, another operation is still running, or there are subscriptions to move. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['BenefitsUnavailable']
-            | components['schemas']['BenefitsNotReady']
-            | components['schemas']['MigrationOperationInProgress']
-            | components['schemas']['MigrationNotFinishable']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:pan_transfer': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PanTransferChecklist']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:start_pan_transfer': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PanTransferChecklist']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description The catalog isn't imported yet, benefits failed to set up, the transfer already started, card transfers aren't configured or unavailable in sandbox, or another operation is still running. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['PanTransferNotReady']
-            | components['schemas']['BenefitsNotReady']
-            | components['schemas']['PanTransferAlreadyStarted']
-            | components['schemas']['PanTransferUnavailable']
-            | components['schemas']['ProviderCopyUnavailableInSandbox']
-            | components['schemas']['MigrationOperationInProgress']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:complete_pan_transfer_step': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-        key: string
-      }
-      cookie?: never
-    }
-    requestBody?: {
-      content: {
-        'application/json':
-          | components['schemas']['PanTransferStepComplete']
-          | null
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PanTransferChecklist']
-        }
-      }
-      /** @description Not allowed to manage this organization, or the step is completed by someone else. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['NotPermitted']
-            | components['schemas']['PanStepNotOwned']
-        }
-      }
-      /** @description Merchant migration or step not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['MerchantMigrationNotFound']
-            | components['schemas']['PanStepNotFound']
-        }
-      }
-      /** @description The card transfer hasn't started, or this isn't the step to act on. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['PanTransferNotStarted']
-            | components['schemas']['PanStepNotActionable']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:get_cutover': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationCutoverReport']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:start_cutover': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: {
-      content: {
-        'application/json':
-          | components['schemas']['MerchantMigrationCutoverRequest']
-          | null
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationCutoverReport']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description The card transfer hasn't reached the switch step yet. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['CutoverNotStarted']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:records_summary': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationRecordSummary']
-        }
-      }
-      /** @description The source is not connected or isn't supported. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['SourceNotConnected']
-            | components['schemas']['UnsupportedMigrationSource']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:records': {
-    parameters: {
-      query?: {
-        entity?: components['schemas']['PrecheckEntity'] | null
-        status?: components['schemas']['PrecheckRecordStatus'] | null
-        reason_level?: components['schemas']['PrecheckReasonLevel'] | null
-        import_status?:
-          | components['schemas']['MerchantMigrationRecordStatus']
-          | null
-        exclude_import_status?:
-          | components['schemas']['MerchantMigrationRecordStatus']
-          | null
-        cutover_status?:
-          | components['schemas']['MerchantMigrationCutoverStatus']
-          | null
-        dependencies_imported?: boolean | null
-        /** @description Page number, defaults to 1. */
-        page?: number
-        /** @description Size of a page, defaults to 10. Maximum is 100. */
-        limit?: number
-      }
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ListResource_MerchantMigrationRecordItem_']
-        }
-      }
-      /** @description The source is not connected or isn't supported. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['SourceNotConnected']
-            | components['schemas']['UnsupportedMigrationSource']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:set_tax_behavior': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['MerchantMigrationRecordTaxUpdate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationTaxBehaviorUpdateResult']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationNotFound']
-        }
-      }
-      /** @description A pre-check, import or switch is running or stalled. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MigrationOperationInProgress']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'merchant-migrations:update_record': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-        record_id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json':
-          | components['schemas']['MerchantMigrationRecordTaxUpdate']
-          | components['schemas']['MerchantMigrationRecordBillingAddressUpdate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['MerchantMigrationRecordUpdate']
-        }
-      }
-      /** @description Only subscription records can be updated. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['RecordNotSubscription']
-        }
-      }
-      /** @description Not allowed to manage this organization. */
-      403: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['NotPermitted']
-        }
-      }
-      /** @description Merchant migration or record not found. */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json':
-            | components['schemas']['MerchantMigrationNotFound']
-            | components['schemas']['MerchantMigrationRecordNotFound']
-        }
-      }
-      /** @description The subscription has already switched to Polar. */
-      409: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['RecordTaxLocked']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
   'search:search': {
     parameters: {
       query: {
@@ -71350,103 +61877,6 @@ export interface operations {
         }
         content: {
           'application/json': unknown
-        }
-      }
-    }
-  }
-  'accounts:get': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Account']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'accounts:patch': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['AccountUpdate']
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Account']
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
-        }
-      }
-    }
-  }
-  'accounts:get_credits': {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['AccountCredit'][]
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['HTTPValidationError']
         }
       }
     }
@@ -79437,608 +69867,6 @@ export const pathsV1WebhooksDeliveriesGetParametersQueryHttp_code_classAnyOf0Val
 export const pathsV1PlatformsWebhooksDeliveriesGetParametersQueryHttp_code_classAnyOf0Values: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/platforms/webhooks/deliveries']['get']['parameters']['query']['http_code_class']
 > = ['2xx', '3xx', '4xx', '5xx']
-export const pathsV1TransactionsExportGetParametersQueryTimezoneValues: ReadonlyArray<
-  FlattenedDeepRequired<paths>['/v1/transactions/export']['get']['parameters']['query']['timezone']
-> = [
-  'Africa/Abidjan',
-  'Africa/Accra',
-  'Africa/Addis_Ababa',
-  'Africa/Algiers',
-  'Africa/Asmara',
-  'Africa/Asmera',
-  'Africa/Bamako',
-  'Africa/Bangui',
-  'Africa/Banjul',
-  'Africa/Bissau',
-  'Africa/Blantyre',
-  'Africa/Brazzaville',
-  'Africa/Bujumbura',
-  'Africa/Cairo',
-  'Africa/Casablanca',
-  'Africa/Ceuta',
-  'Africa/Conakry',
-  'Africa/Dakar',
-  'Africa/Dar_es_Salaam',
-  'Africa/Djibouti',
-  'Africa/Douala',
-  'Africa/El_Aaiun',
-  'Africa/Freetown',
-  'Africa/Gaborone',
-  'Africa/Harare',
-  'Africa/Johannesburg',
-  'Africa/Juba',
-  'Africa/Kampala',
-  'Africa/Khartoum',
-  'Africa/Kigali',
-  'Africa/Kinshasa',
-  'Africa/Lagos',
-  'Africa/Libreville',
-  'Africa/Lome',
-  'Africa/Luanda',
-  'Africa/Lubumbashi',
-  'Africa/Lusaka',
-  'Africa/Malabo',
-  'Africa/Maputo',
-  'Africa/Maseru',
-  'Africa/Mbabane',
-  'Africa/Mogadishu',
-  'Africa/Monrovia',
-  'Africa/Nairobi',
-  'Africa/Ndjamena',
-  'Africa/Niamey',
-  'Africa/Nouakchott',
-  'Africa/Ouagadougou',
-  'Africa/Porto-Novo',
-  'Africa/Sao_Tome',
-  'Africa/Timbuktu',
-  'Africa/Tripoli',
-  'Africa/Tunis',
-  'Africa/Windhoek',
-  'America/Adak',
-  'America/Anchorage',
-  'America/Anguilla',
-  'America/Antigua',
-  'America/Araguaina',
-  'America/Argentina/Buenos_Aires',
-  'America/Argentina/Catamarca',
-  'America/Argentina/ComodRivadavia',
-  'America/Argentina/Cordoba',
-  'America/Argentina/Jujuy',
-  'America/Argentina/La_Rioja',
-  'America/Argentina/Mendoza',
-  'America/Argentina/Rio_Gallegos',
-  'America/Argentina/Salta',
-  'America/Argentina/San_Juan',
-  'America/Argentina/San_Luis',
-  'America/Argentina/Tucuman',
-  'America/Argentina/Ushuaia',
-  'America/Aruba',
-  'America/Asuncion',
-  'America/Atikokan',
-  'America/Atka',
-  'America/Bahia',
-  'America/Bahia_Banderas',
-  'America/Barbados',
-  'America/Belem',
-  'America/Belize',
-  'America/Blanc-Sablon',
-  'America/Boa_Vista',
-  'America/Bogota',
-  'America/Boise',
-  'America/Buenos_Aires',
-  'America/Cambridge_Bay',
-  'America/Campo_Grande',
-  'America/Cancun',
-  'America/Caracas',
-  'America/Catamarca',
-  'America/Cayenne',
-  'America/Cayman',
-  'America/Chicago',
-  'America/Chihuahua',
-  'America/Ciudad_Juarez',
-  'America/Coral_Harbour',
-  'America/Cordoba',
-  'America/Costa_Rica',
-  'America/Coyhaique',
-  'America/Creston',
-  'America/Cuiaba',
-  'America/Curacao',
-  'America/Danmarkshavn',
-  'America/Dawson',
-  'America/Dawson_Creek',
-  'America/Denver',
-  'America/Detroit',
-  'America/Dominica',
-  'America/Edmonton',
-  'America/Eirunepe',
-  'America/El_Salvador',
-  'America/Ensenada',
-  'America/Fort_Nelson',
-  'America/Fort_Wayne',
-  'America/Fortaleza',
-  'America/Glace_Bay',
-  'America/Godthab',
-  'America/Goose_Bay',
-  'America/Grand_Turk',
-  'America/Grenada',
-  'America/Guadeloupe',
-  'America/Guatemala',
-  'America/Guayaquil',
-  'America/Guyana',
-  'America/Halifax',
-  'America/Havana',
-  'America/Hermosillo',
-  'America/Indiana/Indianapolis',
-  'America/Indiana/Knox',
-  'America/Indiana/Marengo',
-  'America/Indiana/Petersburg',
-  'America/Indiana/Tell_City',
-  'America/Indiana/Vevay',
-  'America/Indiana/Vincennes',
-  'America/Indiana/Winamac',
-  'America/Indianapolis',
-  'America/Inuvik',
-  'America/Iqaluit',
-  'America/Jamaica',
-  'America/Jujuy',
-  'America/Juneau',
-  'America/Kentucky/Louisville',
-  'America/Kentucky/Monticello',
-  'America/Knox_IN',
-  'America/Kralendijk',
-  'America/La_Paz',
-  'America/Lima',
-  'America/Los_Angeles',
-  'America/Louisville',
-  'America/Lower_Princes',
-  'America/Maceio',
-  'America/Managua',
-  'America/Manaus',
-  'America/Marigot',
-  'America/Martinique',
-  'America/Matamoros',
-  'America/Mazatlan',
-  'America/Mendoza',
-  'America/Menominee',
-  'America/Merida',
-  'America/Metlakatla',
-  'America/Mexico_City',
-  'America/Miquelon',
-  'America/Moncton',
-  'America/Monterrey',
-  'America/Montevideo',
-  'America/Montreal',
-  'America/Montserrat',
-  'America/Nassau',
-  'America/New_York',
-  'America/Nipigon',
-  'America/Nome',
-  'America/Noronha',
-  'America/North_Dakota/Beulah',
-  'America/North_Dakota/Center',
-  'America/North_Dakota/New_Salem',
-  'America/Nuuk',
-  'America/Ojinaga',
-  'America/Panama',
-  'America/Pangnirtung',
-  'America/Paramaribo',
-  'America/Phoenix',
-  'America/Port-au-Prince',
-  'America/Port_of_Spain',
-  'America/Porto_Acre',
-  'America/Porto_Velho',
-  'America/Puerto_Rico',
-  'America/Punta_Arenas',
-  'America/Rainy_River',
-  'America/Rankin_Inlet',
-  'America/Recife',
-  'America/Regina',
-  'America/Resolute',
-  'America/Rio_Branco',
-  'America/Rosario',
-  'America/Santa_Isabel',
-  'America/Santarem',
-  'America/Santiago',
-  'America/Santo_Domingo',
-  'America/Sao_Paulo',
-  'America/Scoresbysund',
-  'America/Shiprock',
-  'America/Sitka',
-  'America/St_Barthelemy',
-  'America/St_Johns',
-  'America/St_Kitts',
-  'America/St_Lucia',
-  'America/St_Thomas',
-  'America/St_Vincent',
-  'America/Swift_Current',
-  'America/Tegucigalpa',
-  'America/Thule',
-  'America/Thunder_Bay',
-  'America/Tijuana',
-  'America/Toronto',
-  'America/Tortola',
-  'America/Vancouver',
-  'America/Virgin',
-  'America/Whitehorse',
-  'America/Winnipeg',
-  'America/Yakutat',
-  'America/Yellowknife',
-  'Antarctica/Casey',
-  'Antarctica/Davis',
-  'Antarctica/DumontDUrville',
-  'Antarctica/Macquarie',
-  'Antarctica/Mawson',
-  'Antarctica/McMurdo',
-  'Antarctica/Palmer',
-  'Antarctica/Rothera',
-  'Antarctica/South_Pole',
-  'Antarctica/Syowa',
-  'Antarctica/Troll',
-  'Antarctica/Vostok',
-  'Arctic/Longyearbyen',
-  'Asia/Aden',
-  'Asia/Almaty',
-  'Asia/Amman',
-  'Asia/Anadyr',
-  'Asia/Aqtau',
-  'Asia/Aqtobe',
-  'Asia/Ashgabat',
-  'Asia/Ashkhabad',
-  'Asia/Atyrau',
-  'Asia/Baghdad',
-  'Asia/Bahrain',
-  'Asia/Baku',
-  'Asia/Bangkok',
-  'Asia/Barnaul',
-  'Asia/Beirut',
-  'Asia/Bishkek',
-  'Asia/Brunei',
-  'Asia/Calcutta',
-  'Asia/Chita',
-  'Asia/Choibalsan',
-  'Asia/Chongqing',
-  'Asia/Chungking',
-  'Asia/Colombo',
-  'Asia/Dacca',
-  'Asia/Damascus',
-  'Asia/Dhaka',
-  'Asia/Dili',
-  'Asia/Dubai',
-  'Asia/Dushanbe',
-  'Asia/Famagusta',
-  'Asia/Gaza',
-  'Asia/Harbin',
-  'Asia/Hebron',
-  'Asia/Ho_Chi_Minh',
-  'Asia/Hong_Kong',
-  'Asia/Hovd',
-  'Asia/Irkutsk',
-  'Asia/Istanbul',
-  'Asia/Jakarta',
-  'Asia/Jayapura',
-  'Asia/Jerusalem',
-  'Asia/Kabul',
-  'Asia/Kamchatka',
-  'Asia/Karachi',
-  'Asia/Kashgar',
-  'Asia/Kathmandu',
-  'Asia/Katmandu',
-  'Asia/Khandyga',
-  'Asia/Kolkata',
-  'Asia/Krasnoyarsk',
-  'Asia/Kuala_Lumpur',
-  'Asia/Kuching',
-  'Asia/Kuwait',
-  'Asia/Macao',
-  'Asia/Macau',
-  'Asia/Magadan',
-  'Asia/Makassar',
-  'Asia/Manila',
-  'Asia/Muscat',
-  'Asia/Nicosia',
-  'Asia/Novokuznetsk',
-  'Asia/Novosibirsk',
-  'Asia/Omsk',
-  'Asia/Oral',
-  'Asia/Phnom_Penh',
-  'Asia/Pontianak',
-  'Asia/Pyongyang',
-  'Asia/Qatar',
-  'Asia/Qostanay',
-  'Asia/Qyzylorda',
-  'Asia/Rangoon',
-  'Asia/Riyadh',
-  'Asia/Saigon',
-  'Asia/Sakhalin',
-  'Asia/Samarkand',
-  'Asia/Seoul',
-  'Asia/Shanghai',
-  'Asia/Singapore',
-  'Asia/Srednekolymsk',
-  'Asia/Taipei',
-  'Asia/Tashkent',
-  'Asia/Tbilisi',
-  'Asia/Tehran',
-  'Asia/Tel_Aviv',
-  'Asia/Thimbu',
-  'Asia/Thimphu',
-  'Asia/Tokyo',
-  'Asia/Tomsk',
-  'Asia/Ujung_Pandang',
-  'Asia/Ulaanbaatar',
-  'Asia/Ulan_Bator',
-  'Asia/Urumqi',
-  'Asia/Ust-Nera',
-  'Asia/Vientiane',
-  'Asia/Vladivostok',
-  'Asia/Yakutsk',
-  'Asia/Yangon',
-  'Asia/Yekaterinburg',
-  'Asia/Yerevan',
-  'Atlantic/Azores',
-  'Atlantic/Bermuda',
-  'Atlantic/Canary',
-  'Atlantic/Cape_Verde',
-  'Atlantic/Faeroe',
-  'Atlantic/Faroe',
-  'Atlantic/Jan_Mayen',
-  'Atlantic/Madeira',
-  'Atlantic/Reykjavik',
-  'Atlantic/South_Georgia',
-  'Atlantic/St_Helena',
-  'Atlantic/Stanley',
-  'Australia/ACT',
-  'Australia/Adelaide',
-  'Australia/Brisbane',
-  'Australia/Broken_Hill',
-  'Australia/Canberra',
-  'Australia/Currie',
-  'Australia/Darwin',
-  'Australia/Eucla',
-  'Australia/Hobart',
-  'Australia/LHI',
-  'Australia/Lindeman',
-  'Australia/Lord_Howe',
-  'Australia/Melbourne',
-  'Australia/NSW',
-  'Australia/North',
-  'Australia/Perth',
-  'Australia/Queensland',
-  'Australia/South',
-  'Australia/Sydney',
-  'Australia/Tasmania',
-  'Australia/Victoria',
-  'Australia/West',
-  'Australia/Yancowinna',
-  'Brazil/Acre',
-  'Brazil/DeNoronha',
-  'Brazil/East',
-  'Brazil/West',
-  'CET',
-  'CST6CDT',
-  'Canada/Atlantic',
-  'Canada/Central',
-  'Canada/Eastern',
-  'Canada/Mountain',
-  'Canada/Newfoundland',
-  'Canada/Pacific',
-  'Canada/Saskatchewan',
-  'Canada/Yukon',
-  'Chile/Continental',
-  'Chile/EasterIsland',
-  'Cuba',
-  'EET',
-  'EST',
-  'EST5EDT',
-  'Egypt',
-  'Eire',
-  'Etc/GMT',
-  'Etc/GMT+0',
-  'Etc/GMT+1',
-  'Etc/GMT+10',
-  'Etc/GMT+11',
-  'Etc/GMT+12',
-  'Etc/GMT+2',
-  'Etc/GMT+3',
-  'Etc/GMT+4',
-  'Etc/GMT+5',
-  'Etc/GMT+6',
-  'Etc/GMT+7',
-  'Etc/GMT+8',
-  'Etc/GMT+9',
-  'Etc/GMT-0',
-  'Etc/GMT-1',
-  'Etc/GMT-10',
-  'Etc/GMT-11',
-  'Etc/GMT-12',
-  'Etc/GMT-13',
-  'Etc/GMT-14',
-  'Etc/GMT-2',
-  'Etc/GMT-3',
-  'Etc/GMT-4',
-  'Etc/GMT-5',
-  'Etc/GMT-6',
-  'Etc/GMT-7',
-  'Etc/GMT-8',
-  'Etc/GMT-9',
-  'Etc/GMT0',
-  'Etc/Greenwich',
-  'Etc/UCT',
-  'Etc/UTC',
-  'Etc/Universal',
-  'Etc/Zulu',
-  'Europe/Amsterdam',
-  'Europe/Andorra',
-  'Europe/Astrakhan',
-  'Europe/Athens',
-  'Europe/Belfast',
-  'Europe/Belgrade',
-  'Europe/Berlin',
-  'Europe/Bratislava',
-  'Europe/Brussels',
-  'Europe/Bucharest',
-  'Europe/Budapest',
-  'Europe/Busingen',
-  'Europe/Chisinau',
-  'Europe/Copenhagen',
-  'Europe/Dublin',
-  'Europe/Gibraltar',
-  'Europe/Guernsey',
-  'Europe/Helsinki',
-  'Europe/Isle_of_Man',
-  'Europe/Istanbul',
-  'Europe/Jersey',
-  'Europe/Kaliningrad',
-  'Europe/Kiev',
-  'Europe/Kirov',
-  'Europe/Kyiv',
-  'Europe/Lisbon',
-  'Europe/Ljubljana',
-  'Europe/London',
-  'Europe/Luxembourg',
-  'Europe/Madrid',
-  'Europe/Malta',
-  'Europe/Mariehamn',
-  'Europe/Minsk',
-  'Europe/Monaco',
-  'Europe/Moscow',
-  'Europe/Nicosia',
-  'Europe/Oslo',
-  'Europe/Paris',
-  'Europe/Podgorica',
-  'Europe/Prague',
-  'Europe/Riga',
-  'Europe/Rome',
-  'Europe/Samara',
-  'Europe/San_Marino',
-  'Europe/Sarajevo',
-  'Europe/Saratov',
-  'Europe/Simferopol',
-  'Europe/Skopje',
-  'Europe/Sofia',
-  'Europe/Stockholm',
-  'Europe/Tallinn',
-  'Europe/Tirane',
-  'Europe/Tiraspol',
-  'Europe/Ulyanovsk',
-  'Europe/Uzhgorod',
-  'Europe/Vaduz',
-  'Europe/Vatican',
-  'Europe/Vienna',
-  'Europe/Vilnius',
-  'Europe/Volgograd',
-  'Europe/Warsaw',
-  'Europe/Zagreb',
-  'Europe/Zaporozhye',
-  'Europe/Zurich',
-  'Factory',
-  'GB',
-  'GB-Eire',
-  'GMT',
-  'GMT+0',
-  'GMT-0',
-  'GMT0',
-  'Greenwich',
-  'HST',
-  'Hongkong',
-  'Iceland',
-  'Indian/Antananarivo',
-  'Indian/Chagos',
-  'Indian/Christmas',
-  'Indian/Cocos',
-  'Indian/Comoro',
-  'Indian/Kerguelen',
-  'Indian/Mahe',
-  'Indian/Maldives',
-  'Indian/Mauritius',
-  'Indian/Mayotte',
-  'Indian/Reunion',
-  'Iran',
-  'Israel',
-  'Jamaica',
-  'Japan',
-  'Kwajalein',
-  'Libya',
-  'MET',
-  'MST',
-  'MST7MDT',
-  'Mexico/BajaNorte',
-  'Mexico/BajaSur',
-  'Mexico/General',
-  'NZ',
-  'NZ-CHAT',
-  'Navajo',
-  'PRC',
-  'PST8PDT',
-  'Pacific/Apia',
-  'Pacific/Auckland',
-  'Pacific/Bougainville',
-  'Pacific/Chatham',
-  'Pacific/Chuuk',
-  'Pacific/Easter',
-  'Pacific/Efate',
-  'Pacific/Enderbury',
-  'Pacific/Fakaofo',
-  'Pacific/Fiji',
-  'Pacific/Funafuti',
-  'Pacific/Galapagos',
-  'Pacific/Gambier',
-  'Pacific/Guadalcanal',
-  'Pacific/Guam',
-  'Pacific/Honolulu',
-  'Pacific/Johnston',
-  'Pacific/Kanton',
-  'Pacific/Kiritimati',
-  'Pacific/Kosrae',
-  'Pacific/Kwajalein',
-  'Pacific/Majuro',
-  'Pacific/Marquesas',
-  'Pacific/Midway',
-  'Pacific/Nauru',
-  'Pacific/Niue',
-  'Pacific/Norfolk',
-  'Pacific/Noumea',
-  'Pacific/Pago_Pago',
-  'Pacific/Palau',
-  'Pacific/Pitcairn',
-  'Pacific/Pohnpei',
-  'Pacific/Ponape',
-  'Pacific/Port_Moresby',
-  'Pacific/Rarotonga',
-  'Pacific/Saipan',
-  'Pacific/Samoa',
-  'Pacific/Tahiti',
-  'Pacific/Tarawa',
-  'Pacific/Tongatapu',
-  'Pacific/Truk',
-  'Pacific/Wake',
-  'Pacific/Wallis',
-  'Pacific/Yap',
-  'Poland',
-  'Portugal',
-  'ROC',
-  'ROK',
-  'Singapore',
-  'Turkey',
-  'UCT',
-  'US/Alaska',
-  'US/Aleutian',
-  'US/Arizona',
-  'US/Central',
-  'US/East-Indiana',
-  'US/Eastern',
-  'US/Hawaii',
-  'US/Indiana-Starke',
-  'US/Michigan',
-  'US/Mountain',
-  'US/Pacific',
-  'US/Samoa',
-  'UTC',
-  'Universal',
-  'W-SU',
-  'WET',
-  'Zulu',
-]
 export const addressCountryValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['Address']['country']
 > = [
@@ -80543,9 +70371,6 @@ export const addressInputCountryValues: ReadonlyArray<
 export const aggregationFunctionValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['AggregationFunction']
 > = ['count', 'sum', 'max', 'min', 'avg', 'unique']
-export const appealDecisionValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['AppealDecision']
-> = ['approved', 'rejected']
 export const asaasEnvironmentValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['AsaasEnvironment']
 > = ['sandbox', 'production']
@@ -80573,10 +70398,6 @@ export const availableScopeValues: ReadonlyArray<
   'checkout_links:write',
   'checkouts:read',
   'checkouts:write',
-  'transactions:read',
-  'transactions:write',
-  'payouts:read',
-  'payouts:write',
   'products:read',
   'products:write',
   'benefits:read',
@@ -80595,8 +70416,6 @@ export const availableScopeValues: ReadonlyArray<
   'customers:write',
   'members:read',
   'members:write',
-  'wallets:read',
-  'wallets:write',
   'disputes:read',
   'disputes:write',
   'customer_meters:read',
@@ -80622,24 +70441,6 @@ export const availableScopeValues: ReadonlyArray<
   'notification_recipients:read',
   'notification_recipients:write',
 ]
-export const balanceCreditOrderEventNameValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['BalanceCreditOrderEvent']['name']
-> = ['balance.credit_order']
-export const balanceDisputeEventNameValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['BalanceDisputeEvent']['name']
-> = ['balance.dispute']
-export const balanceDisputeReversalEventNameValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['BalanceDisputeReversalEvent']['name']
-> = ['balance.dispute_reversal']
-export const balanceOrderEventNameValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['BalanceOrderEvent']['name']
-> = ['balance.order']
-export const balanceRefundEventNameValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['BalanceRefundEvent']['name']
-> = ['balance.refund']
-export const balanceRefundReversalEventNameValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['BalanceRefundReversalEvent']['name']
-> = ['balance.refund_reversal']
 export const baseFactorTypeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['BaseFactor']['type']
 > = ['apple', 'backup_codes', 'email_otp', 'github', 'google', 'totp']
@@ -80794,21 +70595,6 @@ export const billingIntervalGenerationStatusValues: ReadonlyArray<
 export const body_oauth2_consentActionValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['Body_oauth2_consent']['action']
 > = ['allow', 'deny']
-export const canonicalDiscountDurationValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['CanonicalDiscountDuration']
-> = ['once', 'forever', 'repeating']
-export const canonicalPaymentMethodTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['CanonicalPaymentMethodType']
-> = [
-  'card',
-  'kr_card',
-  'us_bank_account',
-  'sepa_debit',
-  'bacs_debit',
-  'link',
-  'paypal',
-  'other',
-]
 export const catalogMigrationStatusValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CatalogMigration']['status']
 > = ['running', 'completed']
@@ -81779,12 +71565,6 @@ export const disputeStatusValues: ReadonlyArray<
   'lost',
   'won',
 ]
-export const disputeSupportCaseListItemTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['DisputeSupportCaseListItem']['type']
-> = ['dispute']
-export const disputeSupportCaseMessageCreateTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['DisputeSupportCaseMessageCreate']['type']
-> = ['dispute']
 export const disputeWinReasonValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['DisputeWinReason']
 > = [
@@ -81894,18 +71674,12 @@ export const federationPolicyScopeValues: ReadonlyArray<
   'organizations:read',
   'organizations:write',
   'payments:read',
-  'payouts:read',
-  'payouts:write',
   'products:read',
   'products:write',
   'refunds:read',
   'refunds:write',
   'subscriptions:read',
   'subscriptions:write',
-  'transactions:read',
-  'transactions:write',
-  'wallets:read',
-  'wallets:write',
   'webhooks:read',
   'webhooks:write',
 ]
@@ -81929,9 +71703,6 @@ export const filterConjunctionValues: ReadonlyArray<
 export const filterOperatorValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['FilterOperator']
 > = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'like', 'not_like']
-export const identityVerificationStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['IdentityVerificationStatus']
-> = ['unverified', 'pending', 'verified', 'failed']
 export const introspectTokenResponseToken_typeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['IntrospectTokenResponse']['token_type']
 > = ['access_token', 'refresh_token']
@@ -81974,54 +71745,6 @@ export const memberRoleValues: ReadonlyArray<
 export const memberSortPropertyValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['MemberSortProperty']
 > = ['created_at', '-created_at']
-export const merchantMigrationBenefitTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationBenefit']['type']
-> = ['license_keys', 'downloadables', 'custom']
-export const merchantMigrationBenefitExpires_timeframeAnyOf0Values: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationBenefit']['expires_timeframe']
-> = ['day', 'month', 'year']
-export const merchantMigrationCardStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationCardStatus']
-> = ['ready', 'india_card', 'expired_card', 'no_card']
-export const merchantMigrationCutoverStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationCutoverStatus']
-> = ['moved', 'skipped', 'failed']
-export const merchantMigrationImportScopeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationImportScope']
-> = ['subscriptions', 'everything']
-export const merchantMigrationImportScopeCountEntityValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationImportScopeCount']['entity']
-> = ['products', 'customers', 'discounts']
-export const merchantMigrationLemonSqueezyCreateSource_platformValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationLemonSqueezyCreate']['source_platform']
-> = ['lemon_squeezy']
-export const merchantMigrationOperationKindValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationOperationKind']
-> = ['precheck', 'import', 'cutover', 'benefits']
-export const merchantMigrationOperationStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationOperationStatus']
-> = ['pending', 'running', 'done', 'failed']
-export const merchantMigrationRecordStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationRecordStatus']
-> = ['pending', 'imported', 'skipped', 'failed']
-export const merchantMigrationSourcePlatformValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationSourcePlatform']
-> = ['stripe', 'lemon_squeezy', 'paddle']
-export const merchantMigrationStepValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationStep']
-> = [
-  'source_setup',
-  'pre_check',
-  'create_catalog',
-  'set_up_benefits',
-  'copy_cards',
-  'activate_subscriptions',
-  'completed',
-  'closed',
-]
-export const merchantMigrationStripeCreateSource_platformValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['MerchantMigrationStripeCreate']['source_platform']
-> = ['stripe']
 export const meterCreditEventNameValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['MeterCreditEvent']['name']
 > = ['meter.credited']
@@ -82117,7 +71840,6 @@ export const orderExportColumnValues: ReadonlyArray<
   'billing_country',
   'subtotal_amount',
   'discount_amount',
-  'tax_amount',
   'total_amount',
   'refunded_amount',
   'billing_reason',
@@ -82683,269 +72405,13 @@ export const organizationCreateCountryAnyOf0Values: ReadonlyArray<
 ]
 export const organizationDeletionBlockedReasonValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['OrganizationDeletionBlockedReason']
-> = ['has_orders', 'has_active_subscriptions', 'stripe_account_deletion_failed']
-export const organizationDetailsSwitching_fromAnyOf0Values: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['OrganizationDetails']['switching_from']
-> = ['paddle', 'lemon_squeezy', 'gumroad', 'stripe', 'other']
+> = ['has_orders', 'has_active_subscriptions']
 export const organizationDetailsInputSwitching_fromAnyOf0Values: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['OrganizationDetailsInput']['switching_from']
 > = ['paddle', 'lemon_squeezy', 'gumroad', 'stripe', 'other']
 export const organizationIndividualLegalEntitySchemaTypeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['OrganizationIndividualLegalEntitySchema']['type']
 > = ['individual']
-export const organizationKYCCountryAnyOf0Values: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['OrganizationKYC']['country']
-> = [
-  'AD',
-  'AE',
-  'AF',
-  'AG',
-  'AI',
-  'AL',
-  'AM',
-  'AO',
-  'AQ',
-  'AR',
-  'AS',
-  'AT',
-  'AU',
-  'AW',
-  'AX',
-  'AZ',
-  'BA',
-  'BB',
-  'BD',
-  'BE',
-  'BF',
-  'BG',
-  'BH',
-  'BI',
-  'BJ',
-  'BL',
-  'BM',
-  'BN',
-  'BO',
-  'BQ',
-  'BR',
-  'BS',
-  'BT',
-  'BV',
-  'BW',
-  'BY',
-  'BZ',
-  'CA',
-  'CC',
-  'CD',
-  'CF',
-  'CG',
-  'CH',
-  'CI',
-  'CK',
-  'CL',
-  'CM',
-  'CN',
-  'CO',
-  'CR',
-  'CU',
-  'CV',
-  'CW',
-  'CX',
-  'CY',
-  'CZ',
-  'DE',
-  'DJ',
-  'DK',
-  'DM',
-  'DO',
-  'DZ',
-  'EC',
-  'EE',
-  'EG',
-  'EH',
-  'ER',
-  'ES',
-  'ET',
-  'FI',
-  'FJ',
-  'FK',
-  'FM',
-  'FO',
-  'FR',
-  'GA',
-  'GB',
-  'GD',
-  'GE',
-  'GF',
-  'GG',
-  'GH',
-  'GI',
-  'GL',
-  'GM',
-  'GN',
-  'GP',
-  'GQ',
-  'GR',
-  'GS',
-  'GT',
-  'GU',
-  'GW',
-  'GY',
-  'HK',
-  'HM',
-  'HN',
-  'HR',
-  'HT',
-  'HU',
-  'ID',
-  'IE',
-  'IL',
-  'IM',
-  'IN',
-  'IO',
-  'IQ',
-  'IR',
-  'IS',
-  'IT',
-  'JE',
-  'JM',
-  'JO',
-  'JP',
-  'KE',
-  'KG',
-  'KH',
-  'KI',
-  'KM',
-  'KN',
-  'KP',
-  'KR',
-  'KW',
-  'KY',
-  'KZ',
-  'LA',
-  'LB',
-  'LC',
-  'LI',
-  'LK',
-  'LR',
-  'LS',
-  'LT',
-  'LU',
-  'LV',
-  'LY',
-  'MA',
-  'MC',
-  'MD',
-  'ME',
-  'MF',
-  'MG',
-  'MH',
-  'MK',
-  'ML',
-  'MM',
-  'MN',
-  'MO',
-  'MP',
-  'MQ',
-  'MR',
-  'MS',
-  'MT',
-  'MU',
-  'MV',
-  'MW',
-  'MX',
-  'MY',
-  'MZ',
-  'NA',
-  'NC',
-  'NE',
-  'NF',
-  'NG',
-  'NI',
-  'NL',
-  'NO',
-  'NP',
-  'NR',
-  'NU',
-  'NZ',
-  'OM',
-  'PA',
-  'PE',
-  'PF',
-  'PG',
-  'PH',
-  'PK',
-  'PL',
-  'PM',
-  'PN',
-  'PR',
-  'PS',
-  'PT',
-  'PW',
-  'PY',
-  'QA',
-  'RE',
-  'RO',
-  'RS',
-  'RU',
-  'RW',
-  'SA',
-  'SB',
-  'SC',
-  'SD',
-  'SE',
-  'SG',
-  'SH',
-  'SI',
-  'SJ',
-  'SK',
-  'SL',
-  'SM',
-  'SN',
-  'SO',
-  'SR',
-  'SS',
-  'ST',
-  'SV',
-  'SX',
-  'SY',
-  'SZ',
-  'TC',
-  'TD',
-  'TF',
-  'TG',
-  'TH',
-  'TJ',
-  'TK',
-  'TL',
-  'TM',
-  'TN',
-  'TO',
-  'TR',
-  'TT',
-  'TV',
-  'TW',
-  'TZ',
-  'UA',
-  'UG',
-  'UM',
-  'US',
-  'UY',
-  'UZ',
-  'VA',
-  'VC',
-  'VE',
-  'VG',
-  'VI',
-  'VN',
-  'VU',
-  'WF',
-  'WS',
-  'YE',
-  'YT',
-  'ZA',
-  'ZM',
-  'ZW',
-]
 export const organizationMemberInviteRoleValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['OrganizationMemberInvite']['role']
 > = ['admin', 'finance', 'member']
@@ -82973,52 +72439,6 @@ export const organizationPermissionValues: ReadonlyArray<
   'analytics:read',
   'analytics:manage',
   'events:ingest',
-  'finance:read',
-  'finance:manage',
-]
-export const organizationReviewCheckKeyValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['OrganizationReviewCheckKey']
-> = [
-  'identity.email',
-  'identity.stripe_identity_verification',
-  'product_description',
-  'product_url',
-  'payout_account',
-  'product_configuration',
-  'setup_readiness',
-]
-export const organizationReviewCheckReasonValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['OrganizationReviewCheckReason']
-> = [
-  'not_started',
-  'not_authorized',
-  'in_progress',
-  'external_pending',
-  'identity.rejected',
-  'identity.personal_email',
-  'identity.domain_mismatch',
-  'identity.email_unverified',
-  'product_url.unreachable',
-  'payout_account.requirements_due',
-  'payout_account.payouts_disabled',
-  'setup_readiness.webhook_missing',
-  'setup_readiness.checkout_link_not_fulfillable',
-]
-export const organizationReviewCheckStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['OrganizationReviewCheckStatus']
-> = ['passed', 'warning', 'failed', 'pending']
-export const organizationReviewStateVerdictAnyOf0Values: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['OrganizationReviewState']['verdict']
-> = ['pass', 'fail']
-export const organizationReviewStatusVerdictAnyOf0Values: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['OrganizationReviewStatus']['verdict']
-> = ['PASS', 'FAIL', 'UNCERTAIN']
-export const organizationReviewSubCheckKeyValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['OrganizationReviewSubCheckKey']
-> = [
-  'setup_readiness.checkout_link',
-  'setup_readiness.access_token',
-  'setup_readiness.webhook',
 ]
 export const organizationRoleValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['OrganizationRole']
@@ -83035,23 +72455,12 @@ export const organizationSortPropertyValues: ReadonlyArray<
   '-slug',
   'name',
   '-name',
-  'next_review_threshold',
-  '-next_review_threshold',
   'days_in_status',
   '-days_in_status',
 ]
 export const organizationStatusValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['OrganizationStatus']
-> = [
-  'created',
-  'review',
-  'snoozed',
-  'denied',
-  'active',
-  'blocked',
-  'offboarding',
-  'offboarded',
-]
+> = ['created', 'denied', 'active', 'blocked', 'offboarding', 'offboarded']
 export const organizationSubscriptionSettingsInputProration_behaviorAnyOf0Values: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['OrganizationSubscriptionSettings-Input']['proration_behavior']
 > = ['invoice', 'prorate', 'next_period']
@@ -83572,24 +72981,6 @@ export const outdatedSubscriptionOutcomeValues: ReadonlyArray<
   'past_due',
   'paused',
 ]
-export const panStepActorValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PanStepActor']
-> = ['merchant', 'ops', 'system']
-export const panStepKindValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PanStepKind']
-> = ['auto', 'input', 'confirm']
-export const panStepOwnerValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PanStepOwner']
-> = ['merchant', 'polar_ops', 'polar_app', 'stripe', 'provider']
-export const panStepStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PanStepStatus']
-> = ['blocked', 'pending', 'in_progress', 'completed']
-export const panTransferMethodValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PanTransferMethod']
-> = ['pan_copy', 'pan_import']
-export const paymentMethodAssessmentValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PaymentMethodAssessment']
-> = ['copyable', 'india_card', 'paypal', 'not_copyable', 'missing']
 export const paymentProcessorValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PaymentProcessor']
 > = ['stripe', 'asaas']
@@ -83619,66 +73010,6 @@ export const paymentTriggerValues: ReadonlyArray<
   'retry_admin',
   'retry_payment_alert',
 ]
-export const payoutAccountStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PayoutAccountStatus']
-> = ['incomplete', 'under_review', 'paused', 'ready']
-export const payoutAccountTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PayoutAccountType']
-> = ['stripe', 'manual']
-export const payoutAttemptStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PayoutAttemptStatus']
-> = ['pending', 'in_transit', 'succeeded', 'failed']
-export const payoutSortPropertyValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PayoutSortProperty']
-> = [
-  'created_at',
-  '-created_at',
-  'amount',
-  '-amount',
-  'fees_amount',
-  '-fees_amount',
-  'status',
-  '-status',
-  'payout_account_id',
-  '-payout_account_id',
-]
-export const payoutStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PayoutStatus']
-> = ['pending', 'in_transit', 'succeeded', 'failed', 'canceled', 'held']
-export const platformFeeTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PlatformFeeType']
-> = [
-  'payment',
-  'international_payment',
-  'subscription',
-  'invoice',
-  'cross_border_transfer',
-  'payout',
-  'account',
-  'dispute',
-  'fee_credit',
-  'platform',
-]
-export const pledgeStateValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PledgeState']
-> = [
-  'initiated',
-  'created',
-  'pending',
-  'refunded',
-  'disputed',
-  'charge_disputed',
-  'cancelled',
-]
-export const precheckEntityValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PrecheckEntity']
-> = ['products', 'prices', 'customers', 'discounts', 'subscriptions']
-export const precheckReasonLevelValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PrecheckReasonLevel']
-> = ['action_required', 'info']
-export const precheckRecordStatusValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['PrecheckRecordStatus']
-> = ['importable', 'skipped']
 export const presentmentCurrencyValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PresentmentCurrency']
 > = [
@@ -83809,9 +73140,6 @@ export const presentmentCurrencyValues: ReadonlyArray<
   'zar',
   'zmw',
 ]
-export const processorValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['Processor']
-> = ['stripe', 'manual']
 export const productBillingTypeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['ProductBillingType']
 > = ['one_time', 'recurring']
@@ -83903,8 +73231,6 @@ export const refundReasonValues: ReadonlyArray<
   'service_disruption',
   'satisfaction_guarantee',
   'dispute_prevention',
-  'tax_refund',
-  'vat_reverse_charge_correction',
   'other',
 ]
 export const refundSortPropertyValues: ReadonlyArray<
@@ -83919,12 +73245,6 @@ export const removedCatalogItemResourceValues: ReadonlyArray<
 export const removedCatalogItemStatusValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['RemovedCatalogItemStatus']
 > = ['deprecated', 'removed']
-export const reviewAppealSupportCaseListItemTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['ReviewAppealSupportCaseListItem']['type']
-> = ['review_appeal']
-export const reviewAppealSupportCaseMessageCreateTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['ReviewAppealSupportCaseMessageCreate']['type']
-> = ['review_appeal']
 export const rotatedLicenseKeyStatusValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['RotatedLicenseKey']['status']
 > = ['granted', 'disabled']
@@ -83950,10 +73270,6 @@ export const scopeValues: ReadonlyArray<
   'checkout_links:write',
   'checkouts:read',
   'checkouts:write',
-  'transactions:read',
-  'transactions:write',
-  'payouts:read',
-  'payouts:write',
   'products:read',
   'products:write',
   'benefits:read',
@@ -83972,8 +73288,6 @@ export const scopeValues: ReadonlyArray<
   'customers:write',
   'members:read',
   'members:write',
-  'wallets:read',
-  'wallets:write',
   'disputes:read',
   'disputes:write',
   'customer_meters:read',
@@ -84016,128 +73330,6 @@ export const searchResultSubscriptionTypeValues: ReadonlyArray<
 export const seatStatusValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['SeatStatus']
 > = ['pending', 'claimed', 'revoked']
-export const stripeAccountCountryValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['StripeAccountCountry']
-> = [
-  'AL',
-  'AG',
-  'AR',
-  'AM',
-  'AU',
-  'AT',
-  'BH',
-  'BE',
-  'BO',
-  'BA',
-  'BG',
-  'KH',
-  'CA',
-  'CL',
-  'CO',
-  'CR',
-  'HR',
-  'CY',
-  'CZ',
-  'CI',
-  'DK',
-  'DO',
-  'EC',
-  'EG',
-  'SV',
-  'EE',
-  'ET',
-  'FI',
-  'FR',
-  'GM',
-  'DE',
-  'GH',
-  'GR',
-  'GT',
-  'GY',
-  'HK',
-  'HU',
-  'IS',
-  'IN',
-  'ID',
-  'IE',
-  'IL',
-  'IT',
-  'JM',
-  'JP',
-  'JO',
-  'KE',
-  'KW',
-  'LV',
-  'LI',
-  'LT',
-  'LU',
-  'MO',
-  'MG',
-  'MY',
-  'MT',
-  'MU',
-  'MX',
-  'MD',
-  'MN',
-  'NA',
-  'NL',
-  'NZ',
-  'NG',
-  'MK',
-  'NO',
-  'OM',
-  'PA',
-  'PY',
-  'PE',
-  'PH',
-  'PL',
-  'PT',
-  'QA',
-  'RO',
-  'RW',
-  'SA',
-  'SN',
-  'RS',
-  'SG',
-  'SK',
-  'SI',
-  'ZA',
-  'KR',
-  'ES',
-  'LK',
-  'LC',
-  'SE',
-  'CH',
-  'TZ',
-  'TH',
-  'TT',
-  'TN',
-  'TR',
-  'AE',
-  'GB',
-  'US',
-  'UY',
-  'UZ',
-  'VN',
-  'DZ',
-  'AO',
-  'AZ',
-  'BS',
-  'BD',
-  'BJ',
-  'BT',
-  'BW',
-  'BN',
-  'GA',
-  'KZ',
-  'LA',
-  'MC',
-  'MZ',
-  'NE',
-  'PK',
-  'SM',
-  'TW',
-]
 export const subTypeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['SubType']
 > = ['user', 'organization']
@@ -84276,9 +73468,6 @@ export const supportCaseMessageTypeValues: ReadonlyArray<
   'closed',
   'assigned',
   'released',
-  'appeal_approved',
-  'appeal_denied',
-  'info_requested',
   'dispute_under_review',
   'dispute_won',
   'dispute_lost',
@@ -84293,141 +73482,13 @@ export const supportCaseSortPropertyValues: ReadonlyArray<
 > = ['created_at', '-created_at']
 export const supportCaseTypeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['SupportCaseType']
-> = ['review_appeal', 'dispute']
-export const taxBehaviorValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['TaxBehavior']
-> = ['inclusive', 'exclusive']
-export const taxBehaviorOptionValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['TaxBehaviorOption']
-> = ['location', 'inclusive', 'exclusive']
-export const taxIDFormatValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['TaxIDFormat']
-> = [
-  'ad_nrt',
-  'ae_trn',
-  'ar_cuit',
-  'au_abn',
-  'au_arn',
-  'bg_uic',
-  'bh_vat',
-  'bo_tin',
-  'br_cnpj',
-  'br_cpf',
-  'ca_bn',
-  'ca_gst_hst',
-  'ca_pst_bc',
-  'ca_pst_mb',
-  'ca_pst_sk',
-  'ca_qst',
-  'ch_uid',
-  'ch_vat',
-  'cl_tin',
-  'cn_tin',
-  'co_nit',
-  'cr_tin',
-  'de_stn',
-  'do_rcn',
-  'ec_ruc',
-  'eg_tin',
-  'es_cif',
-  'eu_oss_vat',
-  'eu_vat',
-  'gb_vat',
-  'ge_vat',
-  'hk_br',
-  'hr_oib',
-  'hu_tin',
-  'id_npwp',
-  'il_vat',
-  'in_gst',
-  'is_vat',
-  'jp_cn',
-  'jp_rn',
-  'jp_trn',
-  'ke_pin',
-  'kr_brn',
-  'kz_bin',
-  'li_uid',
-  'mk_vat',
-  'mx_rfc',
-  'my_frp',
-  'my_itn',
-  'my_sst',
-  'ng_tin',
-  'no_vat',
-  'no_voec',
-  'nz_gst',
-  'om_vat',
-  'pe_ruc',
-  'ph_tin',
-  'ro_tin',
-  'rs_pib',
-  'ru_inn',
-  'ru_kpp',
-  'sa_vat',
-  'sg_gst',
-  'sg_uen',
-  'si_tin',
-  'sv_nit',
-  'th_vat',
-  'tr_tin',
-  'tw_vat',
-  'ua_vat',
-  'us_ein',
-  'uy_ruc',
-  've_rif',
-  'vn_tin',
-  'za_vat',
-  'mu_tan',
-]
-export const taxJurisdictionSortPropertyValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['TaxJurisdictionSortProperty']
-> = [
-  'tax_amount',
-  '-tax_amount',
-  'order_count',
-  '-order_count',
-  'country',
-  '-country',
-]
+> = ['dispute']
 export const tierTypeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['TierType']
 > = ['volume', 'graduated']
 export const timeIntervalValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['TimeInterval']
 > = ['year', 'month', 'week', 'day', 'hour']
-export const transactionExportColumnValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['TransactionExportColumn']
-> = [
-  'created_at',
-  'type',
-  'product',
-  'gross_amount',
-  'tax_amount',
-  'fees',
-  'net_amount',
-  'currency',
-  'status',
-  'paid_out_at',
-  'invoice_number',
-  'order_id',
-]
-export const transactionSortPropertyValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['TransactionSortProperty']
-> = ['created_at', '-created_at', 'amount', '-amount']
-export const transactionTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['TransactionType']
-> = [
-  'payment',
-  'processor_fee',
-  'refund',
-  'refund_reversal',
-  'dispute',
-  'dispute_reversal',
-  'balance',
-  'payout',
-  'payout_reversal',
-]
 export const trialIntervalValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['TrialInterval']
 > = ['day', 'week', 'month', 'year']
@@ -84697,12 +73758,6 @@ export const userUpdateCountryAnyOf0Values: ReadonlyArray<
 export const visibilityValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['Visibility']
 > = ['draft', 'private', 'public']
-export const walletSortPropertyValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['WalletSortProperty']
-> = ['created_at', '-created_at', 'balance', '-balance']
-export const walletTypeValues: ReadonlyArray<
-  FlattenedDeepRequired<components>['schemas']['WalletType']
-> = ['billing']
 export const webhookEndpointCreateApi_versionValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['WebhookEndpointCreate']['api_version']
 > = ['2026-04', '2026-10', '2027-01']

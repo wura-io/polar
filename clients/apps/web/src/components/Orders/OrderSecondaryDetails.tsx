@@ -3,8 +3,7 @@
 import CustomFieldValue from '@/components/CustomFields/CustomFieldValue'
 import { formatCountry } from '@/utils/formatters'
 import { schemas } from '@polar-sh/client'
-import { Grid, Text } from '@polar-sh/orbit'
-import { Box } from '@polar-sh/orbit/Box'
+import { Grid } from '@polar-sh/orbit'
 import { DetailColumn, type DetailColumnRow } from './OrderSection'
 
 type DetailRow = DetailColumnRow
@@ -22,20 +21,6 @@ export const OrderSecondaryDetails = ({
       key: 'billing_name',
       label: 'Billing name',
       value: order.billing_name,
-    })
-  }
-  if (order.customer.tax_id) {
-    billingItems.push({
-      key: 'tax_id',
-      label: 'Tax ID',
-      value: (
-        <Box as="span" display="inline-flex" alignItems="center" columnGap="m">
-          <Text as="span">{order.customer.tax_id[0]}</Text>
-          <Text as="span" color="muted" monospace>
-            {order.customer.tax_id[1].toUpperCase().replace('_', ' ')}
-          </Text>
-        </Box>
-      ),
     })
   }
   if (order.billing_address) {

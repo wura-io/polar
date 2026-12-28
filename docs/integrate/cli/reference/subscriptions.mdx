@@ -157,3 +157,4 @@ polar subscriptions update [flags] <id>
 | `--resumes-at` | `string` | Date at which the paused subscription should automatically resume. |
 | `--resume` | `string` | Resume a paused subscription immediately, starting a new billing period and charging the customer. JSON: true |
 | `--pending-update` | `string` | Clear the pending subscription update. Set to null to remove scheduled changes. JSON: null |
+| `--scope` | `choice` | Which part of the pending update to clear. (choices: all, migration, changes) |

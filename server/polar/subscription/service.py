@@ -39,12 +39,11 @@ from polar.customer_meter.service import customer_meter as customer_meter_servic
 from polar.customer_seat.service import seat_service
 from polar.discount.repository import DiscountRedemptionRepository, DiscountRepository
 from polar.discount.service import discount as discount_service
-from polar.email.billing_migration import previous_billing_provider_for_notice
 from polar.email.deduplication import (
     subscription_renewal_reminder_key,
     subscription_trial_conversion_reminder_key,
 )
-from polar.email.schemas import EmailAdapter, EmailTemplate
+from polar.email.schemas import EmailAdapter
 from polar.email.sender import enqueue_email_template
 from polar.enums import (
     PaymentMode,
@@ -52,7 +51,6 @@ from polar.enums import (
     SubscriptionPendingUpdateScope,
     SubscriptionProrationBehavior,
     SubscriptionRecurringInterval,
-    TaxBehavior,
 )
 from polar.event.service import event as event_service
 from polar.event.system import (
@@ -1073,8 +1071,6 @@ class SubscriptionService:
         current_period_end: datetime | None,
         anchor_day: int | None = None,
         user_metadata: dict[str, Any],
-        tax_behavior: TaxBehavior = TaxBehavior.inclusive,
-        tax_exempted: bool = False,
         discount: Discount | None = None,
         discount_applied_at: datetime | None = None,
         unit_price: ProductPriceUnit | None = None,
@@ -1138,8 +1134,6 @@ class SubscriptionService:
             units=units,
             user_metadata=user_metadata,
             pending_update=None,
-            tax_behavior=tax_behavior,
-            tax_exempted=tax_exempted,
             discount=discount,
         )
         # The discount listener clears applied_at on set; restore the source start
@@ -1315,7 +1309,6 @@ class SubscriptionService:
         subscription.product = product
         subscription.subscription_product_prices = subscription_product_prices
         subscription.currency = currency
-        subscription.tax_behavior = checkout.tax_behavior
         subscription.discount = checkout.discount
         # For non-trial checkouts with a discount, the discount is applied immediately
         # (the first payment at checkout includes the discount)
@@ -2173,8 +2166,6 @@ class SubscriptionService:
         then unconditionally resets meters, re-grants meter-credit benefits and
         advances the meter clock. Reset and re-grant happen whether or not there was
         overage to bill, so credits keep pacing even on zero-overage periods.
-        Sub-minimum overage isn't carried: the order flow adds it to the customer
-        balance and applies it to the next order.
 
         While the subscription isn't active (e.g. past_due), the cycle is frozen:
         the clock still advances but settlement, reset and re-grant are skipped
@@ -2985,7 +2976,6 @@ class SubscriptionService:
             invoiced_prices=PriceSet.from_prices(prices, order.currency)
         )
         subscription.pending_update = None
-        subscription.update_net_amount_from(order)
         await session.flush()
         ctx.record_billing_state(effective_at=update.applies_at)
         ctx.add_event_metadata(
@@ -3822,7 +3812,6 @@ class SubscriptionService:
             subscription.discount_applied_at = (
                 now if order.discount is not None else None
             )
-        subscription.update_net_amount_from(order)
 
         subscription.status = SubscriptionStatus.active
         subscription.ends_at = None
@@ -4143,14 +4132,12 @@ class SubscriptionService:
                 label="Subscription",
                 amount=base_price,
                 net_amount=base_price,
-                tax_amount=0,
                 proration=False,
             ),
             OrderItem(
                 label="Metered usage",
                 amount=metered_amount,
                 net_amount=metered_amount,
-                tax_amount=0,
                 proration=False,
             ),
         ]
@@ -4226,7 +4213,6 @@ class SubscriptionService:
                 label="Metered usage",
                 amount=metered_amount,
                 net_amount=metered_amount,
-                tax_amount=0,
                 proration=False,
             )
         ]
@@ -4248,7 +4234,6 @@ class SubscriptionService:
             subtotal_amount=order.subtotal_amount,
             discount_amount=order.discount_amount,
             net_amount=order.net_amount,
-            tax_amount=order.tax_amount,
             total_amount=order.total_amount,
         )
 
@@ -4427,7 +4412,6 @@ class SubscriptionService:
                         label="Subscription",
                         amount=spp.amount,
                         net_amount=spp.amount,
-                        tax_amount=0,
                         proration=False,
                     )
                     for spp in subscription.subscription_product_prices
@@ -4629,7 +4613,6 @@ class SubscriptionService:
                     label=line_item.label,
                     amount=line_item.amount,
                     net_amount=line_item.amount,
-                    tax_amount=0,
                     proration=True,
                 )
             )
@@ -4668,9 +4651,7 @@ class SubscriptionService:
             subtotal_amount=order.subtotal_amount,
             discount_amount=order.discount_amount,
             net_amount=order.net_amount,
-            tax_amount=order.tax_amount,
             total_amount=order.total_amount,
-            applied_balance_amount=order.applied_balance_amount,
             due_amount=order.due_amount,
         )
 
@@ -4684,8 +4665,6 @@ class SubscriptionService:
         discount: Discount | None,
         product: Product | None = None,
     ) -> Order:
-        """Non-locking and keyed on the subscription: a preview must not lock the
-        balance, and repeated identical previews reuse the tax calculation."""
         from polar.order.service import order as order_service
 
         return await order_service.build_subscription_order(
@@ -4693,9 +4672,8 @@ class SubscriptionService:
             subscription,
             items,
             billing_reason,
-            lock_balance=False,
+            finalize=False,
             discount=discount,
-            reference=str(subscription.id),
             product=product,
         )
 
@@ -5542,7 +5520,7 @@ class SubscriptionService:
 
     def _has_complete_billing_address(self, subscription: Subscription) -> bool:
         billing_address = subscription.customer.billing_address
-        return billing_address is not None and billing_address.has_tax_fields()
+        return billing_address is not None
 
     async def _send_customer_email(
         self,
@@ -5602,11 +5580,6 @@ class SubscriptionService:
         subject = subject_template.format(product=product)
 
         extra_context = dict(extra_context or {})
-        extra_context[
-            "previous_billing_provider"
-        ] = await previous_billing_provider_for_notice(
-            session, subscription, EmailTemplate(template_name)
-        )
 
         async def send_to_recipients(recipients: Sequence[str]) -> None:
             for recipient_email in recipients:

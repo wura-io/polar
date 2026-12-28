@@ -52,7 +52,6 @@ const FORCED_DARK_PREFIXES = [
   '/resources',
   '/company',
   '/brand',
-  '/startup-program',
   '/downloads',
   '/legal',
   '/midday/portal',

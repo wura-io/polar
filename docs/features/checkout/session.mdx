@@ -81,7 +81,7 @@ When the session resolves to an existing customer, their email is prefilled and 
 | Field | Notes |
 | --- | --- |
 | `customer_email`, `customer_name` | Prefilled and editable. |
-| `customer_billing_name`, `customer_billing_address`, `customer_tax_id` | Prefill invoice details. Prefilling an address turns on `require_billing_address`. |
+| `customer_billing_name`, `customer_billing_address` | Prefill invoice details. Prefilling an address turns on `require_billing_address`. |
 | `require_billing_address` | Ask for the full address instead of only the country. Customers in the US always enter their full address. |
 | `is_business_customer` | Ask for a billing name and full address, for B2B purchases. |
 | `custom_field_data` | Prefill [custom fields](/features/custom-fields), keyed by slug. |
@@ -151,7 +151,7 @@ Ad-hoc prices have `source: "ad_hoc"` in responses. Catalog prices have `source:
 
 ## Currency and customer IP address
 
-Without `currency`, Polar picks it from the customer's country, based on their IP, and falls back to your organization's default currency. The IP also prefills the billing country, which drives tax. See [Products](/features/products) for multi-currency prices.
+Use `currency=brl` to select a BRL price for an Asaas sandbox checkout. The customer's IP helps prefill the billing country. A currency on your [product](/features/products) doesn't guarantee a payment method is available.
 
 When you create sessions from a backend, proxy or edge function, Polar sees your server's IP. Forward the customer's IP as `customer_ip_address`:
 

@@ -1,7 +1,7 @@
-from collections.abc import Collection, Mapping, Sequence
-from datetime import datetime, timedelta
+from collections.abc import AsyncIterator, Collection, Mapping, Sequence
+from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -11,8 +11,10 @@ from sqlalchemy import (
     ColumnExpressionArgument,
     NotNullable,
     Numeric,
+    RowMapping,
     Select,
     String,
+    Subquery,
     Uuid,
     and_,
     any_,
@@ -26,6 +28,7 @@ from sqlalchemy import (
     or_,
     select,
     text,
+    tuple_,
     union_all,
     update,
 )
@@ -37,10 +40,16 @@ from sqlalchemy.orm import joinedload, with_polymorphic
 
 from polar.authz.types import AccessibleOrganizationID
 from polar.kit.db.postgres import json_serializer
+from polar.kit.metadata import (
+    MetadataQuery,
+    get_metadata_clause,
+    get_nested_metadata_attr,
+)
 from polar.kit.repository import RepositoryBase, RepositoryIDMixin
 from polar.kit.repository.base import Options
 from polar.kit.time_queries import TimeInterval, get_timestamp_series_cte
 from polar.kit.utils import generate_uuid, utc_now
+from polar.meter.filter import Filter
 from polar.models import (
     BillingEntry,
     Customer,
@@ -120,6 +129,38 @@ def _is_meter_reset(
     )
 
 
+class EventTypeStats(NamedTuple):
+    organization_id: UUID
+    name: str
+    source: EventSource
+    occurrences: int
+    first_seen: datetime
+    last_seen: datetime
+
+
+class TimeseriesStats(NamedTuple):
+    organization_id: UUID
+    name: str
+    bucket: datetime | None
+    occurrences: int
+    customers: int
+    totals: dict[str, Decimal]
+    averages: dict[str, Decimal]
+    p10: dict[str, Decimal]
+    p90: dict[str, Decimal]
+    p99: dict[str, Decimal]
+
+
+def _event_sum(field: str) -> ColumnElement[Decimal]:
+    attr = get_nested_metadata_attr(Event, field)
+    return func.sum(
+        case(
+            (func.jsonb_typeof(attr) == "number", cast(attr.as_string(), Numeric)),
+            else_=0,
+        )
+    )
+
+
 class EventRepository(RepositoryBase[Event], RepositoryIDMixin[Event, UUID]):
     model = Event
 
@@ -129,36 +170,6 @@ class EventRepository(RepositoryBase[Event], RepositoryIDMixin[Event, UUID]):
         statement = self.get_base_statement()
         statement = statement.where(Event.organization_id.in_(org_ids))
         return statement
-
-    async def get_recent_balance_order_exchange_rate(
-        self,
-        organization_id: UUID,
-        presentment_currency: str,
-        *,
-        before: datetime,
-    ) -> float | None:
-        # Cap how far back we'll reach. A months-old FX rate doesn't represent
-        # the current value of credit, so prefer "no rate" (which the readers
-        # know how to fall back from) over a stale one.
-        since = before - timedelta(days=30)
-        statement = (
-            select(Event.user_metadata["exchange_rate"].as_string())
-            .where(
-                Event.organization_id == organization_id,
-                Event.source == EventSource.system,
-                Event.name == SystemEvent.balance_order.value,
-                Event.user_metadata["presentment_currency"].as_string()
-                == presentment_currency,
-                Event.user_metadata["exchange_rate"].is_not(None),
-                Event.timestamp < before,
-                Event.timestamp >= since,
-            )
-            .order_by(Event.timestamp.desc())
-            .limit(1)
-        )
-        result = await self.session.execute(statement)
-        value = result.scalar_one_or_none()
-        return float(value) if value is not None else None
 
     async def insert_batch(
         self, events: Sequence[dict[str, Any]], *, render_nulls: bool = False
@@ -509,16 +520,6 @@ class EventRepository(RepositoryBase[Event], RepositoryIDMixin[Event, UUID]):
         result = await self.session.execute(statement)
         return {external_id for (external_id,) in result}
 
-    async def get_latest_polar_self_ingestion_timestamp(
-        self, organization_id: UUID
-    ) -> datetime | None:
-        statement = select(func.max(Event.timestamp)).where(
-            Event.organization_id == organization_id,
-            Event.name == "event_ingestion",
-        )
-        result = await self.session.execute(statement)
-        return result.scalar_one_or_none()
-
     def get_meter_resets_statement(
         self, customer: Customer, meter_id: UUID
     ) -> Select[Event]:
@@ -744,6 +745,39 @@ class EventRepository(RepositoryBase[Event], RepositoryIDMixin[Event, UUID]):
             self.get_meter_clause(meter),
         )
 
+    async def get_meter_last_event(self, meter: Meter) -> tuple[UUID, datetime] | None:
+        statement = (
+            self.get_meter_statement(meter)
+            .with_only_columns(Event.id, Event.ingested_at)
+            .where(Event.root_id.is_not(None))
+            .order_by(Event.ingested_at.desc(), Event.id.desc())
+            .limit(1)
+        )
+        row = (await self.session.execute(statement)).one_or_none()
+        return (row.id, row.ingested_at) if row else None
+
+    async def stream_meter_customer_ids(self, meter: Meter) -> AsyncIterator[UUID]:
+        statement = (
+            self.get_meter_statement(meter)
+            .with_only_columns(Customer.id)
+            .select_from(Event)
+            .join(
+                Customer,
+                or_(
+                    Customer.id == Event.customer_id,
+                    Customer.external_id == Event.external_customer_id,
+                ),
+            )
+            .where(
+                Event.root_id.is_not(None),
+                Customer.organization_id == meter.organization_id,
+                ~Customer.is_deleted,
+            )
+            .distinct()
+        )
+        async for customer_id in await self.session.stream_scalars(statement):
+            yield customer_id
+
     def get_by_pending_meter_entries_statement(
         self, subscription: UUID, meter: UUID
     ) -> Select[Event]:
@@ -820,6 +854,551 @@ class EventRepository(RepositoryBase[Event], RepositoryIDMixin[Event, UUID]):
             .options(*self.get_eager_options())
         )
         return await self.get_one_or_none(statement)
+
+    def _filtered_events(
+        self,
+        organization_id: Sequence[UUID],
+        *,
+        customer_id: Sequence[UUID] = (),
+        external_customer_id: Sequence[str] = (),
+        start_timestamp: datetime | None = None,
+        end_timestamp: datetime | None = None,
+        name: Sequence[str] | None = None,
+        source: Sequence[EventSource] | None = None,
+        event_type_id: UUID | None = None,
+        filters: Sequence[Filter] = (),
+        metadata: MetadataQuery | None = None,
+        query: str | None = None,
+        numeric_metadata_property: str | None = None,
+    ) -> Select[UUID]:
+        statement = select(Event.id).where(Event.organization_id.in_(organization_id))
+        if customer_id or external_customer_id:
+            customers = select(
+                Customer.organization_id, Customer.id, Customer.external_id
+            ).where(
+                Customer.organization_id.in_(organization_id),
+                Customer.deleted_at.is_(None),
+            )
+            statement = statement.where(
+                or_(
+                    Event.customer_id.in_(customer_id),
+                    Event.external_customer_id.in_(external_customer_id),
+                    tuple_(Event.organization_id, Event.external_customer_id).in_(
+                        customers.with_only_columns(
+                            Customer.organization_id, Customer.external_id
+                        ).where(Customer.id.in_(customer_id))
+                    ),
+                    tuple_(Event.organization_id, Event.customer_id).in_(
+                        customers.with_only_columns(
+                            Customer.organization_id, Customer.id
+                        ).where(Customer.external_id.in_(external_customer_id))
+                    ),
+                )
+            )
+        if start_timestamp is not None:
+            statement = statement.where(Event.timestamp >= start_timestamp)
+        if end_timestamp is not None:
+            statement = statement.where(Event.timestamp < end_timestamp)
+        if name:
+            statement = statement.where(Event.name.in_(name))
+        if source:
+            statement = statement.where(Event.source.in_(source))
+        if event_type_id is not None:
+            statement = statement.where(Event.event_type_id == event_type_id)
+        if query:
+            statement = statement.where(
+                or_(
+                    Event.name.icontains(query, autoescape=True),
+                    Event.source.icontains(query, autoescape=True),
+                    cast(Event.user_metadata, String).icontains(query, autoescape=True),
+                    Event.external_id == query,
+                    cast(Event.id, String) == query,
+                )
+            )
+        if metadata:
+            statement = statement.where(get_metadata_clause(Event, metadata))
+        for event_filter in filters:
+            statement = statement.where(event_filter.get_sql_clause(Event))
+        if numeric_metadata_property:
+            statement = statement.where(
+                func.jsonb_typeof(
+                    get_nested_metadata_attr(Event, numeric_metadata_property)
+                )
+                == "number"
+            )
+        return statement
+
+    async def get_event_type_stats(
+        self,
+        *,
+        organization_id: Sequence[UUID],
+        customer_id: Sequence[UUID] = (),
+        external_customer_id: Sequence[str] = (),
+        start_timestamp: datetime | None = None,
+        end_timestamp: datetime | None = None,
+        source: Sequence[EventSource] | None = None,
+        filters: Sequence[Filter] = (),
+        metadata: MetadataQuery | None = None,
+        query: str | None = None,
+        parent_id: UUID | None = None,
+        root_events: bool = False,
+        sorting: Sequence[tuple[str, bool]] = (("occurrences", True),),
+    ) -> list[EventTypeStats]:
+        statement = self._filtered_events(
+            organization_id,
+            customer_id=customer_id,
+            external_customer_id=external_customer_id,
+            start_timestamp=start_timestamp,
+            end_timestamp=end_timestamp,
+            source=source,
+            filters=filters,
+            metadata=metadata,
+            query=query,
+        )
+        if root_events:
+            statement = statement.where(Event.parent_id.is_(None))
+        if parent_id is not None:
+            statement = statement.where(Event.parent_id == parent_id)
+        stats = statement.with_only_columns(
+            Event.organization_id,
+            Event.name,
+            Event.source,
+            func.count().label("occurrences"),
+            func.min(Event.timestamp).label("first_seen"),
+            func.max(Event.timestamp).label("last_seen"),
+        ).group_by(Event.organization_id, Event.name, Event.source)
+        for key, descending in sorting:
+            column = stats.selected_columns[key]
+            stats = stats.order_by(column.desc() if descending else column.asc())
+        result = await self.session.execute(
+            stats.order_by(Event.name, Event.organization_id)
+        )
+        return [EventTypeStats(*row) for row in result]
+
+    async def get_filtered_bucket_counts(
+        self,
+        *,
+        organization_id: Sequence[UUID],
+        start_timestamp: datetime,
+        end_timestamp: datetime,
+        step_seconds: int,
+        customer_id: Sequence[UUID],
+        external_customer_id: Sequence[str],
+        name: Sequence[str] | None,
+        source: Sequence[EventSource] | None,
+        filters: Sequence[Filter],
+        metadata: MetadataQuery | None,
+        query: str | None,
+        numeric_metadata_property: str | None,
+    ) -> dict[int, int]:
+        statement = self._filtered_events(
+            organization_id,
+            start_timestamp=start_timestamp,
+            end_timestamp=end_timestamp,
+            customer_id=customer_id,
+            external_customer_id=external_customer_id,
+            name=name,
+            source=source,
+            filters=filters,
+            metadata=metadata,
+            query=query,
+            numeric_metadata_property=numeric_metadata_property,
+        )
+        bucket = func.floor(
+            func.extract("epoch", Event.timestamp - start_timestamp) / step_seconds
+        )
+        rows = await self.session.execute(
+            statement.with_only_columns(bucket, func.count()).group_by(bucket)
+        )
+        return {int(index): count for index, count in rows}
+
+    def _root_totals(self, statement: Select[UUID], fields: Sequence[str]) -> Subquery:
+        # Filter the root only. Its descendants can arrive in a different period.
+        roots = (
+            statement.where(
+                Event.parent_id.is_(None),
+                Event.root_id == Event.id,
+                Event.source == EventSource.user,
+            )
+            .add_columns(
+                Event.organization_id,
+                Event.name,
+                Event.timestamp,
+                Event.customer_id,
+                Event.external_customer_id,
+            )
+            .subquery()
+        )
+        return (
+            select(
+                *roots.c,
+                *(
+                    _event_sum(field).label(f"total_{i}")
+                    for i, field in enumerate(fields)
+                ),
+            )
+            .join_from(
+                roots,
+                Event,
+                and_(
+                    Event.root_id == roots.c.id,
+                    Event.organization_id == roots.c.organization_id,
+                ),
+            )
+            .group_by(*roots.c)
+            .subquery()
+        )
+
+    async def get_timeseries(
+        self,
+        *,
+        organization_id: Sequence[UUID],
+        aggregate_fields: Sequence[str],
+        start_timestamp: datetime,
+        end_timestamp: datetime,
+        interval: TimeInterval,
+        timezone: ZoneInfo,
+        customer_id: Sequence[UUID],
+        external_customer_id: Sequence[str],
+        name: Sequence[str] | None,
+        source: Sequence[EventSource] | None,
+        event_type_id: UUID | None,
+        filters: Sequence[Filter],
+        metadata: MetadataQuery | None,
+        query: str | None,
+        numeric_metadata_property: str | None,
+    ) -> list[TimeseriesStats]:
+        statement = self._filtered_events(
+            organization_id,
+            start_timestamp=start_timestamp,
+            end_timestamp=end_timestamp,
+            customer_id=customer_id,
+            external_customer_id=external_customer_id,
+            name=name,
+            source=source,
+            event_type_id=event_type_id,
+            filters=filters,
+            metadata=metadata,
+            query=query,
+            numeric_metadata_property=numeric_metadata_property,
+        )
+        roots = self._root_totals(statement, aggregate_fields)
+        bucket = func.date_trunc(interval.value, roots.c.timestamp, timezone.key)
+        customer = func.coalesce(
+            cast(roots.c.customer_id, String), roots.c.external_customer_id
+        )
+        columns = []
+        for i in range(len(aggregate_fields)):
+            value = roots.c[f"total_{i}"]
+            columns.extend(
+                [
+                    func.sum(value),
+                    func.avg(value),
+                    *(
+                        func.percentile_cont(p).within_group(value)
+                        for p in (0.1, 0.9, 0.99)
+                    ),
+                ]
+            )
+        rows = await self.session.execute(
+            select(
+                roots.c.organization_id,
+                roots.c.name,
+                bucket,
+                func.count(),
+                func.count(customer.distinct()),
+                *columns,
+            ).group_by(roots.c.organization_id, roots.c.name, func.rollup(bucket))
+        )
+        keys = [field.replace(".", "_") for field in aggregate_fields]
+        return [
+            TimeseriesStats(
+                *row[:5],
+                *(
+                    {
+                        key: Decimal(str(round(value, 12)))
+                        for key, value in zip(keys, row[i::5], strict=True)
+                    }
+                    for i in range(5, 10)
+                ),
+            )
+            for row in rows
+        ]
+
+    async def get_property_group_stats(
+        self,
+        *,
+        organization_id: Sequence[UUID],
+        aggregate_fields: Sequence[str],
+        start_timestamp: datetime,
+        end_timestamp: datetime,
+        property: str,
+        customer_id: Sequence[UUID],
+        external_customer_id: Sequence[str],
+        limit: int,
+    ) -> Sequence[RowMapping]:
+        statement = self._filtered_events(
+            organization_id,
+            start_timestamp=start_timestamp,
+            end_timestamp=end_timestamp,
+            customer_id=customer_id,
+            external_customer_id=external_customer_id,
+        )
+        value = get_nested_metadata_attr(Event, property).as_string().label("value")
+        customer = func.coalesce(
+            cast(Event.customer_id, String), Event.external_customer_id
+        )
+        customers = func.count(
+            tuple_(Event.organization_id, customer).distinct()
+        ).filter(customer.is_not(None))
+        totals = [
+            _event_sum(field).label(f"total_{i}")
+            for i, field in enumerate(aggregate_fields)
+        ]
+        rows = await self.session.execute(
+            statement.with_only_columns(
+                value,
+                func.count().label("occurrences"),
+                customers.label("customers"),
+                *totals,
+            )
+            .where(value != "")
+            .group_by(value)
+            .order_by((totals[0] if totals else func.count()).desc(), value)
+            .limit(limit)
+        )
+        return rows.mappings().all()
+
+    async def get_customer_stats(
+        self,
+        *,
+        organization_id: Sequence[UUID],
+        aggregate_fields: Sequence[str],
+        start_timestamp: datetime,
+        end_timestamp: datetime,
+        customer_id: Sequence[UUID],
+        external_customer_id: Sequence[str],
+        limit: int,
+    ) -> Sequence[RowMapping]:
+        statement = self._filtered_events(
+            organization_id,
+            start_timestamp=start_timestamp,
+            end_timestamp=end_timestamp,
+            customer_id=customer_id,
+            external_customer_id=external_customer_id,
+        )
+        roots = self._root_totals(statement, aggregate_fields)
+        totals = [
+            func.sum(roots.c[f"total_{i}"]).label(f"total_{i}")
+            for i in range(len(aggregate_fields))
+        ]
+        primary = totals[0] if totals else func.count()
+        share = func.coalesce(primary / func.nullif(func.sum(primary).over(), 0), 0)
+        customer = func.coalesce(Customer.id, roots.c.customer_id)
+        rows = await self.session.execute(
+            select(
+                customer.label("customer_id"),
+                roots.c.external_customer_id,
+                Customer.name,
+                Customer.email,
+                func.count().label("occurrences"),
+                share.label("share"),
+                *totals,
+            )
+            .outerjoin_from(
+                roots,
+                Customer,
+                and_(
+                    Customer.organization_id == roots.c.organization_id,
+                    Customer.deleted_at.is_(None),
+                    or_(
+                        Customer.id == roots.c.customer_id,
+                        and_(
+                            roots.c.customer_id.is_(None),
+                            Customer.external_id == roots.c.external_customer_id,
+                        ),
+                    ),
+                ),
+            )
+            .group_by(
+                roots.c.organization_id,
+                customer,
+                roots.c.external_customer_id,
+                Customer.id,
+            )
+            .order_by(primary.desc(), customer)
+            .limit(limit)
+        )
+        return rows.mappings().all()
+
+    async def get_variance_events(
+        self,
+        *,
+        organization_id: Sequence[UUID],
+        aggregate_fields: Sequence[str],
+        start_timestamp: datetime,
+        end_timestamp: datetime,
+        name: Sequence[str] | None,
+        customer_id: Sequence[UUID],
+        external_customer_id: Sequence[str],
+        limit: int,
+    ) -> Sequence[RowMapping]:
+        if not aggregate_fields:
+            return []
+        statement = self._filtered_events(
+            organization_id,
+            start_timestamp=start_timestamp,
+            end_timestamp=end_timestamp,
+            customer_id=customer_id,
+            external_customer_id=external_customer_id,
+            name=name,
+        )
+        roots = self._root_totals(statement, aggregate_fields)
+        values = [roots.c[f"total_{i}"] for i in range(len(aggregate_fields))]
+        stats = (
+            select(
+                roots.c.organization_id,
+                roots.c.name,
+                *(func.avg(v).label(f"avg_{i}") for i, v in enumerate(values)),
+                *(
+                    func.percentile_cont(0.99).within_group(v).label(f"p99_{i}")
+                    for i, v in enumerate(values)
+                ),
+            )
+            .group_by(roots.c.organization_id, roots.c.name)
+            .subquery()
+        )
+        rows = await self.session.execute(
+            select(
+                roots.c.id.label("event_id"),
+                roots.c.name,
+                roots.c.customer_id,
+                roots.c.external_customer_id,
+                roots.c.timestamp,
+                *values,
+                *list(stats.c)[2:],
+            )
+            .join_from(
+                roots,
+                stats,
+                and_(
+                    stats.c.organization_id == roots.c.organization_id,
+                    stats.c.name == roots.c.name,
+                ),
+            )
+            .where(values[0] >= stats.c.p99_0)
+            .order_by(values[0].desc(), roots.c.id)
+            .limit(limit)
+        )
+        return rows.mappings().all()
+
+    async def get_event_ids_and_count(
+        self,
+        *,
+        organization_id: Sequence[UUID],
+        limit: int,
+        offset: int,
+        descending: bool,
+        start_timestamp: datetime | None,
+        end_timestamp: datetime | None,
+        customer_id: Sequence[UUID],
+        external_customer_id: Sequence[str],
+        name: Sequence[str] | None,
+        source: Sequence[EventSource] | None,
+        event_type_id: UUID | None,
+        filters: Sequence[Filter],
+        metadata: MetadataQuery | None,
+        query: str | None,
+        numeric_metadata_property: str | None,
+        depth: int | None,
+        parent_id: UUID | None,
+    ) -> tuple[list[UUID], int]:
+        statement = self._filtered_events(
+            organization_id,
+            customer_id=customer_id,
+            external_customer_id=external_customer_id,
+            start_timestamp=start_timestamp,
+            end_timestamp=end_timestamp,
+            name=name,
+            source=source,
+            event_type_id=event_type_id,
+            filters=filters,
+            metadata=metadata,
+            query=query,
+            numeric_metadata_property=numeric_metadata_property,
+        )
+        if depth is None:
+            if parent_id is not None:
+                statement = statement.where(Event.parent_id == parent_id)
+        elif depth == 0 and parent_id is None:
+            statement = statement.where(Event.parent_id.is_(None))
+        else:
+            tree = (
+                select(Event.id, literal(0 if parent_id is None else 1).label("depth"))
+                .where(
+                    Event.organization_id.in_(organization_id),
+                    Event.parent_id == parent_id,
+                )
+                .cte(recursive=True)
+            )
+            tree = tree.union_all(
+                select(Event.id, tree.c.depth + 1)
+                .join_from(tree, Event, Event.parent_id == tree.c.id)
+                .where(Event.organization_id.in_(organization_id), tree.c.depth < depth)
+            )
+            statement = statement.where(
+                Event.id.in_(select(tree.c.id).where(tree.c.depth <= depth))
+            )
+        order = Event.timestamp.desc() if descending else Event.timestamp.asc()
+        result = await self.session.execute(
+            statement.add_columns(func.count().over())
+            .order_by(order, Event.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        rows = result.all()
+        if not rows and offset:
+            return [], await self.session.scalar(
+                select(func.count()).select_from(statement.subquery())
+            ) or 0
+        return [row[0] for row in rows], rows[0][1] if rows else 0
+
+    async def get_batch_descendant_aggregates(
+        self, organizations: Sequence[UUID], ids: Sequence[UUID], fields: Sequence[str]
+    ) -> dict[UUID, tuple[int, dict[str, float]]]:
+        if not ids:
+            return {}
+        descendants = (
+            select(
+                Event.parent_id.label("ancestor"), Event.id, literal(1).label("depth")
+            )
+            .where(Event.organization_id.in_(organizations), Event.parent_id.in_(ids))
+            .cte(recursive=True)
+        )
+        descendants = descendants.union_all(
+            select(descendants.c.ancestor, Event.id, descendants.c.depth + 1)
+            .join_from(descendants, Event, Event.parent_id == descendants.c.id)
+            .where(
+                Event.organization_id.in_(organizations),
+                descendants.c.depth < _MAX_RESOLVE_DEPTH,
+            )
+        )
+        totals = [_event_sum(field) for field in fields]
+        result = await self.session.execute(
+            select(descendants.c.ancestor, func.count(), *totals)
+            .join_from(descendants, Event, Event.id == descendants.c.id)
+            .group_by(descendants.c.ancestor)
+        )
+        return {
+            row[0]: (
+                row[1],
+                {
+                    key.replace(".", "_"): float(value)
+                    for key, value in zip(fields, row[2:], strict=True)
+                },
+            )
+            for row in result
+        }
 
     async def get_by_ids_with_eager(
         self, ids: Sequence[UUID], organization_ids: Sequence[UUID]

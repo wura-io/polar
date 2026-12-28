@@ -1,4 +1,3 @@
-import BillingMigrationNotice from '../components/BillingMigrationNotice'
 import {
   Button,
   FooterCustomer,
@@ -17,7 +16,6 @@ export function SubscriptionPastDue({
   url,
   access_ends_at,
   deadline,
-  previous_billing_provider,
 }: schemas['SubscriptionPastDueProps']) {
   return (
     <WrapperOrganization
@@ -63,12 +61,6 @@ export function SubscriptionPastDue({
           )}
         </>
       )}
-      {previous_billing_provider && (
-        <BillingMigrationNotice
-          organizationName={organization.display_name}
-          previousBillingProvider={previous_billing_provider}
-        />
-      )}
       <Button href={url}>Update payment method</Button>
       <FooterCustomer organization={organization} email={email} />
     </WrapperOrganization>
@@ -80,7 +72,6 @@ SubscriptionPastDue.PreviewProps = {
   organization,
   product,
   url: 'https://polar.sh/acme-inc/portal/subscriptions/12345',
-  previous_billing_provider: 'Stripe',
   access_ends_at: null,
   deadline: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString(),
 }

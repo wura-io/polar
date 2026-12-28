@@ -87,7 +87,6 @@ export default function CreateCheckoutLink() {
 
       try {
         await createCheckoutLink.mutateAsync({
-          payment_processor: 'stripe',
           label: data.label || null,
           success_url: data.success_url || null,
           allow_discount_codes: data.allow_discount_codes,

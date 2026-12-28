@@ -57,12 +57,8 @@ dependencies = [
   "arabic-reshaper>=3.0.1",
   "python-bidi>=0.6.11",
   "pydantic-ai-slim[openai,typesafe]>=2.2.0",
-  "genai-prices>=0.1.13",
   "asgi-ratelimit>=0.10.0",
   "alembic-utils>=0.8.8",
-  "clickhouse-connect[async]>=1.7.1",
-  "trafilatura>=2.1.0",
-  "firecrawl-py>=4.31.0",
   "polar-internal-sdk",
   "anyio==4.16.0", # Potential culprit for Sep 23-24 memory leak
   "markdown-it-py>=4.2.0",
@@ -122,11 +118,9 @@ db_migrate = { cmd = "python -m scripts.db upgrade", help = "run alembic upgrade
 db_recreate = { cmd = "python -m scripts.db recreate", help = "drop and recreate database" }
 db_reparent = { cmd = "python -m scripts.db reparent", help = "try to auto-fix conflicting migrations" }
 check_migrations = { cmd = "python -m scripts.check_migrations", help = "check migration heads, filenames, and staged column drops" }
-tb_deploy = { cmd = "python -m scripts.tinybird", help = "deploy tinybird datasources" }
 clean = { cmd = "find * -name '*.pyc' -delete && find * -name '__pycache__' -delete", help = "clean up .pyc and __pycache__" }
 verify_github_app = { cmd = "python -m polar.verify_github_app", help = "verify that the github app is correctly configured" }
 seeds_load = { cmd = "python -m scripts.seeds_load", help = "load sample/test data into the database" }
-enable_payments = { cmd = "python -m scripts.enable_payments", help = "enable payments for an organization by slug" }
 loadtest_setup = { cmd = "python -m scripts.loadtest_setup", help = "setup load test data for event ingestion" }
 pre_deploy = { cmd = "task db_migrate", help = "Pre-deploy command run by Render" }
 
@@ -135,7 +129,6 @@ markers = [
   "auth",
   "api_version(*versions): Run the test for each APIVersion with its Polar-Version client header",
   "benchmark: performance benchmark, deselected by default (run with -m benchmark)",
-  "tinybird: needs a running Tinybird, applied automatically to tests using the tinybird fixtures",
   "xdist_group(name): group tests onto the same worker when running under pytest-xdist",
 ]
 addopts = "-m 'not benchmark'"

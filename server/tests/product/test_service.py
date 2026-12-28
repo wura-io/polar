@@ -14,13 +14,12 @@ from polar.auth.models import AuthSubject
 from polar.auth.scope import Scope
 from polar.config import settings
 from polar.custom_field.schemas import AttachedCustomFieldCreate
-from polar.enums import SubscriptionRecurringInterval, TaxBehaviorOption
+from polar.enums import SubscriptionRecurringInterval
 from polar.exceptions import PolarRequestValidationError
 from polar.kit.db.postgres import create_async_engine, create_async_sessionmaker
 from polar.kit.pagination import PaginationParams
 from polar.kit.trial import TrialInterval
 from polar.models import (
-    Account,
     Benefit,
     Customer,
     CustomerMeter,
@@ -41,7 +40,6 @@ from polar.models.product_price import (
     ProductPriceFixed,
     ProductPriceMeteredTiers,
 )
-from polar.organization_review.schemas import ReviewContext
 from polar.postgres import AsyncSession
 from polar.product.guard import (
     is_fixed_price,
@@ -76,7 +74,6 @@ from tests.fixtures.database import (
 )
 from tests.fixtures.random_objects import (
     METER_ID,
-    create_account,
     create_benefit,
     create_checkout_link,
     create_custom_field,
@@ -512,7 +509,7 @@ class TestCreate:
         assert e.value.errors()[0]["loc"] == ("body", "external_id")
 
     @pytest.mark.auth
-    async def test_active_organization_enqueues_review(
+    async def test_active_organization_does_not_enqueue_review(
         self,
         session: AsyncSession,
         enqueue_job_mock: AsyncMock,
@@ -537,46 +534,10 @@ class TestCreate:
 
         await product_service.create(session, create_schema, auth_subject)
 
-        enqueue_job_mock.assert_any_call(
-            "organization_review.run_agent",
-            organization_id=organization.id,
-            context=ReviewContext.PRODUCT_CHANGED,
+        assert not any(
+            job.args[0] == "organization_review.run_agent"
+            for job in enqueue_job_mock.call_args_list
         )
-
-    @pytest.mark.auth
-    async def test_non_active_organization_does_not_enqueue_review(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        enqueue_job_mock: AsyncMock,
-        auth_subject: AuthSubject[User],
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        organization.set_status(OrganizationStatus.REVIEW)
-        await save_fixture(organization)
-
-        create_schema = ProductCreateRecurring(
-            name="Product",
-            organization_id=organization.id,
-            recurring_interval=SubscriptionRecurringInterval.month,
-            prices=[
-                ProductPriceFixedCreate(
-                    amount_type=ProductPriceAmountType.fixed,
-                    price_amount=1000,
-                    price_currency=PresentmentCurrency.usd,
-                )
-            ],
-        )
-
-        await product_service.create(session, create_schema, auth_subject)
-
-        review_calls = [
-            c
-            for c in enqueue_job_mock.call_args_list
-            if c.args and c.args[0] == "organization_review.run_agent"
-        ]
-        assert review_calls == []
 
     @pytest.mark.auth
     async def test_user_empty_description(
@@ -1253,95 +1214,16 @@ class TestCreate:
         assert product.organization_id == organization.id
         assert len(product.prices) == 1
 
-    @pytest.mark.auth
-    async def test_invalid_inconsistent_tax_behavior_same_currency(
-        self,
-        auth_subject: AuthSubject[User],
-        session: AsyncSession,
-        organization: Organization,
-        user_organization: UserOrganization,
-        meter: Meter,
-    ) -> None:
-        """Test that prices for the same currency must have the same tax_behavior"""
-        with pytest.raises(PolarRequestValidationError):
-            await product_service.create(
-                session,
-                ProductCreateRecurring(
-                    name="Product",
-                    recurring_interval=SubscriptionRecurringInterval.month,
-                    prices=[
-                        ProductPriceFixedCreate(
-                            amount_type=ProductPriceAmountType.fixed,
-                            price_amount=1000,
-                            price_currency=PresentmentCurrency.usd,
-                            tax_behavior=TaxBehaviorOption.inclusive,
-                        ),
-                        ProductPriceMeteredUnitCreate(
-                            amount_type=ProductPriceAmountType.metered_unit,
-                            price_currency=PresentmentCurrency.usd,
-                            unit_amount=Decimal(100),
-                            meter_id=meter.id,
-                            tax_behavior=TaxBehaviorOption.exclusive,
-                        ),
-                    ],
-                    organization_id=organization.id,
-                ),
-                auth_subject,
-            )
-
-    @pytest.mark.auth
-    async def test_valid_consistent_tax_behavior_same_currency(
-        self,
-        auth_subject: AuthSubject[User],
-        session: AsyncSession,
-        organization: Organization,
-        user_organization: UserOrganization,
-        meter: Meter,
-    ) -> None:
-        """Test that prices for the same currency with the same tax_behavior are valid"""
-        product = await product_service.create(
-            session,
-            ProductCreateRecurring(
-                name="Product",
-                recurring_interval=SubscriptionRecurringInterval.month,
-                prices=[
-                    ProductPriceFixedCreate(
-                        amount_type=ProductPriceAmountType.fixed,
-                        price_amount=1000,
-                        price_currency=PresentmentCurrency.usd,
-                        tax_behavior=TaxBehaviorOption.inclusive,
-                    ),
-                    ProductPriceMeteredUnitCreate(
-                        amount_type=ProductPriceAmountType.metered_unit,
-                        price_currency=PresentmentCurrency.usd,
-                        unit_amount=Decimal(100),
-                        meter_id=meter.id,
-                        tax_behavior=TaxBehaviorOption.inclusive,
-                    ),
-                ],
-                organization_id=organization.id,
-            ),
-            auth_subject,
-        )
-
-        assert product.organization_id == organization.id
-        assert len(product.prices) == 2
-        assert all(
-            p.tax_behavior == TaxBehaviorOption.inclusive for p in product.prices
-        )
-
 
 def _fixed_price_create(
     *,
     amount: int = 99900,
     currency: PresentmentCurrency = PresentmentCurrency.usd,
-    tax_behavior: TaxBehaviorOption | None = None,
 ) -> ProductPriceFixedCreate:
     return ProductPriceFixedCreate(
         amount_type=ProductPriceAmountType.fixed,
         price_amount=amount,
         price_currency=currency,
-        tax_behavior=tax_behavior,
     )
 
 
@@ -1366,12 +1248,10 @@ def _seat_price_create(
     *,
     price_per_seat: int = 2000,
     currency: PresentmentCurrency = PresentmentCurrency.usd,
-    tax_behavior: TaxBehaviorOption | None = None,
 ) -> ProductPriceSeatBasedCreate:
     return ProductPriceSeatBasedCreate(
         amount_type=ProductPriceAmountType.seat_based,
         price_currency=currency,
-        tax_behavior=tax_behavior,
         tiers=TiersInput.model_validate(
             {
                 "type": TierType.volume,
@@ -1386,13 +1266,11 @@ def _unit_price_create(
     price_per_unit: int = 2900,
     minimum_units: int | None = None,
     currency: PresentmentCurrency = PresentmentCurrency.usd,
-    tax_behavior: TaxBehaviorOption | None = None,
     unit_label: dict[str, dict[str, str]] | None = None,
 ) -> ProductPriceUnitBasedCreate:
     return ProductPriceUnitBasedCreate(
         amount_type=ProductPriceAmountType.unit_based,
         price_currency=currency,
-        tax_behavior=tax_behavior,
         minimum_units=minimum_units,
         tiers=TiersInput.model_validate(
             {
@@ -1799,29 +1677,6 @@ class TestCreateFixedSeatComposition:
                 auth_subject,
             )
 
-    @pytest.mark.auth
-    async def test_tax_behavior_mismatch_across_pair_rejected(
-        self,
-        auth_subject: AuthSubject[User],
-        session: AsyncSession,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        with pytest.raises(PolarRequestValidationError):
-            await product_service.create(
-                session,
-                ProductCreateRecurring(
-                    name="Product",
-                    recurring_interval=SubscriptionRecurringInterval.month,
-                    prices=[
-                        _fixed_price_create(tax_behavior=TaxBehaviorOption.inclusive),
-                        _seat_price_create(tax_behavior=TaxBehaviorOption.exclusive),
-                    ],
-                    organization_id=organization.id,
-                ),
-                auth_subject,
-            )
-
 
 @pytest.mark.anyio
 class TestUpdate:
@@ -1870,7 +1725,7 @@ class TestUpdate:
         AuthSubjectFixture(subject="user"),
         AuthSubjectFixture(subject="organization"),
     )
-    async def test_active_organization_enqueues_review(
+    async def test_active_organization_does_not_enqueue_review(
         self,
         session: AsyncSession,
         enqueue_job_mock: AsyncMock,
@@ -1888,42 +1743,10 @@ class TestUpdate:
             auth_subject,
         )
 
-        enqueue_job_mock.assert_any_call(
-            "organization_review.run_agent",
-            organization_id=product.organization_id,
-            context=ReviewContext.PRODUCT_CHANGED,
+        assert not any(
+            job.args[0] == "organization_review.run_agent"
+            for job in enqueue_job_mock.call_args_list
         )
-
-    @pytest.mark.auth(
-        AuthSubjectFixture(subject="user"),
-        AuthSubjectFixture(subject="organization"),
-    )
-    async def test_non_active_organization_does_not_enqueue_review(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        enqueue_job_mock: AsyncMock,
-        auth_subject: AuthSubject[User | Organization],
-        product: Product,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        organization.set_status(OrganizationStatus.REVIEW)
-        await save_fixture(organization)
-
-        await product_service.update(
-            session,
-            product,
-            ProductUpdate(name="Product Update"),
-            auth_subject,
-        )
-
-        review_calls = [
-            c
-            for c in enqueue_job_mock.call_args_list
-            if c.args and c.args[0] == "organization_review.run_agent"
-        ]
-        assert review_calls == []
 
     @pytest.mark.auth(
         AuthSubjectFixture(subject="user"),
@@ -2521,15 +2344,13 @@ class TestUpdate:
         )
         sessionmaker = create_async_sessionmaker(engine)
         organization_id: uuid.UUID | None = None
-        account_id: uuid.UUID | None = None
         user_id: uuid.UUID | None = None
 
         try:
             async with sessionmaker() as setup_session:
                 save_fixture = save_fixture_factory(setup_session)
                 user = await create_user(save_fixture)
-                account = await create_account(save_fixture, user)
-                organization = await create_organization(save_fixture, account)
+                organization = await create_organization(save_fixture)
                 field_a = await create_custom_field(
                     save_fixture,
                     type=CustomFieldType.text,
@@ -2550,7 +2371,6 @@ class TestUpdate:
                 )
                 await setup_session.commit()
                 organization_id = organization.id
-                account_id = account.id
                 user_id = user.id
                 product_id = product.id
                 field_a_id = field_a.id
@@ -2600,9 +2420,6 @@ class TestUpdate:
                         delete(Organization).where(Organization.id == organization_id)
                     )
                     await cleanup_session.execute(
-                        delete(Account).where(Account.id == account_id)
-                    )
-                    await cleanup_session.execute(
                         delete(User).where(User.id == user_id)
                     )
                     await cleanup_session.commit()
@@ -2619,15 +2436,13 @@ class TestUpdate:
         )
         sessionmaker = create_async_sessionmaker(engine)
         organization_id: uuid.UUID | None = None
-        account_id: uuid.UUID | None = None
         user_id: uuid.UUID | None = None
 
         try:
             async with sessionmaker() as setup_session:
                 save_fixture = save_fixture_factory(setup_session)
                 user = await create_user(save_fixture)
-                account = await create_account(save_fixture, user)
-                organization = await create_organization(save_fixture, account)
+                organization = await create_organization(save_fixture)
                 files = [
                     ProductMediaFile(
                         organization=organization,
@@ -2650,7 +2465,6 @@ class TestUpdate:
                 )
                 await setup_session.commit()
                 organization_id = organization.id
-                account_id = account.id
                 user_id = user.id
                 product_id = product.id
                 file_a_id, file_b_id, file_c_id = (file.id for file in files)
@@ -2689,9 +2503,6 @@ class TestUpdate:
                 async with sessionmaker() as cleanup_session:
                     await cleanup_session.execute(
                         delete(Organization).where(Organization.id == organization_id)
-                    )
-                    await cleanup_session.execute(
-                        delete(Account).where(Account.id == account_id)
                     )
                     await cleanup_session.execute(
                         delete(User).where(User.id == user_id)
@@ -2948,7 +2759,7 @@ class TestUpdateBenefits:
         AuthSubjectFixture(subject="user"),
         AuthSubjectFixture(subject="organization"),
     )
-    async def test_changed_benefits_enqueue_review(
+    async def test_changed_benefits_do_not_enqueue_review(
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
@@ -2969,10 +2780,9 @@ class TestUpdateBenefits:
             auth_subject,
         )
 
-        enqueue_job_mock.assert_any_call(
-            "organization_review.run_agent",
-            organization_id=product.organization_id,
-            context=ReviewContext.PRODUCT_CHANGED,
+        assert not any(
+            job.args[0] == "organization_review.run_agent"
+            for job in enqueue_job_mock.call_args_list
         )
 
     @pytest.mark.auth(
@@ -2991,7 +2801,6 @@ class TestUpdateBenefits:
         not_selectable_benefit = await create_benefit(
             save_fixture,
             type=BenefitType.custom,
-            is_tax_applicable=True,
             organization=organization,
             selectable=False,
             properties={"note": None},
@@ -3021,7 +2830,6 @@ class TestUpdateBenefits:
         not_selectable_benefit = await create_benefit(
             save_fixture,
             type=BenefitType.custom,
-            is_tax_applicable=True,
             organization=organization,
             selectable=False,
             properties={"note": None},
@@ -3058,7 +2866,6 @@ class TestUpdateBenefits:
         not_selectable_benefit = await create_benefit(
             save_fixture,
             type=BenefitType.custom,
-            is_tax_applicable=True,
             organization=organization,
             selectable=False,
             properties={"note": None},
@@ -3066,7 +2873,6 @@ class TestUpdateBenefits:
         selectable_benefit = await create_benefit(
             save_fixture,
             type=BenefitType.custom,
-            is_tax_applicable=True,
             organization=organization,
             description="SELECTABLE",
         )

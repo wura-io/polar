@@ -9,7 +9,6 @@ from polar.models.organization import (
     OrganizationSubscriptionSettings,
     resolve_default_customer_email_settings,
 )
-from polar.organization import legacy_schemas
 from polar.organization.schemas import (
     OrganizationCreate,
     OrganizationDetailsInput,
@@ -210,19 +209,3 @@ def test_retired_onboarding_inputs_are_ignored(
         "switching": False,
         "switching_from": None,
     }
-
-
-def test_legacy_onboarding_create_keeps_deprecated_fields() -> None:
-    model = legacy_schemas.OrganizationCreate.model_validate(
-        {
-            "name": "Test Org",
-            "slug": "test-org",
-            "details": {
-                "about": "Legacy description",
-                "previous_annual_revenue": 1000,
-            },
-        }
-    )
-    assert model.details is not None
-    assert model.details.about == "Legacy description"
-    assert model.details.previous_annual_revenue == 1000

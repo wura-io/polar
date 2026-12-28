@@ -24,10 +24,9 @@ from sqlalchemy.ext.associationproxy import AssociationProxy, association_proxy
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, Mapper, declared_attr, mapped_column, relationship
 
-from polar.checkout.payment_methods import get_payment_method_types, get_payment_mode
 from polar.config import settings
 from polar.custom_field.data import CustomFieldDataMixin
-from polar.enums import PaymentProcessor, RecurringInterval, TaxBehavior, TaxProcessor
+from polar.enums import PaymentProcessor, RecurringInterval
 from polar.kit.address import (
     CITY_REQUIRED_COUNTRIES,
     POSTAL_CODE_REQUIRED_COUNTRIES,
@@ -36,7 +35,6 @@ from polar.kit.address import (
     AddressType,
 )
 from polar.kit.db.models import OrganizationCreatedAtIndexMixin, RecordModel
-from polar.kit.extensions.sqlalchemy.types import StringEnum
 from polar.kit.metadata import MetadataColumn, MetadataMixin
 from polar.kit.trial import TrialConfigurationMixin, TrialInterval
 from polar.kit.utils import utc_now
@@ -45,9 +43,7 @@ from polar.product.guard import (
     is_discount_applicable,
     is_metered_price,
 )
-from polar.tax.calculation import TaxBreakdownItem
-from polar.tax.tax_id import TaxID, TaxIDType
-from polar.ucp.schemas import UCP, UCP_VERSION, get_payment_handlers
+from polar.ucp.schemas import UCP, UCP_VERSION
 
 from .customer import Customer
 from .discount import Discount
@@ -168,8 +164,8 @@ class Checkout(
         },
     )
 
-    payment_processor: Mapped[PaymentProcessor] = mapped_column(
-        String, nullable=False, default=PaymentProcessor.stripe, index=True
+    payment_processor: Mapped[PaymentProcessor | Literal["unconfigured"]] = (
+        mapped_column(String, nullable=False, default="unconfigured", index=True)
     )
     asaas_connection_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("asaas_connections.id", ondelete="restrict"), nullable=True
@@ -211,7 +207,7 @@ class Checkout(
         Boolean, nullable=False, default=False
     )
 
-    amount: Mapped[int] = mapped_column("amount_v2", BigInteger, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     seats: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     min_seats: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -221,27 +217,9 @@ class Checkout(
     min_units: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     max_units: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
-    net_amount: Mapped[int] = mapped_column("net_amount_v2", BigInteger, nullable=False)
-    tax_amount: Mapped[int | None] = mapped_column(
-        "tax_amount_v2", BigInteger, nullable=True, default=None
-    )
-    tax_processor: Mapped[TaxProcessor | None] = mapped_column(
-        StringEnum(TaxProcessor), default=None, nullable=True
-    )
-    tax_breakdown: Mapped[list[TaxBreakdownItem] | None] = mapped_column(
-        JSONB(none_as_null=True), nullable=True, default=None
-    )
-    tax_behavior: Mapped[TaxBehavior | None] = mapped_column(
-        StringEnum(TaxBehavior), nullable=True, default=None
-    )
-    tax_processor_id: Mapped[str | None] = mapped_column(
-        String, nullable=True, default=None
-    )
+    net_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
-    # TODO: proper data migration to make it non-nullable
-    allow_trial: Mapped[bool | None] = mapped_column(
-        Boolean, nullable=True, default=True
-    )
+    allow_trial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     trial_end: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True), nullable=True, default=None
     )
@@ -322,9 +300,6 @@ class Checkout(
     customer_billing_address: Mapped[Address | None] = mapped_column(
         AddressType, nullable=True, default=None
     )
-    customer_tax_id: Mapped[TaxID | None] = mapped_column(
-        TaxIDType, nullable=True, default=None
-    )
     customer_metadata: Mapped[MetadataColumn]
     anonymized_at: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True), nullable=True, default=None
@@ -380,10 +355,6 @@ class Checkout(
         self._success_url = str(value) if value is not None else None
 
     @property
-    def customer_tax_id_number(self) -> str | None:
-        return self.customer_tax_id[0] if self.customer_tax_id is not None else None
-
-    @property
     def discount_amount(self) -> int:
         return (
             self.discount.get_discount_amount(self.amount, self.currency)
@@ -393,7 +364,7 @@ class Checkout(
 
     @property
     def total_amount(self) -> int:
-        return self.net_amount + (self.tax_amount or 0)
+        return self.net_amount
 
     @property
     def is_discount_applicable(self) -> bool:
@@ -449,13 +420,7 @@ class Checkout(
 
     @property
     def ucp(self) -> UCP:
-        return UCP(
-            version=UCP_VERSION,
-            payment_handlers=get_payment_handlers()
-            if self.payment_processor == PaymentProcessor.stripe
-            and (self.is_payment_required or self.has_trial_charge)
-            else {},
-        )
+        return UCP(version=UCP_VERSION, payment_handlers={})
 
     @property
     def is_payment_form_required(self) -> bool:
@@ -528,17 +493,7 @@ class Checkout(
                 if self.is_payment_form_required and self.supports_asaas_card
                 else []
             )
-        return get_payment_method_types(
-            mode=get_payment_mode(
-                is_payment_required=self.is_payment_required,
-                is_payment_setup_required=self.is_payment_setup_required,
-            ),
-            country=self.customer_billing_address.country
-            if self.customer_billing_address
-            else None,
-            currency=self.currency,
-            amount=self.total_amount,
-        )
+        return []
 
     @property
     def url(self) -> str:

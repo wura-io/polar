@@ -21,7 +21,6 @@ from polar.kit.db.postgres import (
     create_async_sessionmaker,
 )
 from polar.models import (
-    Account,
     Catalog,
     CatalogBenefit,
     CatalogProduct,
@@ -35,7 +34,6 @@ from polar.redis import Redis
 from tests.declarative_config.conftest import apply_and_publish
 from tests.fixtures.database import get_database_url, save_fixture_factory
 from tests.fixtures.random_objects import (
-    create_account,
     create_organization,
     create_user,
 )
@@ -99,16 +97,14 @@ async def organization_with_draft(
     async with sessionmaker() as session:
         save_fixture = save_fixture_factory(session)
         user = await create_user(save_fixture)
-        account = await create_account(save_fixture, user)
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={
                 "config_as_code_enabled": True,
             },
         )
         await session.commit()
-        ids = (user.id, account.id, organization.id)
+        ids = (user.id, organization.id)
 
     for price_amount, publish in ((2000, True), (2500, False)):
         async with sessionmaker() as session:
@@ -123,7 +119,7 @@ async def organization_with_draft(
 
     yield organization.id
 
-    user_id, account_id, organization_id = ids
+    user_id, organization_id = ids
     async with sessionmaker() as session:
         catalog_ids = select(Catalog.id).where(
             Catalog.organization_id == organization_id
@@ -143,7 +139,6 @@ async def organization_with_draft(
         await session.execute(
             delete(Organization).where(Organization.id == organization_id)
         )
-        await session.execute(delete(Account).where(Account.id == account_id))
         await session.execute(delete(User).where(User.id == user_id))
         await session.commit()
 

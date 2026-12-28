@@ -235,15 +235,15 @@ describe('init', () => {
   })
 
   test('leaves settings at their default out of the config', async () => {
-    const settings = (tax: string, pausing: boolean) => ({
-      payments: { currency: 'usd', tax },
+    const settings = (currency: string, pausing: boolean) => ({
+      payments: { currency },
       customer_portal: { allow_pausing: pausing },
     })
     api.routes[`GET ${exportUrl}`] = () =>
       Response.json({
         enabled: false,
-        config: { settings: settings('inclusive', false), ...EMPTY },
-        default_settings: settings('location', false),
+        config: { settings: settings('eur', false), ...EMPTY },
+        default_settings: settings('usd', false),
         skipped: [],
         catalog: null,
       })
@@ -252,13 +252,13 @@ describe('init', () => {
 
     expect(JSON.parse(await read('polar.config.json'))).toEqual({
       $schema: CONFIG_SCHEMA_URL,
-      settings: { payments: { tax: 'inclusive' } },
+      settings: { payments: { currency: 'eur' } },
       ...EMPTY,
     })
   })
 
   test('writes empty settings when all are at their default', async () => {
-    const settings = { payments: { currency: 'usd', tax: 'location' } }
+    const settings = { payments: { currency: 'usd' } }
     api.routes[`GET ${exportUrl}`] = () =>
       Response.json({
         enabled: false,

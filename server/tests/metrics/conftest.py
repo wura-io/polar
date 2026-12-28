@@ -1,16 +1,10 @@
-from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Any
 
-import pytest
-
 from polar.event.system import SystemEvent
-from polar.integrations.tinybird.client import TinybirdClient
-from polar.integrations.tinybird.service import DATASOURCE_EVENTS, _event_to_tinybird
 from polar.models import Customer, Event, Order, Organization, Product, Subscription
 from polar.models.event import EventSource
 from tests.fixtures.database import SaveFixture
-from tests.fixtures.random_objects import create_event
+from tests.fixtures.random_objects import create_event, create_payment
 
 
 async def create_events_for_fixtures(
@@ -21,7 +15,7 @@ async def create_events_for_fixtures(
     subscriptions: dict[str, Subscription],
     orders: dict[str, Order],
 ) -> list[Event]:
-    """Create Events corresponding to orders/subscriptions for Tinybird."""
+    """Create Events corresponding to orders/subscriptions."""
     events: list[Event] = []
 
     for sub in subscriptions.values():
@@ -82,7 +76,6 @@ async def create_events_for_fixtures(
             "product_id": str(order.product_id),
             "amount": order.net_amount,
             "currency": "usd",
-            "tax_amount": order.tax_amount,
         }
         if order.subscription_id:
             paid_metadata["subscription_id"] = str(order.subscription_id)
@@ -99,112 +92,16 @@ async def create_events_for_fixtures(
         )
         events.append(ev)
 
-        balance_metadata: dict[str, Any] = {
-            "order_id": str(order.id),
-            "product_id": str(order.product_id),
-            "amount": order.net_amount,
-            "currency": "usd",
-            "presentment_amount": order.net_amount,
-            "presentment_currency": "usd",
-            "tax_amount": order.tax_amount,
-            "fee": 0,
-        }
-        if order.subscription_id:
-            balance_metadata["subscription_id"] = str(order.subscription_id)
-        if product is not None:
-            balance_metadata["billing_type"] = product.billing_type.value
-        ev = await create_event(
+        payment = await create_payment(
             save_fixture,
-            organization=organization,
-            customer=customer,
-            source=EventSource.system,
-            name=SystemEvent.balance_order.value,
-            timestamp=order.created_at,
-            metadata=balance_metadata,
+            organization,
+            order=order,
+            amount=order.net_amount,
+            currency=order.currency,
+            created_at=order.created_at,
         )
-        events.append(ev)
+        payment.confirmed_at = order.created_at
+        payment.processor_metadata = {"fee_amount": 0}
+        await save_fixture(payment)
 
     return events
-
-
-@dataclass
-class TinybirdTestHelper:
-    """Helper for tests that need to ingest custom events to Tinybird."""
-
-    tinybird_client: TinybirdClient
-    save_fixture: SaveFixture
-    organization: Organization
-
-    @property
-    def is_tinybird(self) -> bool:
-        return True
-
-    async def ingest_events(self, events: Sequence[Event]) -> None:
-        tinybird_events_data = [_event_to_tinybird(e) for e in events]
-        await self.tinybird_client.ingest(
-            DATASOURCE_EVENTS, tinybird_events_data, wait=True
-        )
-
-    async def ingest_fixtures(
-        self,
-        customer: Customer,
-        products: dict[str, Product],
-        subscriptions: dict[str, Subscription],
-        orders: dict[str, Order],
-    ) -> None:
-        events = await create_events_for_fixtures(
-            self.save_fixture,
-            self.organization,
-            customer,
-            products,
-            subscriptions,
-            orders,
-        )
-        await self.ingest_events(events)
-
-
-@pytest.fixture
-async def metrics_events(
-    save_fixture: SaveFixture,
-    organization: Organization,
-    customer: Customer,
-    fixtures: tuple[dict[str, Product], dict[str, Subscription], dict[str, Order]],
-) -> list[Event]:
-    """Create Events corresponding to the test fixtures for Tinybird."""
-    products, subscriptions, orders = fixtures
-    return await create_events_for_fixtures(
-        save_fixture, organization, customer, products, subscriptions, orders
-    )
-
-
-@pytest.fixture
-async def metrics_backend(
-    tinybird_client: TinybirdClient,
-    organization: Organization,
-    metrics_events: list[Event],
-) -> str:
-    """Fixture that ingests test data into Tinybird for metrics tests.
-
-    Use this for tests that use the standard `fixtures` fixture.
-    """
-    tinybird_events_data = [_event_to_tinybird(e) for e in metrics_events]
-    await tinybird_client.ingest(DATASOURCE_EVENTS, tinybird_events_data, wait=True)
-    return "tinybird"
-
-
-@pytest.fixture
-async def metrics_backend_helper(
-    tinybird_client: TinybirdClient,
-    save_fixture: SaveFixture,
-    organization: Organization,
-) -> TinybirdTestHelper:
-    """Fixture for tests with custom fixtures.
-
-    Use this for tests that create their own fixtures instead of using `fixtures`.
-    Call helper.ingest_fixtures() or helper.ingest_events() after creating test data.
-    """
-    return TinybirdTestHelper(
-        tinybird_client=tinybird_client,
-        save_fixture=save_fixture,
-        organization=organization,
-    )

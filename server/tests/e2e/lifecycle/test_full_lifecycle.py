@@ -78,6 +78,13 @@ class TestSubscriptionFullLifecycle:
             response = await client.get("/v1/orders/")
             assert response.status_code == 200
             assert response.json()["pagination"]["total_count"] == 2
+            await stripe_sim.send_order_charge_webhook(
+                session,
+                organization_id=organization.id,
+                order_id=response.json()["items"][0]["id"],
+                amount=1500,
+            )
+            await drain()
 
             entries = await get_billing_entries(
                 session, subscription_id, BillingEntryType.cycle
@@ -95,6 +102,13 @@ class TestSubscriptionFullLifecycle:
             response = await client.get("/v1/orders/")
             assert response.status_code == 200
             assert response.json()["pagination"]["total_count"] == 3
+            await stripe_sim.send_order_charge_webhook(
+                session,
+                organization_id=organization.id,
+                order_id=response.json()["items"][0]["id"],
+                amount=1500,
+            )
+            await drain()
 
             entries = await get_billing_entries(
                 session, subscription_id, BillingEntryType.cycle

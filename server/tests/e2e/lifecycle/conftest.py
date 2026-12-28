@@ -18,7 +18,6 @@ from tests.e2e.infra import DrainFn, DrainResult
 from tests.e2e.purchase.subscription.conftest import monthly_product  # noqa: F401
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_benefit,
     create_organization,
     create_product,
@@ -86,7 +85,6 @@ async def monthly_product_with_benefit(
         recurring_interval=SubscriptionRecurringInterval.month,
         name="E2E Monthly Plan",
         prices=[(1500, "usd")],
-        is_tax_applicable=False,
     )
     benefit = await create_benefit(
         save_fixture,
@@ -100,10 +98,8 @@ async def monthly_product_with_benefit(
 @pytest.fixture
 async def seat_org(save_fixture: SaveFixture, user: User) -> Organization:
     """Organization with seat-based pricing enabled, linked to the test user."""
-    account = await create_account(save_fixture, user)
     org = await create_organization(
         save_fixture,
-        account,
     )
     await save_fixture(UserOrganization(user=user, organization=org))
     return org
@@ -117,7 +113,6 @@ async def seat_product(save_fixture: SaveFixture, seat_org: Organization) -> Pro
         recurring_interval=SubscriptionRecurringInterval.month,
         prices=[],
         name="E2E Team Plan",
-        is_tax_applicable=False,
     )
     seat_price = ProductPriceSeatUnit(
         price_currency="usd",

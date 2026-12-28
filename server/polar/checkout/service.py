@@ -6,7 +6,6 @@ from datetime import datetime
 
 import httpx2
 import sentry_sdk
-import stripe as stripe_lib
 import structlog
 from polar_currency import (
     get_presentment_currency,
@@ -36,7 +35,6 @@ from polar.checkout.schemas import (
     CheckoutUpdatePublic,
     CustomerIPAddress,
 )
-from polar.config import settings
 from polar.custom_field.data import validate_custom_field_data
 from polar.customer.repository import CustomerRepository
 from polar.customer_meter.repository import CustomerMeterRepository
@@ -45,7 +43,7 @@ from polar.customer_seat.service import seat_service
 from polar.customer_session.service import customer_session as customer_session_service
 from polar.discount.service import DiscountNotRedeemableError
 from polar.discount.service import discount as discount_service
-from polar.enums import PaymentProcessor, TaxBehavior
+from polar.enums import PaymentProcessor
 from polar.event.service import event as event_service
 from polar.event.system import (
     CheckoutCreatedMetadata,
@@ -70,14 +68,6 @@ from polar.integrations.asaas.service import (
 )
 from polar.integrations.asaas.subscription_card import (
     subscription_card as asaas_subscription_card_service,
-)
-from polar.integrations.stripe.service import (
-    STRIPE_METADATA_SHARED_PAYMENT_TOKEN,
-)
-from polar.integrations.stripe.service import stripe as stripe_service
-from polar.integrations.stripe.utils import (
-    get_fingerprint,
-    get_next_action_type,
 )
 from polar.kit.address import STATE_REQUIRED_COUNTRIES, AddressInput
 from polar.kit.crypto import generate_token
@@ -121,7 +111,6 @@ from polar.observability.checkout_metrics import (
 )
 from polar.order.service import order as order_service
 from polar.organization.embed_hosts import match_origin, parse_origin
-from polar.payment_method.service import payment_method as payment_method_service
 from polar.postgres import AsyncReadSession, AsyncSession
 from polar.posthog import posthog
 from polar.product.custom_price import validate_custom_price_amount
@@ -143,35 +132,16 @@ from polar.product.repository import ProductPriceRepository, ProductRepository
 from polar.product.schemas import ProductPriceCreateList
 from polar.product.service import product as product_service
 from polar.product.unit_price import validate_unit_limits
-from polar.shared_payment_token.service import SharedPaymentTokenGrantError
-from polar.shared_payment_token.service import (
-    shared_payment_token as shared_payment_token_service,
-)
 from polar.subscription.repository import SubscriptionRepository
 from polar.subscription.service import subscription as subscription_service
-from polar.tax.calculation import TaxCode
-from polar.tax.calculation import tax_calculation as tax_calculation_service
-from polar.tax.calculation.base import InvalidTaxIDError, TaxCalculationLogicalError
-from polar.tax.tax_id import InvalidTaxID, TaxID, validate_tax_id
 from polar.trial_redemption.service import trial_redemption as trial_redemption_service
 from polar.webhook.service import webhook as webhook_service
 from polar.worker import enqueue_job
 
 from . import ip_geolocation
 from .eventstream import CheckoutEvent, publish_checkout_event
-from .payment_methods import get_payment_method_country
 from .repository import CheckoutRepository
 from .sorting import CheckoutSortProperty
-
-if typing.TYPE_CHECKING:
-    from stripe.params._customer_create_params import CustomerCreateParams
-    from stripe.params._customer_modify_params import CustomerModifyParams
-    from stripe.params._payment_intent_create_params import (
-        PaymentIntentCreateParams,
-        PaymentIntentCreateParamsPaymentMethodOptions,
-    )
-    from stripe.params._setup_intent_create_params import SetupIntentCreateParams
-
 
 log: Logger = structlog.get_logger()
 
@@ -535,36 +505,6 @@ class CheckoutService:
                 discount_id=checkout_create.discount_id,
             )
 
-        customer_tax_id: TaxID | None = None
-        if checkout_create.customer_tax_id is not None:
-            if checkout_create.customer_billing_address is None:
-                raise PolarRequestValidationError(
-                    [
-                        {
-                            "type": "missing",
-                            "loc": ("body", "customer_billing_address"),
-                            "msg": "Country is required to validate tax ID.",
-                            "input": None,
-                        }
-                    ]
-                )
-            try:
-                customer_tax_id = validate_tax_id(
-                    checkout_create.customer_tax_id,
-                    checkout_create.customer_billing_address.country,
-                )
-            except InvalidTaxID as e:
-                raise PolarRequestValidationError(
-                    [
-                        {
-                            "type": "value_error",
-                            "loc": ("body", "customer_tax_id"),
-                            "msg": "Invalid tax ID.",
-                            "input": checkout_create.customer_tax_id,
-                        }
-                    ]
-                ) from e
-
         # Validate seats for seat-based pricing
         min_seats = checkout_create.min_seats
         max_seats = checkout_create.max_seats
@@ -674,7 +614,6 @@ class CheckoutService:
             discount=discount,
             customer_billing_address=customer_billing_address,
             require_billing_address=require_billing_address,
-            customer_tax_id=customer_tax_id,
             subscription=subscription,
             customer=customer,
             custom_field_data=custom_field_data,
@@ -689,7 +628,6 @@ class CheckoutService:
                     "currency",
                     "require_billing_address",
                     "customer_billing_address",
-                    "customer_tax_id",
                     "subscription_id",
                     "custom_field_data",
                 },
@@ -702,7 +640,6 @@ class CheckoutService:
                 "email",
                 "billing_name",
                 "billing_address",
-                "tax_id",
             )
             # A team customer's name refers to the team, not the purchaser.
             if checkout.customer.type != CustomerType.team:
@@ -740,20 +677,6 @@ class CheckoutService:
             ):
                 checkout.is_business_customer = True
 
-        if checkout.payment_processor == PaymentProcessor.stripe:
-            checkout.payment_processor_metadata = {
-                **(checkout.payment_processor_metadata or {}),
-                "publishable_key": settings.STRIPE_PUBLISHABLE_KEY,
-            }
-            if checkout.customer and checkout.customer.stripe_customer_id is not None:
-                stripe_customer_session = await stripe_service.create_customer_session(
-                    checkout.customer.stripe_customer_id
-                )
-                checkout.payment_processor_metadata = {
-                    **(checkout.payment_processor_metadata or {}),
-                    "customer_session_client_secret": stripe_customer_session.client_secret,
-                }
-
         # `None` locale would opt in to browser-based language detection.
         # If people haven't opted in to this yet, we hardcode the default locale
         # to `en-US` to keep the current behavior
@@ -768,11 +691,7 @@ class CheckoutService:
         checkout = await self._update_trial_end(checkout)
         checkout = await self._disable_redeemed_trial(session, checkout)
 
-        try:
-            checkout = await self._update_checkout_tax(session, checkout)
-        # Swallow incomplete tax calculation error: require it only on confirm
-        except TaxCalculationLogicalError:
-            pass
+        self._set_final_price(checkout)
 
         await session.flush()
 
@@ -1066,12 +985,6 @@ class CheckoutService:
                     key: value,
                 }
 
-        if checkout.payment_processor == PaymentProcessor.stripe:
-            checkout.payment_processor_metadata = {
-                **(checkout.payment_processor_metadata or {}),
-                "publishable_key": settings.STRIPE_PUBLISHABLE_KEY,
-            }
-
         # Allow people setting locale on checkout links
         #
         # `None` locale would opt in to browser-based language detection.
@@ -1093,11 +1006,7 @@ class CheckoutService:
         checkout = await self._update_trial_end(checkout)
         checkout = await self._disable_redeemed_trial(session, checkout)
 
-        try:
-            checkout = await self._update_checkout_tax(session, checkout)
-        # Swallow incomplete tax calculation error: require it only on confirm
-        except TaxCalculationLogicalError:
-            pass
+        self._set_final_price(checkout)
 
         await session.flush()
         await self._after_checkout_created(session, checkout)
@@ -1115,11 +1024,7 @@ class CheckoutService:
             session, checkout, checkout_update, ip_geolocation_client
         )
         checkout = await self._disable_redeemed_trial(session, checkout)
-        try:
-            checkout = await self._update_checkout_tax(session, checkout)
-        # Swallow incomplete tax calculation error: require it only on confirm
-        except TaxCalculationLogicalError:
-            pass
+        self._set_final_price(checkout)
 
         self._reset_payment_form_fields_if_needed(checkout)
 
@@ -1139,7 +1044,7 @@ class CheckoutService:
         if (
             isinstance(checkout_confirm, CheckoutConfirmAsaas)
             and checkout.payment_processor == PaymentProcessor.asaas
-            and (checkout.should_save_payment_method or checkout.is_payment_required)
+            and checkout.is_payment_form_required
             and not valid_buyer_ip(ip_address)
         ):
             raise PaymentError(checkout, None, "A buyer IPv4 address is required.")
@@ -1182,45 +1087,23 @@ class CheckoutService:
         checkout: Checkout,
         checkout_confirm: CheckoutConfirm,
     ) -> Checkout:
-        if isinstance(checkout_confirm, CheckoutConfirmAsaas) != (
-            checkout.payment_processor == PaymentProcessor.asaas
+        self._set_final_price(checkout)
+        if checkout.is_payment_form_required:
+            if (
+                checkout.payment_processor != PaymentProcessor.asaas
+                or checkout.asaas_connection_id is None
+            ):
+                raise PaymentNotReady(
+                    "No direct payment connection supports this checkout."
+                )
+            if not isinstance(checkout_confirm, CheckoutConfirmAsaas):
+                raise NotPermitted("Confirmation does not match the payment processor.")
+        elif isinstance(checkout_confirm, CheckoutConfirmSharedPaymentToken) or (
+            isinstance(checkout_confirm, CheckoutConfirmStripe)
+            and checkout_confirm.confirmation_token_id is not MISSING
         ):
-            raise NotPermitted("Confirmation does not match the payment processor.")
+            raise NotPermitted("A free checkout does not accept a payment token.")
         errors: list[ValidationError] = []
-        try:
-            checkout = await self._update_checkout_tax(
-                session,
-                checkout,
-                is_shared_payment_token=isinstance(
-                    checkout_confirm, CheckoutConfirmSharedPaymentToken
-                ),
-            )
-        except TaxCalculationLogicalError as e:
-            billing_address = checkout.customer_billing_address
-            log.warning(
-                "Checkout confirmation blocked by tax calculation error",
-                error_type=type(e).__name__,
-                error_message=e.message,
-                checkout_id=str(checkout.id),
-                organization_id=str(checkout.organization_id),
-                product_id=str(checkout.product_id) if checkout.product_id else None,
-                billing_country=billing_address.country if billing_address else None,
-                billing_state=billing_address.state if billing_address else None,
-            )
-            errors.append(
-                {
-                    "type": "value_error",
-                    "loc": (
-                        "body",
-                        "customer_tax_id"
-                        if isinstance(e, InvalidTaxIDError)
-                        else "customer_billing_address",
-                    ),
-                    "msg": e.message,  # pyright: ignore
-                    "input": None,
-                }
-            )
-
         self._reset_payment_form_fields_if_needed(checkout)
 
         # Case where the price was archived after the checkout was created
@@ -1234,7 +1117,10 @@ class CheckoutService:
                 }
             )
 
-        if checkout.organization.status == OrganizationStatus.DENIED:
+        if checkout.organization.status in {
+            OrganizationStatus.DENIED,
+            OrganizationStatus.BLOCKED,
+        }:
             raise PaymentNotReady()
 
         if not checkout.organization.can_accept_payments:
@@ -1243,82 +1129,6 @@ class CheckoutService:
 
             if checkout.has_future_charges:
                 raise PaymentNotReady()
-
-        billing_address = checkout.customer_billing_address
-        matching_countries = (
-            ip_geolocation.get_matching_countries(billing_address.country)
-            if billing_address is not None
-            else set()
-        )
-        ip_country = (checkout.customer_signals or {}).get("ip_country")
-        is_billing_country_confirmed = (
-            billing_address is None or ip_country in matching_countries
-        )
-        # The payment method country costs a Stripe round trip:
-        # only ask for it when the IP country doesn't confirm the billing country.
-        should_load_confirmation_token = (
-            not is_billing_country_confirmed
-            or checkout.customer_name is None
-            or (
-                checkout.discount is not None
-                and checkout.discount.max_redemptions_per_customer is not None
-            )
-            or (
-                checkout.trial_end is not None
-                and checkout.organization.prevent_trial_abuse
-            )
-        )
-
-        confirmation_token: stripe_lib.ConfirmationToken | None = None
-        if (
-            checkout.payment_processor == PaymentProcessor.stripe
-            and isinstance(checkout_confirm, CheckoutConfirmStripe)
-            and checkout_confirm.confirmation_token_id is not MISSING
-        ):
-            if should_load_confirmation_token:
-                try:
-                    confirmation_token = await stripe_service.get_confirmation_token(
-                        checkout_confirm.confirmation_token_id
-                    )
-                except stripe_lib.StripeError:
-                    confirmation_token = None
-
-            if not is_billing_country_confirmed:
-                payment_method_country = (
-                    get_payment_method_country(
-                        confirmation_token.payment_method_preview
-                    )
-                    if confirmation_token is not None
-                    and confirmation_token.payment_method_preview is not None
-                    else None
-                )
-                if payment_method_country not in matching_countries:
-                    # Shadow mode: measure how often this triggers before blocking on it.
-                    log.info(
-                        "checkout.billing_country_mismatch"
-                        if ip_country is not None or payment_method_country is not None
-                        else "checkout.billing_country_unverified",
-                        checkout_id=str(checkout.id),
-                        organization_id=str(checkout.organization_id),
-                        payment_method_country=payment_method_country,
-                        ip_country=ip_country,
-                        billing_country=billing_address.country
-                        if billing_address is not None
-                        else None,
-                    )
-
-        # For wallet payments (Apple Pay, Google Pay, Link), we hide the customer name
-        # field for better UX and instead extract the name from Stripe's confirmation token.
-        if confirmation_token is not None and checkout.customer_name is None:
-            payment_method_preview = confirmation_token.payment_method_preview
-            if (
-                payment_method_preview is not None
-                and payment_method_preview.billing_details is not None
-            ):
-                wallet_name = payment_method_preview.billing_details.name
-                if wallet_name:
-                    checkout.customer_name = wallet_name
-                    session.add(checkout)
 
         required_fields = self._get_required_confirm_fields(checkout, checkout_confirm)
         for required_field in required_fields:
@@ -1347,249 +1157,19 @@ class CheckoutService:
                 }
             )
 
-        if (
-            checkout.is_payment_form_required
-            and isinstance(checkout_confirm, CheckoutConfirmStripe)
-            and checkout_confirm.confirmation_token_id is MISSING
-        ):
-            errors.append(
-                {
-                    "type": "missing",
-                    "loc": ("body", "confirmation_token_id"),
-                    "msg": "Confirmation token is required.",
-                    "input": None,
-                }
-            )
-
-        if len(errors) > 0:
+        if errors:
             raise PolarRequestValidationError(errors)
 
-        if checkout.payment_processor == PaymentProcessor.stripe and isinstance(
-            checkout_confirm, CheckoutConfirmSharedPaymentToken
-        ):
-            await self._validate_shared_payment_token(
-                checkout, checkout_confirm.shared_payment_token_id
-            )
-
-        payment_method: PaymentMethod | None = None
-        if isinstance(checkout_confirm, CheckoutConfirmAsaas):
-            generate_customer_session = await self._confirm_asaas(
-                session, auth_subject, checkout, checkout_confirm
-            )
-        elif checkout.payment_processor == PaymentProcessor.stripe:
-            async with self._create_or_update_customer(
-                session, auth_subject, checkout
-            ) as (customer, generate_customer_session):
-                checkout.customer = customer
-                stripe_customer_id = customer.stripe_customer_id
-                assert stripe_customer_id is not None
-                checkout.payment_processor_metadata = {
-                    **checkout.payment_processor_metadata,
-                    "customer_id": stripe_customer_id,
-                }
-
-                # Enforce the per-customer discount redemption limit and trial abuse
-                # prevention *before* creating any payment intent, so we never charge
-                # or set up a customer we're about to reject. The card fingerprint is
-                # read from the confirmation token's payment method preview.
-                payment_method_fingerprint: str | None = None
-                if (
-                    confirmation_token is not None
-                    and confirmation_token.payment_method_preview is not None
-                ):
-                    payment_method_fingerprint = get_fingerprint(
-                        typing.cast(
-                            stripe_lib.PaymentMethod,
-                            confirmation_token.payment_method_preview,
-                        )
-                    )
-
-                if (
-                    checkout.discount is not None
-                    and checkout.discount.max_redemptions_per_customer is not None
-                ):
-                    # Serialize concurrent confirmations of the same buyer, so two
-                    # checkouts can't both read the count before either redeems.
-                    customer_repository = CustomerRepository.from_session(session)
-                    await customer_repository.get_by_id(customer.id, for_update=True)
-
-                    if await discount_service.check_per_customer_limit_reached(
-                        session,
-                        checkout.discount,
-                        checkout=checkout,
-                        customer=customer,
-                        payment_method_fingerprint=payment_method_fingerprint,
-                    ):
-                        raise DiscountRedemptionLimitReached(checkout)
-
-                if (
-                    checkout.trial_end is not None
-                    and checkout.organization.prevent_trial_abuse
-                    and await trial_redemption_service.check_trial_already_redeemed(
-                        session,
-                        checkout.organization,
-                        customer_email=customer.email,
-                        customer_id=customer.id,
-                        payment_method_fingerprint=payment_method_fingerprint,
-                    )
-                ):
-                    raise TrialAlreadyRedeemed(checkout)
-
-                intent: stripe_lib.PaymentIntent | stripe_lib.SetupIntent | None = None
-                if (
-                    isinstance(checkout_confirm, CheckoutConfirmSharedPaymentToken)
-                    and not checkout.is_payment_required
-                ):
-                    # Nothing is due yet: the token is charged when the trial ends.
-                    payment_method = (
-                        await payment_method_service.upsert_from_shared_payment_token(
-                            session,
-                            customer,
-                            checkout_confirm.shared_payment_token_id,
-                        )
-                    )
-                    checkout.analytics_metadata = {
-                        **(checkout.analytics_metadata or {}),
-                        "agent_channel": "shared_payment_token",
-                    }
-                elif checkout.is_payment_form_required:
-                    assert checkout.customer_billing_address is not None
-                    intent_metadata: dict[str, str] = {
-                        "organization_id": str(checkout.organization_id),
-                        "checkout_id": str(checkout.id),
-                        "type": "product",
-                        "tax_amount": str(checkout.tax_amount),
-                        "tax_country": checkout.customer_billing_address.country,
-                    }
-                    if (
-                        state
-                        := checkout.customer_billing_address.get_unprefixed_state()
-                    ) is not None:
-                        intent_metadata["tax_state"] = state
-
-                    # Dynamic and rule-based by default
-                    three_d_secure = checkout.organization.checkout_require_3ds
-
-                    try:
-                        if checkout.is_payment_required:
-                            payment_intent_params: PaymentIntentCreateParams = {
-                                "amount": checkout.total_amount,
-                                "currency": checkout.currency,
-                                "confirm": True,
-                                "customer": stripe_customer_id,
-                                "statement_descriptor_suffix": checkout.organization.statement_descriptor(),
-                                "description": checkout.description,
-                                "metadata": intent_metadata,
-                                "return_url": settings.generate_frontend_url(
-                                    f"/checkout/{checkout.client_secret}/confirmation"
-                                ),
-                                "expand": ["payment_method"],
-                            }
-                            payment_method_options: PaymentIntentCreateParamsPaymentMethodOptions = {}
-                            if three_d_secure:
-                                payment_method_options["card"] = {
-                                    "request_three_d_secure": "any"
-                                }
-                            if checkout.payment_method_type == "wechat_pay":
-                                payment_method_options["wechat_pay"] = {"client": "web"}
-                            if payment_method_options:
-                                payment_intent_params["payment_method_options"] = (
-                                    payment_method_options
-                                )
-
-                            if isinstance(
-                                checkout_confirm, CheckoutConfirmSharedPaymentToken
-                            ):
-                                payment_intent_params["automatic_payment_methods"] = {
-                                    "enabled": True
-                                }
-                                # Stripe rejects setup_future_usage on SPTs: renewals
-                                # charge the token itself, not a saved PaymentMethod.
-                                if checkout.should_save_payment_method:
-                                    payment_intent_params["metadata"] = {
-                                        **intent_metadata,
-                                        STRIPE_METADATA_SHARED_PAYMENT_TOKEN: checkout_confirm.shared_payment_token_id,
-                                    }
-                                intent = await stripe_service.create_payment_intent_from_shared_payment_token(
-                                    checkout_confirm.shared_payment_token_id,
-                                    **payment_intent_params,
-                                )
-                                checkout.analytics_metadata = {
-                                    **(checkout.analytics_metadata or {}),
-                                    "agent_channel": "shared_payment_token",
-                                }
-                            else:
-                                assert (
-                                    checkout_confirm.confirmation_token_id
-                                    is not MISSING
-                                )
-                                payment_intent_params[
-                                    "allowed_payment_method_types"
-                                ] = checkout.payment_method_types
-                                if checkout.should_save_payment_method:
-                                    payment_intent_params["setup_future_usage"] = (
-                                        "off_session"
-                                    )
-                                payment_intent_params["confirmation_token"] = (
-                                    checkout_confirm.confirmation_token_id
-                                )
-                                intent = await stripe_service.create_payment_intent(
-                                    **payment_intent_params
-                                )
-                        else:
-                            assert isinstance(checkout_confirm, CheckoutConfirmStripe)
-                            assert checkout_confirm.confirmation_token_id is not MISSING
-                            setup_intent_params: SetupIntentCreateParams = {
-                                "allowed_payment_method_types": checkout.payment_method_types,
-                                "confirm": True,
-                                "confirmation_token": checkout_confirm.confirmation_token_id,
-                                "customer": stripe_customer_id,
-                                "description": checkout.description,
-                                "metadata": intent_metadata,
-                                "return_url": settings.generate_frontend_url(
-                                    f"/checkout/{checkout.client_secret}/confirmation"
-                                ),
-                                "expand": ["payment_method"],
-                            }
-
-                            if three_d_secure:
-                                setup_intent_params["payment_method_options"] = {
-                                    "card": {"request_three_d_secure": "any"}
-                                }
-
-                            intent = await stripe_service.create_setup_intent(
-                                **setup_intent_params
-                            )
-                    except stripe_lib.StripeError as e:
-                        error = e.error
-                        error_type = error.type if error is not None else None
-                        error_message = error.message if error is not None else None
-                        raise PaymentError(checkout, error_type, error_message) from e
-                    else:
-                        processor_metadata = {
-                            **checkout.payment_processor_metadata,
-                            "intent_id": intent.id,
-                            "intent_client_secret": intent.client_secret,
-                            "intent_status": intent.status,
-                        }
-                        next_action_type = get_next_action_type(intent)
-                        if next_action_type is not None:
-                            processor_metadata["intent_next_action_type"] = (
-                                next_action_type
-                            )
-                        checkout.payment_processor_metadata = processor_metadata
-
-        else:
-            raise NotImplementedError()
-
-        if payment_method is not None:
-            enqueue_job(
-                "checkout.success",
-                checkout_id=checkout.id,
-                payment_method_id=payment_method.id,
-            )
-        elif not checkout.is_payment_form_required:
-            enqueue_job("checkout.handle_free_success", checkout_id=checkout.id)
+        generate_customer_session = await self._confirm_customer(
+            session,
+            auth_subject,
+            checkout,
+            checkout_confirm
+            if isinstance(checkout_confirm, CheckoutConfirmAsaas)
+            else None,
+        )
+        if not checkout.is_payment_form_required:
+            enqueue_job("checkout.success", checkout_id=checkout.id)
 
         checkout.status = CheckoutStatus.confirmed
         session.add(checkout)
@@ -1610,24 +1190,13 @@ class CheckoutService:
 
         return checkout
 
-    async def _confirm_asaas(
+    async def _confirm_customer(
         self,
         session: AsyncSession,
         auth_subject: AuthSubject[User | Anonymous],
         checkout: Checkout,
-        confirmation: CheckoutConfirmAsaas,
+        confirmation: CheckoutConfirmAsaas | None,
     ) -> bool:
-        if checkout.payment_method_type not in (None, "card"):
-            raise NotPermitted("This checkout only accepts card payments.")
-        if not checkout.supports_asaas_card:
-            raise PaymentError(
-                checkout, None, "This checkout does not support Asaas card payments."
-            )
-        auto_renew = confirmation.asaas_auto_renew is True
-        if auto_renew != checkout.asaas_auto_renew_required:
-            raise PaymentError(
-                checkout, None, "Review the Asaas renewal terms and confirm again."
-            )
         async with self._create_or_update_customer(session, auth_subject, checkout) as (
             customer,
             generate_session,
@@ -1662,6 +1231,21 @@ class CheckoutService:
                 )
             ):
                 raise DiscountRedemptionLimitReached(checkout)
+            if not checkout.is_payment_form_required:
+                return generate_session
+            if confirmation is None or not checkout.supports_asaas_card:
+                raise PaymentError(
+                    checkout,
+                    None,
+                    "This checkout does not support Asaas card payments.",
+                )
+            if checkout.payment_method_type not in (None, "card"):
+                raise NotPermitted("This checkout only accepts card payments.")
+            auto_renew = confirmation.asaas_auto_renew is True
+            if auto_renew != checkout.asaas_auto_renew_required:
+                raise PaymentError(
+                    checkout, None, "Review the Asaas renewal terms and confirm again."
+                )
             if checkout.should_save_payment_method:
                 await session.flush()
                 try:
@@ -1703,41 +1287,6 @@ class CheckoutService:
                 enqueue_job("asaas.initial_payment", checkout.id)
             return generate_session
 
-    async def _validate_shared_payment_token(
-        self, checkout: Checkout, shared_payment_token_id: str
-    ) -> None:
-        is_trial = checkout.has_trial_charge
-        if not checkout.is_payment_required and not is_trial:
-            raise SharedPaymentTokenError(
-                checkout,
-                "Shared payment tokens are not supported for free checkouts.",
-            )
-        if not checkout.should_save_payment_method:
-            return
-
-        try:
-            granted_token = await stripe_service.get_shared_payment_granted_token(
-                shared_payment_token_id
-            )
-        except stripe_lib.InvalidRequestError as e:
-            raise SharedPaymentTokenError(
-                checkout, "Shared payment token is invalid."
-            ) from e
-
-        assert checkout.product is not None
-        assert checkout.product.recurring_interval is not None
-        try:
-            await shared_payment_token_service.validate_recurring_grant(
-                granted_token,
-                currency=checkout.currency,
-                recurring_interval=checkout.product.recurring_interval,
-                recurring_interval_count=checkout.product.recurring_interval_count or 1,
-                first_charge_at=checkout.trial_end if is_trial else None,
-                first_charge_amount=checkout.total_amount if is_trial else None,
-            )
-        except SharedPaymentTokenGrantError as e:
-            raise SharedPaymentTokenError(checkout, e.message) from e
-
     async def handle_success(
         self,
         session: AsyncSession,
@@ -1748,6 +1297,16 @@ class CheckoutService:
         if checkout.status != CheckoutStatus.confirmed:
             raise NotConfirmedCheckout(checkout)
 
+        if checkout.is_payment_required and (
+            payment is None
+            or not payment.is_succeeded
+            or payment.checkout_id != checkout.id
+            or payment.organization_id != checkout.organization_id
+            or payment.processor != checkout.payment_processor
+            or payment.amount != checkout.total_amount
+            or payment.currency != checkout.currency
+        ):
+            raise NotPermitted("Payment does not match this checkout.")
         if not has_product_checkout(checkout):
             raise NotImplementedError()
 
@@ -1763,7 +1322,10 @@ class CheckoutService:
         subscription: Subscription | None = None
         order: Order | None = None
         if product.is_recurring:
-            if checkout.payment_processor == PaymentProcessor.asaas:
+            if (
+                checkout.payment_processor == PaymentProcessor.asaas
+                and checkout.is_payment_form_required
+            ):
                 payment_method = await asaas_subscription_card_service.for_fulfillment(
                     session, checkout, payment, payment_method
                 )
@@ -1981,29 +1543,7 @@ class CheckoutService:
         if checkout.payment_processor == PaymentProcessor.asaas:
             return checkout
 
-        if checkout.payment_processor == PaymentProcessor.stripe:
-            intent_id = checkout.payment_processor_metadata.get("intent_id")
-            if intent_id is None:
-                return checkout
-
-            intent: stripe_lib.PaymentIntent | stripe_lib.SetupIntent
-            try:
-                if checkout.is_payment_required:
-                    intent = await stripe_service.cancel_payment_intent(intent_id)
-                else:
-                    intent = await stripe_service.cancel_setup_intent(intent_id)
-            except stripe_lib.InvalidRequestError:
-                if checkout.is_payment_required:
-                    intent = await stripe_service.get_payment_intent(intent_id)
-                else:
-                    intent = await stripe_service.get_setup_intent(intent_id)
-
-            if intent.status != "canceled":
-                return checkout
-        else:
-            raise NotImplementedError()
-
-        return await self.handle_failure(session, checkout)
+        raise PaymentNotReady("No direct payment connection supports this checkout.")
 
     async def get_by_client_secret(
         self,
@@ -2131,7 +1671,7 @@ class CheckoutService:
             org_ids,
             options=(
                 contains_eager(ProductPrice.product).options(
-                    joinedload(Product.organization).joinedload(Organization.account),
+                    joinedload(Product.organization),
                     selectinload(Product.prices),
                 ),
             ),
@@ -2967,49 +2507,7 @@ class CheckoutService:
         if checkout_update.customer_billing_address is not MISSING:
             checkout.customer_billing_address = checkout_update.customer_billing_address
 
-        # Turning off business purchase must clear the business billing fields.
-        # Otherwise a stale tax ID keeps reverse-charge (0% VAT) treatment on the
-        # order and invoice even though the checkout is no longer a business purchase.
-        # `customer_billing_name` is cleared after the field-copy loop below, since
-        # that loop would otherwise re-apply it from the same request.
         disabling_business_customer = checkout_update.is_business_customer is False
-
-        if disabling_business_customer or checkout_update.customer_tax_id is None:
-            checkout.customer_tax_id = None
-        else:
-            customer_tax_id_number = (
-                checkout.customer_tax_id_number
-                if checkout_update.customer_tax_id is MISSING
-                else checkout_update.customer_tax_id
-            )
-            if customer_tax_id_number is not None:
-                customer_billing_address = checkout.customer_billing_address
-                if customer_billing_address is None:
-                    raise PolarRequestValidationError(
-                        [
-                            {
-                                "type": "missing",
-                                "loc": ("body", "customer_billing_address"),
-                                "msg": "Country is required to validate tax ID.",
-                                "input": None,
-                            }
-                        ]
-                    )
-                try:
-                    checkout.customer_tax_id = validate_tax_id(
-                        customer_tax_id_number, customer_billing_address.country
-                    )
-                except InvalidTaxID as e:
-                    raise PolarRequestValidationError(
-                        [
-                            {
-                                "type": "value_error",
-                                "loc": ("body", "customer_tax_id"),
-                                "msg": "Invalid tax ID.",
-                                "input": customer_tax_id_number,
-                            }
-                        ]
-                    ) from e
 
         if has_product_checkout(checkout) and (
             isinstance(checkout_update, CheckoutConfirmBase)
@@ -3043,7 +2541,6 @@ class CheckoutService:
             "units",
             "currency",
             "customer_billing_address",
-            "customer_tax_id",
             "custom_field_data",
         }
 
@@ -3098,7 +2595,6 @@ class CheckoutService:
             checkout.payment_method_type = None
             if not checkout.require_billing_address:
                 checkout.is_business_customer = False
-                checkout.customer_tax_id = None
                 checkout.customer_billing_name = None
 
     async def _update_price(
@@ -3187,72 +2683,8 @@ class CheckoutService:
             units=checkout.units,
         )
 
-    async def _update_checkout_tax(
-        self,
-        session: AsyncSession,
-        checkout: Checkout,
-        *,
-        is_shared_payment_token: bool = False,
-    ) -> Checkout:
-        is_tax_applicable = True
-        tax_code = TaxCode.general_electronically_supplied_services
-        tax_behavior = checkout.organization.default_tax_behavior
-        if has_product_checkout(checkout):
-            is_tax_applicable = checkout.product.is_tax_applicable
-            tax_code = checkout.product.tax_code
-            if checkout.product_price.tax_behavior is not None:
-                tax_behavior = checkout.product_price.tax_behavior
-
+    def _set_final_price(self, checkout: Checkout) -> None:
         checkout.net_amount = checkout.amount - checkout.discount_amount
-
-        is_tax_required = checkout.is_payment_form_required or (
-            is_shared_payment_token and checkout.has_trial_charge
-        )
-        if not (is_tax_required and is_tax_applicable):
-            checkout.tax_amount = 0
-            checkout.tax_processor_id = None
-            return checkout
-
-        if checkout.customer_billing_address is not None:
-            try:
-                (
-                    tax_calculation,
-                    tax_processor,
-                ) = await tax_calculation_service.calculate(
-                    checkout.id,
-                    checkout.currency,
-                    checkout.net_amount,
-                    tax_behavior,
-                    tax_code,
-                    checkout.customer_billing_address,
-                    (
-                        [checkout.customer_tax_id]
-                        if checkout.customer_tax_id is not None
-                        else []
-                    ),
-                    customer_exempt=False,
-                )
-                checkout.tax_processor = tax_processor
-                checkout.tax_amount = tax_calculation["amount"]
-                checkout.tax_behavior = tax_calculation["tax_behavior"]
-                checkout.net_amount = (
-                    checkout.net_amount - checkout.tax_amount
-                    if checkout.tax_behavior == TaxBehavior.inclusive
-                    else checkout.net_amount
-                )
-                checkout.tax_processor_id = tax_calculation["processor_id"]
-                checkout.tax_breakdown = tax_calculation["tax_breakdown"] or None
-            except TaxCalculationLogicalError:
-                checkout.tax_processor = None
-                checkout.tax_amount = None
-                checkout.tax_behavior = None
-                checkout.tax_processor_id = None
-                checkout.tax_breakdown = None
-                raise
-            finally:
-                session.add(checkout)
-
-        return checkout
 
     def _get_ip_country(
         self,
@@ -3766,28 +3198,7 @@ class CheckoutService:
                 # Could be a malicious user trying to take over an existing customer's account by using their email
                 generate_customer_session = False
 
-        stripe_customer_id = customer.stripe_customer_id
         customer_name = checkout.customer_billing_name or checkout.customer_name
-        if (
-            checkout.payment_processor == PaymentProcessor.stripe
-            and stripe_customer_id is None
-        ):
-            create_params: CustomerCreateParams = {}
-            if customer.email is not None:
-                create_params["email"] = customer.email
-            if customer_name is not None:
-                create_params["name"] = customer_name
-            stripe_customer = await stripe_service.create_customer(**create_params)
-            stripe_customer_id = stripe_customer.id
-        elif checkout.payment_processor == PaymentProcessor.stripe:
-            assert stripe_customer_id is not None
-            update_params: CustomerModifyParams = {}
-            if customer.email is not None:
-                update_params["email"] = customer.email
-            if customer_name is not None:
-                update_params["name"] = customer_name
-            await stripe_service.update_customer(stripe_customer_id, **update_params)
-
         # Populate customer.name when it's not already set, even for existing
         # customers (linked via customer_id or matched by email). We only avoid
         # *overwriting* an existing name: checkout.customer_name may be the
@@ -3803,12 +3214,9 @@ class CheckoutService:
             customer.billing_name = checkout.customer_billing_name
         if checkout.customer_billing_address is not None:
             customer.billing_address = checkout.customer_billing_address
-        if checkout.customer_tax_id is not None:
-            customer.tax_id = checkout.customer_tax_id
         if checkout.locale is not None:
             customer.locale = checkout.locale
 
-        customer.stripe_customer_id = stripe_customer_id
         customer.user_metadata = {
             **customer.user_metadata,
             **checkout.customer_metadata,

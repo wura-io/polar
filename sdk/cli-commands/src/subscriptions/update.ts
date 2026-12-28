@@ -146,6 +146,10 @@ export const command = Command.make(
           'Clear the pending subscription update. Set to null to remove scheduled changes. JSON: null',
         ),
       ),
+      scope: Flag.Literals('scope', ['all', 'migration', 'changes']).pipe(
+        Flag.optional,
+        Flag.withDescription('Which part of the pending update to clear.'),
+      ),
     },
   },
   (config) =>
@@ -170,6 +174,7 @@ export const command = Command.make(
         resumes_at: config.input.resumes_at,
         resume: config.input.resume,
         pending_update: config.input.pending_update,
+        scope: config.input.scope,
       })
       const confirmationInput = yield* Schema.decodeUnknownEffect(
         Schema.Struct({

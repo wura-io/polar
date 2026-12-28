@@ -1,10 +1,8 @@
 import uuid
 from datetime import timedelta
-from unittest.mock import ANY, AsyncMock, MagicMock
+from unittest.mock import ANY, AsyncMock
 
 import pytest
-import stripe as stripe_lib
-from dramatiq import Retry
 from pytest_mock import MockerFixture
 from sqlalchemy import select
 
@@ -38,7 +36,6 @@ from polar.order.tasks import (
     process_dunning,
     process_dunning_order,
     process_stale_payment_lock,
-    trigger_payment,
 )
 from polar.subscription.repository import SubscriptionRepository
 from tests.fixtures.database import SaveFixture
@@ -505,12 +502,11 @@ class TestProcessDunningOrder:
 
         # Then
         log_mock.warning.assert_called_once_with(
-            "Order subscription has no payment method, record a failure",
+            "Dunning requires a direct payment connection",
             order_id=order.id,
-            subscription_id=subscription.id,
         )
 
-    async def test_valid_order_triggers_payment_retry(
+    async def test_unbound_order_does_not_retry_on_platform(
         self,
         save_fixture: SaveFixture,
         product: Product,
@@ -544,12 +540,8 @@ class TestProcessDunningOrder:
         await process_dunning_order(order.id)
 
         # Then
-        enqueue_job_mock.assert_called_once_with(
-            "order.trigger_payment",
-            order_id=order.id,
-            payment_method_id=subscription.payment_method_id,
-            payment_trigger="retry_dunning",
-        )
+        enqueue_job_mock.assert_not_called()
+        assert order.next_payment_attempt_at is None
 
     async def test_payment_retry_success_clears_dunning_and_reactivates_subscription(
         self,
@@ -754,7 +746,6 @@ class TestProcessStalePaymentLock:
         organization: Organization,
     ) -> None:
         customer = await create_customer(save_fixture, organization=organization)
-        payment_method = await create_payment_method(save_fixture, customer)
         lock_acquired_at = (
             utc_now() - settings.PAYMENT_LOCK_STALE_THRESHOLD - timedelta(minutes=1)
         )
@@ -771,10 +762,6 @@ class TestProcessStalePaymentLock:
         await create_payment(
             save_fixture, organization, order=order, status=PaymentStatus.failed
         )
-        create_payment_intent = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent"
-        )
-
         await process_stale_payment_lock(order.id)
 
         updated_order = await OrderRepository.from_session(session).get_by_id(order.id)
@@ -782,12 +769,6 @@ class TestProcessStalePaymentLock:
         assert updated_order.status == OrderStatus.pending
         assert updated_order.payment_lock_acquired_at == lock_acquired_at
         assert updated_order.next_payment_attempt_at == next_payment_attempt_at
-
-        await trigger_payment(
-            order.id, payment_method.id, payment_trigger=PaymentTrigger.retry_dunning
-        )
-
-        create_payment_intent.assert_not_called()
 
     async def test_releases_payment_lock(
         self,
@@ -813,283 +794,6 @@ class TestProcessStalePaymentLock:
         updated_order = await repository.get_by_id(order.id)
         assert updated_order is not None
         assert updated_order.payment_lock_acquired_at is None
-
-
-@pytest.mark.anyio
-class TestTriggerPayment:
-    async def test_trigger_payment_success(
-        self,
-        save_fixture: SaveFixture,
-        product: Product,
-        organization: Organization,
-        mocker: MockerFixture,
-    ) -> None:
-        # Given
-        customer = await create_customer(save_fixture, organization=organization)
-        payment_method = await create_payment_method(save_fixture, customer=customer)
-        order = await create_order(
-            save_fixture,
-            product=product,
-            customer=customer,
-            status=OrderStatus.pending,
-        )
-
-        # Mock the Stripe service instead of the order service
-        mock_create_payment_intent = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent",
-            return_value=MagicMock(status="succeeded", id="pi_test_success"),
-        )
-
-        # When
-        await trigger_payment(order.id, payment_method.id)
-
-        # Then
-        mock_create_payment_intent.assert_called_once()
-
-    async def test_trigger_payment_card_error_no_retry(
-        self,
-        save_fixture: SaveFixture,
-        product: Product,
-        organization: Organization,
-        mocker: MockerFixture,
-    ) -> None:
-        # Given
-        customer = await create_customer(save_fixture, organization=organization)
-        payment_method = await create_payment_method(save_fixture, customer=customer)
-        order = await create_order(
-            save_fixture,
-            product=product,
-            customer=customer,
-            status=OrderStatus.pending,
-        )
-
-        # Mock Stripe service to raise CardError
-        card_error = stripe_lib.CardError(
-            message="Your card was declined.",
-            param="card",
-            code="card_declined",
-        )
-        mock_create_payment_intent = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent",
-            side_effect=card_error,
-        )
-
-        # When
-        await trigger_payment(order.id, payment_method.id)
-
-        # Then
-        mock_create_payment_intent.assert_called_once()
-        # Task should complete without raising exception (no retry)
-
-    async def test_trigger_payment_already_in_progress_no_retry(
-        self,
-        save_fixture: SaveFixture,
-        product: Product,
-        organization: Organization,
-        mocker: MockerFixture,
-    ) -> None:
-        # Given an order that already holds a payment lock
-        customer = await create_customer(save_fixture, organization=organization)
-        payment_method = await create_payment_method(save_fixture, customer=customer)
-        order = await create_order(
-            save_fixture,
-            product=product,
-            customer=customer,
-            status=OrderStatus.pending,
-            payment_lock_acquired_at=utc_now(),
-        )
-
-        mock_create_payment_intent = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent",
-        )
-
-        # When
-        await trigger_payment(order.id, payment_method.id)
-
-        # Then the task returns without charging or raising (no retry)
-        mock_create_payment_intent.assert_not_called()
-
-    async def test_trigger_payment_api_error_with_retry(
-        self,
-        save_fixture: SaveFixture,
-        product: Product,
-        organization: Organization,
-        mocker: MockerFixture,
-    ) -> None:
-        # Given
-        customer = await create_customer(save_fixture, organization=organization)
-        payment_method = await create_payment_method(save_fixture, customer=customer)
-        order = await create_order(
-            save_fixture,
-            product=product,
-            customer=customer,
-            status=OrderStatus.pending,
-        )
-
-        # Mock Stripe service to raise APIConnectionError
-        api_error = stripe_lib.APIConnectionError("Network error")
-        mock_create_payment_intent = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent",
-            side_effect=api_error,
-        )
-
-        # Mock can_retry to return True
-        mocker.patch("polar.order.tasks.can_retry", return_value=True)
-
-        # When/Then - should raise Retry exception
-        with pytest.raises(Retry):  # Retry exception
-            await trigger_payment(order.id, payment_method.id)
-
-        mock_create_payment_intent.assert_called_once()
-
-    async def test_trigger_payment_order_not_found(
-        self,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        mocker: MockerFixture,
-    ) -> None:
-        # Given
-        import uuid
-
-        customer = await create_customer(save_fixture, organization=organization)
-        payment_method = await create_payment_method(save_fixture, customer=customer)
-        non_existent_order_id = uuid.uuid4()
-
-        # When/Then
-        with pytest.raises(OrderDoesNotExist):
-            await trigger_payment(non_existent_order_id, payment_method.id)
-
-    async def test_trigger_payment_payment_method_not_found(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        product: Product,
-        organization: Organization,
-        mocker: MockerFixture,
-    ) -> None:
-        # Given
-        customer = await create_customer(save_fixture, organization=organization)
-        subscription = await create_subscription(
-            save_fixture,
-            product=product,
-            customer=customer,
-            status=SubscriptionStatus.active,
-        )
-        order = await create_order(
-            save_fixture,
-            product=product,
-            customer=customer,
-            subscription=subscription,
-            status=OrderStatus.pending,
-            billing_reason=OrderBillingReasonInternal.subscription_cycle,
-        )
-        non_existent_payment_method_id = uuid.uuid4()
-
-        # When
-        await trigger_payment(order.id, non_existent_payment_method_id)
-
-        # Then
-        order_repository = OrderRepository.from_session(session)
-        updated_order = await order_repository.get_by_id(order.id)
-        assert updated_order is not None
-        assert updated_order.next_payment_attempt_at is not None
-
-    async def test_trigger_payment_passes_payment_trigger(
-        self,
-        save_fixture: SaveFixture,
-        product: Product,
-        organization: Organization,
-        mocker: MockerFixture,
-    ) -> None:
-        """Test that payment_trigger is passed through to order_service.trigger_payment."""
-        customer = await create_customer(save_fixture, organization=organization)
-        payment_method = await create_payment_method(save_fixture, customer=customer)
-        order = await create_order(
-            save_fixture,
-            product=product,
-            customer=customer,
-            status=OrderStatus.pending,
-        )
-
-        mock_create_payment_intent = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent",
-            return_value=MagicMock(status="succeeded", id="pi_test_success"),
-        )
-
-        # When
-        await trigger_payment(
-            order.id, payment_method.id, payment_trigger="retry_dunning"
-        )
-
-        # Then — verify payment_trigger is in the PI metadata
-        mock_create_payment_intent.assert_called_once()
-        call_kwargs = mock_create_payment_intent.call_args[1]
-        assert call_kwargs["metadata"]["payment_trigger"] == "retry_dunning"
-
-    async def test_trigger_payment_without_payment_trigger(
-        self,
-        save_fixture: SaveFixture,
-        product: Product,
-        organization: Organization,
-        mocker: MockerFixture,
-    ) -> None:
-        """Backward compat: pre-existing enqueued messages won't have payment_trigger.
-        The task should still work with payment_trigger=None."""
-        customer = await create_customer(save_fixture, organization=organization)
-        payment_method = await create_payment_method(save_fixture, customer=customer)
-        order = await create_order(
-            save_fixture,
-            product=product,
-            customer=customer,
-            status=OrderStatus.pending,
-        )
-
-        mock_create_payment_intent = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent",
-            return_value=MagicMock(status="succeeded", id="pi_test_success"),
-        )
-
-        # When — called without payment_trigger (default None)
-        await trigger_payment(order.id, payment_method.id)
-
-        # Then — payment_trigger should NOT be in metadata
-        mock_create_payment_intent.assert_called_once()
-        call_kwargs = mock_create_payment_intent.call_args[1]
-        assert "payment_trigger" not in call_kwargs["metadata"]
-
-    async def test_trigger_payment_skips_ended_subscription_renewal(
-        self,
-        save_fixture: SaveFixture,
-        product: Product,
-        organization: Organization,
-        mocker: MockerFixture,
-    ) -> None:
-        customer = await create_customer(save_fixture, organization=organization)
-        payment_method = await create_payment_method(save_fixture, customer=customer)
-        subscription = await create_subscription(
-            save_fixture,
-            product=product,
-            customer=customer,
-            payment_method=payment_method,
-            status=SubscriptionStatus.canceled,
-            ended_at=utc_now(),
-        )
-        order = await create_order(
-            save_fixture,
-            product=product,
-            customer=customer,
-            subscription=subscription,
-            status=OrderStatus.pending,
-            billing_reason=OrderBillingReasonInternal.subscription_cycle,
-        )
-
-        mock_create_payment_intent = mocker.patch(
-            "polar.order.service.stripe_service.create_payment_intent"
-        )
-
-        await trigger_payment(order.id, payment_method.id)
-
-        mock_create_payment_intent.assert_not_called()
 
 
 async def _add_member(

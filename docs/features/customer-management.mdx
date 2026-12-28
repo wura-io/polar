@@ -90,7 +90,7 @@ Members are managed under the customer's **Members** tab, with `polar customers 
 | **Email** | `email` | Unique within your organization. Optional for teams with an owner. |
 | **External ID** | `external_id` | Your user ID. Set once. |
 | **Name** | `name`, `billing_name` | `billing_name` appears on invoices and falls back to `name`. |
-| | `billing_address`, `tax_id` | Usually collected at checkout. |
+| | `billing_address` | Usually collected at checkout. |
 | | `locale` | The customer's language, used by [localization](/features/checkout/localization). |
 | **Metadata** | `metadata` | Your own key-value data. Up to 50 keys, keys up to 40 characters, string values up to 500 characters. |
 | | `type` | `individual` or `team`. |
@@ -158,7 +158,7 @@ Deleting a customer can't be undone. It immediately:
 
 Their information is kept on past orders and subscriptions.
 
-**Anonymize** to also remove personal data, for example for a GDPR erasure request. Polar replaces the email with a hash, hashes the name and billing name, clears the billing address and removes connected OAuth accounts. For a business with a tax ID, the name is kept.
+**Anonymize** to also remove personal data, for example for a GDPR erasure request. Polar replaces the email with a hash, hashes the name and billing name, clears the billing address and removes connected OAuth accounts.
 
 <Warning>
   The dashboard's **Delete Customer** doesn't anonymize. To anonymize, use the API, the CLI or your agent with `anonymize=true`.

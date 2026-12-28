@@ -35,7 +35,6 @@ const columnGroups = [
       { value: 'currency', label: 'Currency' },
       { value: 'subtotal_amount', label: 'Subtotal' },
       { value: 'discount_amount', label: 'Discount' },
-      { value: 'tax_amount', label: 'Tax' },
       { value: 'total_amount', label: 'Total' },
       { value: 'refunded_amount', label: 'Refunded Amount' },
     ],

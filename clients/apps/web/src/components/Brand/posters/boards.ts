@@ -15,12 +15,7 @@ import { StatePoster } from './StatePoster'
 import { ArithmeticPoster } from './ArithmeticPoster'
 import { EventPoster, MeterPoster, StreamPoster } from './story/ActSignal'
 import { CreditsPoster, MarginPoster, RatePoster } from './story/ActPrice'
-import { InvoicePoster, SellerPoster, TaxPoster } from './story/ActInvoice'
-import {
-  BalancePoster,
-  PayoutPoster,
-  SettlementPoster,
-} from './story/ActSettle'
+import { InvoicePoster } from './story/ActInvoice'
 import {
   AgentPoster,
   ClosingPoster,
@@ -88,7 +83,7 @@ export const SYSTEM_BOARDS: Board[] = [
   },
 ]
 
-/** The story: one event followed from the wire to the payout, in five acts. */
+/** The story: one event followed from the wire to the sales report, in four acts. */
 export const STORY_BOARDS: Board[] = [
   {
     act: { numeral: 'I', title: 'Signal', lead: 'An event arrives.' },
@@ -108,23 +103,11 @@ export const STORY_BOARDS: Board[] = [
   },
   {
     act: { numeral: 'III', title: 'Invoice', lead: 'The money is asked for.' },
-    sheets: [
-      { caption: 'Invoice, assembled', Poster: InvoicePoster },
-      { caption: 'Tax, wherever they are', Poster: TaxPoster },
-      { caption: 'Merchant of record, who carries what', Poster: SellerPoster },
-    ],
-  },
-  {
-    act: { numeral: 'IV', title: 'Settle', lead: 'The money moves.' },
-    sheets: [
-      { caption: 'Payout, down to the fee', Poster: PayoutPoster },
-      { caption: 'Settlement, who gets what', Poster: SettlementPoster },
-      { caption: 'Books, one invoice', Poster: BalancePoster },
-    ],
+    sheets: [{ caption: 'Invoice, assembled', Poster: InvoicePoster }],
   },
   {
     act: {
-      numeral: 'V',
+      numeral: 'IV',
       title: 'Understand',
       lead: 'And you learn something.',
     },

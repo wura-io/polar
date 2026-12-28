@@ -48,12 +48,12 @@ def _pick_org(slug: str | None) -> str:
     if slug:
         if slug not in {org_slug for org_slug, _ in orgs}:
             console.print(f"[red]Organization '{slug}' cannot take payments.[/red]")
-            console.print(f"[dim]Run [bold]dev enable-payments {slug}[/bold] first.[/dim]")
+            console.print("[dim]Connect a supported sandbox payment provider first.[/dim]")
             raise typer.Exit(1)
         return slug
     if not orgs:
         console.print("[red]No organization can take payments yet.[/red]")
-        console.print("[dim]Run [bold]dev seed[/bold] or [bold]dev enable-payments <slug>[/bold] first.[/dim]")
+        console.print("[dim]Connect a supported sandbox payment provider first.[/dim]")
         raise typer.Exit(1)
     if len(orgs) == 1:
         return orgs[0][0]

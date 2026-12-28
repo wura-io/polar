@@ -3,8 +3,7 @@
 One-off maintenance script to repair organizations that ended up without an
 active owner (e.g. their previous owner's user was soft-deleted). It mirrors
 ``user_organization.transfer_ownership`` — atomically demoting any current
-owner to ``admin`` and promoting the target user — but **deliberately skips
-the identity-verification gate**, so it can only be run out-of-band like this.
+owner to ``admin`` and promoting the target user.
 
 Usage:
 
@@ -22,8 +21,6 @@ Defaults to a dry-run; pass --execute to actually write.
 
 Options:
     --execute                actually assign the owner (default: dry-run)
-    --sync-polar-for-polar   also sync the new owner's role on Polar's own
-                             self-customer (mirrors organization.change_owner)
     --yes                    skip the confirmation prompt
 """
 
@@ -38,8 +35,6 @@ from polar.kit.db.postgres import create_async_sessionmaker
 from polar.models import UserOrganization
 from polar.models.user_organization import OrganizationRole
 from polar.organization.repository import OrganizationRepository
-from polar.organization.service import CannotChangeOwnerError
-from polar.organization.service import organization as organization_service
 from polar.postgres import create_async_engine
 from polar.user.repository import UserRepository
 from polar.user_organization.repository import UserOrganizationRepository
@@ -60,15 +55,6 @@ def assign_owner(
     user: str = typer.Argument(..., help="Target user's email or id"),
     execute: bool = typer.Option(
         False, "--execute", help="Actually assign the owner (default: dry-run)."
-    ),
-    sync_polar_for_polar: bool = typer.Option(
-        False,
-        "--sync-polar-for-polar",
-        help=(
-            "Also sync the new owner's role on Polar's own self-customer, "
-            "mirroring organization.change_owner. Fails if the org has no "
-            "Polar self-customer/member."
-        ),
     ),
     yes: bool = typer.Option(False, "--yes", help="Skip the confirmation prompt."),
 ) -> None:
@@ -128,11 +114,6 @@ def assign_owner(
                 )
             )
             typer.echo(f"New owner    : {target_user.email} ({target_user.id})")
-            typer.echo(
-                "Identity verification status (bypassed): "
-                f"{target_user.identity_verification_status.get_display_name()}"
-            )
-
             if membership is None:
                 typer.echo(
                     f"User {target_user.email} is not a member of this "
@@ -154,8 +135,6 @@ def assign_owner(
             plan.append(
                 f"set role of {target_user.email} ({membership.role}) -> owner{suffix}"
             )
-            if sync_polar_for_polar:
-                plan.append("sync new owner's role on Polar's self-customer")
             typer.echo("Plan: " + "; ".join(plan))
 
             if not execute:
@@ -186,19 +165,6 @@ def assign_owner(
             except IntegrityError as e:
                 typer.echo(f"Failed to assign owner: {e}")
                 raise typer.Exit(code=1) from e
-
-            if sync_polar_for_polar:
-                # Reuse the same sync organization.change_owner performs, so the
-                # owner's role on Polar's self-customer stays consistent.
-                try:
-                    await organization_service._sync_polar_self_customer_owner(
-                        session,
-                        organization_id=organization.id,
-                        new_owner_user=target_user,
-                    )
-                except CannotChangeOwnerError as e:
-                    typer.echo(f"Polar-for-Polar sync failed: {e}")
-                    raise typer.Exit(code=1) from e
 
             await session.commit()
             typer.echo(

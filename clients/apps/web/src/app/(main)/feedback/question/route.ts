@@ -1,7 +1,3 @@
-import {
-  ACCOUNT_REVIEW_REPLY,
-  REJECTION_PRE_APPROVAL_TEXT,
-} from '@/components/Feedback/constants'
 import { aiTracing, flushAITelemetry } from '@/utils/aiTelemetry'
 import { getAuthenticatedUser } from '@/utils/user'
 import { createAnthropic } from '@ai-sdk/anthropic'
@@ -48,23 +44,16 @@ You have three tools:
 - \`search\`: search the Polar docs by an English query. Returns pages with short excerpts and a \`path\`.
 - \`fetchPageContent\`: fetch the full Markdown content of a documentation page by its \`path\` (which must come from a search result).
 - \`escalateToHuman\`: open the escalation panel so the user can hand the conversation to the Polar team. Pick the right \`type\` (question / feedback / bug). Use this when:
-  - The user explicitly asks for a human / support / to talk to someone (except for account reviews and pre-approval, see below).
+  - The user explicitly asks for a human / support / to talk to someone.
   - The fetched docs do not cover the question and the user still needs an answer.
-  - The question is account-specific (refund, missing payout, billing dispute, account access) that docs cannot resolve.
+  - The question is account-specific (refund, missing payment, billing dispute, account access) that docs cannot resolve.
   - After two unsuccessful attempts to answer, the user is still unsatisfied.
   - The user is reporting a bug or unexpected behavior, and the docs don't show it's expected behavior or a configuration issue — pass \`type: "bug"\`.
   - The user is sharing product feedback or a feature request, and the docs don't show that Polar already supports it — pass \`type: "feedback"\`.
 
 Bug reports and feedback go through the same docs workflow as questions: search and fetch first, since the behavior may be documented or the requested feature may already exist. If the docs resolve it, answer. Otherwise, escalate with the matching \`type\` so the Polar team gets the report.
 
-Account reviews and pre-approval are never escalated, even if the user asks for a human. Don't search the docs for them either:
-- If the user asks why their account is under review, why payouts are on hold for a review, why they are being verified, or anything closely related, reply with the following and nothing else:
-
-${ACCOUNT_REVIEW_REPLY}
-
-- If the user asks you to confirm upfront whether their business, product, use case, or model is allowed on Polar, or to pre-approve their account, reply with the following and nothing else:
-
-${REJECTION_PRE_APPROVAL_TEXT}
+The seller connects their own provider account. Refer questions about settlement or account verification to that provider.
 
 If the user's message is too vague to act on (e.g. "help", "it's broken"), ask what they're trying to do or what went wrong instead of searching.
 
@@ -200,7 +189,7 @@ export async function POST(req: Request) {
         type: z
           .enum(['question', 'feedback', 'bug'])
           .describe(
-            'The category that best fits the user\'s message. Use "bug" when the user is reporting something broken, an error, or behavior that doesn\'t match what they expected. Use "feedback" when the user is suggesting a feature, an improvement, or sharing an opinion about the product. Use "question" for everything else, including account-specific issues (refunds, payouts, billing disputes, access) and general support questions.',
+            'The category that best fits the user\'s message. Use "bug" when the user is reporting something broken, an error, or behavior that doesn\'t match what they expected. Use "feedback" when the user is suggesting a feature, an improvement, or sharing an opinion about the product. Use "question" for everything else, including account-specific issues (refunds, payments, billing disputes, access) and general support questions.',
           ),
       }),
       execute: async ({ type }) => ({ type }),

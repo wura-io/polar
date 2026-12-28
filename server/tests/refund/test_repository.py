@@ -1,6 +1,8 @@
 import pytest
 
+from polar.enums import PaymentProcessor
 from polar.models import Customer, Product
+from polar.models.refund import RefundStatus
 from polar.postgres import AsyncSession
 from polar.refund.repository import RefundRepository
 from tests.fixtures.database import SaveFixture
@@ -8,45 +10,30 @@ from tests.fixtures.random_objects import create_order_and_payment, create_refun
 
 
 @pytest.mark.anyio
-class TestGetRevertedAmounts:
-    @pytest.mark.parametrize("recorded", [False, True], ids=["empty", "recorded"])
-    async def test_returns_integer_minor_units(
+class TestClaimAsaasRequest:
+    async def test_only_first_delivery_can_submit(
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
         product: Product,
         customer: Customer,
-        recorded: bool,
     ) -> None:
-        order, payment, _ = await create_order_and_payment(
+        order, payment = await create_order_and_payment(
             save_fixture,
             product=product,
             customer=customer,
-            subtotal_amount=10000,
-            tax_amount=2000,
+            subtotal_amount=1000,
         )
-        current = await create_refund(
+        payment.processor = PaymentProcessor.asaas
+        refund = await create_refund(
             save_fixture,
             order,
             payment,
-            amount=0,
-            tax_amount=1000,
-            processor_id="current",
+            processor=PaymentProcessor.asaas,
+            status=RefundStatus.pending,
+            processor_reason="requested",
         )
-        if recorded:
-            previous = await create_refund(
-                save_fixture,
-                order,
-                payment,
-                amount=500,
-                tax_amount=1000,
-                processor_id="previous",
-            )
-            previous.tax_transaction_processor_id = "tax_refund_previous"
-
-        amounts = await RefundRepository.from_session(session).get_reverted_amounts(
-            order.id, exclude_refund_id=current.id
-        )
-
-        assert all(isinstance(amount, int) for amount in amounts)
-        assert amounts == ((1000, 1500) if recorded else (0, 0))
+        repository = RefundRepository.from_session(session)
+        assert await repository.claim_asaas_request(refund.id)
+        await session.flush()
+        assert not await repository.claim_asaas_request(refund.id)

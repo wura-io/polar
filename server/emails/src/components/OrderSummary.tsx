@@ -122,20 +122,6 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
           </Row>
         )}
 
-        {/* Tax */}
-        {order.tax_amount > 0 && (
-          <Row className="mb-1">
-            <Column className="w-3/4">
-              <span className="text-sm font-medium text-gray-900">Tax</span>
-            </Column>
-            <Column className="w-1/4 text-right">
-              <span className="text-sm text-gray-900">
-                {formatCurrency(order.tax_amount, order.currency)}
-              </span>
-            </Column>
-          </Row>
-        )}
-
         {/* Total */}
         <Row className="mb-1">
           <Column className="w-3/4">
@@ -147,22 +133,6 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
             </span>
           </Column>
         </Row>
-
-        {/* Applied Balance */}
-        {order.applied_balance_amount !== 0 && (
-          <Row className="mb-1">
-            <Column className="w-3/4">
-              <span className="text-sm font-medium text-gray-900">
-                Applied balance
-              </span>
-            </Column>
-            <Column className="w-1/4 text-right">
-              <span className="text-sm text-gray-900">
-                {formatCurrency(order.applied_balance_amount, order.currency)}
-              </span>
-            </Column>
-          </Row>
-        )}
 
         {/* Amount Due / To be paid */}
         {order.due_amount !== order.total_amount && (

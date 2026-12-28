@@ -26,7 +26,6 @@ from polar.kit.db.postgres import (
 )
 from polar.kit.utils import utc_now
 from polar.models import (
-    Account,
     Customer,
     Order,
     Organization,
@@ -45,7 +44,6 @@ from polar.order.repository import OrderRepository
 from polar.postgres import AsyncSession
 from tests.fixtures.database import SaveFixture, get_database_url, save_fixture_factory
 from tests.fixtures.random_objects import (
-    create_account,
     create_customer,
     create_customer_seat,
     create_dispute,
@@ -536,11 +534,9 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -580,7 +576,6 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Regression test: when member_model_enabled=True and only an email is
         provided, no individual Customer should be created for the seat holder.
@@ -589,7 +584,6 @@ class TestAssignSeat:
 
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -636,11 +630,9 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -679,12 +671,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that assign_seat auto-resolves external_customer_id when member_model_enabled."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -724,12 +714,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that non-existent customer_id raises error even with backward compat."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -757,12 +745,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that assign_seat requires email when member_model_enabled is true."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -789,7 +775,6 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that seat assignment does not change customer type.
 
@@ -801,7 +786,6 @@ class TestAssignSeat:
 
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -838,12 +822,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test assigning a seat by external_member_id when member already exists."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -884,12 +866,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that external_member_id alone returns 404 when member not found."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -917,12 +897,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that external_member_id + email creates a new member with both fields."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -963,7 +941,6 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """When a member with the same email already exists (without external_id),
         assigning a seat with external_member_id should link the external_id to
@@ -973,7 +950,6 @@ class TestAssignSeat:
         members_customer_id_email_active_key."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1021,7 +997,6 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """When a member exists with the same email but a different external_id,
         assigning a seat with a new external_member_id should raise
@@ -1030,7 +1005,6 @@ class TestAssignSeat:
         Regression test for SERVER-3XN."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1072,12 +1046,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test external_member_id + email when member exists and email matches."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1119,12 +1091,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test external_member_id + email when member exists but email doesn't match."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1165,12 +1135,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test assigning a seat by member_id."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1208,12 +1176,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that member_id returns 404 when member not found."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1242,12 +1208,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that member_id from a different customer returns 404."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1286,12 +1250,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that assigning by external_member_id raises SeatAlreadyAssigned if duplicate."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1335,12 +1297,10 @@ class TestAssignSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test assigning a seat by member_id with immediate_claim."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1603,11 +1563,9 @@ class TestClaimSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1656,7 +1614,6 @@ class TestClaimSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Claiming a seat whose member was soft-deleted in member-model mode
         must reject the claim rather than escalating to a purchaser-scope
@@ -1671,7 +1628,6 @@ class TestClaimSeat:
 
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={
                 "seat_based_pricing_enabled": True,
                 "member_model_enabled": True,
@@ -1782,12 +1738,10 @@ class TestClaimSeat:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that revoke_seat clears member_id, email and customer_id when member_model_enabled."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -1890,14 +1844,10 @@ class TestGetSeat:
         user: User,
     ) -> None:
         # Create a different organization (not seat-enabled)
-        different_org = await create_organization(
-            save_fixture, await create_account(save_fixture, user)
-        )
+        different_org = await create_organization(save_fixture)
         auth_subject = AuthSubject(subject=different_org, scopes=set(), session=None)
 
-        seat_enabled_org = await create_organization(
-            save_fixture, await create_account(save_fixture, user)
-        )
+        seat_enabled_org = await create_organization(save_fixture)
 
         seat_product = await create_product(
             save_fixture,
@@ -2072,12 +2022,10 @@ class TestResendInvitation:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """Test that resend_invitation uses seat.email when member_model_enabled."""
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -2496,7 +2444,6 @@ class TestAssignSeatToDeletedMember:
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
-        account: Account,
     ) -> None:
         """
         Test that assigning a seat to an email that belongs to a soft-deleted member
@@ -2516,7 +2463,6 @@ class TestAssignSeatToDeletedMember:
         # Setup organization with member_model_enabled
         organization = await create_organization(
             save_fixture,
-            account,
             feature_settings={"member_model_enabled": True},
         )
         product = await create_product(
@@ -2873,8 +2819,7 @@ class TestAssignSeatConcurrency:
         async with sessionmaker() as setup_session:
             save_fixture = save_fixture_factory(setup_session)
             user = await create_user(save_fixture)
-            account = await create_account(save_fixture, user)
-            organization = await create_organization(save_fixture, account)
+            organization = await create_organization(save_fixture)
             product = await create_product(
                 save_fixture,
                 organization=organization,
@@ -2958,9 +2903,6 @@ class TestAssignSeatConcurrency:
                 )
                 await cleanup_session.execute(
                     delete(Organization).where(Organization.id == organization.id)
-                )
-                await cleanup_session.execute(
-                    delete(Account).where(Account.id == account.id)
                 )
                 await cleanup_session.execute(delete(User).where(User.id == user.id))
                 await cleanup_session.commit()

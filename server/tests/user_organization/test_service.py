@@ -12,16 +12,13 @@ from polar.kit.db.postgres import (
     create_async_engine,
     create_async_sessionmaker,
 )
-from polar.models import Account, Organization, User, UserOrganization
-from polar.models.member import MemberRole
-from polar.models.user import IdentityVerificationStatus
+from polar.models import Organization, User, UserOrganization
 from polar.models.user_organization import OrganizationRole
 from polar.user_organization.service import (
     AlreadyOwner,
     CannotRemoveOrganizationOwner,
     ConcurrentRoleModification,
     InvalidOwnerRoleAssignment,
-    NewOwnerNotVerified,
     OrganizationNotFound,
     OrganizationWouldHaveNoAdmins,
     OwnerRoleCannotBeRemoved,
@@ -36,7 +33,6 @@ from tests.fixtures.database import (
     save_fixture_factory,
 )
 from tests.fixtures.random_objects import (
-    create_account,
     create_organization,
     create_user,
 )
@@ -108,7 +104,6 @@ class TestRemoveMemberSafe:
     async def test_remove_member_cannot_remove_owner(
         self,
         session: Any,
-        account: Account,
         organization: Organization,
         user: User,
         save_fixture: Any,
@@ -137,7 +132,6 @@ class TestRemoveMemberSafe:
     async def test_remove_member_non_admin_with_account(
         self,
         session: Any,
-        account: Account,
         organization: Organization,
         user_second: User,
         save_fixture: Any,
@@ -204,49 +198,6 @@ class TestRemoveMember:
         deleted_user_org: UserOrganization | None = result.scalar_one_or_none()
         assert deleted_user_org is not None
         assert deleted_user_org.deleted_at is not None
-
-    async def test_enqueues_polar_self_member_removal(
-        self,
-        mocker: MockerFixture,
-        session: Any,
-        organization: Organization,
-        user_second: User,
-        user_organization: UserOrganization,
-        user_organization_second: UserOrganization,
-    ) -> None:
-        enqueue_remove_member_mock = mocker.patch(
-            "polar.user_organization.service.polar_self_service.enqueue_remove_member"
-        )
-
-        await user_organization_service.remove_member(
-            session,
-            user_id=user_second.id,
-            organization_id=organization.id,
-        )
-
-        enqueue_remove_member_mock.assert_called_once_with(
-            external_customer_id=str(organization.id),
-            external_id=str(user_second.id),
-        )
-
-    async def test_does_not_enqueue_when_member_not_found(
-        self,
-        mocker: MockerFixture,
-        session: Any,
-        organization: Organization,
-        user: User,
-    ) -> None:
-        enqueue_remove_member_mock = mocker.patch(
-            "polar.user_organization.service.polar_self_service.enqueue_remove_member"
-        )
-
-        await user_organization_service.remove_member(
-            session,
-            user_id=user.id,
-            organization_id=organization.id,
-        )
-
-        enqueue_remove_member_mock.assert_not_called()
 
     async def test_admin_capability_invariant_rejects_last_admin_removal(
         self,
@@ -343,8 +294,7 @@ class TestConcurrentRemoval:
             save_fixture = save_fixture_factory(setup_session)
             owner = await create_user(save_fixture)
             admin = await create_user(save_fixture)
-            account = await create_account(save_fixture, owner)
-            organization = await create_organization(save_fixture, account)
+            organization = await create_organization(save_fixture)
             setup_session.add(
                 UserOrganization(
                     user=owner,
@@ -393,9 +343,6 @@ class TestConcurrentRemoval:
                     delete(Organization).where(Organization.id == organization.id)
                 )
                 await cleanup_session.execute(
-                    delete(Account).where(Account.id == account.id)
-                )
-                await cleanup_session.execute(
                     delete(User).where(User.id.in_([owner.id, admin.id]))
                 )
                 await cleanup_session.commit()
@@ -419,8 +366,7 @@ class TestConcurrentDemotion:
             save_fixture = save_fixture_factory(setup_session)
             owner = await create_user(save_fixture)
             admin = await create_user(save_fixture)
-            account = await create_account(save_fixture, owner)
-            organization = await create_organization(save_fixture, account)
+            organization = await create_organization(save_fixture)
             setup_session.add(
                 UserOrganization(
                     user=owner,
@@ -467,9 +413,6 @@ class TestConcurrentDemotion:
                 )
                 await cleanup_session.execute(
                     delete(Organization).where(Organization.id == organization.id)
-                )
-                await cleanup_session.execute(
-                    delete(Account).where(Account.id == account.id)
                 )
                 await cleanup_session.execute(
                     delete(User).where(User.id.in_([owner.id, admin.id]))
@@ -590,10 +533,8 @@ class TestSetRoleTransferOwnershipRace:
             save_fixture = save_fixture_factory(setup_session)
             owner = await create_user(save_fixture)
             admin = await create_user(save_fixture)
-            admin.identity_verification_status = IdentityVerificationStatus.verified
             await save_fixture(admin)
-            account = await create_account(save_fixture, owner)
-            organization = await create_organization(save_fixture, account)
+            organization = await create_organization(save_fixture)
             setup_session.add(
                 UserOrganization(
                     user=owner, organization=organization, role=OrganizationRole.owner
@@ -659,9 +600,6 @@ class TestSetRoleTransferOwnershipRace:
                     delete(Organization).where(Organization.id == organization.id)
                 )
                 await cleanup_session.execute(
-                    delete(Account).where(Account.id == account.id)
-                )
-                await cleanup_session.execute(
                     delete(User).where(User.id.in_([owner.id, admin.id]))
                 )
                 await cleanup_session.commit()
@@ -702,7 +640,6 @@ class TestSetRole:
         self,
         save_fixture: SaveFixture,
         session: Any,
-        account: Account,
         organization: Organization,
         user_second: User,
     ) -> None:
@@ -742,96 +679,6 @@ class TestSetRole:
                 role=OrganizationRole.member,
             )
 
-    async def test_promotion_syncs_billing_member_role(
-        self,
-        mocker: MockerFixture,
-        save_fixture: SaveFixture,
-        session: Any,
-        organization: Organization,
-        user_second: User,
-    ) -> None:
-        enqueue_update_member_mock = mocker.patch(
-            "polar.user_organization.service.polar_self_service.enqueue_update_member"
-        )
-        relation = UserOrganization(
-            user_id=user_second.id, organization_id=organization.id
-        )
-        await save_fixture(relation)
-
-        await user_organization_service.set_role(
-            session,
-            user_id=user_second.id,
-            organization_id=organization.id,
-            role=OrganizationRole.admin,
-        )
-
-        enqueue_update_member_mock.assert_called_once_with(
-            external_customer_id=str(organization.id),
-            external_id=str(user_second.id),
-            name=user_second.email.split("@", 1)[0],
-            role=MemberRole.billing_manager,
-        )
-
-    async def test_demotion_syncs_billing_member_role(
-        self,
-        mocker: MockerFixture,
-        save_fixture: SaveFixture,
-        session: Any,
-        organization: Organization,
-        user_second: User,
-        user_organization: UserOrganization,
-    ) -> None:
-        enqueue_update_member_mock = mocker.patch(
-            "polar.user_organization.service.polar_self_service.enqueue_update_member"
-        )
-        relation = UserOrganization(
-            user_id=user_second.id,
-            organization_id=organization.id,
-            role=OrganizationRole.admin,
-        )
-        await save_fixture(relation)
-
-        await user_organization_service.set_role(
-            session,
-            user_id=user_second.id,
-            organization_id=organization.id,
-            role=OrganizationRole.member,
-        )
-
-        enqueue_update_member_mock.assert_called_once_with(
-            external_customer_id=str(organization.id),
-            external_id=str(user_second.id),
-            name=user_second.email.split("@", 1)[0],
-            role=MemberRole.member,
-        )
-
-    async def test_unchanged_role_does_not_sync(
-        self,
-        mocker: MockerFixture,
-        save_fixture: SaveFixture,
-        session: Any,
-        organization: Organization,
-        user_second: User,
-    ) -> None:
-        enqueue_update_member_mock = mocker.patch(
-            "polar.user_organization.service.polar_self_service.enqueue_update_member"
-        )
-        relation = UserOrganization(
-            user_id=user_second.id,
-            organization_id=organization.id,
-            role=OrganizationRole.admin,
-        )
-        await save_fixture(relation)
-
-        await user_organization_service.set_role(
-            session,
-            user_id=user_second.id,
-            organization_id=organization.id,
-            role=OrganizationRole.admin,
-        )
-
-        enqueue_update_member_mock.assert_not_called()
-
     async def test_owner_role_rejected(
         self,
         save_fixture: SaveFixture,
@@ -858,7 +705,6 @@ class TestSetRole:
         self,
         save_fixture: SaveFixture,
         session: Any,
-        account: Account,
         organization: Organization,
         user: User,
     ) -> None:
@@ -916,7 +762,6 @@ class TestTransferOwnership:
                 role=OrganizationRole.member,
             )
         )
-        user_second.identity_verification_status = IdentityVerificationStatus.verified
         await save_fixture(user_second)
 
         await user_organization_service.transfer_ownership(
@@ -933,104 +778,6 @@ class TestTransferOwnership:
         )
         assert previous is not None
         assert previous.role == OrganizationRole.admin
-        assert new is not None
-        assert new.role == OrganizationRole.owner
-
-    async def test_syncs_billing_member_role_for_new_owner(
-        self,
-        mocker: MockerFixture,
-        save_fixture: SaveFixture,
-        session: Any,
-        organization: Organization,
-        user: User,
-        user_second: User,
-    ) -> None:
-        enqueue_update_member_mock = mocker.patch(
-            "polar.user_organization.service.polar_self_service.enqueue_update_member"
-        )
-        await save_fixture(
-            UserOrganization(
-                user_id=user.id,
-                organization_id=organization.id,
-                role=OrganizationRole.owner,
-            )
-        )
-        await save_fixture(
-            UserOrganization(
-                user_id=user_second.id,
-                organization_id=organization.id,
-                role=OrganizationRole.member,
-            )
-        )
-        user_second.identity_verification_status = IdentityVerificationStatus.verified
-        await save_fixture(user_second)
-
-        await user_organization_service.transfer_ownership(
-            session,
-            new_owner_user_id=user_second.id,
-            organization_id=organization.id,
-        )
-
-        enqueue_update_member_mock.assert_called_once_with(
-            external_customer_id=str(organization.id),
-            external_id=str(user_second.id),
-            name=user_second.email.split("@", 1)[0],
-            role=MemberRole.billing_manager,
-        )
-
-    async def test_rejects_unverified_user(
-        self,
-        save_fixture: SaveFixture,
-        session: Any,
-        organization: Organization,
-        user_second: User,
-    ) -> None:
-        await save_fixture(
-            UserOrganization(
-                user_id=user_second.id,
-                organization_id=organization.id,
-                role=OrganizationRole.member,
-            )
-        )
-        # user_second left at the default unverified status
-
-        with pytest.raises(NewOwnerNotVerified):
-            await user_organization_service.transfer_ownership(
-                session,
-                new_owner_user_id=user_second.id,
-                organization_id=organization.id,
-            )
-
-    async def test_allows_unverified_user_in_sandbox(
-        self,
-        mocker: MockerFixture,
-        save_fixture: SaveFixture,
-        session: Any,
-        organization: Organization,
-        user_second: User,
-    ) -> None:
-        mocker.patch(
-            "polar.user_organization.service.settings.is_sandbox",
-            return_value=True,
-        )
-        await save_fixture(
-            UserOrganization(
-                user_id=user_second.id,
-                organization_id=organization.id,
-                role=OrganizationRole.member,
-            )
-        )
-        # user_second left at the default unverified status
-
-        await user_organization_service.transfer_ownership(
-            session,
-            new_owner_user_id=user_second.id,
-            organization_id=organization.id,
-        )
-
-        new = await user_organization_service.get_by_user_and_org(
-            session, user_second.id, organization.id
-        )
         assert new is not None
         assert new.role == OrganizationRole.owner
 
@@ -1061,7 +808,6 @@ class TestTransferOwnership:
                 role=OrganizationRole.owner,
             )
         )
-        user.identity_verification_status = IdentityVerificationStatus.verified
         await save_fixture(user)
 
         with pytest.raises(AlreadyOwner):

@@ -1,4 +1,3 @@
-import BillingMigrationNotice from '../components/BillingMigrationNotice'
 import {
   Button,
   FooterCustomer,
@@ -16,7 +15,6 @@ export function SubscriptionPaused({
   product,
   subscription,
   url,
-  previous_billing_provider,
 }: schemas['SubscriptionPausedProps']) {
   const accessUntil = formatDate(subscription.current_period_end!)
   const resumeDate = subscription.resumes_at
@@ -37,12 +35,6 @@ export function SubscriptionPaused({
         access until {accessUntil}, and you won&rsquo;t be charged while
         it&rsquo;s paused.
       </Intro>
-      {previous_billing_provider && (
-        <BillingMigrationNotice
-          organizationName={organization.display_name}
-          previousBillingProvider={previous_billing_provider}
-        />
-      )}
       <Text>
         {resumeDate
           ? `Your subscription will automatically resume on ${resumeDate}.`
@@ -64,7 +56,6 @@ SubscriptionPaused.PreviewProps = {
     ).toISOString(),
     resumes_at: new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString(),
   },
-  previous_billing_provider: 'Stripe',
   url: 'https://polar.sh/acme-inc/portal/subscriptions/12345',
 }
 

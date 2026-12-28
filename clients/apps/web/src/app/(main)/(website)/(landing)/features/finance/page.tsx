@@ -2,11 +2,9 @@ import { FinancePage } from '@/components/Landing/features/FinancePage'
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Finance & Payouts',
+  title: 'Net sales',
   description:
-    'Live balance, transactions ledger, transparent fees, and manual payouts. All visible.',
-  keywords:
-    'finance, payouts, transactions, ledger, balance, fees, stripe connect, multi-currency',
+    'Track sales, refunds, disputes and provider fees by period and currency.',
   openGraph: {
     siteName: 'Polar',
     type: 'website',

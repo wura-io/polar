@@ -35,7 +35,6 @@ class OrderExportColumn(StrEnum):
     billing_country = "billing_country"
     subtotal_amount = "subtotal_amount"
     discount_amount = "discount_amount"
-    tax_amount = "tax_amount"
     total_amount = "total_amount"
     refunded_amount = "refunded_amount"
     billing_reason = "billing_reason"
@@ -54,7 +53,6 @@ ORDER_EXPORT_HEADERS: dict[OrderExportColumn, str] = {
     OrderExportColumn.billing_country: "Billing Country",
     OrderExportColumn.subtotal_amount: "Subtotal",
     OrderExportColumn.discount_amount: "Discount",
-    OrderExportColumn.tax_amount: "Tax",
     OrderExportColumn.total_amount: "Total",
     OrderExportColumn.refunded_amount: "Refunded Amount",
     OrderExportColumn.billing_reason: "Billing Reason",
@@ -100,7 +98,6 @@ def _row(order: Order, tz: ZoneInfo) -> dict[OrderExportColumn, str | float | No
         ),
         OrderExportColumn.subtotal_amount: order.subtotal_amount / 100,
         OrderExportColumn.discount_amount: order.discount_amount / 100,
-        OrderExportColumn.tax_amount: order.tax_amount / 100,
         OrderExportColumn.total_amount: order.total_amount / 100,
         OrderExportColumn.refunded_amount: order.refunded_amount / 100,
         OrderExportColumn.billing_reason: OrderBillingReasonInternal.to_public(

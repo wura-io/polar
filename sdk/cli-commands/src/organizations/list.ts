@@ -33,8 +33,6 @@ export const command = Command.make(
         '-slug',
         'name',
         '-name',
-        'next_review_threshold',
-        '-next_review_threshold',
         'days_in_status',
         '-days_in_status',
       ])

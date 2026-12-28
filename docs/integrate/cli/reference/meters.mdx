@@ -40,7 +40,7 @@ polar meters create [flags]
 | `--custom-label` | `string` | The label for the custom unit, e.g. 'request'. Required when unit is 'custom'. |
 | `--custom-multiplier` | `integer` | The multiplier to convert from the base unit to display scale, e.g. 1000 to display per 1000 units. Defaults to 1 when not provided. |
 | `--filter` | `string` | Required. The filter to apply on events that'll be used to calculate the meter. JSON: &#123;"conjunction": "and" \| "or", "clauses": array of (&#123;"property": string, "operator": "eq" \| "ne" \| "gt" \| "gte" \| "lt" \| ..., "value": string \| integer \| boolean&#125; \| &#123;"conjunction": "and" \| "or", "clauses": array of &#123;...&#125;&#125;)&#125; |
-| `--aggregation` | `string` | Required. The aggregation to apply on the filtered events to calculate the meter. JSON: &#123;"func": "count"&#125; \| &#123;"func": "sum" \| "max" \| "min" \| "avg", "property": string&#125; \| &#123;"func": "unique", "property": string&#125; |
+| `--aggregation` | `string` | Required. The aggregation to apply on the filtered events to calculate the meter. JSON: &#123;"func": "count"&#125; \| &#123;"func": "sum" \| "max" \| "min" \| "avg", "property": string&#125; \| &#123;"func": "unique", "property": string&#125; \| &#123;"func": "last", "property": string&#125; |
 | `--organization-id`, `--org` | `string` | The ID of the organization owning the meter. Defaults to the active organization. |
 
 ## polar meters get
@@ -169,5 +169,5 @@ polar meters update [flags] <id>
 | `--custom-label` | `string` | The label for the custom unit. Required when unit is 'custom'. |
 | `--custom-multiplier` | `integer` | The multiplier to convert from base unit to display scale. Required when unit is 'custom'. |
 | `--filter` | `string` | The filter to apply on events that'll be used to calculate the meter. JSON: &#123;"conjunction": "and" \| "or", "clauses": array of (&#123;"property": string, "operator": "eq" \| "ne" \| "gt" \| "gte" \| "lt" \| ..., "value": string \| integer \| boolean&#125; \| &#123;"conjunction": "and" \| "or", "clauses": array of &#123;...&#125;&#125;)&#125; |
-| `--aggregation` | `string` | The aggregation to apply on the filtered events to calculate the meter. JSON: &#123;"func": "count"&#125; \| &#123;"func": "sum" \| "max" \| "min" \| "avg", "property": string&#125; \| &#123;"func": "unique", "property": string&#125; |
+| `--aggregation` | `string` | The aggregation to apply on the filtered events to calculate the meter. JSON: &#123;"func": "count"&#125; \| &#123;"func": "sum" \| "max" \| "min" \| "avg", "property": string&#125; \| &#123;"func": "unique", "property": string&#125; \| &#123;"func": "last", "property": string&#125; |
 | `--is-archived` | `boolean` | Whether the meter is archived. Archived meters are no longer used for billing. |

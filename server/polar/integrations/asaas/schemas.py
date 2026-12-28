@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Self
 from uuid import UUID
 
@@ -16,7 +17,7 @@ from polar.models.asaas_connection import AsaasEnvironment
 
 
 class PaymentProviderSettings(Schema):
-    processor: PaymentProcessor
+    processor: PaymentProcessor | None
     environment: AsaasEnvironment
     account_suffix: str | None
 
@@ -37,7 +38,7 @@ class AsaasConnectionTest(Schema):
 
 
 class PaymentProviderUpdate(AsaasConnectionTest):
-    processor: PaymentProcessor
+    processor: PaymentProcessor | None
     webhook_secret: SecretStr | None = None
 
 
@@ -51,6 +52,7 @@ class AsaasWebhookPayment(Schema):
 
 
 class AsaasNotification(Schema):
+    dateCreated: datetime | None = None
     id: str = Field(min_length=1, max_length=255)
     event: str = Field(min_length=1, max_length=100)
     account: AsaasWebhookAccount

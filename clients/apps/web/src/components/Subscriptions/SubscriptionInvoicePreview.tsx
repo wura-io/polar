@@ -158,10 +158,7 @@ const SubscriptionInvoicePreview = ({
       subtotalAmount={preview.subtotal_amount}
       discountAmount={preview.discount_amount}
       netAmount={preview.net_amount}
-      taxAmount={preview.tax_amount}
       totalAmount={preview.total_amount}
-      appliedBalanceAmount={preview.applied_balance_amount}
-      dueAmount={preview.due_amount}
     />
     {note && <Text color="muted">{note}</Text>}
   </Box>

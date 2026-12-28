@@ -23,7 +23,6 @@ from polar.version import V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_benefit,
     create_checkout_link,
     create_organization,
@@ -137,7 +136,6 @@ class TestCreateCheckoutLink:
         response = await client.post(
             "/v1/checkout-links/",
             json={
-                "payment_processor": "stripe",
                 "products": [str(product.id)],
             },
         )
@@ -149,7 +147,6 @@ class TestCreateCheckoutLink:
         response = await client.post(
             "/v1/checkout-links/",
             json={
-                "payment_processor": "stripe",
                 "products": [str(product.id)],
             },
         )
@@ -166,7 +163,6 @@ class TestCreateCheckoutLink:
         response = await client.post(
             "/v1/checkout-links/",
             json={
-                "payment_processor": "stripe",
                 "products": [str(product.id)],
             },
         )
@@ -186,7 +182,6 @@ class TestCreateCheckoutLink:
         response = await client.post(
             "/v1/checkout-links/",
             json={
-                "payment_processor": "stripe",
                 "products": [str(product.id)],
                 "trial_payment_setup_required": False,
             },
@@ -205,7 +200,6 @@ class TestCreateCheckoutLink:
         response = await client.post(
             "/v1/checkout-links/",
             json={
-                "payment_processor": "stripe",
                 "products": [str(product_recurring_seat_based.id)],
                 "seats": 5,
             },
@@ -224,7 +218,6 @@ class TestCreateCheckoutLink:
         response = await client.post(
             "/v1/checkout-links/",
             json={
-                "payment_processor": "stripe",
                 "products": [str(product.id)],
                 "seats": 5,
             },
@@ -245,7 +238,7 @@ class TestCreateCheckoutLink:
         value = product.id if field == "product_id" else product.prices[0].id
         response = await client.post(
             "/v1/checkout-links/",
-            json={"payment_processor": "stripe", field: str(value)},
+            json={field: str(value)},
         )
 
         assert response.status_code == 422
@@ -413,10 +406,8 @@ class TestRedirect:
     async def test_blocked_organization(
         self, save_fixture: SaveFixture, client: AsyncClient, user: User
     ) -> None:
-        account = await create_account(save_fixture, user)
         org = await create_organization(
             save_fixture,
-            account,
             name_prefix="blockedorg",
             status=OrganizationStatus.BLOCKED,
         )

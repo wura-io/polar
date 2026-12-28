@@ -1,3 +1,4 @@
+import { WEB_URL } from '@/auth/oauthConfig'
 import { DeleteAccountSheet } from '@/components/Accounts/DeleteAccountSheet'
 import { OrganizationsSheet } from '@/components/Settings/OrganizationsSheet'
 import { SettingsItem } from '@/components/Settings/SettingsList'
@@ -94,15 +95,13 @@ export default function Index() {
           <SettingsItem
             title="Privacy Policy"
             variant="link"
-            onPress={() =>
-              Linking.openURL('https://polar.sh/legal/privacy-policy')
-            }
+            onPress={() => Linking.openURL(`${WEB_URL}/legal/privacy-policy`)}
           />
           <SettingsItem
             title="Terms of Service"
             variant="link"
             onPress={() =>
-              Linking.openURL('https://polar.sh/legal/master-services-terms')
+              Linking.openURL(`${WEB_URL}/legal/master-services-terms`)
             }
           />
           <Box height={1} backgroundColor="border" marginVertical="spacing-8" />

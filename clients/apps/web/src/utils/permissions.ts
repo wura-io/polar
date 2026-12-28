@@ -22,8 +22,6 @@ const MESSAGES: Partial<Record<OrganizationPermission, string>> = {
   'analytics:read': "You don't have permission to view analytics.",
   'analytics:manage': "You don't have permission to manage analytics.",
   'events:ingest': "You don't have permission to ingest events.",
-  'finance:read': "You don't have permission to access financial data.",
-  'finance:manage': "You don't have permission to manage financial data.",
 }
 
 export const permissionDeniedMessage = (

@@ -35,12 +35,10 @@ export const OrderRefundsSection = ({
     return null
   }
 
-  const fullOnly = paymentProcessor === 'asaas'
   const canRefund =
-    paymentProcessor !== undefined &&
-    order.refunded_amount < order.net_amount &&
-    (!fullOnly ||
-      (order.refunded_amount === 0 && order.refunded_tax_amount === 0))
+    paymentProcessor === 'asaas' &&
+    order.refunded_amount === 0 &&
+    order.net_amount > 0
 
   return (
     <OrderSection
@@ -75,15 +73,6 @@ export const OrderRefundsSection = ({
                 ),
             },
             {
-              accessorKey: 'tax_amount',
-              header: 'Tax Amount',
-              cell: ({ row }) =>
-                formatCurrency('standard')(
-                  row.original.tax_amount,
-                  row.original.currency,
-                ),
-            },
-            {
               accessorKey: 'status',
               header: 'Status',
               cell: ({ row }) => <RefundStatus status={row.original.status} />,
@@ -111,13 +100,7 @@ export const OrderRefundsSection = ({
       <InlineModal
         isShown={isRefundModalShown}
         hide={hideRefundModal}
-        modalContent={
-          <RefundModal
-            order={order}
-            hide={hideRefundModal}
-            fullOnly={fullOnly}
-          />
-        }
+        modalContent={<RefundModal order={order} hide={hideRefundModal} />}
       />
     </OrderSection>
   )

@@ -28,7 +28,7 @@ import {
 import { createCheckout } from '../test-utils/makeCheckout'
 import CheckoutForm from './CheckoutForm'
 
-const { mockLoadStripe, ElementsCapture, captureOptions } = vi.hoisted(() => {
+const { mockLoadStripe, ElementsCapture } = vi.hoisted(() => {
   const captureOptions = vi.fn()
   const mockLoadStripe = vi.fn<() => Promise<object | null>>(() =>
     Promise.resolve({}),
@@ -45,11 +45,6 @@ const { mockLoadStripe, ElementsCapture, captureOptions } = vi.hoisted(() => {
   }
   return { mockLoadStripe, ElementsCapture, captureOptions }
 })
-
-const lastElementsOptions = () => {
-  const calls = captureOptions.mock.calls
-  return calls.length ? calls[calls.length - 1][0] : null
-}
 
 vi.mock('@stripe/stripe-js/pure', () => ({
   loadStripe: mockLoadStripe,
@@ -90,7 +85,6 @@ beforeAll(() => {
 })
 
 afterEach(() => {
-  captureOptions.mockClear()
   mockLoadStripe.mockClear()
   vi.useRealTimers()
 })
@@ -348,7 +342,7 @@ describe('CheckoutForm', () => {
       expect(screen.getByText(/one-time charge/)).toBeInTheDocument()
     })
 
-    it('shows merchant of record text for free product', () => {
+    it('directs questions to the seller for free products', () => {
       const checkout = createCheckout({
         // oxlint-disable-next-line typescript/no-explicit-any
         payment_processor: 'dummy' as any,
@@ -362,9 +356,7 @@ describe('CheckoutForm', () => {
 
       render(<FormWrapper checkout={checkout} {...defaultProps} locale="en" />)
 
-      expect(
-        screen.getByText(/online reseller & Merchant of Record/),
-      ).toBeInTheDocument()
+      expect(screen.getByText(/Contact the seller/)).toBeInTheDocument()
     })
   })
 
@@ -495,25 +487,6 @@ describe('CheckoutForm', () => {
 
       expect(form.getValues('customer_billing_address.country')).toBe('DE')
       expect(form.getValues('customer_billing_address.state')).toBe('')
-    })
-
-    it('clears the tax ID when the country changes', async () => {
-      const { form, execute } = renderWithModelContext(true, {
-        checkout: {
-          is_business_customer: true,
-          customer_tax_id: 'DE123456789',
-        },
-        defaultValues: {
-          customer_billing_address: { country: 'DE' },
-          customer_tax_id: 'DE123456789',
-        } as Partial<schemas['CheckoutUpdatePublic']>,
-      })
-
-      await execute('set_customer_details', {
-        billing_address: { country: 'FR' },
-      })
-
-      expect(form.getValues('customer_tax_id')).toBe('')
     })
 
     it('rejects a product that is not on offer', async () => {
@@ -846,7 +819,7 @@ describe('CheckoutForm', () => {
     })
   })
 
-  describe('tax ID handling on country change', () => {
+  describe('billing country updates', () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
     })
@@ -857,7 +830,6 @@ describe('CheckoutForm', () => {
       createCheckout({
         is_business_customer: true,
         customer_billing_address: { country: 'FR' },
-        customer_tax_id: 'FR61954506077',
         billing_address_fields: {
           country: 'required',
           state: 'required',
@@ -898,80 +870,7 @@ describe('CheckoutForm', () => {
         await vi.advanceTimersByTimeAsync(600)
       })
 
-    it('clears an applied tax ID on the server and form when the country changes', async () => {
-      const update = vi.fn(async () => createCheckout())
-      const { form } = renderForm(businessCheckout(), update, {
-        customer_billing_address: {
-          country: 'FR',
-          state: '',
-        },
-        customer_tax_id: 'FR61954506077',
-      })
-
-      await act(async () => {
-        form.setValue('customer_billing_address.country', 'US')
-      })
-      await waitForDebounce()
-
-      expect(update).toHaveBeenLastCalledWith({
-        customer_billing_address: { country: 'US' },
-        customer_tax_id: null,
-      })
-      expect(form.getValues('customer_tax_id')).toBe('')
-    })
-
-    it('clears a typed-but-unapplied tax ID when the country changes', async () => {
-      const update = vi.fn(async () => createCheckout())
-      const { form } = renderForm(
-        businessCheckout({ customer_tax_id: null }),
-        update,
-        {
-          customer_billing_address: {
-            country: 'FR',
-            state: '',
-          },
-          customer_tax_id: 'FR61954506077',
-        },
-      )
-
-      await act(async () => {
-        form.setValue('customer_billing_address.country', 'US')
-      })
-      await waitForDebounce()
-
-      expect(update).toHaveBeenLastCalledWith({
-        customer_billing_address: { country: 'US' },
-        customer_tax_id: null,
-      })
-      expect(form.getValues('customer_tax_id')).toBe('')
-    })
-
-    it('clears a stale customer_tax_id error when the country changes', async () => {
-      const { form } = renderForm(businessCheckout(), undefined, {
-        customer_billing_address: {
-          country: 'FR',
-          state: '',
-        },
-        customer_tax_id: 'FR61954506077',
-      })
-
-      await act(async () => {
-        form.setError('customer_tax_id', {
-          type: 'value_error',
-          message: 'Invalid tax ID.',
-        })
-      })
-      expect(screen.getByText('Invalid tax ID.')).toBeInTheDocument()
-
-      await act(async () => {
-        form.setValue('customer_billing_address.country', 'US')
-      })
-      await waitForDebounce()
-
-      expect(screen.queryByText('Invalid tax ID.')).not.toBeInTheDocument()
-    })
-
-    it('does not send customer_tax_id when the country changes and no tax id is present', async () => {
+    it('sends the country without stale address fields', async () => {
       const update = vi.fn(async () => createCheckout())
       const { form } = renderForm(
         createCheckout({
@@ -1003,7 +902,7 @@ describe('CheckoutForm', () => {
       })
     })
 
-    it('resets both the state field and the tax ID when the country changes', async () => {
+    it('resets the state field when the country changes', async () => {
       const update = vi.fn(async () => createCheckout())
       const { form } = renderForm(businessCheckout(), update, {
         customer_billing_address: {
@@ -1013,7 +912,6 @@ describe('CheckoutForm', () => {
           city: 'Stockholm',
           line1: 'Foo St',
         },
-        customer_tax_id: 'FR61954506077',
       })
 
       await act(async () => {
@@ -1022,314 +920,33 @@ describe('CheckoutForm', () => {
       await waitForDebounce()
 
       expect(form.getValues('customer_billing_address.state')).toBe('')
-      expect(form.getValues('customer_tax_id')).toBe('')
       expect(update).toHaveBeenLastCalledWith({
         customer_billing_address: { country: 'US' },
-        customer_tax_id: null,
       })
     })
   })
 
-  describe('Stripe checkout form', () => {
-    const stripeCheckout = (
-      overrides: Partial<ProductCheckoutPublic> = {},
-    ): ProductCheckoutPublic =>
-      createCheckout({
-        payment_processor: 'stripe',
-        payment_processor_metadata: { publishable_key: 'pk_test_123' },
-        ...overrides,
-      })
-
-    it('routes to StripeCheckoutForm when payment_processor is "stripe"', () => {
+  it.each(['stripe', 'unconfigured'] as const)(
+    'does not start a central charge for %s',
+    (payment_processor) => {
       render(
         <FormWrapper
-          checkout={stripeCheckout()}
-          {...defaultProps}
-          themePreset={{ stripe: {} } as ThemingPresetProps}
-          locale="en"
-        />,
-      )
-
-      expect(mockLoadStripe).toHaveBeenCalledWith('pk_test_123', {
-        developerTools: { assistant: { enabled: false } },
-      })
-      expect(screen.getByTestId('mock-payment-element')).toBeInTheDocument()
-    })
-
-    const renderStripeForm = () => {
-      render(
-        <FormWrapper
-          checkout={stripeCheckout()}
-          {...defaultProps}
-          themePreset={{ stripe: {} } as ThemingPresetProps}
-          locale="en"
-        />,
-      )
-      return screen.getByRole('button', { name: 'Pay now' })
-    }
-
-    it('enables submit once the Payment Element is ready', () => {
-      const submit = renderStripeForm()
-      expect(submit).toBeDisabled()
-      fireEvent.click(screen.getByText('mock ready'))
-      expect(submit).toBeEnabled()
-    })
-
-    it('disables submit again when the Payment Element is remounted', () => {
-      const props = {
-        ...defaultProps,
-        themePreset: { stripe: {} } as ThemingPresetProps,
-        locale: 'en' as const,
-      }
-      const { rerender } = render(
-        <FormWrapper checkout={stripeCheckout()} {...props} />,
-      )
-      fireEvent.click(screen.getByText('mock ready'))
-
-      rerender(
-        <FormWrapper
-          checkout={stripeCheckout({
-            is_payment_form_required: false,
-            is_payment_required: false,
-            is_free_product_price: true,
-            amount: 0,
-            net_amount: 0,
-            total_amount: 0,
+          checkout={createCheckout({
+            payment_processor,
+            is_payment_form_required: true,
+            payment_processor_metadata: { publishable_key: 'pk_test_123' },
           })}
-          {...props}
-        />,
-      )
-      rerender(<FormWrapper checkout={stripeCheckout()} {...props} />)
-
-      expect(screen.getByRole('button', { name: 'Pay now' })).toBeDisabled()
-    })
-
-    it('shows an error when the Payment Element fails to load', async () => {
-      const submit = renderStripeForm()
-      await act(async () =>
-        fireEvent.click(screen.getByText('mock load error')),
-      )
-      expect(submit).toBeDisabled()
-      expect(
-        screen.getByText(/payment form failed to load/),
-      ).toBeInTheDocument()
-    })
-
-    it('shows an error when Stripe.js fails to load', async () => {
-      mockLoadStripe.mockImplementationOnce(() =>
-        Promise.reject(new Error('Failed to load Stripe.js')),
-      )
-      const submit = renderStripeForm()
-
-      expect(
-        await screen.findByText(/payment form failed to load/),
-      ).toBeInTheDocument()
-      expect(submit).toBeDisabled()
-    })
-
-    it('shows an error when loadStripe resolves to null', async () => {
-      mockLoadStripe.mockImplementationOnce(() => Promise.resolve(null))
-      const submit = renderStripeForm()
-
-      expect(
-        await screen.findByText(/payment form failed to load/),
-      ).toBeInTheDocument()
-      expect(submit).toBeDisabled()
-    })
-
-    it('hides the Stripe load error on a free checkout until payment is required', async () => {
-      mockLoadStripe.mockImplementationOnce(() =>
-        Promise.reject(new Error('Failed to load Stripe.js')),
-      )
-      const props = {
-        ...defaultProps,
-        themePreset: { stripe: {} } as ThemingPresetProps,
-        locale: 'en' as const,
-      }
-      const { rerender } = render(
-        <FormWrapper
-          checkout={stripeCheckout({
-            is_payment_form_required: false,
-            is_payment_required: false,
-            is_free_product_price: true,
-            amount: 0,
-            net_amount: 0,
-            total_amount: 0,
-          })}
-          {...props}
-        />,
-      )
-
-      await act(async () => {})
-      expect(screen.getByRole('button', { name: 'Get for free' })).toBeEnabled()
-      expect(
-        screen.queryByText(/payment form failed to load/),
-      ).not.toBeInTheDocument()
-
-      rerender(<FormWrapper checkout={stripeCheckout()} {...props} />)
-
-      expect(
-        await screen.findByText(/payment form failed to load/),
-      ).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Pay now' })).toBeDisabled()
-    })
-
-    it('does not render the PaymentElement when is_payment_form_required is false', () => {
-      const checkout = stripeCheckout({
-        is_payment_form_required: false,
-        is_payment_required: false,
-        is_free_product_price: true,
-        amount: 0,
-        net_amount: 0,
-        total_amount: 0,
-      })
-
-      render(
-        <FormWrapper
-          checkout={checkout}
           {...defaultProps}
-          themePreset={{ stripe: {} } as ThemingPresetProps}
           locale="en"
         />,
       )
-
+      expect(screen.getByText(/Payment is unavailable/)).toBeInTheDocument()
+      expect(mockLoadStripe).not.toHaveBeenCalled()
       expect(
         screen.queryByTestId('mock-payment-element'),
       ).not.toBeInTheDocument()
-    })
-
-    it('uses subscription mode when payment setup + payment are required and total > 0', () => {
-      const checkout = stripeCheckout({
-        is_payment_setup_required: true,
-        is_payment_required: true,
-        total_amount: 1500,
-        currency: 'usd',
-      })
-
-      render(
-        <FormWrapper
-          checkout={checkout}
-          {...defaultProps}
-          themePreset={{ stripe: {} } as ThemingPresetProps}
-          locale="en"
-        />,
-      )
-
-      expect(lastElementsOptions()).toMatchObject({
-        mode: 'subscription',
-        setupFutureUsage: 'off_session',
-        amount: 1500,
-        currency: 'usd',
-      })
-    })
-
-    it('uses payment mode for one-off payments', () => {
-      const checkout = stripeCheckout({
-        is_payment_setup_required: false,
-        is_payment_required: true,
-        total_amount: 999,
-        currency: 'eur',
-      })
-
-      render(
-        <FormWrapper
-          checkout={checkout}
-          {...defaultProps}
-          themePreset={{ stripe: {} } as ThemingPresetProps}
-          locale="en"
-        />,
-      )
-
-      expect(lastElementsOptions()).toMatchObject({
-        mode: 'payment',
-        amount: 999,
-        currency: 'eur',
-      })
-    })
-
-    it('uses setup mode during a free trial with no payment due now', () => {
-      const checkout = stripeCheckout({
-        is_payment_setup_required: true,
-        is_payment_required: false,
-        total_amount: 0,
-        currency: 'usd',
-      })
-
-      render(
-        <FormWrapper
-          checkout={checkout}
-          {...defaultProps}
-          themePreset={{ stripe: {} } as ThemingPresetProps}
-          locale="en"
-        />,
-      )
-
-      expect(lastElementsOptions()).toMatchObject({
-        mode: 'setup',
-        setupFutureUsage: 'off_session',
-        currency: 'usd',
-      })
-    })
-
-    it('passes the checkout payment method types to Elements', () => {
-      const checkout = stripeCheckout({
-        is_payment_setup_required: false,
-        is_payment_required: true,
-        total_amount: 999,
-        currency: 'eur',
-        payment_method_types: ['card', 'bancontact'],
-      })
-
-      render(
-        <FormWrapper
-          checkout={checkout}
-          {...defaultProps}
-          themePreset={{ stripe: {} } as ThemingPresetProps}
-          locale="en"
-        />,
-      )
-
-      expect(lastElementsOptions()).toMatchObject({
-        mode: 'payment',
-        allowedPaymentMethodTypes: ['card', 'bancontact'],
-      })
-    })
-
-    it('passes a converted Stripe locale through Elements options', () => {
-      render(
-        <FormWrapper
-          checkout={stripeCheckout()}
-          {...defaultProps}
-          themePreset={{ stripe: {} } as ThemingPresetProps}
-          locale="pt-PT"
-        />,
-      )
-
-      expect(lastElementsOptions()).toMatchObject({ locale: 'pt' })
-    })
-
-    it('forwards customer_session_client_secret from payment_processor_metadata', () => {
-      const checkout = stripeCheckout({
-        payment_processor_metadata: {
-          publishable_key: 'pk_test_123',
-          customer_session_client_secret: 'cs_secret_abc',
-        },
-      })
-
-      render(
-        <FormWrapper
-          checkout={checkout}
-          {...defaultProps}
-          themePreset={{ stripe: {} } as ThemingPresetProps}
-          locale="en"
-        />,
-      )
-
-      expect(lastElementsOptions()).toMatchObject({
-        customerSessionClientSecret: 'cs_secret_abc',
-      })
-    })
-  })
+    },
+  )
 
   describe('contact capture', () => {
     it('accepts checkbox toggles while a contact update is pending', async () => {
@@ -1412,6 +1029,9 @@ describe('CheckoutForm', () => {
 
     it('submits the typed contact details on the first click, while the field is still focused', async () => {
       const checkout = createCheckout({
+        payment_processor: 'asaas',
+        currency: 'brl',
+        payment_method_types: ['card'],
         customer_billing_address: {
           country: 'US',
           line1: null,
@@ -1459,7 +1079,6 @@ describe('CheckoutForm', () => {
           </CheckoutFormProvider>
         </CheckoutContext.Provider>,
       )
-      fireEvent.click(screen.getByText('mock ready'))
       fireEvent.change(screen.getByLabelText('Email'), {
         target: { value: 'buyer@example.com' },
       })

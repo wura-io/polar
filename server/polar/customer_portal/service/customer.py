@@ -1,8 +1,6 @@
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
 from uuid import UUID
 
-import stripe as stripe_lib
 import structlog
 from pydantic import MISSING
 from sqlalchemy.orm import joinedload
@@ -11,34 +9,22 @@ from polar.auth.models import AuthSubject, Customer, Member
 from polar.checkout import ip_geolocation
 from polar.customer.repository import CustomerRepository
 from polar.exceptions import PolarError, PolarRequestValidationError
-from polar.integrations.stripe.service import stripe as stripe_service
-from polar.integrations.stripe.utils import get_expandable_id
-from polar.kit.http import add_query_parameters
 from polar.kit.pagination import PaginationParams
 from polar.models import Customer as CustomerModel
 from polar.models import PaymentMethod, Subscription
-from polar.order.service import order as order_service
 from polar.payment_method.repository import PaymentMethodRepository
 from polar.payment_method.service import payment_method as payment_method_service
 from polar.postgres import AsyncSession
 from polar.subscription.repository import SubscriptionRepository
 from polar.subscription.service import subscription as subscription_service
-from polar.tax.tax_id import InvalidTaxID, validate_tax_id
 
 from ..repository.payment_method import CustomerPaymentMethodRepository
 from ..schemas.customer import (
     CustomerPaymentMethodConfirm,
     CustomerPaymentMethodCreate,
-    CustomerPaymentMethodCreateRequiresActionResponse,
     CustomerPaymentMethodCreateResponse,
-    CustomerPaymentMethodCreateSucceededResponse,
     CustomerPortalCustomerUpdate,
 )
-
-if TYPE_CHECKING:
-    from stripe.params._customer_create_params import CustomerCreateParams
-    from stripe.params._modify_customer_params import ModifyCustomerParams
-
 
 log = structlog.get_logger()
 
@@ -104,75 +90,6 @@ class CustomerService:
                     ]
                 )
 
-        if customer_update.tax_id is not MISSING:
-            if customer_update.tax_id is None:
-                # Explicitly clearing the tax ID.
-                customer.tax_id = None
-            else:
-                # A new tax ID value was provided; validate it against the
-                # (possibly updated) billing address country. By this point
-                # `customer.billing_address` already reflects any update
-                # applied above.
-                if customer.billing_address is None:
-                    raise PolarRequestValidationError(
-                        [
-                            {
-                                "type": "missing",
-                                "loc": ("body", "billing_address"),
-                                "msg": "Country is required to validate tax ID.",
-                                "input": None,
-                            }
-                        ]
-                    )
-                try:
-                    customer.tax_id = validate_tax_id(
-                        customer_update.tax_id, customer.billing_address.country
-                    )
-                except InvalidTaxID as e:
-                    raise PolarRequestValidationError(
-                        [
-                            {
-                                "type": "invalid",
-                                "loc": ("body", "tax_id"),
-                                "msg": "Invalid tax ID.",
-                                "input": customer_update.tax_id,
-                            }
-                        ]
-                    ) from e
-        elif (
-            customer_update.billing_address is not MISSING
-            and customer.tax_id is not None
-        ):
-            # Billing address changed while an existing tax ID is set:
-            # re-validate the existing tax ID against the new country.
-            # `customer.billing_address` was updated in-place above.
-            if customer.billing_address is None:
-                raise PolarRequestValidationError(
-                    [
-                        {
-                            "type": "missing",
-                            "loc": ("body", "billing_address"),
-                            "msg": "Country is required to validate tax ID.",
-                            "input": None,
-                        }
-                    ]
-                )
-            try:
-                customer.tax_id = validate_tax_id(
-                    customer.tax_id[0], customer.billing_address.country
-                )
-            except InvalidTaxID as e:
-                raise PolarRequestValidationError(
-                    [
-                        {
-                            "type": "invalid",
-                            "loc": ("body", "tax_id"),
-                            "msg": "Invalid tax ID.",
-                            "input": customer.tax_id[0],
-                        }
-                    ]
-                ) from e
-
         repository = CustomerRepository.from_session(session)
         customer = await repository.update(
             customer,
@@ -181,7 +98,6 @@ class CustomerService:
                 exclude={
                     "billing_name",
                     "billing_address",
-                    "tax_id",
                     "default_payment_method_id",
                 },
             ),
@@ -193,17 +109,8 @@ class CustomerService:
                 update_dict={"default_payment_method": new_default_payment_method},
             )
 
-        if customer.stripe_customer_id is not None:
-            params: ModifyCustomerParams = {"email": customer.email}
-            if customer.billing_name is not None and customer.name is None:
-                params["name"] = customer.billing_name
-            await stripe_service.update_customer(customer.stripe_customer_id, **params)
-
         if new_default_payment_method is not None:
             await subscription_service.update_payment_method_from_new_default(
-                session, customer, new_default_payment_method
-            )
-            await order_service.schedule_retry_for_past_due_orders(
                 session, customer, new_default_payment_method
             )
 
@@ -316,50 +223,7 @@ class CustomerService:
         customer: CustomerModel,
         payment_method_create: CustomerPaymentMethodCreate,
     ) -> CustomerPaymentMethodCreateResponse:
-        if customer.stripe_customer_id is None:
-            params: CustomerCreateParams = {}
-            if customer.email is not None:
-                params["email"] = customer.email
-            if customer.name is not None:
-                params["name"] = customer.name
-            stripe_customer = await stripe_service.create_customer(**params)
-            repository = CustomerRepository.from_session(session)
-            customer = await repository.update(
-                customer, update_dict={"stripe_customer_id": stripe_customer.id}
-            )
-            assert customer.stripe_customer_id is not None
-
-        setup_intent = await stripe_service.create_setup_intent(
-            automatic_payment_methods={"enabled": True},
-            customer=customer.stripe_customer_id,
-            metadata={
-                "organization_id": str(customer.organization_id),
-                "customer_id": str(customer.id),
-            },
-            payment_method_options={
-                "klarna": {"currency": "usd"},
-            },
-        )
-        return_url = add_query_parameters(
-            payment_method_create.return_url,
-            polar_setup_intent=setup_intent.id,
-        )
-        try:
-            setup_intent = await stripe_service.confirm_setup_intent(
-                setup_intent.id,
-                confirmation_token=payment_method_create.confirmation_token_id,
-                return_url=return_url,
-                expand=["payment_method"],
-            )
-        except (stripe_lib.CardError, stripe_lib.InvalidRequestError) as e:
-            raise PaymentMethodSetupFailed(e.user_message) from e
-
-        return await self._save_payment_method(
-            session,
-            customer,
-            setup_intent,
-            set_default=payment_method_create.set_default,
-        )
+        raise CustomerNotReady(customer)
 
     async def confirm_payment_method(
         self,
@@ -367,112 +231,7 @@ class CustomerService:
         customer: CustomerModel,
         payment_method_confirm: CustomerPaymentMethodConfirm,
     ) -> CustomerPaymentMethodCreateResponse:
-        if customer.stripe_customer_id is None:
-            raise CustomerNotReady(customer)
-
-        try:
-            setup_intent = await stripe_service.get_setup_intent(
-                payment_method_confirm.setup_intent_id,
-                expand=["payment_method"],
-            )
-        except stripe_lib.InvalidRequestError as e:
-            raise PolarRequestValidationError(
-                [
-                    {
-                        "type": "invalid",
-                        "loc": ("body", "setup_intent_id"),
-                        "msg": "Invalid setup_intent_id.",
-                        "input": payment_method_confirm.setup_intent_id,
-                    }
-                ]
-            ) from e
-
-        if (
-            setup_intent.customer is None
-            or get_expandable_id(setup_intent.customer) != customer.stripe_customer_id
-        ):
-            raise PolarRequestValidationError(
-                [
-                    {
-                        "type": "invalid",
-                        "loc": ("body", "setup_intent_id"),
-                        "msg": "Invalid setup_intent_id.",
-                        "input": payment_method_confirm.setup_intent_id,
-                    }
-                ]
-            )
-
-        if setup_intent.status not in ("succeeded", "requires_action"):
-            raise PolarRequestValidationError(
-                [
-                    {
-                        "type": "invalid",
-                        "loc": ("body", "setup_intent_id"),
-                        "msg": "Invalid setup_intent_id.",
-                        "input": payment_method_confirm.setup_intent_id,
-                    }
-                ]
-            )
-
-        return await self._save_payment_method(
-            session,
-            customer,
-            setup_intent,
-            set_default=payment_method_confirm.set_default,
-        )
-
-    async def _save_payment_method(
-        self,
-        session: AsyncSession,
-        customer: CustomerModel,
-        setup_intent: stripe_lib.SetupIntent,
-        set_default: bool,
-    ) -> CustomerPaymentMethodCreateResponse:
-        if setup_intent.status == "requires_action":
-            assert setup_intent.client_secret is not None
-            return CustomerPaymentMethodCreateRequiresActionResponse(
-                status="requires_action",
-                client_secret=setup_intent.client_secret,
-            )
-
-        if set_default and setup_intent.payment_method is None:
-            raise PolarRequestValidationError(
-                [
-                    {
-                        "type": "invalid",
-                        "loc": ("body", "setup_intent_id"),
-                        "msg": "Invalid setup_intent_id.",
-                        "input": str(setup_intent.id),
-                    }
-                ]
-            )
-        stripe_payment_method = await payment_method_service.resolve_from_stripe_intent(
-            setup_intent
-        )
-        payment_method = await payment_method_service.upsert_from_stripe(
-            session,
-            customer,
-            stripe_payment_method,
-            flush=True,
-        )
-        if set_default:
-            repository = CustomerRepository.from_session(session)
-            customer = await repository.update(
-                customer, update_dict={"default_payment_method": payment_method}
-            )
-            await subscription_service.update_payment_method_from_new_default(
-                session, customer, payment_method
-            )
-            await order_service.schedule_retry_for_past_due_orders(
-                session, customer, payment_method
-            )
-
-        return CustomerPaymentMethodCreateSucceededResponse.model_validate(
-            {
-                "status": "succeeded",
-                "payment_method": payment_method,
-            }
-        )
+        raise CustomerNotReady(customer)
 
     async def delete_payment_method(
         self, session: AsyncSession, payment_method: PaymentMethod

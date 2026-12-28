@@ -11,7 +11,7 @@ from polar.routing import APIRouter
 from . import auth
 from .schemas import Refund as RefundSchema
 from .schemas import RefundCreate, RefundListParams
-from .service import RefundedAlready, RefundPaymentAlreadyRefundedByStripe
+from .service import RefundedAlready, RefundPendingCreation
 from .service import refund as refund_service
 from .sorting import RefundListSorting
 
@@ -62,8 +62,8 @@ async def list(
             "model": RefundedAlready.schema(),
         },
         409: {
-            "description": "Stripe already refunded the payment at its own expense.",
-            "model": RefundPaymentAlreadyRefundedByStripe.schema(),
+            "description": "A refund request is already pending.",
+            "model": RefundPendingCreation.schema(),
         },
     },
 )
@@ -72,7 +72,7 @@ async def create(
     auth_subject: auth.RefundsWrite,
     session: AsyncSession = Depends(get_db_session),
 ) -> Refund:
-    """Create a refund."""
+    """Request a full refund of a payment on its original Asaas connection."""
     return await refund_service.user_create(
         session,
         auth_subject,

@@ -1,9 +1,7 @@
 """Shared query for backoffice support-case lists.
 
 Both the dedicated Cases list and an organization's Support Cases tab read the
-same polymorphic ``SupportCase`` set. Every case carries its organization id
-directly, so no query needs to reach through the appeal's review or the
-dispute's order to find the owning org.
+same dispute cases. Every case carries its organization id directly.
 """
 
 from collections.abc import Sequence
@@ -45,11 +43,10 @@ Row = tuple[
 
 # Human-readable label per case type, shared by every case list.
 TYPE_LABELS: dict[SupportCaseType, str] = {
-    SupportCaseType.review_appeal: "Review appeal",
     SupportCaseType.dispute: "Dispute",
 }
 
-_TYPE_FILTERS = {SupportCaseType.review_appeal.value, SupportCaseType.dispute.value}
+_TYPE_FILTERS = {SupportCaseType.dispute.value}
 _DISPUTE_STATUS_FILTERS = {status.value for status in DisputeStatus}
 
 
@@ -69,7 +66,7 @@ def cases_statement(
     """Polymorphic case list with its organization, open state and assignee.
 
     ``status`` (open/closed/needs_action/all), ``assigned`` (me/unassigned/all)
-    and ``case_type`` (review_appeal/dispute/all) narrow the set, as do ``dispute_status`` (a ``DisputeStatus`` value), ``due`` (soon:
+    and ``case_type`` (dispute/all) narrow the set, as do ``dispute_status`` (a ``DisputeStatus`` value), ``due`` (soon:
     a response is owed within the review margin; past_due: the deadline has
     passed; an ISO date: a response is owed by that UTC day) and ``query`` (organization name or slug, or the processor's
     dispute id); ``sort`` is pure recency, oldest first, support tier first, or
@@ -81,10 +78,7 @@ def cases_statement(
     needs_action = and_(
         is_open,
         awaiting_platform,
-        or_(
-            SupportCase.type == SupportCaseType.review_appeal,
-            Dispute.status == DisputeStatus.needs_response,
-        ),
+        Dispute.status == DisputeStatus.needs_response,
     )
 
     latest_activity = (
@@ -135,7 +129,10 @@ def cases_statement(
         .outerjoin(
             BackofficeUser, SupportCase.backoffice_assigned_user_id == BackofficeUser.id
         )
-        .where(SupportCase.deleted_at.is_(None))
+        .where(
+            SupportCase.deleted_at.is_(None),
+            SupportCase.type == SupportCaseType.dispute,
+        )
     )
 
     if organization_id is not None:
@@ -182,13 +179,9 @@ def cases_statement(
     if sort == "tier":
         order_by = (Organization.support_tier.desc().nullslast(),)
     elif sort == "evidence_due":
-        # Soonest deadline first; appeals and undated disputes sink to the
-        # bottom rather than being dropped.
         order_by = (Dispute.evidence_due_by.asc().nullslast(),)
     elif sort == "amount":
-        # Largest first, comparing raw minor units across currencies;
-        # appeals have no dispute and sink to the bottom.
-        order_by = ((Dispute.amount + Dispute.tax_amount).desc().nullslast(),)
+        order_by = (Dispute.amount.desc().nullslast(),)
     elif sort == "oldest":
         order_by = (SupportCase.created_at.asc(),)
     else:

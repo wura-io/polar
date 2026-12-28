@@ -853,7 +853,6 @@ OrderExportColumn: typing.TypeAlias = typing.Annotated[
         "billing_country",
         "subtotal_amount",
         "discount_amount",
-        "tax_amount",
         "total_amount",
         "refunded_amount",
         "billing_reason",
@@ -900,8 +899,6 @@ OrganizationSortProperty: typing.TypeAlias = typing.Annotated[
         "-slug",
         "name",
         "-name",
-        "next_review_threshold",
-        "-next_review_threshold",
         "days_in_status",
         "-days_in_status",
     ],
@@ -909,14 +906,7 @@ OrganizationSortProperty: typing.TypeAlias = typing.Annotated[
 ]
 OrganizationStatus: typing.TypeAlias = typing.Annotated[
     typing.Literal[
-        "created",
-        "review",
-        "snoozed",
-        "denied",
-        "active",
-        "blocked",
-        "offboarding",
-        "offboarded",
+        "created", "denied", "active", "blocked", "offboarding", "offboarded"
     ],
     _OPEN_ENUM,
 ]
@@ -1134,8 +1124,6 @@ RefundReason: typing.TypeAlias = typing.Annotated[
         "service_disruption",
         "satisfaction_guarantee",
         "dispute_prevention",
-        "tax_refund",
-        "vat_reverse_charge_correction",
         "other",
     ],
     _OPEN_ENUM,
@@ -1168,10 +1156,6 @@ Scope: typing.TypeAlias = typing.Annotated[
         "checkout_links:write",
         "checkouts:read",
         "checkouts:write",
-        "transactions:read",
-        "transactions:write",
-        "payouts:read",
-        "payouts:write",
         "products:read",
         "products:write",
         "benefits:read",
@@ -1190,8 +1174,6 @@ Scope: typing.TypeAlias = typing.Annotated[
         "customers:write",
         "members:read",
         "members:write",
-        "wallets:read",
-        "wallets:write",
         "disputes:read",
         "disputes:write",
         "customer_meters:read",
@@ -1272,12 +1254,6 @@ SubscriptionStatus: typing.TypeAlias = typing.Annotated[
         "trial_ended",
     ],
     _OPEN_ENUM,
-]
-TaxBehavior: typing.TypeAlias = typing.Annotated[
-    typing.Literal["inclusive", "exclusive"], _OPEN_ENUM
-]
-TaxBehaviorOption: typing.TypeAlias = typing.Annotated[
-    typing.Literal["location", "inclusive", "exclusive"], _OPEN_ENUM
 ]
 TierType: typing.TypeAlias = typing.Annotated[
     typing.Literal["volume", "graduated"], _OPEN_ENUM

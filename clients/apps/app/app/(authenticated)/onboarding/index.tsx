@@ -1,3 +1,4 @@
+import { WEB_URL } from '@/auth/oauthConfig'
 import { FormInput } from '@/components/Form/FormInput'
 import { Box } from '@/components/Shared/Box'
 import { Button } from '@/components/Shared/Button'
@@ -152,9 +153,7 @@ export default function Onboarding() {
                 <Box>
                   <Touchable
                     onPress={() =>
-                      Linking.openURL(
-                        'https://polar.sh/legal/acceptable-use-policy',
-                      )
+                      Linking.openURL(`${WEB_URL}/legal/acceptable-use-policy`)
                     }
                   >
                     <Text color="primary">Acceptable Use Policy</Text>
@@ -168,24 +167,7 @@ export default function Onboarding() {
               <Box>
                 <Touchable
                   onPress={() =>
-                    Linking.openURL(
-                      'https://polar.sh/docs/merchant-of-record/account-reviews',
-                    )
-                  }
-                >
-                  <Text color="primary">Account Reviews</Text>
-                </Touchable>
-                <Text color="subtext">
-                  I&apos;ll comply with all reviews and requests for compliance
-                  materials (KYC/AML).
-                </Text>
-              </Box>
-              <Box>
-                <Touchable
-                  onPress={() =>
-                    Linking.openURL(
-                      'https://polar.sh/legal/master-services-terms',
-                    )
+                    Linking.openURL(`${WEB_URL}/legal/master-services-terms`)
                   }
                 >
                   <Text color="primary">Terms of Service</Text>
@@ -195,7 +177,7 @@ export default function Onboarding() {
               <Box>
                 <Touchable
                   onPress={() =>
-                    Linking.openURL('https://polar.sh/legal/privacy-policy')
+                    Linking.openURL(`${WEB_URL}/legal/privacy-policy`)
                   }
                 >
                   <Text color="primary">Privacy Policy</Text>

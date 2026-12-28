@@ -1,5 +1,4 @@
 import uuid
-from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 
 import pytest
@@ -188,15 +187,14 @@ class TestGetMetersActivity:
     async def test_last_event_at(
         self,
         client: AsyncClient,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
+        save_fixture: SaveFixture,
         organization: Organization,
         user_organization: UserOrganization,
         meter_organization_second: Meter,
     ) -> None:
-        meter = await create_meter(buffered_save_fixture, organization=organization)
+        meter = await create_meter(save_fixture, organization=organization)
         idle_meter = await create_meter(
-            buffered_save_fixture,
+            save_fixture,
             id=uuid.uuid4(),
             organization=organization,
             filter=Filter(
@@ -210,24 +208,23 @@ class TestGetMetersActivity:
         )
         now = utc_now()
         last_event = await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=now - timedelta(days=2),
             ingested_at=now - timedelta(minutes=1),
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             timestamp=now - timedelta(hours=1),
             ingested_at=now - timedelta(hours=1),
         )
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             name="other",
             ingested_at=now,
         )
-        await flush_tinybird_events()
 
         response = await client.get(
             "/v1/meters/activity",
@@ -244,10 +241,9 @@ class TestGetMetersActivity:
         assert activity[str(idle_meter.id)]["last_event_id"] is None
         assert activity[str(idle_meter.id)]["last_event_at"] is None
         assert activity[str(meter.id)]["last_event_id"] == str(last_event.id)
-        assert datetime.fromisoformat(
-            activity[str(meter.id)]["last_event_at"]
-        ) == last_event.ingested_at.replace(
-            microsecond=last_event.ingested_at.microsecond // 1000 * 1000
+        assert (
+            datetime.fromisoformat(activity[str(meter.id)]["last_event_at"])
+            == last_event.ingested_at
         )
 
 

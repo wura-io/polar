@@ -264,11 +264,6 @@ class BenefitService:
                 )
             inherited = omitted_columns(live, create_schema)
 
-        try:
-            is_tax_applicable = getattr(create_schema, "is_tax_applicable")
-        except AttributeError:
-            is_tax_applicable = create_schema.type.is_tax_applicable()
-
         benefit_strategy = get_benefit_strategy(create_schema.type, session, redis)
         with all_api_versions() if declarative_config else contextlib.nullcontext():
             properties_dict = create_schema.properties.model_dump(
@@ -306,14 +301,12 @@ class BenefitService:
             organization=organization,
             is_current=not in_draft,
             **{
-                "is_tax_applicable": is_tax_applicable,
                 "properties": properties,
                 "visibility": visibility,
                 **create_schema.model_dump(
                     by_alias=True,
                     exclude={
                         "organization_id",
-                        "is_tax_applicable",
                         "properties",
                         "visibility",
                     },

@@ -155,7 +155,6 @@ describe('Checkout', () => {
         external_customer_id: 'ext_1',
         customer_email: 'test@example.com',
         customer_name: 'Jane',
-        customer_tax_id: 'TAX1',
         customer_ip_address: '10.0.0.1',
         allow_discount_codes: true,
         discount_id: 'disc_1',

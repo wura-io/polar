@@ -523,7 +523,6 @@ describe('formatTree', () => {
       {
         amount_type: 'seat_based',
         price_currency: 'usd',
-        tax_behavior: 'exclusive',
         minimum_units: 2,
         tiers: {
           type: 'graduated',
@@ -579,7 +578,7 @@ describe('formatTree', () => {
       [
         '  products',
         '  + seats',
-        '      billed per month, tax exclusive',
+        '      billed per month',
         '      USD per seat, graduated, minimum 2',
         '        1–10  $10',
         '        11+   $8',
@@ -693,103 +692,16 @@ describe('formatTree', () => {
           section: 'settings',
           id: 'payments',
           action: 'updated',
-          diff: [
-            { field: 'currency', before: 'usd', after: 'eur' },
-            { field: 'tax', before: 'location', after: 'inclusive' },
-          ],
+          diff: [{ field: 'currency', before: 'usd', after: 'eur' }],
         },
       ]),
     )
     expect(
       output
         .split('\n')
-        .slice(0, 4)
+        .slice(0, 3)
         .map((line) => line.trimEnd()),
-    ).toEqual([
-      '  settings',
-      '  ~ payments',
-      '      currency  USD → EUR',
-      '      tax       location → inclusive',
-    ])
-  })
-
-  test("mentions the tax behavior of a created product's fixed prices", () => {
-    const output = stripAnsi(
-      formatTree(
-        {
-          products: [
-            {
-              external_id: 'addon',
-              name: 'Add-on',
-              recurring_interval: 'month',
-              recurring_interval_count: 1,
-              prices: [
-                {
-                  amount_type: 'fixed',
-                  price_currency: 'usd',
-                  tax_behavior: 'inclusive',
-                  price_amount: 500,
-                },
-              ],
-              benefits: [],
-            },
-          ],
-        },
-        [entry('products', 'addon', 'created')],
-      ),
-    )
-    expect(output).toContain('$5 per month, tax inclusive')
-  })
-
-  test('pairs each amount with its tax behavior when they differ', () => {
-    const output = stripAnsi(
-      formatTree(
-        {
-          products: [
-            {
-              external_id: 'addon',
-              name: 'Add-on',
-              recurring_interval: 'month',
-              recurring_interval_count: 1,
-              prices: [
-                {
-                  amount_type: 'fixed',
-                  price_currency: 'usd',
-                  tax_behavior: 'inclusive',
-                  price_amount: 1000,
-                },
-                {
-                  amount_type: 'fixed',
-                  price_currency: 'eur',
-                  tax_behavior: 'exclusive',
-                  price_amount: 900,
-                },
-                {
-                  amount_type: 'metered_unit',
-                  price_currency: 'usd',
-                  tax_behavior: 'exclusive',
-                  meter: 'tool_call',
-                  unit_amount: '10',
-                },
-                {
-                  amount_type: 'metered_unit',
-                  price_currency: 'eur',
-                  tax_behavior: 'exclusive',
-                  meter: 'tool_call',
-                  unit_amount: '9',
-                },
-              ],
-              benefits: [],
-            },
-          ],
-        },
-        [entry('products', 'addon', 'created')],
-      ),
-    )
-    expect(output).toContain(
-      '$10 (tax inclusive) / €9 (tax exclusive) per month',
-    )
-    expect(output).toMatch(/\$0\.10 \/ €0\.09 per unit\n\s+tax exclusive$/)
+    ).toEqual(['  settings', '  ~ payments', '      currency  USD → EUR'])
   })
 
   test('prices a new product in the currency the API planned when the config has none', () => {
@@ -823,13 +735,11 @@ describe('formatTree', () => {
                 {
                   amount_type: 'fixed',
                   price_currency: 'usd',
-                  tax_behavior: null,
                   price_amount: 1000,
                 },
                 {
                   amount_type: 'metered_unit',
                   price_currency: 'usd',
-                  tax_behavior: null,
                   meter: 'tool_call',
                   unit_amount: '0.5',
                   cap_amount: null,

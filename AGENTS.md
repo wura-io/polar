@@ -75,7 +75,7 @@ emitter), then regenerate. See `sdk/generator/AGENTS.md`.
 **Backend** (http://127.0.0.1:8000) — start from the workspace root:
 ```bash
 ./dev/setup-environment       # generates the root .env, server/.env, and web .env.local
-docker compose up -d          # PostgreSQL, Redis, MinIO, Tinybird
+docker compose up -d          # PostgreSQL, Redis, MinIO
 cd server
 uv sync                       # install deps
 uv run task api               # API server
@@ -94,11 +94,7 @@ per-worktree app containers from `docker/compose.app.yml`.
 pnpm install && pnpm dev
 ```
 
-**Stripe** — add to `server/.env`:
-- `POLAR_STRIPE_SECRET_KEY`
-- `POLAR_STRIPE_PUBLISHABLE_KEY`
-- `POLAR_STRIPE_WEBHOOK_SECRET`
-- `POLAR_STRIPE_CONNECT_WEBHOOK_SECRET`
+**Payments** — connect Asaas per organization. Do not use a global Stripe key for new payments. Historical reconciliation requires the original credentials.
 
 **Fresh worktrees** (`.claude/worktrees/`) don't carry `.env` or built artifacts. Before running
 tests in a new worktree, from the repo root:
@@ -227,7 +223,7 @@ Add new operations and webhooks to the matching groups in `docs/docs.json`; that
 
 ## Key Integrations
 
-- **Stripe**: payments and subscriptions. Needs API keys + webhook secret in `server/.env`.
+- **Asaas**: direct payments in BRL. See `server/polar/integrations/asaas/README.md`.
 - **GitHub**: authentication and repository features. Needs a GitHub App configured for local dev.
 - **Slack**: workspace integration for notifications. Configured via OAuth at runtime (no `.env` setup).
 - **S3 / Minio**: file storage.
@@ -246,7 +242,7 @@ before asking anyone to paste a traceback. The `local-logs` skill has the detail
 
 **Onboarding gotcha.** The org-creation wizard's "Launch Dashboard" button only submits once the
 Product step's required fields are filled (description ≥30 chars, ≥1 selling category, ≥1 pricing
-model). The AUP AI check auto-APPROVEs when `PYDANTIC_AI_GATEWAY_API_KEY` is unset.
+model).
 
 ## Cloud agent environments
 

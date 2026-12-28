@@ -36,7 +36,6 @@ interface CheckoutWebMCPOptions {
     data: schemas['CheckoutUpdatePublic'],
   ) => Promise<schemas['CheckoutPublic']>
   submit: () => Promise<CheckoutSubmitResult>
-  focusPaymentForm?: (options: { clear: boolean }) => boolean
   isPaymentFormReady: boolean
   isPaymentFormComplete: boolean
 }
@@ -50,12 +49,6 @@ const ADDRESS_FIELDS: AddressField[] = [
   'city',
   'state',
 ]
-
-const PAYMENT_INSTRUCTIONS =
-  'Card details live in the Stripe payment form, a cross-origin iframe that no tool can fill: they must be typed. ' +
-  'Call focus_card_number, then, digits only: type the card number, press Tab, type the expiry as MMYY, press Tab, type the CVC. ' +
-  'Focus does not move between the card fields by itself. ' +
-  'Then check payment.card_complete with get_checkout_state. If it is false, call focus_card_number with clear: true and repeat.'
 
 const getModelContext = (): ModelContext | undefined => {
   if (typeof document === 'undefined') {
@@ -206,7 +199,6 @@ const describeCheckout = (
       amounts: {
         subtotal: checkout.amount,
         discount: checkout.discount_amount,
-        tax: checkout.tax_amount,
         total: checkout.total_amount,
         currency: checkout.currency,
       },
@@ -224,7 +216,10 @@ const describeCheckout = (
         ? {
             form_ready: payment.ready,
             card_complete: payment.complete,
-            instructions: PAYMENT_INSTRUCTIONS,
+            instructions:
+              checkout.payment_processor === 'asaas'
+                ? 'Sandbox only. Ask the buyer to select a test card and review any renewal consent on the checkout page. Never enter real card details.'
+                : 'No payment method is available. Do not submit this checkout.',
           }
         : { required: false },
     },
@@ -266,7 +261,7 @@ export const useCheckoutWebMCP = (options: CheckoutWebMCPOptions) => {
       {
         name: 'get_checkout_state',
         description:
-          'Get the current state of this checkout: the order (product, price, seats or amount, discount code, other products on offer), amounts, customer details, which billing address fields are required for the selected country, missing required fields, validation errors, and payment form status with instructions for entering card details.',
+          'Read the order, amounts, customer details, required billing fields, validation errors and payment readiness. Never request real card details.',
         inputSchema: { type: 'object', properties: {} },
         annotations: { readOnlyHint: true },
         execute: async () => describe(),
@@ -348,14 +343,6 @@ export const useCheckoutWebMCP = (options: CheckoutWebMCPOptions) => {
               }
             }
             payload.customer_billing_address = address
-            if (
-              countryChanged &&
-              (latest.current.checkout.customer_tax_id ||
-                form.getValues('customer_tax_id'))
-            ) {
-              form.resetField('customer_tax_id', { defaultValue: '' })
-              payload.customer_tax_id = null
-            }
           }
 
           try {
@@ -420,33 +407,9 @@ export const useCheckoutWebMCP = (options: CheckoutWebMCPOptions) => {
         },
       },
       {
-        name: 'focus_card_number',
-        description:
-          'Put the keyboard focus in the card number field of the Stripe payment form, so the card details can be typed right away. Pass clear: true to empty the card fields first, for example after a typo.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            clear: {
-              type: 'boolean',
-              description: 'Empty the card fields before focusing',
-            },
-          },
-        },
-        execute: async (input) => {
-          const { focusPaymentForm, isPaymentFormReady } = latest.current
-          if (!focusPaymentForm || !isPaymentFormReady) {
-            return 'The payment form is not ready yet. Try again in a moment.'
-          }
-          if (!focusPaymentForm({ clear: input.clear === true })) {
-            return 'The payment form is not available yet. Try again in a moment.'
-          }
-          return 'The card number field has focus. Digits only: type the card number, press Tab, type the expiry as MMYY, press Tab, type the CVC. Focus does not move between the card fields by itself.'
-        },
-      },
-      {
         name: 'submit_checkout',
         description:
-          'Submit the checkout and pay. Call it once all required fields are set and payment.card_complete is true. Returns "confirmed" once the payment succeeded, or the validation and payment errors to fix. If the call ends with a navigation error instead, the card issuer authentication step started: wait for the page URL to end in /confirmation, which means the purchase is complete.',
+          'Submit once the buyer approves the order, all required fields are set and payment.required is false or payment.card_complete is true. Check the result before retrying. A redirect is not proof of payment.',
         inputSchema: { type: 'object', properties: {} },
         annotations: { consequentialHint: true },
         execute: async () => {

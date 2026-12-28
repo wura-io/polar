@@ -136,38 +136,6 @@ export const SubscriptionsMark = poster(
   'One subscription cycle with a renewal at each quarter',
 )
 
-/**
- * Merchant of record: the world as a wireframe globe, a sale marked in three of its countries, and the one Polar is
- * filing tax for right now drawn solid.
- */
-const merchant = (
-  <>
-    {[45, 75].map((y) => (
-      <line
-        key={y}
-        x1={34.02}
-        y1={y}
-        x2={85.98}
-        y2={y}
-        stroke={FOG}
-        {...DOTS}
-      />
-    ))}
-    <line x1={60} y1={30} x2={60} y2={90} stroke={FOG} {...DOTS} />
-    <line x1={30} y1={60} x2={90} y2={60} stroke={MIST} />
-    <ellipse cx={60} cy={60} rx={13} ry={30} stroke={MIST} />
-    <circle cx={60} cy={60} r={30} stroke={SNOW} />
-    <circle cx={73} cy={60} r={2.5} stroke={MIST} fill={GROUND} />
-    <circle cx={48.74} cy={75} r={2.5} stroke={MIST} fill={GROUND} />
-    <circle cx={71.26} cy={45} r={2.5} stroke={SNOW} fill={SNOW} />
-  </>
-)
-
-export const MerchantMark = poster(
-  merchant,
-  'A wireframe globe with sales marked in three countries, one filled in where tax is being filed',
-)
-
 export const TrialsMark = poster(
   trial,
   'A trial period converting to a paid plan with renewals',
@@ -220,10 +188,6 @@ export const DiscountsMark = poster(
   'The full price measured above, and the discounted price measured short below it',
 )
 
-/**
- * Finance: a sale coming in, the fee splitting off it in Mist where everyone can see it, and the rest running on to
- * the payout, filled, at the end.
- */
 const SPLIT = 50
 
 const finance = (
@@ -242,7 +206,7 @@ const finance = (
 
 export const FinanceMark = poster(
   finance,
-  'A sale with its fee splitting off, and the rest running on to a payout',
+  'A sale and its provider fee shown separately',
 )
 
 /**

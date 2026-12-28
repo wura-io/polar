@@ -44,7 +44,6 @@ def _start_webhook_listener(port: int = 8000) -> None:
     base = f"http://127.0.0.1:{port}"
     console.print("\n[bold]Starting Stripe webhook forwarding...[/bold]")
     console.print(f"[dim]Forwarding to:         {base}/v1/integrations/stripe/webhook[/dim]")
-    console.print(f"[dim]Connect forwarding to: {base}/v1/integrations/stripe/webhook-connect[/dim]")
     console.print("[dim]Press Ctrl+C to stop[/dim]\n")
     run_command(
         [
@@ -52,7 +51,6 @@ def _start_webhook_listener(port: int = 8000) -> None:
             "-p", stripe_config.STRIPE_CLI_PROFILE,
             *_listen_event_flags(),
             "--forward-to", f"{base}/v1/integrations/stripe/webhook",
-            "--forward-connect-to", f"{base}/v1/integrations/stripe/webhook-connect",
         ],
         capture=False,
     )

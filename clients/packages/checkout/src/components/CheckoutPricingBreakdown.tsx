@@ -221,33 +221,8 @@ const CheckoutPricingBreakdown = ({
                   checkout.currency,
                 )}
               </DetailRow>
-              <DetailRow
-                title={t('checkout.pricing.taxableAmount')}
-                className="text-gray-600"
-              >
-                {formatCurrency('standard', locale)(
-                  checkout.net_amount,
-                  checkout.currency,
-                )}
-              </DetailRow>
             </>
           )}
-
-          <DetailRow
-            title={
-              checkout.tax_behavior === 'inclusive'
-                ? t('checkout.pricing.inclTax')
-                : t('checkout.pricing.taxes')
-            }
-            className="text-gray-600"
-          >
-            {checkout.tax_amount !== null
-              ? formatCurrency('standard', locale)(
-                  checkout.tax_amount,
-                  checkout.currency,
-                )
-              : '—'}
-          </DetailRow>
 
           <DetailRow
             title={

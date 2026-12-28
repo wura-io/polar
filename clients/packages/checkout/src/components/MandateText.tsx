@@ -5,8 +5,6 @@ import {
   type TranslateFn,
 } from '@polar-sh/i18n'
 
-const BUYER_TERMS_PLACEHOLDER = '{buyerTermsLink}'
-
 interface MandateProps {
   isPaymentRequired: boolean
   isTrial: boolean
@@ -24,53 +22,33 @@ const getMandate = (
     isRecurring,
     hasTemporaryDiscount,
   }: MandateProps,
-  interpolations: { buttonLabel: string; buyerTermsLink: string },
+  interpolations: { buttonLabel: string },
 ): string => {
   if (!isPaymentRequired) {
-    return t('checkout.footer.merchantOfRecord')
+    return t('checkout.footer.sellerSupport')
   }
   if (isTrial) {
     return hasTemporaryDiscount
-      ? t('checkout.footer.mandateSubscriptionTrialDiscounted', interpolations)
-      : t('checkout.footer.mandateSubscriptionTrial', interpolations)
+      ? t(
+          'checkout.footer.sellerMandateSubscriptionTrialDiscounted',
+          interpolations,
+        )
+      : t('checkout.footer.sellerMandateSubscriptionTrial', interpolations)
   }
   if (isRecurring) {
     return hasTemporaryDiscount
-      ? t('checkout.footer.mandateSubscriptionDiscounted', interpolations)
-      : t('checkout.footer.mandateSubscription', interpolations)
+      ? t('checkout.footer.sellerMandateSubscriptionDiscounted', interpolations)
+      : t('checkout.footer.sellerMandateSubscription', interpolations)
   }
-  return t('checkout.footer.mandateOneTime', interpolations)
+  return t('checkout.footer.sellerMandateOneTime', interpolations)
 }
 
 export const MandateText = (props: MandateProps) => {
   const t = useTranslations(props.locale ?? DEFAULT_LOCALE)
 
-  const interpolations = {
-    buttonLabel: props.buttonLabel,
-    buyerTermsLink: BUYER_TERMS_PLACEHOLDER,
-  }
-
-  const mandate = getMandate(t, props, interpolations)
-
-  const buyerTermsLabel = t('checkout.footer.buyerTermsLink')
-  const [prefix, suffix] = mandate.split(BUYER_TERMS_PLACEHOLDER)
-
   return (
     <p className="dark:text-polar-500 text-center text-xs text-gray-500">
-      {prefix}
-      {suffix !== undefined && (
-        <>
-          <a
-            href="https://polar.sh/legal/checkout-buyer-terms"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            {buyerTermsLabel}
-          </a>
-          {suffix}
-        </>
-      )}
+      {getMandate(t, props, { buttonLabel: props.buttonLabel })}
     </p>
   )
 }

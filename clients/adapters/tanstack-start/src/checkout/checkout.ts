@@ -73,7 +73,6 @@ export const Checkout = <TPath extends string = string>({
         )
           ? JSON.parse(url.searchParams.get('customer_billing_address') ?? '{}')
           : undefined,
-        customer_tax_id: url.searchParams.get('customer_tax_id') ?? undefined,
         customer_ip_address:
           url.searchParams.get('customer_ip_address') ??
           (await resolveCustomerIpAddress(request, customerIpAddress, () =>

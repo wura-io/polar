@@ -153,10 +153,7 @@ export class CheckoutPage {
     )
   }
 
-  async purchaseAsBusiness(business: {
-    name: string
-    taxId: string
-  }): Promise<void> {
+  async purchaseAsBusiness(business: { name: string }): Promise<void> {
     await this.app.click(
       this.app.page.getByRole('checkbox', {
         name: "I'm purchasing as a business",
@@ -168,12 +165,6 @@ export class CheckoutPage {
       name,
       business.name,
       async () => (await name.inputValue()) === business.name,
-    )
-    await this.app.fill(
-      this.app.page.getByTestId('tax-id'),
-      business.taxId,
-      async () => (await this.state()).customer_tax_id !== null,
-      () => this.apply(),
     )
   }
 

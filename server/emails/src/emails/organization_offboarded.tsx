@@ -1,5 +1,4 @@
 import {
-  Button,
   Footer,
   Intro,
   Text,
@@ -10,7 +9,6 @@ import type { schemas } from '../types'
 export function OrganizationOffboarded({
   email,
   organization_name,
-  account_url,
 }: schemas['OrganizationOffboardedProps']) {
   return (
     <WrapperPolar
@@ -25,10 +23,8 @@ export function OrganizationOffboarded({
         subscription renewals, are now disabled.
       </Intro>
       <Text>
-        Your remaining balance is available to withdraw. You can request a
-        payout from your dashboard at any time.
+        Check your payment provider account for settlements and bank statements.
       </Text>
-      <Button href={account_url}>Withdraw your balance</Button>
       <Text>
         If you have any questions, just reply to this email and our team will
         help.
@@ -41,7 +37,6 @@ export function OrganizationOffboarded({
 OrganizationOffboarded.PreviewProps = {
   email: 'admin@example.com',
   organization_name: 'Acme Inc.',
-  account_url: 'https://polar.sh/dashboard/acme-inc/finance/account',
 }
 
 export default OrganizationOffboarded

@@ -390,10 +390,7 @@ describe('plan', () => {
       changes: [],
       settings: {
         action: 'updated',
-        diff: [
-          { field: 'payments.currency', before: 'usd', after: 'eur' },
-          { field: 'payments.tax', before: 'location', after: 'inclusive' },
-        ],
+        diff: [{ field: 'payments.currency', before: 'usd', after: 'eur' }],
       },
       issues: [],
     })
@@ -412,10 +409,7 @@ describe('plan', () => {
         section: 'settings',
         id: 'payments',
         action: 'updated',
-        diff: [
-          { field: 'currency', before: 'usd', after: 'eur' },
-          { field: 'tax', before: 'location', after: 'inclusive' },
-        ],
+        diff: [{ field: 'currency', before: 'usd', after: 'eur' }],
       },
     ])
   })

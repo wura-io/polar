@@ -1,7 +1,7 @@
 import type { ClientBase, RequestOptions } from "../../base";
 import type { Dispute, DisputeSortProperty, DisputeStatus, ListResourceDispute } from "../models";
 
-import { DisputeNotOpenError, HTTPValidationError, ResourceNotFound } from "../errors";
+import { HTTPValidationError, ResourceNotFound } from "../errors";
 
 export const listDisputes = (client: ClientBase) => {
   /**
@@ -120,51 +120,11 @@ export const getDisputes = (client: ClientBase) => {
     });
   };
 };
-export const acceptDisputes = (client: ClientBase) => {
-  /**
-   * Accept a dispute, conceding the chargeback.
-   *
-   * Closes the dispute with the processor (settling it as `lost`) and records
-   * the merchant's decision on the dispute's support case.
-   *
-   * **Scopes**: `disputes:write`
-   *
-   * @param id - The dispute ID.
-   * @param requestOptions - Request options
-   * @returns {Dispute}
-   * @throws {PolarNetworkError} When a network error occurs
-   * @throws {PolarRateLimitError} When the rate limit is exceeded
-   * @throws {PolarServerError} When the server returns a 5xx error
-   * @throws {ResourceNotFound} Dispute not found.
-   * @throws {DisputeNotOpenError} Conflict
-   * @throws {HTTPValidationError} Validation Error
-   */
-  return async (id: string, requestOptions?: RequestOptions): Promise<Dispute> => {
-    const pathParams = {
-      id: id,
-    };
-    const queryParams = {};
-    const request = client.buildRequest(
-      "POST",
-      "/v1/disputes/{id}/accept",
-      pathParams,
-      queryParams,
-      undefined,
-    );
-    const response = await client.sendRequest(request, requestOptions);
-    return client.parseResponse<Dispute>(response, "json", {
-      404: ResourceNotFound,
-      409: DisputeNotOpenError,
-      422: HTTPValidationError,
-    });
-  };
-};
 
 export function createDisputesService(client: ClientBase) {
   return {
     list: listDisputes(client),
     get: getDisputes(client),
-    accept: acceptDisputes(client),
     iterList: iterListDisputes(client),
   };
 }

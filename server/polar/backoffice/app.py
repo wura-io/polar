@@ -18,12 +18,9 @@ from .feedbacks.endpoints import router as feedbacks_router
 from .files.endpoints import router as files_router
 from .home.endpoints import router as home_router
 from .impersonation.endpoints import router as impersonation_router
-from .merchant_migrations.endpoints import router as merchant_migrations_router
 from .middlewares import SecurityHeadersMiddleware, TagflowMiddleware
 from .orders.endpoints import router as orders_router
 from .organizations_v2.endpoints import router as organizations_v2_router
-from .payout_accounts.endpoints import router as payout_accounts_router
-from .payouts.endpoints import router as payouts_router
 from .platforms.endpoints import router as platforms_router
 from .products.endpoints import router as products_router
 from .responses import TagResponse
@@ -68,16 +65,11 @@ protected_router.include_router(customers_router, prefix="/customers")
 protected_router.include_router(benefits_router, prefix="/benefits")
 protected_router.include_router(products_router, prefix="/products")
 protected_router.include_router(files_router, prefix="/files")
-protected_router.include_router(
-    merchant_migrations_router, prefix="/merchant-migrations"
-)
 protected_router.include_router(email_logs_router, prefix="/email-logs")
 protected_router.include_router(external_events_router, prefix="/external-events")
 protected_router.include_router(tasks_router, prefix="/tasks")
 protected_router.include_router(subscriptions_router, prefix="/subscriptions")
 protected_router.include_router(orders_router, prefix="/orders")
-protected_router.include_router(payouts_router, prefix="/payouts")
-protected_router.include_router(payout_accounts_router, prefix="/payout-accounts")
 protected_router.include_router(impersonation_router, prefix="/impersonation")
 protected_router.include_router(webhooks_router, prefix="/webhooks")
 protected_router.include_router(feedbacks_router, prefix="/feedbacks")

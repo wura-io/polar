@@ -121,7 +121,6 @@ class ResourceChange[ConfigT, ModelT]:
 
 SETTINGS_FIELDS = {
     "payments.currency": "default_presentment_currency",
-    "payments.tax": "default_tax_behavior",
     "subscriptions.allow_multiple_subscriptions": "allow_multiple_subscriptions",
     "subscriptions.proration_behavior": "proration_behavior",
     "subscriptions.benefit_revocation_grace_period": "benefit_revocation_grace_period",
@@ -1044,7 +1043,6 @@ def price_config(
     config: dict[str, Any] = {
         "amount_type": price.amount_type,
         "price_currency": price.price_currency,
-        "tax_behavior": price.tax_behavior,
     }
     if isinstance(price, ProductPriceFixed):
         return {**config, "price_amount": price.price_amount}

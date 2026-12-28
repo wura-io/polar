@@ -1,7 +1,4 @@
-"""Support case section: a support-case thread (appeal or dispute) and staff
-actions. Appeals carry an approve/deny decision; disputes are bank-decided and
-read-only beyond the staff ↔ merchant conversation, with a facts panel for the
-chargeback itself (amount, reason, evidence deadline)."""
+"""Dispute evidence, status and staff conversation."""
 
 import contextlib
 from collections.abc import Generator, Sequence
@@ -57,7 +54,6 @@ _AUTHOR_LABELS: dict[SupportCaseMessageAuthorKind, str] = {
 }
 
 _CASE_TITLES: dict[SupportCaseType, str] = {
-    SupportCaseType.review_appeal: "Appeal Support Case",
     SupportCaseType.dispute: "Dispute Support Case",
 }
 
@@ -134,21 +130,12 @@ def evidence_category_filename(field: DisputeEvidenceField, dispute: Dispute) ->
 _OTHER_EVIDENCE_FILE_PREFIX = _category_slug(DisputeEvidenceField.uncategorized_file)
 
 
-# The "opened" milestone reads differently per case type (a merchant-requested
-# appeal vs. a system-opened dispute).
 _OPENED_TITLES: dict[SupportCaseType, str] = {
-    SupportCaseType.review_appeal: "Human review requested",
     SupportCaseType.dispute: "Dispute opened",
 }
 
 # Outcome milestones surfaced as header badges: (badge classes, icon, label).
 _OUTCOMES: dict[SupportCaseMessageType, tuple[str, str, str]] = {
-    SupportCaseMessageType.appeal_approved: (
-        "badge-success",
-        "icon-check",
-        "Appeal approved",
-    ),
-    SupportCaseMessageType.appeal_denied: ("badge-error", "icon-x", "Appeal denied"),
     SupportCaseMessageType.dispute_won: ("badge-success", "icon-check", "Dispute won"),
     SupportCaseMessageType.dispute_lost: ("badge-error", "icon-x", "Dispute lost"),
     SupportCaseMessageType.dispute_prevented: (
@@ -163,9 +150,6 @@ _OUTCOMES: dict[SupportCaseMessageType, tuple[str, str, str]] = {
 _EVENT_TITLES: dict[SupportCaseMessageType, str] = {
     SupportCaseMessageType.opened: "Case opened",
     SupportCaseMessageType.closed: "Case closed",
-    SupportCaseMessageType.appeal_approved: "Appeal approved",
-    SupportCaseMessageType.appeal_denied: "Appeal denied",
-    SupportCaseMessageType.info_requested: "Information requested",
     SupportCaseMessageType.dispute_under_review: "Dispute under review",
     SupportCaseMessageType.dispute_won: "Dispute won",
     SupportCaseMessageType.dispute_lost: "Dispute lost",
@@ -183,15 +167,6 @@ _MUTED_NODE = "bg-base-200 text-base-content/70"
 _EVENT_NODES: dict[SupportCaseMessageType, tuple[str, str]] = {
     SupportCaseMessageType.opened: ("icon-circle-dot", _DARK_NODE),
     SupportCaseMessageType.closed: ("icon-square", _DARK_NODE),
-    SupportCaseMessageType.appeal_approved: (
-        "icon-check",
-        "bg-success text-success-content",
-    ),
-    SupportCaseMessageType.appeal_denied: ("icon-x", "bg-error text-error-content"),
-    SupportCaseMessageType.info_requested: (
-        "icon-message-square-text",
-        "bg-info text-info-content",
-    ),
     SupportCaseMessageType.dispute_under_review: (
         "icon-gavel",
         "bg-info text-info-content",
@@ -352,7 +327,7 @@ class SupportCaseSection:
         # through every action URL so the flow stays anchored to it.
         self.return_to = return_to
         # Set from the thread's case at render time; drives type-aware labels.
-        self._case_type: SupportCaseType = SupportCaseType.review_appeal
+        self._case_type: SupportCaseType = SupportCaseType.dispute
 
     def _with_return_to(self, url: str) -> str:
         return append_return_to(url, self.return_to)
@@ -415,9 +390,7 @@ class SupportCaseSection:
     def _case_title(self) -> str:
         if self.dispute is None:
             return _CASE_TITLES.get(self._case_type, "Support Case")
-        amount = formatters.currency(
-            self.dispute.amount + self.dispute.tax_amount, self.dispute.currency
-        )
+        amount = formatters.currency(self.dispute.amount, self.dispute.currency)
         return f"{amount} dispute"
 
     def _render_header(
@@ -428,7 +401,6 @@ class SupportCaseSection:
         messages: Sequence[SupportCaseMessage],
     ) -> None:
         outcome = self._outcome(messages)
-        is_appeal = self._case_type == SupportCaseType.review_appeal
         with tag.div(classes="flex items-start justify-between gap-4 mb-6"):
             with tag.div(classes="flex flex-col gap-3"):
                 with tag.h1(classes="text-4xl"):
@@ -461,21 +433,12 @@ class SupportCaseSection:
                                 with tag.span(classes=icon):
                                     pass
                                 text(label)
-                        elif is_open and is_appeal:
-                            with tag.div(classes="badge badge-ghost badge-sm"):
-                                text("Awaiting decision")
                     if is_open:
                         self._render_assignment_chip(case)
-            # Right-side controls: a link to the organization plus the actions
-            # while the case is open. Assignment is advisory on any open case;
-            # the approve/deny decision is appeal-only (disputes are
-            # bank-decided).
             with tag.div(classes="flex-none flex items-center gap-2"):
                 self._render_org_link(request)
                 if is_open:
                     self._render_assignment_button(request, case)
-                    if is_appeal:
-                        self._render_appeal_decision_buttons(request)
 
     def _render_assignment_chip(self, case: SupportCase) -> None:
         assignee_id = case.backoffice_assigned_user_id
@@ -530,40 +493,6 @@ class SupportCaseSection:
                     pass
                 text(label)
 
-    def _render_appeal_decision_buttons(self, request: Request) -> None:
-        approve_url = self._with_return_to(
-            str(
-                request.url_for(
-                    "organizations:appeal_case_approve_dialog",
-                    organization_id=self.org.id,
-                )
-            )
-        )
-        deny_url = self._with_return_to(
-            str(
-                request.url_for(
-                    "organizations:appeal_case_deny_dialog",
-                    organization_id=self.org.id,
-                )
-            )
-        )
-        with button(
-            variant="error",
-            size="sm",
-            outline=True,
-            hx_get=deny_url,
-            hx_target="#modal",
-        ):
-            with tag.span(classes="icon-x"):
-                pass
-            text("Deny appeal")
-        with button(
-            variant="primary", size="sm", hx_get=approve_url, hx_target="#modal"
-        ):
-            with tag.span(classes="icon-check"):
-                pass
-            text("Approve appeal")
-
     # -- Dispute details ----------------------------------------------------
 
     def _render_dispute_summary(self, dispute: Dispute) -> None:
@@ -574,11 +503,7 @@ class SupportCaseSection:
             with tag.div(classes="flex flex-col gap-4 px-4 py-4"):
                 with self._fact("Amount at risk", "icon-banknote"):
                     with tag.span(classes="font-medium"):
-                        text(
-                            formatters.currency(
-                                dispute.amount + dispute.tax_amount, dispute.currency
-                            )
-                        )
+                        text(formatters.currency(dispute.amount, dispute.currency))
                 with self._fact("Reason", "icon-circle-question-mark"):
                     text(self._dispute_reason(dispute))
                 self._render_evidence_due(dispute)
@@ -1097,10 +1022,6 @@ class SupportCaseSection:
                 "bg-warning/10 border-l-2 border-warning rounded-2xl px-5 py-3.5 "
                 "text-base-content/80"
             )
-        if message.type == SupportCaseMessageType.appeal_approved:
-            return "bg-success/10 rounded-2xl px-5 py-3.5"
-        if message.type == SupportCaseMessageType.appeal_denied:
-            return "bg-error/10 rounded-2xl px-5 py-3.5"
         if message.author_kind == SupportCaseMessageAuthorKind.merchant:
             return "bg-info/10 rounded-2xl px-5 py-3.5"
         return "bg-base-200 rounded-2xl px-5 py-3.5"

@@ -22,7 +22,6 @@ from polar.models import Checkout, CustomerSeat, Order, Subscription
 from polar.models.checkout import CheckoutStatus
 
 from .queries import MetricQuery
-from .queries_tinybird import TinybirdQuery
 
 # `t` is the `timestamp` column of the `active_subscription_buckets` CTE built
 # in queries.py; `t.table.c` gives access to sibling columns (monthly_amount,
@@ -91,14 +90,23 @@ class SQLMetric(Metric, Protocol):
     ) -> ColumnElement[int] | ColumnElement[float]: ...
 
 
-class TinybirdMetric(Metric, Protocol):
-    query: ClassVar[TinybirdQuery]
+class ActivityQuery(StrEnum):
+    events = "events"
+    costs = "costs"
+    cancellations = "cancellations"
+    revenue = "revenue"
+
+
+class ActivityMetric(Metric, Protocol):
+    query: ClassVar[ActivityQuery]
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float: ...
 
 
 class MetaMetric(Metric, Protocol):
+    dependencies: ClassVar[list[str]]
+
     @classmethod
     def compute_from_period(cls, period: "MetricsPeriod") -> int | float: ...
 
@@ -139,6 +147,16 @@ class CommittedSubscriptionsMetric(SQLMetric):
         return cumulative_last(periods, cls.slug)
 
 
+def _monthly_revenue(
+    t: ColumnElement[datetime], condition: ColumnElement[bool]
+) -> ColumnElement[int]:
+    buckets = t.table.c
+    return case(
+        (func.bool_or(buckets.unpriced).filter(condition), None),
+        else_=func.coalesce(func.sum(buckets.monthly_amount).filter(condition), 0),
+    )
+
+
 class MonthlyRecurringRevenueMetric(SQLMetric):
     slug = "monthly_recurring_revenue"
     display_name = "Monthly Recurring Revenue"
@@ -149,9 +167,7 @@ class MonthlyRecurringRevenueMetric(SQLMetric):
     def get_sql_expression(
         cls, t: ColumnElement[datetime], i: TimeInterval, now: datetime
     ) -> ColumnElement[int]:
-        return func.coalesce(
-            func.sum(t.table.c.monthly_amount).filter(_not_in_trial(t, i)), 0
-        )
+        return _monthly_revenue(t, _not_in_trial(t, i))
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
@@ -168,12 +184,8 @@ class CommittedMonthlyRecurringRevenueMetric(SQLMetric):
     def get_sql_expression(
         cls, t: ColumnElement[datetime], i: TimeInterval, now: datetime
     ) -> ColumnElement[int]:
-        buckets = t.table.c
-        return func.coalesce(
-            func.sum(buckets.monthly_amount).filter(
-                and_(_not_in_trial(t, i), _not_ended_as_of_bucket(t, i))
-            ),
-            0,
+        return _monthly_revenue(
+            t, and_(_not_in_trial(t, i), _not_ended_as_of_bucket(t, i))
         )
 
     @classmethod
@@ -191,9 +203,7 @@ class TrialMonthlyRecurringRevenueMetric(SQLMetric):
     def get_sql_expression(
         cls, t: ColumnElement[datetime], i: TimeInterval, now: datetime
     ) -> ColumnElement[int]:
-        return func.coalesce(
-            func.sum(t.table.c.monthly_amount).filter(_in_trial(t, i)), 0
-        )
+        return _monthly_revenue(t, _in_trial(t, i))
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
@@ -210,12 +220,7 @@ class TrialCommittedMonthlyRecurringRevenueMetric(SQLMetric):
     def get_sql_expression(
         cls, t: ColumnElement[datetime], i: TimeInterval, now: datetime
     ) -> ColumnElement[int]:
-        return func.coalesce(
-            func.sum(t.table.c.monthly_amount).filter(
-                and_(_in_trial(t, i), _not_ended_as_of_bucket(t, i))
-            ),
-            0,
-        )
+        return _monthly_revenue(t, and_(_in_trial(t, i), _not_ended_as_of_bucket(t, i)))
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
@@ -338,7 +343,7 @@ class AverageRevenuePerUserMetric(SQLMetric):
         subscriber_count = func.count(t.table.c.customer_id.distinct()).filter(
             not_in_trial
         )
-        mrr = func.coalesce(func.sum(t.table.c.monthly_amount).filter(not_in_trial), 0)
+        mrr = _monthly_revenue(t, not_in_trial)
         return func.cast(
             case(
                 (subscriber_count == 0, 0),
@@ -403,8 +408,6 @@ class CashflowMetric(MetaMetric):
         return cumulative_sum(periods, cls.slug)
 
 
-# TODO: Move churn rate to Tinybird — extend the metrics_cancellations pipe
-# to compute the rolling 30-day window in ClickHouse instead of PG.
 class ChurnRateMetric(SQLMetric):
     slug = "churn_rate"
     display_name = "Churn Rate"
@@ -608,66 +611,66 @@ class LTVMetric(MetaMetric):
         return int(cumulative_last(periods, cls.slug))
 
 
-class OrdersMetric(TinybirdMetric):
+class OrdersMetric(ActivityMetric):
     slug = "orders"
     display_name = "Orders"
     type = MetricType.scalar
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class RevenueMetric(TinybirdMetric):
+class RevenueMetric(ActivityMetric):
     slug = "revenue"
     display_name = "Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.revenue
+    query = ActivityQuery.revenue
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class NetRevenueMetric(TinybirdMetric):
+class NetRevenueMetric(ActivityMetric):
     slug = "net_revenue"
     display_name = "Net Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.revenue
+    query = ActivityQuery.revenue
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CumulativeRevenueMetric(TinybirdMetric):
+class CumulativeRevenueMetric(ActivityMetric):
     slug = "cumulative_revenue"
     display_name = "Cumulative Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.revenue
+    query = ActivityQuery.revenue
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_last(periods, cls.slug)
 
 
-class NetCumulativeRevenueMetric(TinybirdMetric):
+class NetCumulativeRevenueMetric(ActivityMetric):
     slug = "net_cumulative_revenue"
     display_name = "Net Cumulative Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.revenue
+    query = ActivityQuery.revenue
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_last(periods, cls.slug)
 
 
-class AverageOrderValueMetric(TinybirdMetric):
+class AverageOrderValueMetric(ActivityMetric):
     slug = "average_order_value"
     display_name = "Average Order Value"
     type = MetricType.currency
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> float:
@@ -676,11 +679,11 @@ class AverageOrderValueMetric(TinybirdMetric):
         return revenue / total_orders if total_orders > 0 else 0.0
 
 
-class NetAverageOrderValueMetric(TinybirdMetric):
+class NetAverageOrderValueMetric(ActivityMetric):
     slug = "net_average_order_value"
     display_name = "Net Average Order Value"
     type = MetricType.currency
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> float:
@@ -689,251 +692,251 @@ class NetAverageOrderValueMetric(TinybirdMetric):
         return revenue / total_orders if total_orders > 0 else 0.0
 
 
-class OneTimeProductsMetric(TinybirdMetric):
+class OneTimeProductsMetric(ActivityMetric):
     slug = "one_time_products"
     display_name = "One-Time Products"
     type = MetricType.scalar
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class OneTimeProductsRevenueMetric(TinybirdMetric):
+class OneTimeProductsRevenueMetric(ActivityMetric):
     slug = "one_time_products_revenue"
     display_name = "One-Time Products Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class OneTimeProductsNetRevenueMetric(TinybirdMetric):
+class OneTimeProductsNetRevenueMetric(ActivityMetric):
     slug = "one_time_products_net_revenue"
     display_name = "One-Time Products Net Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class NewSubscriptionsMetric(TinybirdMetric):
+class NewSubscriptionsMetric(ActivityMetric):
     slug = "new_subscriptions"
     display_name = "New Subscriptions"
     type = MetricType.scalar
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class NewSubscriptionsRevenueMetric(TinybirdMetric):
+class NewSubscriptionsRevenueMetric(ActivityMetric):
     slug = "new_subscriptions_revenue"
     display_name = "New Subscriptions Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class NewSubscriptionsNetRevenueMetric(TinybirdMetric):
+class NewSubscriptionsNetRevenueMetric(ActivityMetric):
     slug = "new_subscriptions_net_revenue"
     display_name = "New Subscriptions Net Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class RenewedSubscriptionsMetric(TinybirdMetric):
+class RenewedSubscriptionsMetric(ActivityMetric):
     slug = "renewed_subscriptions"
     display_name = "Renewed Subscriptions"
     type = MetricType.scalar
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class RenewedSubscriptionsRevenueMetric(TinybirdMetric):
+class RenewedSubscriptionsRevenueMetric(ActivityMetric):
     slug = "renewed_subscriptions_revenue"
     display_name = "Renewed Subscriptions Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class RenewedSubscriptionsNetRevenueMetric(TinybirdMetric):
+class RenewedSubscriptionsNetRevenueMetric(ActivityMetric):
     slug = "renewed_subscriptions_net_revenue"
     display_name = "Renewed Subscriptions Net Revenue"
     type = MetricType.currency
-    query = TinybirdQuery.events
+    query = ActivityQuery.events
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CostsMetric(TinybirdMetric):
+class CostsMetric(ActivityMetric):
     slug = "costs"
     display_name = "Costs"
     type = MetricType.currency_sub_cent
-    query = TinybirdQuery.costs
+    query = ActivityQuery.costs
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CumulativeCostsMetric(TinybirdMetric):
+class CumulativeCostsMetric(ActivityMetric):
     slug = "cumulative_costs"
     display_name = "Cumulative Costs"
     type = MetricType.currency_sub_cent
-    query = TinybirdQuery.costs
+    query = ActivityQuery.costs
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_last(periods, cls.slug)
 
 
-class ActiveUserMetric(TinybirdMetric):
+class ActiveUserMetric(ActivityMetric):
     slug = "active_user_by_event"
     display_name = "Active User (By event)"
     type = MetricType.scalar
-    query = TinybirdQuery.costs
+    query = ActivityQuery.costs
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int:
-        return int(cumulative_last(periods, ActiveSubscriptionsMetric.slug))
+        return int(cumulative_last(periods, cls.slug))
 
 
-class CostPerUserMetric(TinybirdMetric):
+class CostPerUserMetric(ActivityMetric):
     slug = "cost_per_user"
     display_name = "Cost Per User"
     type = MetricType.currency_sub_cent
-    query = TinybirdQuery.costs
+    query = ActivityQuery.costs
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> float:
-        total_active_users = cumulative_last(periods, ActiveSubscriptionsMetric.slug)
+        total_active_users = cumulative_last(periods, ActiveUserMetric.slug)
         total_costs = sum(getattr(p, CostsMetric.slug) or 0 for p in periods)
         return total_costs / total_active_users if total_active_users > 0 else 0.0
 
 
-class CanceledSubscriptionsMetric(TinybirdMetric):
+class CanceledSubscriptionsMetric(ActivityMetric):
     slug = "canceled_subscriptions"
     display_name = "Canceled Subscriptions"
     type = MetricType.scalar
-    query = TinybirdQuery.cancellations
+    query = ActivityQuery.cancellations
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CanceledSubscriptionsCustomerServiceMetric(TinybirdMetric):
+class CanceledSubscriptionsCustomerServiceMetric(ActivityMetric):
     slug = "canceled_subscriptions_customer_service"
     display_name = "Canceled Subscriptions - Customer Service"
     type = MetricType.scalar
-    query = TinybirdQuery.cancellations
+    query = ActivityQuery.cancellations
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CanceledSubscriptionsLowQualityMetric(TinybirdMetric):
+class CanceledSubscriptionsLowQualityMetric(ActivityMetric):
     slug = "canceled_subscriptions_low_quality"
     display_name = "Canceled Subscriptions - Low Quality"
     type = MetricType.scalar
-    query = TinybirdQuery.cancellations
+    query = ActivityQuery.cancellations
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CanceledSubscriptionsMissingFeaturesMetric(TinybirdMetric):
+class CanceledSubscriptionsMissingFeaturesMetric(ActivityMetric):
     slug = "canceled_subscriptions_missing_features"
     display_name = "Canceled Subscriptions - Missing Features"
     type = MetricType.scalar
-    query = TinybirdQuery.cancellations
+    query = ActivityQuery.cancellations
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CanceledSubscriptionsSwitchedServiceMetric(TinybirdMetric):
+class CanceledSubscriptionsSwitchedServiceMetric(ActivityMetric):
     slug = "canceled_subscriptions_switched_service"
     display_name = "Canceled Subscriptions - Switched Service"
     type = MetricType.scalar
-    query = TinybirdQuery.cancellations
+    query = ActivityQuery.cancellations
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CanceledSubscriptionsTooComplexMetric(TinybirdMetric):
+class CanceledSubscriptionsTooComplexMetric(ActivityMetric):
     slug = "canceled_subscriptions_too_complex"
     display_name = "Canceled Subscriptions - Too Complex"
     type = MetricType.scalar
-    query = TinybirdQuery.cancellations
+    query = ActivityQuery.cancellations
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CanceledSubscriptionsTooExpensiveMetric(TinybirdMetric):
+class CanceledSubscriptionsTooExpensiveMetric(ActivityMetric):
     slug = "canceled_subscriptions_too_expensive"
     display_name = "Canceled Subscriptions - Too Expensive"
     type = MetricType.scalar
-    query = TinybirdQuery.cancellations
+    query = ActivityQuery.cancellations
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CanceledSubscriptionsUnusedMetric(TinybirdMetric):
+class CanceledSubscriptionsUnusedMetric(ActivityMetric):
     slug = "canceled_subscriptions_unused"
     display_name = "Canceled Subscriptions - Unused"
     type = MetricType.scalar
-    query = TinybirdQuery.cancellations
+    query = ActivityQuery.cancellations
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-class CanceledSubscriptionsOtherMetric(TinybirdMetric):
+class CanceledSubscriptionsOtherMetric(ActivityMetric):
     slug = "canceled_subscriptions_other"
     display_name = "Canceled Subscriptions - Other"
     type = MetricType.scalar
-    query = TinybirdQuery.cancellations
+    query = ActivityQuery.cancellations
 
     @classmethod
     def get_cumulative(cls, periods: Iterable["MetricsPeriod"]) -> int | float:
         return cumulative_sum(periods, cls.slug)
 
 
-METRICS_TINYBIRD: list[type[TinybirdMetric]] = [
+METRICS_ACTIVITY: list[type[ActivityMetric]] = [
     OrdersMetric,
     RevenueMetric,
     NetRevenueMetric,
@@ -1000,18 +1003,18 @@ METRICS_POST_COMPUTE: list[type[MetaMetric]] = [
 
 METRICS: list[type[Metric]] = [
     *METRICS_POSTGRES,
-    *METRICS_TINYBIRD,
+    *METRICS_ACTIVITY,
     *METRICS_POST_COMPUTE,
 ]
 
 __all__ = [
     "METRICS",
+    "METRICS_ACTIVITY",
     "METRICS_POSTGRES",
     "METRICS_POST_COMPUTE",
-    "METRICS_TINYBIRD",
+    "ActivityMetric",
     "MetaMetric",
     "Metric",
     "MetricType",
     "SQLMetric",
-    "TinybirdMetric",
 ]

@@ -177,7 +177,6 @@ async def create_metered_event_billing_entry(
             label="",
             amount=100,
             net_amount=100,
-            tax_amount=0,
             product_price=price,
         )
         order.items.append(order_item)
@@ -233,7 +232,6 @@ async def create_static_price_billing_entry(
             label="",
             amount=amount,
             net_amount=amount,
-            tax_amount=0,
             product_price=price,
         )
         order.items.append(order_item)
@@ -287,7 +285,6 @@ async def create_seat_change_billing_entry(
             label="",
             amount=amount,
             net_amount=amount,
-            tax_amount=0,
             product_price=price,
         )
         order.items.append(order_item)

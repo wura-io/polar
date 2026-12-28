@@ -9,7 +9,7 @@ from polar.integrations.aws.s3 import S3Service
 from polar.kit.db.postgres import AsyncSession
 from polar.models import CreditNote, CreditNoteItem, Refund
 from polar.models.credit_note import CreditNoteReason
-from polar.models.refund import RefundReason, RefundStatus
+from polar.models.refund import RefundStatus
 from polar.order.repository import OrderRepository
 
 from .generator import CreditNote as CreditNoteDocument
@@ -41,13 +41,6 @@ class CreditNoteBillingDetailsMissing(CreditNoteError):
         )
 
 
-class CreditNoteTaxIDMissing(CreditNoteError):
-    def __init__(self) -> None:
-        super().__init__(
-            "A customer VAT ID is required for a reverse charge correction.", 400
-        )
-
-
 class CreditNotePDFNotGenerated(CreditNoteError):
     def __init__(self) -> None:
         super().__init__("Credit note PDF has not been generated.", 404)
@@ -75,12 +68,6 @@ class CreditNoteService:
             or order.billing_address is None
         ):
             raise CreditNoteBillingDetailsMissing()
-        tax_id = order.tax_id
-        if refund.reason == RefundReason.vat_reverse_charge_correction:
-            tax_id = order.customer.tax_id
-            if tax_id is None:
-                raise CreditNoteTaxIDMissing()
-
         sequence = await CustomerRepository.from_session(
             session
         ).increment_credit_note_next_number(order.customer_id)
@@ -91,15 +78,12 @@ class CreditNoteService:
                 reason=CreditNoteReason(refund.reason),
                 currency=refund.currency,
                 amount=refund.amount,
-                tax_amount=refund.tax_amount,
                 billing_name=order.billing_name,
                 billing_address=order.billing_address.model_copy(deep=True),
-                tax_id=tax_id,
                 items=[
                     CreditNoteItem(
                         description=f"{refund.reason.replace('_', ' ').title()} for invoice {order.invoice_number}",
                         amount=refund.amount,
-                        tax_amount=refund.tax_amount,
                     )
                 ],
                 refunds=[refund],

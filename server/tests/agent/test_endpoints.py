@@ -8,7 +8,7 @@ from httpx2 import AsyncClient
 from pytest_mock import MockerFixture
 from sqlalchemy.orm import joinedload
 
-from polar.agent.auth_md import PRODUCTION_AUTH_MD, SANDBOX_AUTH_MD
+from polar.agent.auth_md import SANDBOX_AUTH_MD
 from polar.agent.identity_assertion import (
     IDENTITY_ASSERTION_TTL,
     decode_identity_assertion,
@@ -296,9 +296,6 @@ class TestConfirmClaim:
     ) -> None:
         posthog_mock = mocker.patch("polar.agent.service.posthog")
         enqueue_job_mock = mocker.patch("polar.organization.service.enqueue_job")
-        create_customer_mock = mocker.patch(
-            "polar.organization.service.polar_self_service.enqueue_create_customer"
-        )
         pre_claim_token = OAuth2Token(
             client_id=claim_agent.oauth2_client.client_id,
             token_type="bearer",
@@ -338,14 +335,6 @@ class TestConfirmClaim:
         )
         assert user_organization is not None
         assert user_organization.role == OrganizationRole.owner
-        create_customer_mock.assert_called_once_with(
-            organization_id=organization.id,
-            name=organization.name,
-            slug=organization.slug,
-            owner_external_id=str(user.id),
-            owner_email=user.email,
-            owner_name=user.full_name or user.email.split("@", 1)[0],
-        )
         enqueue_job_mock.assert_not_called()
 
         posthog_mock.agent_event.assert_called_once()
@@ -466,25 +455,24 @@ class TestAuthMd:
             (
                 Environment.sandbox,
                 [
-                    "This is Polar's sandbox",
+                    "own sandbox provider",
                     "POLAR_ENVIRONMENT=sandbox POLAR_ACCESS_TOKEN=",
                     "sandbox POLAR_ACCESS_TOKEN=<access_token> polar config publish",
                     "## Step 6: Go live",
-                    "When you finish testing here, remind the human",
-                    f"{PRODUCTION_AUTH_MD} from Step 1",
+                    "Sandbox credentials and test cards",
                 ],
                 ["/finance/account", "Step 0", SANDBOX_AUTH_MD],
             ),
             (
                 Environment.production,
                 [
-                    "/dashboard/<organization slug>/finance/account",
+                    "Your organization sells directly to its customers.",
                     "## Step 0: Start in the sandbox",
                     f"Follow {SANDBOX_AUTH_MD} now",
                     "```sh\nPOLAR_ACCESS_TOKEN=",
                     "\nPOLAR_ACCESS_TOKEN=<access_token> polar config publish --confirm",
                 ],
-                ["This is Polar's sandbox", "POLAR_ENVIRONMENT=sandbox", "Step 6"],
+                ["own sandbox provider", "POLAR_ENVIRONMENT=sandbox", "Step 6"],
             ),
         ],
     )

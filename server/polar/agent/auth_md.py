@@ -27,34 +27,17 @@ sandbox.
 
 """
 
-_SANDBOX_PAYMENTS = """\
-This is Polar's sandbox, for testing: checkout works right away with test cards, such as
-`4242 4242 4242 4242`, and no real money moves. Right after the claim, tell the human that taking
-real payments needs a production organization too: once they're done testing, you sign up for it
-the same way and they claim it like this one, with a Polar account (sandbox accounts don't carry
-over). See Step 6."""
+_SANDBOX_PAYMENTS = """Paid checkout requires the organization's own sandbox provider
+connection. For supported BRL purchases use the Asaas test card selector. No real money moves."""
 
-_PRODUCTION_PAYMENTS = Template("""\
-The organization is in test mode until the human completes Polar's account review: checkout only
-accepts free products and 100% discounts, so it can't take real money. Right after the claim, tell
-the human to complete the review at `${dashboard_url}/<organization slug>/finance/account`, where
-they provide their business details, verify their identity and connect a payout account. Only they
-can do it.""")
+_PRODUCTION_PAYMENTS = Template("""Your organization sells directly to its customers. A paid
+checkout requires a supported provider connected to the organization. Asaas cards are sandbox only.
+Check the organization's settings in `${dashboard_url}` before offering paid products.""")
 
-_GOING_LIVE = f"""\
-## Step 6: Go live
+_GOING_LIVE = """## Step 6: Go live
 
-When you finish testing here, remind the human that the sandbox can't take real payments and that
-going live is a separate step: a new sign-up, a second claim and Polar's account review.
-
-When the human has tested the integration and wants to take real payments, follow
-{PRODUCTION_AUTH_MD} from Step 1. Sign up there, recreate the products, benefits, meters and
-checkouts, and start a claim with the human's email. They claim it on polar.sh, signing in or
-creating an account there.
-
-Then switch the app to production: replace the sandbox organization access token with a
-production one (Step 5 there), and change the API URL or SDK server from
-`https://sandbox-api.polar.sh` to `https://api.polar.sh`.
+Verify provider support in the target environment first. Sandbox credentials and test cards
+cannot process real charges. Never send a provider secret to the browser.
 
 """
 

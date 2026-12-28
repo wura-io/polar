@@ -146,7 +146,7 @@ A free price stands alone. It can't be combined with seat-based or unit-based pr
 
 `price_amount` is in the currency's smallest unit, so `2000` is $20.00. Each currency has a minimum, such as $0.50 in USD and €0.50 in EUR, and a maximum of 999,999.99 in most currencies. 0 is always allowed. The per-currency limits are listed under `price_amount` in the [Create Product](/api-reference/current/products/create-product) reference.
 
-A product can have one fixed price per currency. See [Multiple payment currencies](/features/products#multiple-payment-currencies). Whether the amount includes tax depends on your [tax behavior](/features/tax-inclusive-pricing).
+A product can have one fixed price per currency. See [Multiple payment currencies](/features/products#multiple-payment-currencies). Paid checkout also requires a provider connection that supports that currency.
 
 ## Combine with other prices
 

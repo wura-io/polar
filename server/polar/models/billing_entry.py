@@ -82,11 +82,9 @@ class BillingEntry(RecordModel):
     direction: Mapped[BillingEntryDirection] = mapped_column(
         StringEnum(BillingEntryDirection), nullable=False
     )
-    amount: Mapped[int | None] = mapped_column(
-        "amount_v2", BigInteger, nullable=True, default=None
-    )
+    amount: Mapped[int | None] = mapped_column(BigInteger, nullable=True, default=None)
     discount_amount: Mapped[int | None] = mapped_column(
-        "discount_amount_v2", BigInteger, nullable=True, default=None
+        BigInteger, nullable=True, default=None
     )
     currency: Mapped[str | None] = mapped_column(String(3), nullable=True, default=None)
     customer_id: Mapped[UUID] = mapped_column(

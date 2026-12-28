@@ -26,7 +26,6 @@ def test_fixture_loading_matches_execution_mode(
     fixtures = tests / "fixtures"
     fixtures.mkdir(parents=True)
     (tests / "__init__.py").touch()
-    (tests / "tinybird-files.txt").touch()
     (tests / "conftest.py").write_text(
         (Path(__file__).parents[1] / "conftest.py").read_text()
     )

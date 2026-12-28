@@ -25,12 +25,10 @@ from polar.models.payment_method import SHARED_PAYMENT_TOKEN_TYPE
 from polar.models.subscription import SubscriptionStatus
 from polar.models.user_organization import OrganizationRole
 from polar.postgres import AsyncSession
-from polar.tax.tax_id import TaxIDFormat
 from polar.version import V2026_10, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_active_subscription,
     create_benefit,
     create_benefit_grant,
@@ -40,7 +38,6 @@ from tests.fixtures.random_objects import (
     create_order,
     create_organization,
     create_payment_method,
-    create_payment_transaction,
     create_product,
     create_subscription,
 )
@@ -486,7 +483,7 @@ class TestTopCustomers:
         assert json[1]["order_count"] == 1
 
     @pytest.mark.auth
-    async def test_multi_currency_converted_to_usd(
+    async def test_usd_ranking_excludes_non_usd_orders(
         self,
         save_fixture: SaveFixture,
         client: AsyncClient,
@@ -500,51 +497,16 @@ class TestTopCustomers:
         multi_currency_customer = await create_customer(
             save_fixture, organization=organization, email="multi@example.com"
         )
-        no_payment_customer = await create_customer(
-            save_fixture, organization=organization, email="balance@example.com"
-        )
         await create_order(
             save_fixture, customer=usd_customer, product=product, subtotal_amount=70_000
         )
-        krw_order = await create_order(
+        await create_order(
             save_fixture,
             customer=multi_currency_customer,
             product=product,
             subtotal_amount=826_090,
             currency="krw",
         )
-        await create_payment_transaction(
-            save_fixture,
-            order=krw_order,
-            amount=59_478,
-            presentment_currency="krw",
-            presentment_amount=826_090,
-            charge_id="KRW_CHARGE",
-        )
-        eur_order = await create_order(
-            save_fixture,
-            customer=multi_currency_customer,
-            product=product,
-            subtotal_amount=10_000,
-            currency="eur",
-        )
-        await create_payment_transaction(
-            save_fixture,
-            order=eur_order,
-            amount=11_000,
-            presentment_currency="eur",
-            presentment_amount=10_000,
-            exchange_rate=1.2,
-            charge_id="EUR_CHARGE",
-        )
-        await create_order(
-            save_fixture,
-            customer=no_payment_customer,
-            product=product,
-            subtotal_amount=500_000,
-            currency="krw",
-        )
-
         response = await client.get(
             "/v1/customers/top", params={"organization_id": str(organization.id)}
         )
@@ -554,280 +516,8 @@ class TestTopCustomers:
         assert [
             (item["id"], item["net_revenue"], item["order_count"]) for item in json
         ] == [
-            (str(no_payment_customer.id), 500_000, 1),
-            (str(multi_currency_customer.id), 59_478 + 12_000, 2),
             (str(usd_customer.id), 70_000, 1),
         ]
-
-    @pytest.mark.auth
-    async def test_balance_order_skips_closest_day_without_rate(
-        self,
-        save_fixture: SaveFixture,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-        product: Product,
-    ) -> None:
-        paying_customer = await create_customer(
-            save_fixture, organization=organization, email="paying@example.com"
-        )
-        balance_customer = await create_customer(
-            save_fixture, organization=organization, email="balance@example.com"
-        )
-        no_rate_customer = await create_customer(
-            save_fixture, organization=organization, email="no.rate@example.com"
-        )
-        for day, rate in ((1, 0.1), (3, 0.2), (6, 0.3)):
-            order = await create_order(
-                save_fixture,
-                customer=paying_customer,
-                product=product,
-                subtotal_amount=10_000,
-                currency="krw",
-                created_at=datetime(2026, 1, day, tzinfo=UTC),
-            )
-            await create_payment_transaction(
-                save_fixture,
-                order=order,
-                amount=int(10_000 * rate),
-                presentment_currency="krw",
-                presentment_amount=10_000,
-                exchange_rate=rate,
-                created_at=datetime(2026, 1, day, 1, tzinfo=UTC),
-                charge_id=f"KRW_CHARGE_{day}",
-            )
-        incomplete_order = await create_order(
-            save_fixture,
-            customer=paying_customer,
-            product=product,
-            subtotal_amount=10_000,
-            currency="krw",
-            created_at=datetime(2026, 1, 5, tzinfo=UTC),
-        )
-        await create_payment_transaction(
-            save_fixture,
-            order=incomplete_order,
-            amount=1_000,
-            presentment_currency="krw",
-            presentment_amount=0,
-            created_at=datetime(2026, 1, 5, 1, tzinfo=UTC),
-            charge_id="KRW_CHARGE_INCOMPLETE",
-        )
-        await create_order(
-            save_fixture,
-            customer=balance_customer,
-            product=product,
-            subtotal_amount=10_000,
-            currency="krw",
-            created_at=datetime(2026, 1, 5, tzinfo=UTC),
-        )
-        await create_order(
-            save_fixture,
-            customer=no_rate_customer,
-            product=product,
-            subtotal_amount=10_000,
-            currency="jpy",
-            created_at=datetime(2026, 1, 5, tzinfo=UTC),
-        )
-
-        response = await client.get(
-            "/v1/customers/top", params={"organization_id": str(organization.id)}
-        )
-
-        assert response.status_code == 200
-        balance_result = next(
-            item for item in response.json() if item["id"] == str(balance_customer.id)
-        )
-        assert balance_result["net_revenue"] == 3_000
-        no_rate_result = next(
-            item for item in response.json() if item["id"] == str(no_rate_customer.id)
-        )
-        assert no_rate_result["net_revenue"] == 10_000
-
-    @pytest.mark.auth
-    async def test_balance_order_uses_closest_payment_rate(
-        self,
-        save_fixture: SaveFixture,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-        product: Product,
-    ) -> None:
-        paying_customer = await create_customer(
-            save_fixture, organization=organization, email="paying@example.com"
-        )
-        balance_customer = await create_customer(
-            save_fixture, organization=organization, email="balance@example.com"
-        )
-        for hour, rate in ((9, 0.1), (10, 0.3)):
-            order = await create_order(
-                save_fixture,
-                customer=paying_customer,
-                product=product,
-                subtotal_amount=10_000,
-                currency="krw",
-                created_at=datetime(2026, 1, 5, hour, tzinfo=UTC),
-            )
-            await create_payment_transaction(
-                save_fixture,
-                order=order,
-                amount=int(10_000 * rate),
-                presentment_currency="krw",
-                presentment_amount=10_000,
-                exchange_rate=rate,
-                created_at=datetime(2026, 1, 5, hour, 1, tzinfo=UTC),
-                charge_id=f"KRW_CHARGE_{hour}",
-            )
-        await create_order(
-            save_fixture,
-            customer=balance_customer,
-            product=product,
-            subtotal_amount=10_000,
-            currency="krw",
-            created_at=datetime(2026, 1, 5, 12, tzinfo=UTC),
-        )
-
-        response = await client.get(
-            "/v1/customers/top", params={"organization_id": str(organization.id)}
-        )
-
-        assert response.status_code == 200
-        balance_result = next(
-            item for item in response.json() if item["id"] == str(balance_customer.id)
-        )
-        assert balance_result["net_revenue"] == 3_000
-
-    @pytest.mark.auth
-    async def test_balance_order_uses_closest_global_rate_outside_window(
-        self,
-        save_fixture: SaveFixture,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-        product: Product,
-    ) -> None:
-        paying_customer = await create_customer(
-            save_fixture, organization=organization, email="paying@example.com"
-        )
-        eur_balance_customer = await create_customer(
-            save_fixture, organization=organization, email="eur@example.com"
-        )
-        jpy_balance_customer = await create_customer(
-            save_fixture, organization=organization, email="jpy@example.com"
-        )
-        for currency, day, rate in (
-            ("eur", 8, 1.05),
-            ("eur", 18, 1.2),
-            ("jpy", 8, 0.0067),
-        ):
-            order = await create_order(
-                save_fixture,
-                customer=paying_customer,
-                product=product,
-                subtotal_amount=100_000,
-                currency=currency,
-                created_at=datetime(2026, 1, day, tzinfo=UTC),
-            )
-            await create_payment_transaction(
-                save_fixture,
-                order=order,
-                amount=int(100_000 * rate),
-                presentment_currency=currency,
-                presentment_amount=100_000,
-                exchange_rate=rate,
-                created_at=datetime(2026, 1, day, 1, tzinfo=UTC),
-                charge_id=f"{currency.upper()}_CHARGE_{day}",
-            )
-        await create_order(
-            save_fixture,
-            customer=eur_balance_customer,
-            product=product,
-            subtotal_amount=10_000,
-            currency="eur",
-            created_at=datetime(2026, 1, 10, 12, tzinfo=UTC),
-        )
-        await create_order(
-            save_fixture,
-            customer=jpy_balance_customer,
-            product=product,
-            subtotal_amount=100_000,
-            currency="jpy",
-            created_at=datetime(2026, 1, 10, 12, tzinfo=UTC),
-        )
-
-        response = await client.get(
-            "/v1/customers/top",
-            params={
-                "organization_id": str(organization.id),
-                "start": datetime(2026, 1, 10, tzinfo=UTC).isoformat(),
-                "end": datetime(2026, 1, 12, tzinfo=UTC).isoformat(),
-            },
-        )
-
-        assert response.status_code == 200
-        results = {item["id"]: item["net_revenue"] for item in response.json()}
-        assert results == {
-            str(eur_balance_customer.id): 10_500,
-            str(jpy_balance_customer.id): 670,
-        }
-
-    @pytest.mark.auth
-    async def test_balance_order_global_rate_ignores_unrecorded_rates(
-        self,
-        save_fixture: SaveFixture,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-        product: Product,
-    ) -> None:
-        paying_customer = await create_customer(
-            save_fixture, organization=organization, email="paying@example.com"
-        )
-        balance_customer = await create_customer(
-            save_fixture, organization=organization, email="balance@example.com"
-        )
-        for day, amount, exchange_rate in ((5, 5_000, None), (9, 2_000, 0.2)):
-            order = await create_order(
-                save_fixture,
-                customer=paying_customer,
-                product=product,
-                subtotal_amount=10_000,
-                currency="krw",
-                created_at=datetime(2026, 1, day, tzinfo=UTC),
-            )
-            await create_payment_transaction(
-                save_fixture,
-                order=order,
-                amount=amount,
-                presentment_currency="krw",
-                presentment_amount=10_000,
-                exchange_rate=exchange_rate,
-                created_at=datetime(2026, 1, day, 1, tzinfo=UTC),
-                charge_id=f"KRW_CHARGE_{day}",
-            )
-        await create_order(
-            save_fixture,
-            customer=balance_customer,
-            product=product,
-            subtotal_amount=10_000,
-            currency="krw",
-            created_at=datetime(2026, 1, 6, 12, tzinfo=UTC),
-        )
-
-        response = await client.get(
-            "/v1/customers/top",
-            params={
-                "organization_id": str(organization.id),
-                "start": datetime(2026, 1, 6, tzinfo=UTC).isoformat(),
-                "end": datetime(2026, 1, 7, tzinfo=UTC).isoformat(),
-            },
-        )
-
-        assert response.status_code == 200
-        balance_result = next(
-            item for item in response.json() if item["id"] == str(balance_customer.id)
-        )
-        assert balance_result["net_revenue"] == 2_000
 
     @pytest.mark.auth
     async def test_team_customer_without_email_uses_owner_avatar(
@@ -1018,8 +708,7 @@ class TestExternalAcrossOrganizations:
             external_id="cus_dup",
             email="a@example.com",
         )
-        other_account = await create_account(save_fixture, user)
-        other_organization = await create_organization(save_fixture, other_account)
+        other_organization = await create_organization(save_fixture)
         await save_fixture(UserOrganization(user=user, organization=other_organization))
         await create_customer(
             save_fixture,
@@ -1788,7 +1477,7 @@ class TestDeleteCustomerWithAnonymize:
         organization: Organization,
         user_organization: UserOrganization,
     ) -> None:
-        """Individual customers (no tax_id) should have name anonymized."""
+        """Customers should have name anonymized."""
         customer = await create_customer(
             save_fixture,
             organization=organization,
@@ -1817,42 +1506,6 @@ class TestDeleteCustomerWithAnonymize:
 
         # Customer should be marked as deleted
         assert deleted.deleted_at is not None
-
-    @pytest.mark.auth
-    async def test_business_customer_preserves_name(
-        self,
-        save_fixture: SaveFixture,
-        session: AsyncSession,
-        client: AsyncClient,
-        organization: Organization,
-        user_organization: UserOrganization,
-    ) -> None:
-        """Business customers (has tax_id) should have name preserved."""
-        customer = await create_customer(
-            save_fixture,
-            organization=organization,
-            email="business@example.com",
-            name="Acme Corp",
-            tax_id=("DE123456789", TaxIDFormat.eu_vat),
-        )
-
-        response = await client.delete(f"/v1/customers/{customer.id}?anonymize=true")
-
-        assert response.status_code == 204
-
-        # Verify by fetching directly from DB
-        deleted = await session.get(Customer, customer.id)
-        assert deleted is not None
-
-        # Email should be hashed
-        assert deleted.email is not None
-        assert deleted.email.endswith("@anonymized.polar.sh")
-
-        # Name should be PRESERVED for businesses
-        assert deleted.name == "Acme Corp"
-
-        # Tax ID should be PRESERVED
-        assert deleted.tax_id is not None
 
     @pytest.mark.auth
     async def test_preserves_external_id(

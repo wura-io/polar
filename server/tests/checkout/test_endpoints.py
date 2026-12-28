@@ -1,12 +1,9 @@
 import typing
 import uuid
 from datetime import timedelta
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from httpx2 import AsyncClient
-from pytest_mock import MockerFixture
 from sqlalchemy import event as sqlalchemy_event
 
 from polar.auth.models import AuthSubject
@@ -15,8 +12,7 @@ from polar.checkout.repository import CheckoutRepository
 from polar.checkout.schemas import CheckoutProductCreate
 from polar.checkout.service import checkout as checkout_service
 from polar.config import settings
-from polar.enums import SubscriptionRecurringInterval, TaxBehavior, TaxProcessor
-from polar.integrations.stripe.service import StripeService
+from polar.enums import SubscriptionRecurringInterval
 from polar.kit.trial import TrialInterval
 from polar.kit.utils import utc_now
 from polar.kit.versioning import APIVersion
@@ -38,13 +34,10 @@ from polar.models.organization import STATUS_CAPABILITIES, OrganizationStatus
 from polar.models.product_price import ProductPriceSeatUnit
 from polar.models.user_organization import OrganizationRole
 from polar.postgres import AsyncSession
-from polar.tax.calculation import TaxCalculationService
-from polar.tax.calculation.base import TaxabilityReason
 from polar.version import V2026_10, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_benefit,
     create_checkout,
     create_discount,
@@ -66,44 +59,6 @@ def api_prefix(request: pytest.FixtureRequest) -> str:
     return request.param
 
 
-@pytest.fixture(autouse=True)
-def stripe_service_mock(mocker: MockerFixture) -> MagicMock:
-    mock = MagicMock(spec=StripeService)
-    mock.get_confirmation_token.return_value = SimpleNamespace(
-        payment_method_preview=None
-    )
-    mocker.patch("polar.checkout.service.stripe_service", new=mock)
-    return mock
-
-
-@pytest.fixture(autouse=True)
-def calculate_tax_mock(mocker: MockerFixture) -> AsyncMock:
-    mock = mocker.patch(
-        "polar.checkout.service.tax_calculation_service", spec=TaxCalculationService
-    )
-    mock.calculate.return_value = (
-        {
-            "processor_id": "TAX_PROCESSOR_ID",
-            "amount": 0,
-            "tax_behavior": TaxBehavior.exclusive,
-            "tax_breakdown": [
-                {
-                    "rate_type": "percentage",
-                    "rate": 0.2,
-                    "display_name": "Tax",
-                    "country": "US",
-                    "state": None,
-                    "subdivision": None,
-                    "amount": 0,
-                    "taxability_reason": TaxabilityReason.standard_rated,
-                }
-            ],
-        },
-        TaxProcessor.numeral,
-    )
-    return mock.calculate
-
-
 @pytest.fixture
 async def checkout_open(
     save_fixture: SaveFixture, product_one_time: Product
@@ -121,10 +76,8 @@ async def webhook_endpoint(
 async def create_blocked_product(
     save_fixture: SaveFixture, auth_subject: AuthSubject[User]
 ) -> Product:
-    account = await create_account(save_fixture, auth_subject.subject)
     org = await create_organization(
         save_fixture,
-        account,
         name_prefix="blockedorg",
         status=OrganizationStatus.BLOCKED,
     )
@@ -1453,27 +1406,7 @@ class TestClientGet:
         assert response.status_code == 200
         assert response.json()["ucp"] == {
             "version": "2026-08-25",
-            "payment_handlers": {
-                "com.stripe.payments": [
-                    {
-                        "id": "stripe_payments",
-                        "version": "2026-06-25",
-                        "spec": "https://docs.stripe.com/agentic-commerce/protocols/ucp/stripe-payments-handler",
-                        "schema": "https://ucp.stripe.com/payments/2026-06-25/schema.json",
-                        "available_instruments": [
-                            {"type": "card"},
-                            {
-                                "type": "link",
-                                "config": {"business_profile": "profile_123"},
-                            },
-                        ],
-                        "config": {
-                            "environment": "testmode",
-                            "business_profile": "profile_123",
-                        },
-                    }
-                ]
-            },
+            "payment_handlers": {},
         }
 
     @pytest.mark.api_version(V2027_01)
@@ -1515,7 +1448,7 @@ class TestClientGet:
         response = await client.get(f"{api_prefix}/client/{checkout.client_secret}")
 
         assert response.status_code == 200
-        assert "com.stripe.payments" in response.json()["ucp"]["payment_handlers"]
+        assert response.json()["ucp"]["payment_handlers"] == {}
 
     @pytest.mark.api_version(V2027_01)
     async def test_ucp_payment_handlers_unset_profile(
@@ -1752,7 +1685,6 @@ class TestClientConfirm:
         self,
         api_prefix: str,
         customer_billing_address: dict[str, str],
-        stripe_service_mock: MagicMock,
         client: AsyncClient,
         checkout_open: Checkout,
     ) -> None:
@@ -1768,20 +1700,13 @@ class TestClientConfirm:
 
         assert response.status_code == 422
 
-    async def test_valid(
+    async def test_no_direct_route(
         self,
         api_prefix: str,
-        stripe_service_mock: MagicMock,
         client: AsyncClient,
         session: AsyncSession,
         checkout_open: Checkout,
     ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
         response = await client.post(
             f"{api_prefix}/client/{checkout_open.client_secret}/confirm",
             json={
@@ -1792,89 +1717,12 @@ class TestClientConfirm:
             },
         )
 
-        assert response.status_code == 200
-
-        json = response.json()
-        assert "customer_session_token" in json
-        assert "customer_signals" not in json
-
-        repository = CheckoutRepository.from_session(session)
-        checkout = await repository.get_by_id(checkout_open.id)
+        assert response.status_code == 403
+        checkout = await CheckoutRepository.from_session(session).get_by_id(
+            checkout_open.id
+        )
         assert checkout is not None
-        assert checkout.customer_signals == {
-            "ip_address": "127.0.0.1",
-            "ip_country": None,
-        }
-
-    async def test_confirm_with_discount_code(
-        self,
-        api_prefix: str,
-        save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
-        client: AsyncClient,
-        checkout_open: Checkout,
-        organization: Organization,
-    ) -> None:
-        await create_discount(
-            save_fixture,
-            type=DiscountType.percentage,
-            basis_points=5_000,
-            duration=DiscountDuration.once,
-            organization=organization,
-            code="TESTDISCOUNT50",
-        )
-
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-
-        response = await client.post(
-            f"{api_prefix}/client/{checkout_open.client_secret}/confirm",
-            json={
-                "customer_name": "Customer Name",
-                "customer_email": "customer@example.com",
-                "customer_billing_address": {"country": "FR"},
-                "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                "discount_code": "TESTDISCOUNT50",
-            },
-        )
-
-        assert response.status_code == 200
-
-        json = response.json()
-        assert json["discount"] is not None
-        assert json["discount"]["code"] == "TESTDISCOUNT50"
-
-    @pytest.mark.api_version(V2027_01)
-    async def test_product_price_id_ignored_2027_01(
-        self,
-        api_prefix: str,
-        stripe_service_mock: MagicMock,
-        client: AsyncClient,
-        checkout_open: Checkout,
-    ) -> None:
-        stripe_service_mock.create_customer.return_value = SimpleNamespace(
-            id="STRIPE_CUSTOMER_ID"
-        )
-        stripe_service_mock.create_payment_intent.return_value = SimpleNamespace(
-            id="STRIPE_INTENT_ID", client_secret="CLIENT_SECRET", status="succeeded"
-        )
-        response = await client.post(
-            f"{api_prefix}/client/{checkout_open.client_secret}/confirm",
-            json={
-                "customer_name": "Customer Name",
-                "customer_email": "customer@example.com",
-                "customer_billing_address": {"country": "FR"},
-                "confirmation_token_id": "CONFIRMATION_TOKEN_ID",
-                "product_id": str(checkout_open.product_id),
-                "product_price_id": str(uuid.uuid4()),
-            },
-        )
-
-        assert response.status_code == 200
+        assert checkout.status == CheckoutStatus.open
 
 
 @pytest.mark.anyio
@@ -1884,11 +1732,10 @@ class TestClientCancelPayment:
 
         assert response.status_code == 404
 
-    async def test_valid(
+    async def test_no_direct_route(
         self,
         api_prefix: str,
         save_fixture: SaveFixture,
-        stripe_service_mock: MagicMock,
         client: AsyncClient,
         product_one_time: Product,
     ) -> None:
@@ -1902,18 +1749,11 @@ class TestClientCancelPayment:
                 "intent_status": "requires_action",
             },
         )
-        stripe_service_mock.cancel_payment_intent.return_value = SimpleNamespace(
-            status="canceled"
-        )
-
         response = await client.post(
             f"{api_prefix}/client/{checkout.client_secret}/cancel-payment"
         )
 
-        assert response.status_code == 200
-        json = response.json()
-        assert json["status"] == "open"
-        assert "intent_client_secret" not in json["payment_processor_metadata"]
+        assert response.status_code == 403
 
 
 @pytest.mark.anyio

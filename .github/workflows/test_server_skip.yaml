@@ -44,7 +44,6 @@ jobs:
               "Server: Tests 🐍 (2/4)",
               "Server: Tests 🐍 (3/4)",
               "Server: Tests 🐍 (4/4)",
-              "Server: Tests 🐍 (Tinybird)",
             ];
             if (process.env.MIGRATIONS_LOCKED === "true") {
               checks.push("Server: No migrations");

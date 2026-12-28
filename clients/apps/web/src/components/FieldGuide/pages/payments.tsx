@@ -1,16 +1,5 @@
 import { MONO } from '../sheet'
-import {
-  LINE,
-  MID,
-  DIM,
-  BG,
-  HAIR,
-  DOTTED,
-  Anchor,
-  Callout,
-  Dimension,
-  Guide,
-} from '../kit'
+import { LINE, MID, DIM, BG, HAIR, DOTTED, Anchor, Callout } from '../kit'
 import { landscape } from './more'
 
 /**
@@ -104,7 +93,7 @@ const figure = (
       </g>
     ))}
     {box(PSP_X)}
-    {text(PSP_X + 12, Y + 16, 'STRIPE · charge', LINE, 'start')}
+    {text(PSP_X + 12, Y + 16, 'PSP · charge', LINE, 'start')}
     {rule(PSP_X, Y + 24)}
     {rows(PSP_X, CHARGE)}
     {text(PSP_X, Y - 12, 'YOUR PROCESSOR · THE PAYMENT', DIM, 'start')}
@@ -135,96 +124,17 @@ const figure = (
   </>
 )
 
-/**
- * Polar Billing, as one payment: a customer in Berlin pays €23.80, Polar splits it into the price and the VAT on it,
- * files the VAT in Germany and pays the price out to you. Polar's fee comes off the payout and is left out of the
- * figures, since it depends on the plan.
- */
-const PAY_X0 = 80,
-  PAY_X1 = 390
-const TOTAL = 23.8
-const xAt = (amount: number) => PAY_X0 + (amount / TOTAL) * (PAY_X1 - PAY_X0)
-const BAR_Y = 168,
-  BAR_H = 22,
-  OUT_Y = 236
-const SPLIT: [number, number, string, string, string][] = [
-  [0, 20, '€20.00', 'PAYOUT', 'to your bank'],
-  [20, TOTAL, '€3.80', 'VAT · 19%', 'filed in Germany'],
-]
-
-const morFigure = (
-  <>
-    {text(PAY_X0, BAR_Y - 44, 'customer · Berlin', DIM, 'start')}
-    {text(PAY_X1, BAR_Y - 44, 'pays €23.80', LINE, 'end')}
-    {SPLIT.map(([a, b, inside, out, to]) => {
-      const mid = (xAt(a) + xAt(b)) / 2
-      return (
-        <g key={out}>
-          <rect
-            x={xAt(a)}
-            y={BAR_Y}
-            width={xAt(b) - xAt(a)}
-            height={BAR_H}
-            fill={BG}
-            stroke={LINE}
-            strokeWidth={HAIR}
-          />
-          {text(mid, BAR_Y + 14, inside, LINE)}
-          <Guide a={[mid, BAR_Y + BAR_H + 4]} b={[mid, OUT_Y - 6]} />
-          <Anchor at={[mid, OUT_Y]} />
-          {text(mid, OUT_Y + 16, out)}
-          {text(mid, OUT_Y + 28, to, LINE)}
-        </g>
-      )
-    })}
-    <Dimension
-      a={[PAY_X0, BAR_Y - 10]}
-      b={[PAY_X1, BAR_Y - 10]}
-      text="POLAR · MERCHANT OF RECORD"
-      side={-8}
-    />
-  </>
-)
-
-export const polarBilling = landscape(
-  'm-mor',
-  'Polar Billing',
-  'Billing, payments and tax in one, with Polar as your merchant of record.',
-  'One payment through Polar as merchant of record: a customer in Berlin pays €23.80, Polar files the €3.80 of VAT in Germany and pays the €20.00 price out to you, less its fee, and handles the invoice, receipt, disputes and fraud screening.',
-  morFigure,
-  [
-    [
-      'One integration',
-      [
-        'Checkout, subscriptions, usage and payments come from the same place, with nothing to wire between a billing system and a payment processor.',
-      ],
-    ],
-    [
-      'Merchant of record',
-      [
-        'Polar is the seller on every transaction, so sales tax and VAT are calculated, collected and filed for you, wherever your customers are.',
-      ],
-    ],
-    [
-      'Less to run',
-      [
-        'Disputes, refunds, fraud screening and receipts are handled for you. You get paid out to your bank account.',
-      ],
-    ],
-  ],
-)
-
 export const psp = landscape(
   'm-psp',
   'Bring your own PSP',
   'Polar runs the billing. Payments go through the processor you choose.',
-  'One charge: Polar’s invoice for acme, a $20 plan and $6.50 of tokens, totals $26.50, and that amount is charged through Stripe, with Adyen or your own processor stacked behind it as the alternatives.',
+  'The order total matches the charge on your connected account.',
   figure,
   [
     [
       'Your processor',
       [
-        'Keep the payment processor you already have, Stripe, Adyen and others, along with the contracts and rates that come with it. Polar charges through it.',
+        'Connect a supported provider account for your organisation. The provider handles settlement.',
       ],
     ],
     [

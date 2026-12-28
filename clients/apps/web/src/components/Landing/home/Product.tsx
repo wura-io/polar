@@ -4,7 +4,6 @@ import { StaticImage } from '@/components/Image/StaticImage'
 import { Grid, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
 import { type ComponentType, useState } from 'react'
-import { Pipeline } from '../Pipeline'
 import { ChargeFigure } from '../story/ChargeFigure'
 import { UnderstandFigure } from '../story/UnderstandFigure'
 import { Heading, Section } from './kit'
@@ -39,7 +38,6 @@ const MetersFigure = () => (
   </Box>
 )
 
-/** The path one event takes through Polar, from the model call to the payout. */
 const PARTS: Part[] = [
   {
     id: 'meter',
@@ -61,13 +59,6 @@ const PARTS: Part[] = [
     title: 'Know your margin',
     subtitle: 'for every customer, not just on average.',
     Figure: UnderstandFigure,
-  },
-  {
-    id: 'sell',
-    name: 'Sell',
-    title: 'Polar is the merchant of record.',
-    subtitle: 'The liability lands on our name, not yours.',
-    Figure: Pipeline,
   },
 ]
 

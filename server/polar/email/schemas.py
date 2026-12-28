@@ -14,7 +14,6 @@ from pydantic import (
 )
 
 from polar.benefit.schemas import Benefit
-from polar.enums import TaxBehavior
 from polar.kit.visibility import Visibility
 from polar.models.user_organization import OrganizationRole
 from polar.notifications.notification import (
@@ -78,19 +77,8 @@ class EmailTemplate(StrEnum):
     notification_credits_granted = "notification_credits_granted"
     notification_file_flagged_malicious = "notification_file_flagged_malicious"
     domain_verification_lost = "domain_verification_lost"
-    merchant_migration_switch_ready = "merchant_migration_switch_ready"
     organization_email_verification = "organization_email_verification"
     chargeback_prevention_refund = "chargeback_prevention_refund"
-    polar_self_subscription_cancellation = "polar_self_subscription_cancellation"
-    polar_self_subscription_confirmation = "polar_self_subscription_confirmation"
-    polar_self_subscription_cycled = "polar_self_subscription_cycled"
-    polar_self_subscription_past_due = "polar_self_subscription_past_due"
-    polar_self_subscription_revoked = "polar_self_subscription_revoked"
-    polar_self_startup_program_welcome = "polar_self_startup_program_welcome"
-
-
-class SubscriptionEmail(SubscriptionBase):
-    tax_behavior: TaxBehavior | None
 
 
 def _filter_email_benefit_list(benefits: list[Benefit]) -> list[Benefit]:
@@ -363,9 +351,8 @@ class PaymentMethodExpirationReminderEmail(BaseModel):
 class SubscriptionPropsBase(EmailProps):
     organization: Organization
     product: ProductEmail
-    subscription: SubscriptionEmail
+    subscription: SubscriptionBase
     url: str
-    previous_billing_provider: str | None = None
 
 
 class SubscriptionCancellationProps(SubscriptionPropsBase): ...
@@ -609,19 +596,6 @@ class DomainVerificationLostEmail(BaseModel):
     props: DomainVerificationLostProps
 
 
-class MerchantMigrationSwitchReadyProps(EmailProps):
-    organization_name: str
-    source_platform: str
-    migration_url: str
-
-
-class MerchantMigrationSwitchReadyEmail(BaseModel):
-    template: Literal[EmailTemplate.merchant_migration_switch_ready] = (
-        EmailTemplate.merchant_migration_switch_ready
-    )
-    props: MerchantMigrationSwitchReadyProps
-
-
 class OrganizationEmailVerificationProps(EmailProps):
     code: str
     code_lifetime_minutes: int
@@ -655,77 +629,8 @@ class ChargebackPreventionRefundEmail(BaseModel):
     props: ChargebackPreventionRefundProps
 
 
-class PolarSelfSubscriptionConfirmationProps(EmailProps):
-    product_name: str
-
-
-class PolarSelfSubscriptionConfirmationEmail(BaseModel):
-    template: Literal[EmailTemplate.polar_self_subscription_confirmation] = (
-        EmailTemplate.polar_self_subscription_confirmation
-    )
-    props: PolarSelfSubscriptionConfirmationProps
-
-
-class PolarSelfSubscriptionCycledProps(EmailProps):
-    product_name: str
-
-
-class PolarSelfSubscriptionCycledEmail(BaseModel):
-    template: Literal[EmailTemplate.polar_self_subscription_cycled] = (
-        EmailTemplate.polar_self_subscription_cycled
-    )
-    props: PolarSelfSubscriptionCycledProps
-
-
-class PolarSelfSubscriptionCancellationProps(EmailProps):
-    product_name: str
-    ends_at: str | None = None
-
-
-class PolarSelfSubscriptionCancellationEmail(BaseModel):
-    template: Literal[EmailTemplate.polar_self_subscription_cancellation] = (
-        EmailTemplate.polar_self_subscription_cancellation
-    )
-    props: PolarSelfSubscriptionCancellationProps
-
-
-class PolarSelfSubscriptionPastDueProps(EmailProps):
-    product_name: str
-
-
-class PolarSelfSubscriptionPastDueEmail(BaseModel):
-    template: Literal[EmailTemplate.polar_self_subscription_past_due] = (
-        EmailTemplate.polar_self_subscription_past_due
-    )
-    props: PolarSelfSubscriptionPastDueProps
-
-
-class PolarSelfSubscriptionRevokedProps(EmailProps):
-    product_name: str
-
-
-class PolarSelfSubscriptionRevokedEmail(BaseModel):
-    template: Literal[EmailTemplate.polar_self_subscription_revoked] = (
-        EmailTemplate.polar_self_subscription_revoked
-    )
-    props: PolarSelfSubscriptionRevokedProps
-
-
-class PolarSelfStartupProgramWelcomeProps(EmailProps):
-    organization_name: str
-    billing_url: str
-
-
-class PolarSelfStartupProgramWelcomeEmail(BaseModel):
-    template: Literal[EmailTemplate.polar_self_startup_program_welcome] = (
-        EmailTemplate.polar_self_startup_program_welcome
-    )
-    props: PolarSelfStartupProgramWelcomeProps
-
-
 class OrganizationOffboardedProps(EmailProps):
     organization_name: str
-    account_url: str
 
 
 class OrganizationOffboardedEmail(BaseModel):
@@ -778,15 +683,8 @@ Email = Annotated[
     | NotificationCreditsGrantedEmail
     | NotificationFileFlaggedMaliciousEmail
     | DomainVerificationLostEmail
-    | MerchantMigrationSwitchReadyEmail
     | OrganizationEmailVerificationEmail
-    | ChargebackPreventionRefundEmail
-    | PolarSelfSubscriptionCancellationEmail
-    | PolarSelfSubscriptionConfirmationEmail
-    | PolarSelfSubscriptionCycledEmail
-    | PolarSelfSubscriptionPastDueEmail
-    | PolarSelfSubscriptionRevokedEmail
-    | PolarSelfStartupProgramWelcomeEmail,
+    | ChargebackPreventionRefundEmail,
     Discriminator("template"),
 ]
 

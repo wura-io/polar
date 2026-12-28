@@ -43,7 +43,6 @@ from polar.kit.schemas import SetSchemaReference
 from polar.kit.trial import TrialConfigurationMixin
 from polar.kit.visibility import Visibility, VisibilityMixin
 from polar.models.product_price import PRICES_ORDER_BY, ProductPriceAmountType
-from polar.tax.calculation import TaxCode
 
 from .product_price import ProductPrice
 
@@ -152,16 +151,8 @@ class Product(
         Integer, nullable=True, default=None
     )
 
-    is_tax_applicable: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True
-    )
     trial_payment_setup_required: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True
-    )
-    tax_code: Mapped[TaxCode] = mapped_column(
-        StringEnum(TaxCode),
-        nullable=False,
-        default=TaxCode.general_electronically_supplied_services,
     )
 
     organization_id: Mapped[UUID] = mapped_column(

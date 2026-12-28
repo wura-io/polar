@@ -24,17 +24,16 @@ import {
   FormLabel,
   FormMessage,
 } from '@polar-sh/ui/components/ui/form'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { toast } from '../Toast/use-toast'
 import { RefundReasonDisplay } from './utils'
 
 interface RefundModalProps {
   order: schemas['Order']
   hide: () => void
-  fullOnly: boolean
 }
 
-export const RefundModal = ({ order, hide, fullOnly }: RefundModalProps) => {
+export const RefundModal = ({ order, hide }: RefundModalProps) => {
   const t = useTranslations(DEFAULT_LOCALE)
   const maximumRefundAmount = order.refundable_amount
 
@@ -47,18 +46,8 @@ export const RefundModal = ({ order, hide, fullOnly }: RefundModalProps) => {
     },
   })
 
-  const amount = useWatch({ control: form.control, name: 'amount' }) ?? 0
-  const isMaximumRefund = amount === maximumRefundAmount
-  const canRefund = maximumRefundAmount > 0 && (!fullOnly || isMaximumRefund)
-  const previewTax = isMaximumRefund
-    ? order.refundable_tax_amount
-    : order.net_amount > 0
-      ? Math.min(
-          Math.round((amount * order.tax_amount) / order.net_amount),
-          order.refundable_tax_amount,
-        )
-      : 0
-  const previewTotal = amount + previewTax
+  const canRefund =
+    maximumRefundAmount > 0 && maximumRefundAmount === order.net_amount
 
   const createRefund = useCreateRefund()
 
@@ -102,11 +91,7 @@ export const RefundModal = ({ order, hide, fullOnly }: RefundModalProps) => {
         </Text>
       </InlineModalHeader>
       <Box flexDirection="column" gap="3xl" px="3xl" pb="5xl">
-        <Text color="muted">
-          {fullOnly
-            ? t('refunds.asaasFullOnly')
-            : 'You can refund in part or full. Your customer will see it on their bank statement in 5-10 days.'}
-        </Text>
+        <Text color="muted">{t('refunds.asaasFullOnly')}</Text>
 
         <Form {...form}>
           <Box
@@ -134,45 +119,15 @@ export const RefundModal = ({ order, hide, fullOnly }: RefundModalProps) => {
                 }}
                 render={({ field }) => (
                   <FormItem>
-                    <Box alignItems="center" justifyContent="between">
-                      <FormLabel>Amount (excl. tax)</FormLabel>
-                      {canRefund && !isMaximumRefund && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            form.setValue('amount', maximumRefundAmount, {
-                              shouldValidate: true,
-                              shouldDirty: true,
-                            })
-                          }
-                          className="dark:text-polar-400 dark:hover:text-polar-200 text-xs text-gray-500 underline hover:text-gray-900"
-                        >
-                          Refund fully
-                        </button>
-                      )}
-                    </Box>
+                    <FormLabel>Amount</FormLabel>
                     <FormControl>
                       <MoneyInput
                         placeholder={0}
                         currency={order.currency}
                         {...field}
-                        disabled={fullOnly}
+                        disabled
                       />
                     </FormControl>
-                    {amount > 0 && amount <= maximumRefundAmount && (
-                      <p className="dark:text-polar-400 text-xs text-gray-500">
-                        Customer will be refunded{' '}
-                        <span className="dark:text-polar-200 font-medium text-gray-900">
-                          {formatCurrency('compact')(
-                            previewTotal,
-                            order.currency,
-                          )}
-                        </span>{' '}
-                        ({formatCurrency('compact')(amount, order.currency)} +{' '}
-                        {formatCurrency('compact')(previewTax, order.currency)}{' '}
-                        tax)
-                      </p>
-                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -232,30 +187,6 @@ export const RefundModal = ({ order, hide, fullOnly }: RefundModalProps) => {
                 />
               )}
             </Box>
-            {!fullOnly && (
-              <Box
-                flexDirection="column"
-                backgroundColor="background-secondary"
-                gap="xs"
-                borderRadius="xl"
-                p="m"
-              >
-                <Text color="muted">
-                  The original payment processing fees stay deducted from your
-                  balance. No additional fees are charged for the refund itself.
-                </Text>
-                <Text color="muted">
-                  <a
-                    href="https://polar.sh/docs/features/refunds"
-                    className="underline hover:no-underline"
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    Learn more about refunds
-                  </a>
-                </Text>
-              </Box>
-            )}
             <Box
               gap="l"
               flexDirection={{ base: 'column', md: 'row-reverse' }}

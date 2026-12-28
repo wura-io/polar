@@ -147,7 +147,6 @@ def env_needs_sync() -> bool:
             "POLAR_STRIPE_SECRET_KEY",
             "POLAR_STRIPE_PUBLISHABLE_KEY",
             "POLAR_STRIPE_WEBHOOK_SECRET",
-            "POLAR_STRIPE_CONNECT_WEBHOOK_SECRET",
         )
     ):
         return True
@@ -371,28 +370,7 @@ def obtain_webhook_secret() -> str:
 
 
 def save_webhook_secret(webhook_secret: str) -> None:
-    """Store the `stripe listen` secret for both webhook endpoints.
-
-    One listener signs both the direct and the Connect endpoint, so both
-    secrets are the same value. Someone using dashboard endpoints instead has
-    two *different* secrets — leave those alone rather than clobber them.
-    """
-    secrets = read_secrets()
-    direct = secrets.get("POLAR_STRIPE_WEBHOOK_SECRET", "")
-    connect = secrets.get("POLAR_STRIPE_CONNECT_WEBHOOK_SECRET", "")
-    if direct != connect:
-        console.print(
-            "  [yellow]Kept your existing webhook secrets — they differ from each\n"
-            "  other, so they look like dashboard endpoints, not the CLI listener.[/yellow]"
-        )
-        return
-
-    update_secrets(
-        {
-            "POLAR_STRIPE_WEBHOOK_SECRET": webhook_secret,
-            "POLAR_STRIPE_CONNECT_WEBHOOK_SECRET": webhook_secret,
-        }
-    )
+    update_secrets({"POLAR_STRIPE_WEBHOOK_SECRET": webhook_secret})
     step_status(True, "Webhook secret", "saved")
 
 

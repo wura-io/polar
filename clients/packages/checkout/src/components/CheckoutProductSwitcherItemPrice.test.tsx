@@ -49,7 +49,7 @@ describe('CheckoutProductSwitcherItemPrice', () => {
   describe('seat-based price, selected', () => {
     const seatPrice = createSeatBasedPrice({ id: 'price_seat' })
 
-    it('shows netAmount when selected (current behavior, no tax)', () => {
+    it('shows netAmount when selected (current behavior)', () => {
       const checkout = createCheckout({
         net_amount: 3000,
         total_amount: 3000,
@@ -72,7 +72,6 @@ describe('CheckoutProductSwitcherItemPrice', () => {
     it('shows netAmount not totalAmount when tax present (current behavior)', () => {
       const checkout = createCheckout({
         net_amount: 3000,
-        tax_amount: 750,
         total_amount: 3750,
         product_price: seatPrice,
       })

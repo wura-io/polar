@@ -101,12 +101,9 @@ export const order: DeepPartial<schemas['OrderEmail']> = {
   subtotal_amount: 9900, // $99.00
   discount_amount: 1000, // $10.00 discount
   net_amount: 8900,
-  tax_amount: 712, // $7.12 tax
-  total_amount: 9612, // $96.12 total
-  applied_balance_amount: -500, // $5.00 credit applied
-  due_amount: 9112, // $91.12 due after credit
+  total_amount: 8900,
+  due_amount: 8900,
   refunded_amount: 0,
-  refunded_tax_amount: 0,
   currency: 'usd',
   billing_reason: 'purchase',
   billing_name: 'John Doe',

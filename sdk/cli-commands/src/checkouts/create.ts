@@ -151,10 +151,6 @@ export const command = Command.make(
           'customer_billing_address JSON: {"country": "AD" | "AE" | "AF" | "AG" | "AI" | ..., ...}',
         ),
       ),
-      customer_tax_id: nullableStringFlag('customer-tax-id').pipe(
-        Flag.optional,
-        Flag.withDescription('customer_tax_id'),
-      ),
       customer_metadata: jsonFlag('customer-metadata').pipe(
         Flag.optional,
         Flag.withDescription(
@@ -360,7 +356,6 @@ export const command = Command.make(
         customer_ip_address: config.input.customer_ip_address,
         customer_billing_name: config.input.customer_billing_name,
         customer_billing_address: config.input.customer_billing_address,
-        customer_tax_id: config.input.customer_tax_id,
         customer_metadata: config.input.customer_metadata,
         subscription_id: config.input.subscription_id,
         success_url: config.input.success_url,

@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from polar.event.repository import EventRepository
 from polar.kit.db.postgres import AsyncSession
-from polar.models import Account, Event, Organization
+from polar.models import Event, Organization
 from polar.models.event import EventSource
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import create_organization
@@ -51,9 +51,9 @@ async def _resolve(
 @pytest.mark.anyio
 class TestResolvePendingParents:
     async def test_render_nulls_uses_single_insert(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
         parent_id = uuid.uuid4()
         events = [
@@ -100,9 +100,9 @@ class TestResolvePendingParents:
         assert insert_count == 1
 
     async def test_no_pending_events(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         events = [_make_event(organization, "a"), _make_event(organization, "b")]
@@ -113,10 +113,10 @@ class TestResolvePendingParents:
         assert resolved == []
 
     async def test_parent_and_child_in_same_batch(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """Child references parent, both in the same batch."""
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         events = [
@@ -136,10 +136,10 @@ class TestResolvePendingParents:
         assert child.pending_parent_external_id is None
 
     async def test_three_level_hierarchy_in_same_batch(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """root → child → grandchild, all in one batch, inserted in reverse order."""
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         events = [
@@ -163,10 +163,10 @@ class TestResolvePendingParents:
         assert grandchild.root_id == root.id
 
     async def test_parent_already_in_db(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """Parent was inserted in a previous batch, child arrives later."""
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         # Batch 1: insert parent
@@ -190,10 +190,10 @@ class TestResolvePendingParents:
         assert child.root_id == parent.id
 
     async def test_child_arrives_before_parent_cross_batch(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """Child arrives first, stays pending. Parent arrives later, resolves it."""
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         # Batch 1: child arrives, parent doesn't exist yet
@@ -226,13 +226,13 @@ class TestResolvePendingParents:
         assert child.pending_parent_external_id is None
 
     async def test_deep_chain_cross_batch(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """
         OTEL-like scenario: grandchild, child, root arrive in three separate batches.
         grandchild and child stay pending until root arrives.
         """
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         # Batch 1: grandchild (both parent and root missing)
@@ -272,13 +272,13 @@ class TestResolvePendingParents:
         assert grandchild.root_id == root.id
 
     async def test_branching_hierarchy(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """
         Root with two children, each with a grandchild.
         All in one batch, out of order.
         """
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         events = [
@@ -306,13 +306,13 @@ class TestResolvePendingParents:
         assert by_ext["gc2"].root_id == root.id
 
     async def test_partial_chain_does_not_resolve(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """
         Grandchild is pending on child. Child arrives but is itself pending on
         a missing root. Neither should resolve — the chain doesn't reach a root.
         """
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         # Batch 1: grandchild, parent "child" doesn't exist yet
@@ -345,10 +345,10 @@ class TestResolvePendingParents:
         assert by_ext["child"].root_id is None
 
     async def test_parent_referenced_by_uuid(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """Parent referenced by UUID string instead of external_id."""
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         parent_id = uuid.uuid4()
@@ -376,9 +376,9 @@ class TestResolvePendingParents:
         assert by_ext["child"].root_id == parent_id
 
     async def test_parent_referenced_by_uuid_cross_batch(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         parent_id = uuid.uuid4()
@@ -413,9 +413,9 @@ class TestResolvePendingParents:
         assert by_ext["child"].pending_parent_external_id is None
 
     async def test_parent_referenced_by_urn_uuid_does_not_link(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         parent_id = uuid.uuid4()
@@ -442,12 +442,10 @@ class TestResolvePendingParents:
         self,
         save_fixture: SaveFixture,
         session: AsyncSession,
-        account: Account,
-        account_second: Account,
     ) -> None:
         """Events in different orgs with same external_id don't cross-resolve."""
-        org1 = await create_organization(save_fixture, account)
-        org2 = await create_organization(save_fixture, account_second)
+        org1 = await create_organization(save_fixture)
+        org2 = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         events = [
@@ -465,10 +463,10 @@ class TestResolvePendingParents:
         assert by_ext_org1["child"].root_id is None
 
     async def test_returns_only_newly_resolved_ids(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """Return value contains only the IDs of events that were resolved."""
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         events = [
@@ -500,13 +498,13 @@ class TestResolvePendingParents:
         assert standalone.root_id == standalone.id
 
     async def test_self_referential_event_is_not_its_own_parent(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """
         An event whose external_id == pending_parent_external_id must not
         resolve itself as its own parent.
         """
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         events = [_make_event(organization, "self", pending_parent_external_id="self")]
@@ -521,10 +519,10 @@ class TestResolvePendingParents:
         assert self_event.root_id is None
 
     async def test_unrelated_batch_leaves_orphans_pending(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """Children whose parent never arrived stay pending through other batches."""
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         orphan_ids, _ = await repository.insert_batch(
@@ -562,13 +560,13 @@ class TestResolvePendingParents:
             assert orphan.root_id is None
 
     async def test_resolves_both_directions_next_to_orphans(
-        self, save_fixture: SaveFixture, session: AsyncSession, account: Account
+        self, save_fixture: SaveFixture, session: AsyncSession
     ) -> None:
         """
         One batch adopts a child already waiting in the database and attaches its
         own child to a parent already there, while unrelated orphans stay pending.
         """
-        organization = await create_organization(save_fixture, account)
+        organization = await create_organization(save_fixture)
         repository = EventRepository.from_session(session)
 
         earlier_ids, _ = await repository.insert_batch(

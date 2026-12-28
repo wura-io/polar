@@ -1383,13 +1383,13 @@ class TestUpdateProductProrations:
 
 @pytest.mark.anyio
 class TestDiscountExpiryOnUpdate:
+    @pytest.fixture(autouse=True)
+    def mock_payment(self, mocker: MockerFixture) -> None:
+        mocker.patch.object(order_service, "_collect_subscription_order")
+
     # July 2 is exactly halfway through the 2024 calendar year.
     period_start = datetime(2024, 1, 1, tzinfo=UTC)
     change_time = datetime(2024, 7, 2, tzinfo=UTC)
-
-    @pytest.fixture(autouse=True)
-    def mock_payment(self, mocker: MockerFixture) -> None:
-        mocker.patch.object(order_service, "trigger_payment")
 
     @pytest.mark.parametrize(
         (

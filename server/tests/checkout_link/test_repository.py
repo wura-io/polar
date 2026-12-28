@@ -12,7 +12,7 @@ from polar.kit.db.postgres import (
     create_async_engine,
     create_async_sessionmaker,
 )
-from polar.models import Account, CheckoutLink, Organization, Product, User
+from polar.models import CheckoutLink, Organization, Product, User
 from polar.postgres import AsyncSession
 from tests.fixtures.database import (
     SaveFixture,
@@ -20,7 +20,6 @@ from tests.fixtures.database import (
     save_fixture_factory,
 )
 from tests.fixtures.random_objects import (
-    create_account,
     create_checkout_link,
     create_organization,
     create_product,
@@ -109,8 +108,7 @@ class TestArchiveProductConcurrency:
         async with sessionmaker() as setup_session:
             save_fixture = save_fixture_factory(setup_session)
             user = await create_user(save_fixture)
-            account = await create_account(save_fixture, user)
-            organization = await create_organization(save_fixture, account)
+            organization = await create_organization(save_fixture)
             products = [
                 await create_product(
                     save_fixture,
@@ -152,9 +150,6 @@ class TestArchiveProductConcurrency:
                 )
                 await cleanup_session.execute(
                     delete(Organization).where(Organization.id == organization.id)
-                )
-                await cleanup_session.execute(
-                    delete(Account).where(Account.id == account.id)
                 )
                 await cleanup_session.execute(delete(User).where(User.id == user.id))
                 await cleanup_session.commit()

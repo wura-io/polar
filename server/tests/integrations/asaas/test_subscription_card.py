@@ -18,8 +18,6 @@ from polar.config import settings
 from polar.enums import (
     PaymentProcessor,
     SubscriptionRecurringInterval,
-    TaxBehavior,
-    TaxProcessor,
 )
 from polar.exceptions import BadRequest, NotPermitted, PolarTaskError
 from polar.external_event.service import external_event as external_event_service
@@ -52,6 +50,7 @@ from polar.payment_method.service import payment_method as payment_method_servic
 from polar.postgres import AsyncSession
 from polar.redis import Redis
 from polar.subscription.repository import SubscriptionRepository
+from polar.subscription.service import subscription as subscription_service
 from polar.subscription.tasks import subscription_cycle
 from polar.version import V2027_01
 from polar.worker import RedisMiddleware, SQLAlchemyMiddleware
@@ -94,6 +93,7 @@ async def recurring_checkout(
     processor, connection_id = await asaas_connection.resolve_checkout(
         session, organization.id, "brl"
     )
+    assert processor is PaymentProcessor.asaas
     product = await create_product(
         save_fixture,
         organization=organization,
@@ -251,7 +251,6 @@ class TestPortalRenewal:
                 **checkout.payment_processor_metadata,
                 "asaas_auto_renew": "true",
             }
-        checkout.product.is_tax_applicable = False
         discount = await create_discount(
             save_fixture,
             organization=organization,
@@ -278,14 +277,10 @@ class TestPortalRenewal:
             subscription=sub,
         )
         jobs = mocker.patch("polar.order.service.enqueue_job")
-        wallet = mocker.patch(
-            "polar.order.service.wallet_service.get_billing_wallet_balance"
-        )
         order = await order_service.create_subscription_order(
             session, sub, OrderBillingReasonInternal.subscription_cycle
         )
         await session.flush()
-        wallet.assert_not_awaited()
         assert not any(
             call.args[0] == "order.trigger_payment" for call in jobs.call_args_list
         )
@@ -310,7 +305,7 @@ class TestPortalRenewal:
         assert sub.past_due_at is not None
         assert order.next_payment_attempt_at == sub.past_due_deadline
         stripe_card = await create_payment_method(save_fixture, customer)
-        await order_service.schedule_retry_for_past_due_orders(
+        await subscription_service.update_payment_method_from_new_default(
             session, customer, stripe_card
         )
         assert sub.payment_method_id == method.id
@@ -475,27 +470,8 @@ class TestPlanChange:
             recurring_interval=SubscriptionRecurringInterval.month,
             prices=[(price, "brl")],
         )
-        target.is_tax_applicable = scenario == "paid"
         if scenario == "paid":
             customer.billing_address = Address.model_validate({"country": "BR"})
-            sub.tax_behavior = TaxBehavior.exclusive
-            calculate = mocker.patch(
-                "polar.order.amounts.tax_calculation_service.calculate",
-                return_value=(
-                    {
-                        "processor_id": "tax_calculation",
-                        "amount": 100,
-                        "currency": "brl",
-                        "tax_behavior": TaxBehavior.exclusive,
-                        "tax_breakdown": [],
-                    },
-                    TaxProcessor.stripe,
-                ),
-            )
-            record = mocker.patch(
-                "polar.order.service.tax_calculation_service.record",
-                return_value=("tax_record", TaxProcessor.stripe),
-            )
         await session.flush()
         path = f"/v1/subscriptions/{sub.id}"
         body = {"product_id": str(target.id), "proration_behavior": "invoice"}
@@ -518,7 +494,6 @@ class TestPlanChange:
             assert response.json()["product_id"] == str(target.id)
             assert order.paid
             assert order.total_amount == 0
-            assert order.applied_balance_amount == 0
             assert attempt is None
             if scenario in {"revoke", "end_cycle"}:
                 entries = BillingEntryRepository.from_session(session)
@@ -566,7 +541,6 @@ class TestPlanChange:
                     assert len(invoices) == expected_count
                     cycle = max(invoices, key=lambda item: item.created_at)
                     assert cycle.due_amount == due
-                    assert cycle.applied_balance_amount == 0
                     payment = await PaymentRepository.from_session(
                         session
                     ).get_pending_asaas_renewal(cycle.id)
@@ -574,7 +548,7 @@ class TestPlanChange:
             return
         assert response.json()["product_id"] == str(previous)
         assert response.json()["pending_update"]["product_id"] == str(target.id)
-        assert order.due_amount == (1100 if scenario == "paid" else 1000)
+        assert order.due_amount == 1000
         assert attempt is not None
         assert (await client.patch(path, json=body)).status_code == 409
         assert (await client.delete(path)).status_code == 409
@@ -616,12 +590,10 @@ class TestPlanChange:
         )
         await renewal(attempt.id)
         if scenario == "paid":
-            assert calculate.call_args.args[1:3] == ("brl", 1000)
-            assert json.loads(create.call_args.args[0].content)["value"] == 11
-            record.assert_not_awaited()
+            assert json.loads(create.call_args.args[0].content)["value"] == 10
             pending.update(
                 status="CONFIRMED",
-                netValue=10.5,
+                netValue=9.5,
                 creditCard={"creditCardNumber": "2220", "creditCardBrand": "VISA"},
             )
             lookup.return_value = httpx2.Response(
@@ -633,10 +605,6 @@ class TestPlanChange:
         pay.assert_called_once()
         (order,) = await orders.get_all_by_subscription(sub.id)
         assert order.payment_lock_acquired_at is None
-        if scenario == "paid":
-            record.assert_awaited_once()
-            assert record.call_args.kwargs["tax_amount"] == 100
-            assert order.tax_transaction_processor_id == "tax_record"
         assert order.status == (
             OrderStatus.paid if scenario == "paid" else OrderStatus.void
         )
@@ -878,7 +846,7 @@ class TestRenewal:
         with pytest.raises(Retry):
             await renewal(attempt.id)
         await session.refresh(attempt)
-        assert attempt.processor_id == "pay_cycle"
+        assert attempt.asaas_payment_id == "pay_cycle"
         assert attempt.processor_metadata["debit_submitted"]
         assert attempt.status == PaymentStatus.pending
         confirmed = {
@@ -1040,7 +1008,7 @@ class TestRenewal:
         assert retry is not None
         queued.assert_called_once_with("asaas.renewal", retry.id)
         assert retry.trigger == PaymentTrigger.retry_customer
-        assert retry.processor_id == pending["id"]
+        assert retry.asaas_payment_id == pending["id"]
         assert retry.processor_metadata["charge_reference"] == str(automatic_attempt.id)
         pay.return_value = httpx2.Response(200)
         await renewal(retry.id)
@@ -1260,7 +1228,7 @@ class TestRenewal:
                 await renewal(attempt.id)
             await session.refresh(attempt)
             assert attempt.status == PaymentStatus.pending
-            assert attempt.processor_id == "pay_renewal"
+            assert attempt.asaas_payment_id == "pay_renewal"
             post.assert_called_once()
             return
         if scenario == "webhook":
@@ -1292,7 +1260,7 @@ class TestRenewal:
         assert order.status == OrderStatus.paid
         assert order.invoice_number == "INV-1"
         assert order.payment_lock_acquired_at is None
-        assert attempt.processor_id == "pay_renewal"
+        assert attempt.asaas_payment_id == "pay_renewal"
         assert attempt.processor_metadata["net_amount"] == 2400
         assert (
             len(

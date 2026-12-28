@@ -104,6 +104,10 @@ class DisputeAlertProcessor(StrEnum):
 
 class Dispute(RecordModel):
     __tablename__ = "disputes"
+    lost_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    recovered_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    gateway_fee_amount: Mapped[int | None] = mapped_column(BigInteger)
+    gateway_fee_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     __table_args__ = (
         UniqueConstraint("payment_processor", "payment_processor_id"),
         UniqueConstraint("dispute_alert_processor", "dispute_alert_processor_id"),
@@ -113,7 +117,6 @@ class Dispute(RecordModel):
         StringEnum(DisputeStatus), nullable=False
     )
     amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    tax_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
 
     payment_processor: Mapped[PaymentProcessor | None] = mapped_column(

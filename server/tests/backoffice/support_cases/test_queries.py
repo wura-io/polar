@@ -1,5 +1,5 @@
 """Tests for the shared backoffice support-case list query — the polymorphic
-join that resolves an organization for both appeal and dispute cases."""
+join that resolves an organization for dispute cases."""
 
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -25,7 +25,6 @@ from polar.models.support_case import (
 from polar.postgres import AsyncSession
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_appeal_case,
     create_dispute_case,
 )
 
@@ -37,7 +36,7 @@ async def _rows(session: AsyncSession, **kwargs: object) -> list[Row]:
 
 @pytest.mark.anyio
 class TestCasesStatement:
-    async def test_returns_both_case_types_for_organization(
+    async def test_returns_only_disputes_for_organization(
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
@@ -45,7 +44,6 @@ class TestCasesStatement:
         customer: Customer,
         product: Product,
     ) -> None:
-        appeal = await create_appeal_case(save_fixture, organization)
         dispute = await create_dispute_case(
             save_fixture, organization, customer, product
         )
@@ -53,16 +51,12 @@ class TestCasesStatement:
         rows = await _rows(session, organization_id=organization.id)
 
         by_id = {row[0].id: row for row in rows}
-        assert appeal.id in by_id
         assert dispute.id in by_id
-        # Each row resolves to the owning organization, regardless of type.
         for case, org, is_open, *_rest in rows:
             assert org.id == organization.id
             assert is_open is True
-        assert by_id[appeal.id][0].type == SupportCaseType.review_appeal
         assert by_id[dispute.id][0].type == SupportCaseType.dispute
         assert by_id[dispute.id][6] == DisputeStatus.needs_response
-        assert by_id[appeal.id][6] is None
 
     async def test_assignment_filters_use_backoffice_identity(
         self,
@@ -71,8 +65,10 @@ class TestCasesStatement:
         organization: Organization,
         backoffice_user: BackofficeUser,
         user: User,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         case.backoffice_assigned_user = backoffice_user
         await save_fixture(case)
 
@@ -97,7 +93,6 @@ class TestCasesStatement:
         customer: Customer,
         product: Product,
     ) -> None:
-        await create_appeal_case(save_fixture, organization)
         dispute = await create_dispute_case(
             save_fixture, organization, customer, product
         )
@@ -118,7 +113,6 @@ class TestCasesStatement:
         customer: Customer,
         product: Product,
     ) -> None:
-        appeal = await create_appeal_case(save_fixture, organization)
         countered = await create_dispute_case(
             save_fixture, organization, customer, product, payment_processor_id="a"
         )
@@ -133,7 +127,7 @@ class TestCasesStatement:
         silent = await create_dispute_case(
             save_fixture, organization, customer, product, payment_processor_id="c"
         )
-        for case in (appeal, countered, submitted):
+        for case in (countered, submitted):
             await save_fixture(
                 SupportCaseMessage(
                     case=case,
@@ -146,7 +140,6 @@ class TestCasesStatement:
         rows = await _rows(session, organization_id=organization.id)
 
         needs_action = {row[0].id: row[9] for row in rows}
-        assert needs_action[appeal.id]
         assert needs_action[countered.id]
         assert not needs_action[submitted.id]
         assert not needs_action[silent.id]
@@ -154,7 +147,7 @@ class TestCasesStatement:
         filtered = await _rows(
             session, organization_id=organization.id, status="needs_action"
         )
-        assert {row[0].id for row in filtered} == {appeal.id, countered.id}
+        assert {row[0].id for row in filtered} == {countered.id}
 
     async def test_closed_case_excluded_by_open_status(
         self,
@@ -256,7 +249,6 @@ class TestCasesStatementEvidenceDueSort:
         product: Product,
     ) -> None:
         now = datetime.now(UTC)
-        appeal = await create_appeal_case(save_fixture, organization)
         later = await create_dispute_case(
             save_fixture,
             organization,
@@ -288,7 +280,7 @@ class TestCasesStatementEvidenceDueSort:
         ids = [row[0].id for row in rows]
         assert ids[:2] == [soon.id, later.id]
         # Rows without a deadline sink to the bottom instead of disappearing.
-        assert set(ids[2:]) == {undated.id, appeal.id}
+        assert set(ids[2:]) == {undated.id}
 
     async def test_resolved_past_due_dispute_sorts_first_and_exposes_fields(
         self,
@@ -330,7 +322,7 @@ class TestCasesStatementEvidenceDueSort:
 
 @pytest.mark.anyio
 class TestCasesStatementAmountSort:
-    async def test_orders_by_largest_dispute_with_appeals_last(
+    async def test_orders_by_largest_dispute(
         self,
         session: AsyncSession,
         save_fixture: SaveFixture,
@@ -338,7 +330,6 @@ class TestCasesStatementAmountSort:
         customer: Customer,
         product: Product,
     ) -> None:
-        appeal = await create_appeal_case(save_fixture, organization)
         small = await create_dispute_case(
             save_fixture,
             organization,
@@ -358,7 +349,7 @@ class TestCasesStatementAmountSort:
 
         rows = await _rows(session, organization_id=organization.id, sort="amount")
 
-        assert [row[0].id for row in rows] == [large.id, small.id, appeal.id]
+        assert [row[0].id for row in rows] == [large.id, small.id]
 
 
 @pytest.mark.anyio
@@ -371,7 +362,13 @@ class TestCasesStatementOpenedSort:
         customer: Customer,
         product: Product,
     ) -> None:
-        older = await create_appeal_case(save_fixture, organization)
+        older = await create_dispute_case(
+            save_fixture,
+            organization,
+            customer,
+            product,
+            payment_processor_id="dp_older",
+        )
         older.created_at = datetime.now(UTC) - timedelta(days=3)
         await save_fixture(older)
         newer = await create_dispute_case(save_fixture, organization, customer, product)
@@ -429,7 +426,6 @@ class TestCasesStatementQueueFilters:
             past_due=True,
             payment_processor_id="STRIPE_DISPUTE_LOST",
         )
-        await create_appeal_case(save_fixture, organization)
 
         soon_rows = await _rows(session, organization_id=organization.id, due="soon")
         overdue_rows = await _rows(
@@ -469,7 +465,6 @@ class TestCasesStatementQueueFilters:
             product,
             payment_processor_id="STRIPE_DISPUTE_OPEN",
         )
-        appeal = await create_appeal_case(save_fixture, organization)
 
         by_status = await _rows(
             session, organization_id=organization.id, dispute_status="lost"
@@ -480,7 +475,7 @@ class TestCasesStatementQueueFilters:
 
         assert [row[0].id for row in by_status] == [lost.id]
         assert [row[0].id for row in by_dispute_id] == [open_dispute.id]
-        assert {row[0].id for row in by_slug} == {lost.id, open_dispute.id, appeal.id}
+        assert {row[0].id for row in by_slug} == {lost.id, open_dispute.id}
         assert by_wildcard == []
 
 

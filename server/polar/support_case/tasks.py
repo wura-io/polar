@@ -14,13 +14,12 @@ from polar.email.sender import enqueue_email_template
 from polar.exceptions import PolarTaskError
 from polar.file.s3 import S3_SERVICES
 from polar.kit.utils import utc_now
-from polar.models import File, Organization
+from polar.models import File
 from polar.models.file import FileServiceTypes
 from polar.models.support_case import (
     DisputeSupportCase,
     SupportCase,
     SupportCaseMessageAuthorKind,
-    SupportCaseType,
 )
 from polar.observability.task_logging import LoggableField
 from polar.postgres import AsyncSession
@@ -54,20 +53,6 @@ class SupportCaseAttachmentsNotFound(SupportCaseTaskError):
         super().__init__(message)
 
 
-# Recipient-facing label per case type, so the email copy stays generic.
-_CASE_LABELS: dict[SupportCaseType, str] = {
-    SupportCaseType.review_appeal: "appeal",
-    SupportCaseType.dispute: "dispute",
-}
-
-
-def _case_dashboard_path(case: SupportCase, organization: Organization) -> str:
-    """Deep-link the notification to where the merchant reads this case's thread."""
-    if isinstance(case, DisputeSupportCase):
-        return organization.dashboard_path(f"/sales/disputes/{case.dispute_id}")
-    return organization.dashboard_path("/finance/account")
-
-
 @actor(
     actor_name="support_case.notify_organization_of_new_message",
 )
@@ -94,7 +79,7 @@ async def notify_organization_of_new_message(
         return
 
     case = await SupportCaseRepository.from_session(session).get_by_id(message.case_id)
-    if case is None:
+    if not isinstance(case, DisputeSupportCase):
         return
     members = await user_organization_service.list_by_org(session, case.organization_id)
     if not members:
@@ -102,8 +87,10 @@ async def notify_organization_of_new_message(
     organization = members[0].organization
     recipients = [member.user.email for member in members]
 
-    case_label = _CASE_LABELS.get(case.type, "support case")
-    url = settings.generate_frontend_url(_case_dashboard_path(case, organization))
+    case_label = "dispute"
+    url = settings.generate_frontend_url(
+        organization.dashboard_path(f"/sales/disputes/{case.dispute_id}")
+    )
     subject = f"Update on your {case_label} · {organization.display_name}"
 
     for email in recipients:

@@ -15,7 +15,6 @@ from polar.auth.models import AuthSubject
 from polar.auth.scope import Scope
 from polar.config import settings
 from polar.enums import SubscriptionRecurringInterval
-from polar.integrations.tinybird.service import DATASOURCE_EVENTS, _event_to_tinybird
 from polar.kit.db.postgres import create_async_engine, create_async_sessionmaker
 from polar.kit.time_queries import TimeInterval
 from polar.metrics.schemas import MetricsResponse
@@ -36,7 +35,7 @@ from polar.models.checkout import CheckoutStatus
 from polar.models.customer_seat import SeatStatus
 from polar.models.discount import DiscountDuration, DiscountType
 from polar.models.event import EventSource
-from polar.models.order import OrderStatus
+from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.models.product import ProductBillingType
 from polar.models.subscription import SubscriptionStatus
 from polar.postgres import AsyncSession
@@ -49,7 +48,6 @@ from tests.fixtures.database import (
     save_fixture_factory,
 )
 from tests.fixtures.random_objects import (
-    create_account,
     create_active_subscription,
     create_checkout,
     create_customer,
@@ -58,12 +56,10 @@ from tests.fixtures.random_objects import (
     create_event,
     create_order,
     create_organization,
-    create_payment_transaction,
     create_product,
     create_subscription,
     create_user,
 )
-from tests.fixtures.tinybird import SynchronousIngestTinybirdClient, tinybird_available
 from tests.metrics.conftest import create_events_for_fixtures
 
 
@@ -256,42 +252,27 @@ async def _create_fixtures(
         order_subscription: Subscription | None = None
         if subscription_id := order_fixture.get("subscription"):
             order_subscription = subscriptions[subscription_id]
+        created_at = _date_to_datetime(order_fixture["created_at"])
+        reason = OrderBillingReasonInternal.purchase
+        if order_subscription is not None:
+            reason = (
+                OrderBillingReasonInternal.subscription_create
+                if created_at == order_subscription.started_at
+                else OrderBillingReasonInternal.subscription_cycle
+            )
         order = await create_order(
             save_fixture,
             status=order_fixture["status"],
             product=products[order_fixture["product"]],
             customer=customer,
             subtotal_amount=order_fixture["amount"],
-            created_at=_date_to_datetime(order_fixture["created_at"]),
+            created_at=created_at,
+            billing_reason=reason,
             subscription=order_subscription,
         )
         orders[key] = order
 
     return products, subscriptions, orders
-
-
-async def _create_payment_transaction_with_fx(
-    save_fixture: SaveFixture,
-    *,
-    order: Order,
-    amount: int,
-    presentment_amount: int,
-    presentment_currency: str,
-    exchange_rate: float | None = None,
-    created_at: datetime | None = None,
-) -> None:
-    transaction = await create_payment_transaction(
-        save_fixture,
-        order=order,
-        amount=amount,
-        currency="usd",
-        charge_id=f"ch_{order.id}",
-        created_at=created_at,
-    )
-    transaction.presentment_amount = presentment_amount
-    transaction.presentment_currency = presentment_currency
-    transaction.exchange_rate = exchange_rate
-    await save_fixture(transaction)
 
 
 async def _append_fixture_events(
@@ -629,22 +610,8 @@ QUERY_CASES: tuple[QueryCase, ...] = (
         auth_type="user",
     ),
     QueryCase(
-        label="fx_multi_currency",
-        org_key="fx_multi_currency",
-        start_date=date(2024, 1, 1),
-        end_date=date(2024, 2, 29),
-        interval=TimeInterval.month,
-        metrics=(
-            "monthly_recurring_revenue",
-            "committed_monthly_recurring_revenue",
-            "average_revenue_per_user",
-        ),
-        now=datetime(2024, 2, 15, tzinfo=UTC),
-        auth_type="user",
-    ),
-    QueryCase(
-        label="fx_closest_global",
-        org_key="fx_closest_global",
+        label="multi_currency",
+        org_key="multi_currency",
         start_date=date(2024, 1, 1),
         end_date=date(2024, 2, 29),
         interval=TimeInterval.month,
@@ -1370,7 +1337,7 @@ async def _seed_mrr_interval_count(
     return {"product": product.id}, {"customer": customer.id}
 
 
-async def _seed_fx_multi_currency(
+async def _seed_multi_currency(
     save_fixture: SaveFixture,
     organization: Organization,
 ) -> tuple[dict[str, UUID], dict[str, UUID]]:
@@ -1392,7 +1359,7 @@ async def _seed_fx_multi_currency(
         prices=[(100_00, "gbp")],
     )
 
-    subscription_eur = await create_subscription(
+    await create_subscription(
         save_fixture,
         product=product_eur,
         currency="eur",
@@ -1400,7 +1367,7 @@ async def _seed_fx_multi_currency(
         status=SubscriptionStatus.active,
         started_at=_date_to_datetime(date(2024, 1, 1)),
     )
-    subscription_gbp = await create_subscription(
+    await create_subscription(
         save_fixture,
         product=product_gbp,
         currency="gbp",
@@ -1409,137 +1376,10 @@ async def _seed_fx_multi_currency(
         started_at=_date_to_datetime(date(2024, 1, 1)),
     )
 
-    order_eur_jan_a = await create_order(
-        save_fixture,
-        status=OrderStatus.paid,
-        product=product_eur,
-        customer=c1,
-        subscription=subscription_eur,
-        subtotal_amount=100_00,
-        created_at=_date_to_datetime(date(2024, 1, 5)),
-    )
-    order_eur_jan_b = await create_order(
-        save_fixture,
-        status=OrderStatus.paid,
-        product=product_eur,
-        customer=c1,
-        subscription=subscription_eur,
-        subtotal_amount=100_00,
-        created_at=_date_to_datetime(date(2024, 1, 7)),
-    )
-    order_gbp_jan = await create_order(
-        save_fixture,
-        status=OrderStatus.paid,
-        product=product_gbp,
-        customer=c2,
-        subscription=subscription_gbp,
-        subtotal_amount=100_00,
-        created_at=_date_to_datetime(date(2024, 1, 6)),
-    )
-    order_eur_feb = await create_order(
-        save_fixture,
-        status=OrderStatus.paid,
-        product=product_eur,
-        customer=c1,
-        subscription=subscription_eur,
-        subtotal_amount=100_00,
-        created_at=_date_to_datetime(date(2024, 2, 5)),
-    )
-    order_gbp_feb = await create_order(
-        save_fixture,
-        status=OrderStatus.paid,
-        product=product_gbp,
-        customer=c2,
-        subscription=subscription_gbp,
-        subtotal_amount=100_00,
-        created_at=_date_to_datetime(date(2024, 2, 6)),
-    )
-
-    await _create_payment_transaction_with_fx(
-        save_fixture,
-        order=order_eur_jan_a,
-        amount=200_00,
-        presentment_amount=100_00,
-        presentment_currency="eur",
-        exchange_rate=2.0,
-    )
-    await _create_payment_transaction_with_fx(
-        save_fixture,
-        order=order_eur_jan_b,
-        amount=400_00,
-        presentment_amount=100_00,
-        presentment_currency="eur",
-        exchange_rate=4.0,
-    )
-    await _create_payment_transaction_with_fx(
-        save_fixture,
-        order=order_gbp_jan,
-        amount=500_00,
-        presentment_amount=100_00,
-        presentment_currency="gbp",
-        exchange_rate=5.0,
-    )
-    await _create_payment_transaction_with_fx(
-        save_fixture,
-        order=order_eur_feb,
-        amount=100_00,
-        presentment_amount=100_00,
-        presentment_currency="eur",
-        exchange_rate=1.0,
-    )
-    await _create_payment_transaction_with_fx(
-        save_fixture,
-        order=order_gbp_feb,
-        amount=200_00,
-        presentment_amount=100_00,
-        presentment_currency="gbp",
-        exchange_rate=2.0,
-    )
-
     return (
         {"product_eur": product_eur.id, "product_gbp": product_gbp.id},
         {"c1": c1.id, "c2": c2.id},
     )
-
-
-async def _seed_fx_closest_global(
-    save_fixture: SaveFixture,
-    organization: Organization,
-) -> tuple[dict[str, UUID], dict[str, UUID]]:
-    customer = await create_customer(save_fixture, organization=organization)
-    product = await create_product(
-        save_fixture,
-        organization=organization,
-        recurring_interval=SubscriptionRecurringInterval.month,
-        prices=[(100_00, "sek")],
-    )
-    subscription = await create_subscription(
-        save_fixture,
-        product=product,
-        currency="sek",
-        customer=customer,
-        status=SubscriptionStatus.active,
-        started_at=_date_to_datetime(date(2024, 1, 1)),
-    )
-    january_order = await create_order(
-        save_fixture,
-        status=OrderStatus.paid,
-        product=product,
-        customer=customer,
-        subscription=subscription,
-        subtotal_amount=100_00,
-        created_at=_date_to_datetime(date(2024, 1, 5)),
-    )
-    await _create_payment_transaction_with_fx(
-        save_fixture,
-        order=january_order,
-        amount=200_00,
-        presentment_amount=100_00,
-        presentment_currency="sek",
-        exchange_rate=2.0,
-        created_at=_date_to_datetime(date(2023, 12, 20)),
-    )
-    return {"product": product.id}, {"customer": customer.id}
 
 
 async def _seed_cost_per_user(
@@ -2436,8 +2276,6 @@ async def metrics_module_database_url(worker_id: str) -> AsyncIterator[str]:
 async def metrics_harness(
     metrics_module_database_url: str,
     worker_id: str,
-    tinybird_workspace: str,
-    tinybird_clickhouse_token: str,
 ) -> AsyncIterator[MetricsHarness]:
     engine = create_async_engine(
         dsn=metrics_module_database_url,
@@ -2448,279 +2286,245 @@ async def metrics_harness(
     session = create_async_sessionmaker(engine)()
     save_fixture = save_fixture_factory(session)
 
-    tinybird_client = SynchronousIngestTinybirdClient(
-        api_url=settings.TINYBIRD_API_URL,
-        clickhouse_url=settings.TINYBIRD_CLICKHOUSE_URL,
-        api_token=tinybird_workspace,
-        read_token=tinybird_workspace,
-        clickhouse_username=settings.TINYBIRD_CLICKHOUSE_USERNAME,
-        clickhouse_token=tinybird_clickhouse_token,
-    )
-
-    from unittest.mock import patch
-
-    from polar.integrations.tinybird import service as tinybird_service
-    from polar.metrics import queries_tinybird
-
     events: list[Event] = []
     organizations: dict[str, OrganizationContext] = {}
     sessionmaker = create_async_sessionmaker(engine)
 
     try:
-        with (
-            patch.object(tinybird_service, "client", tinybird_client),
-            patch.object(queries_tinybird, "tinybird_client", tinybird_client),
-        ):
-            user = await create_user(save_fixture)
-            unauthorized_user = await create_user(save_fixture)
+        user = await create_user(save_fixture)
+        unauthorized_user = await create_user(save_fixture)
 
-            async def make_org(key: str) -> Organization:
-                account = await create_account(save_fixture, user)
-                org = await create_organization(save_fixture, account)
-                uo = UserOrganization(user=user, organization=org)
-                await save_fixture(uo)
-                return org
+        async def make_org(key: str) -> Organization:
+            org = await create_organization(save_fixture)
+            uo = UserOrganization(user=user, organization=org)
+            await save_fixture(uo)
+            return org
 
-            # --- shared ---
-            shared_org = await make_org("shared")
-            shared_products, shared_customers = await _seed_shared(
-                save_fixture, shared_org, events
-            )
-            organizations["shared"] = OrganizationContext(
-                organization=shared_org,
-                product_ids=shared_products,
-                customer_ids=shared_customers,
-            )
+        # --- shared ---
+        shared_org = await make_org("shared")
+        shared_products, shared_customers = await _seed_shared(
+            save_fixture, shared_org, events
+        )
+        organizations["shared"] = OrganizationContext(
+            organization=shared_org,
+            product_ids=shared_products,
+            customer_ids=shared_customers,
+        )
 
-            # --- free_subscription ---
-            free_sub_org = await make_org("free_subscription")
-            p, c = await _seed_free_subscription(save_fixture, free_sub_org, events)
-            organizations["free_subscription"] = OrganizationContext(
-                organization=free_sub_org, product_ids=p, customer_ids=c
-            )
+        # --- free_subscription ---
+        free_sub_org = await make_org("free_subscription")
+        p, c = await _seed_free_subscription(save_fixture, free_sub_org, events)
+        organizations["free_subscription"] = OrganizationContext(
+            organization=free_sub_org, product_ids=p, customer_ids=c
+        )
 
-            # --- canceled_during_interval ---
-            cdi_org = await make_org("canceled_during_interval")
-            p, c = await _seed_canceled_during_interval(save_fixture, cdi_org, events)
-            organizations["canceled_during_interval"] = OrganizationContext(
-                organization=cdi_org, product_ids=p, customer_ids=c
-            )
+        # --- canceled_during_interval ---
+        cdi_org = await make_org("canceled_during_interval")
+        p, c = await _seed_canceled_during_interval(save_fixture, cdi_org, events)
+        organizations["canceled_during_interval"] = OrganizationContext(
+            organization=cdi_org, product_ids=p, customer_ids=c
+        )
 
-            # --- due_cancellation ---
-            dc_org = await make_org("due_cancellation")
-            p, c = await _seed_due_cancellation(save_fixture, dc_org, events)
-            organizations["due_cancellation"] = OrganizationContext(
-                organization=dc_org, product_ids=p, customer_ids=c
-            )
+        # --- due_cancellation ---
+        dc_org = await make_org("due_cancellation")
+        p, c = await _seed_due_cancellation(save_fixture, dc_org, events)
+        organizations["due_cancellation"] = OrganizationContext(
+            organization=dc_org, product_ids=p, customer_ids=c
+        )
 
-            # --- committed_mrr ---
-            cmrr_org = await make_org("committed_mrr")
-            p, c = await _seed_committed_mrr(save_fixture, cmrr_org, events)
-            organizations["committed_mrr"] = OrganizationContext(
-                organization=cmrr_org, product_ids=p, customer_ids=c
-            )
+        # --- committed_mrr ---
+        cmrr_org = await make_org("committed_mrr")
+        p, c = await _seed_committed_mrr(save_fixture, cmrr_org, events)
+        organizations["committed_mrr"] = OrganizationContext(
+            organization=cmrr_org, product_ids=p, customer_ids=c
+        )
 
-            # --- trial_excluded_from_mrr ---
-            tefm_org = await make_org("trial_excluded_from_mrr")
-            p, c = await _seed_trial_excluded_from_mrr(save_fixture, tefm_org, events)
-            organizations["trial_excluded_from_mrr"] = OrganizationContext(
-                organization=tefm_org, product_ids=p, customer_ids=c
-            )
+        # --- trial_excluded_from_mrr ---
+        tefm_org = await make_org("trial_excluded_from_mrr")
+        p, c = await _seed_trial_excluded_from_mrr(save_fixture, tefm_org, events)
+        organizations["trial_excluded_from_mrr"] = OrganizationContext(
+            organization=tefm_org, product_ids=p, customer_ids=c
+        )
 
-            # --- mrr_forever_discount ---
-            mfd_org = await make_org("mrr_forever_discount")
-            p, c = await _seed_mrr_forever_discount(save_fixture, mfd_org, events)
-            organizations["mrr_forever_discount"] = OrganizationContext(
-                organization=mfd_org, product_ids=p, customer_ids=c
-            )
+        # --- mrr_forever_discount ---
+        mfd_org = await make_org("mrr_forever_discount")
+        p, c = await _seed_mrr_forever_discount(save_fixture, mfd_org, events)
+        organizations["mrr_forever_discount"] = OrganizationContext(
+            organization=mfd_org, product_ids=p, customer_ids=c
+        )
 
-            # --- unpaid_orders ---
-            uo_org = await make_org("unpaid_orders")
-            p, c = await _seed_unpaid_orders(save_fixture, uo_org, events)
-            organizations["unpaid_orders"] = OrganizationContext(
-                organization=uo_org, product_ids=p, customer_ids=c
-            )
+        # --- unpaid_orders ---
+        uo_org = await make_org("unpaid_orders")
+        p, c = await _seed_unpaid_orders(save_fixture, uo_org, events)
+        organizations["unpaid_orders"] = OrganizationContext(
+            organization=uo_org, product_ids=p, customer_ids=c
+        )
 
-            # --- costs ---
-            costs_org = await make_org("costs")
-            p, c = await _seed_costs(save_fixture, costs_org, events)
-            organizations["costs"] = OrganizationContext(
-                organization=costs_org, product_ids=p, customer_ids=c
-            )
+        # --- costs ---
+        costs_org = await make_org("costs")
+        p, c = await _seed_costs(save_fixture, costs_org, events)
+        organizations["costs"] = OrganizationContext(
+            organization=costs_org, product_ids=p, customer_ids=c
+        )
 
-            # --- arpu ---
-            arpu_org = await make_org("arpu")
-            p, c = await _seed_arpu(save_fixture, arpu_org, events)
-            organizations["arpu"] = OrganizationContext(
-                organization=arpu_org, product_ids=p, customer_ids=c
-            )
+        # --- arpu ---
+        arpu_org = await make_org("arpu")
+        p, c = await _seed_arpu(save_fixture, arpu_org, events)
+        organizations["arpu"] = OrganizationContext(
+            organization=arpu_org, product_ids=p, customer_ids=c
+        )
 
-            # --- mrr_interval_count_3mo ---
-            mic3_org = await make_org("mrr_interval_count_3mo")
-            p, c = await _seed_mrr_interval_count(
-                save_fixture,
-                mic3_org,
-                SubscriptionRecurringInterval.month,
-                3,
-                300_00,
-                "usd",
-                events,
-            )
-            organizations["mrr_interval_count_3mo"] = OrganizationContext(
-                organization=mic3_org, product_ids=p, customer_ids=c
-            )
+        # --- mrr_interval_count_3mo ---
+        mic3_org = await make_org("mrr_interval_count_3mo")
+        p, c = await _seed_mrr_interval_count(
+            save_fixture,
+            mic3_org,
+            SubscriptionRecurringInterval.month,
+            3,
+            300_00,
+            "usd",
+            events,
+        )
+        organizations["mrr_interval_count_3mo"] = OrganizationContext(
+            organization=mic3_org, product_ids=p, customer_ids=c
+        )
 
-            # --- mrr_interval_count_2yr ---
-            mic2y_org = await make_org("mrr_interval_count_2yr")
-            p, c = await _seed_mrr_interval_count(
-                save_fixture,
-                mic2y_org,
-                SubscriptionRecurringInterval.year,
-                2,
-                2400_00,
-                "usd",
-                events,
-            )
-            organizations["mrr_interval_count_2yr"] = OrganizationContext(
-                organization=mic2y_org, product_ids=p, customer_ids=c
-            )
+        # --- mrr_interval_count_2yr ---
+        mic2y_org = await make_org("mrr_interval_count_2yr")
+        p, c = await _seed_mrr_interval_count(
+            save_fixture,
+            mic2y_org,
+            SubscriptionRecurringInterval.year,
+            2,
+            2400_00,
+            "usd",
+            events,
+        )
+        organizations["mrr_interval_count_2yr"] = OrganizationContext(
+            organization=mic2y_org, product_ids=p, customer_ids=c
+        )
 
-            # --- mrr_interval_count_2wk ---
-            mic2w_org = await make_org("mrr_interval_count_2wk")
-            p, c = await _seed_mrr_interval_count(
-                save_fixture,
-                mic2w_org,
-                SubscriptionRecurringInterval.week,
-                2,
-                50_00,
-                "usd",
-                events,
-            )
-            organizations["mrr_interval_count_2wk"] = OrganizationContext(
-                organization=mic2w_org, product_ids=p, customer_ids=c
-            )
+        # --- mrr_interval_count_2wk ---
+        mic2w_org = await make_org("mrr_interval_count_2wk")
+        p, c = await _seed_mrr_interval_count(
+            save_fixture,
+            mic2w_org,
+            SubscriptionRecurringInterval.week,
+            2,
+            50_00,
+            "usd",
+            events,
+        )
+        organizations["mrr_interval_count_2wk"] = OrganizationContext(
+            organization=mic2w_org, product_ids=p, customer_ids=c
+        )
 
-            # --- fx_multi_currency (no tinybird events) ---
-            fxmc_org = await make_org("fx_multi_currency")
-            p, c = await _seed_fx_multi_currency(save_fixture, fxmc_org)
-            organizations["fx_multi_currency"] = OrganizationContext(
-                organization=fxmc_org, product_ids=p, customer_ids=c
-            )
+        fxmc_org = await make_org("multi_currency")
+        p, c = await _seed_multi_currency(save_fixture, fxmc_org)
+        organizations["multi_currency"] = OrganizationContext(
+            organization=fxmc_org, product_ids=p, customer_ids=c
+        )
 
-            # --- fx_closest_global (no tinybird events) ---
-            fxcg_org = await make_org("fx_closest_global")
-            p, c = await _seed_fx_closest_global(save_fixture, fxcg_org)
-            organizations["fx_closest_global"] = OrganizationContext(
-                organization=fxcg_org, product_ids=p, customer_ids=c
-            )
+        # --- arpu_no_customers ---
+        anc_org = await make_org("arpu_no_customers")
+        organizations["arpu_no_customers"] = OrganizationContext(
+            organization=anc_org, product_ids={}, customer_ids={}
+        )
 
-            # --- arpu_no_customers ---
-            anc_org = await make_org("arpu_no_customers")
-            organizations["arpu_no_customers"] = OrganizationContext(
-                organization=anc_org, product_ids={}, customer_ids={}
-            )
+        # --- cost_per_user ---
+        cpu_org = await make_org("cost_per_user")
+        p, c = await _seed_cost_per_user(save_fixture, cpu_org, events)
+        organizations["cost_per_user"] = OrganizationContext(
+            organization=cpu_org, product_ids=p, customer_ids=c
+        )
 
-            # --- cost_per_user ---
-            cpu_org = await make_org("cost_per_user")
-            p, c = await _seed_cost_per_user(save_fixture, cpu_org, events)
-            organizations["cost_per_user"] = OrganizationContext(
-                organization=cpu_org, product_ids=p, customer_ids=c
-            )
+        # --- gross_margin ---
+        gm_org = await make_org("gross_margin")
+        p, c = await _seed_gross_margin(save_fixture, gm_org, events)
+        organizations["gross_margin"] = OrganizationContext(
+            organization=gm_org, product_ids=p, customer_ids=c
+        )
 
-            # --- gross_margin ---
-            gm_org = await make_org("gross_margin")
-            p, c = await _seed_gross_margin(save_fixture, gm_org, events)
-            organizations["gross_margin"] = OrganizationContext(
-                organization=gm_org, product_ids=p, customer_ids=c
-            )
+        # --- cost_per_user_no_costs ---
+        cpnc_org = await make_org("cost_per_user_no_costs")
+        organizations["cost_per_user_no_costs"] = OrganizationContext(
+            organization=cpnc_org, product_ids={}, customer_ids={}
+        )
 
-            # --- cost_per_user_no_costs ---
-            cpnc_org = await make_org("cost_per_user_no_costs")
-            organizations["cost_per_user_no_costs"] = OrganizationContext(
-                organization=cpnc_org, product_ids={}, customer_ids={}
-            )
+        # --- churn_rate ---
+        cr_org = await make_org("churn_rate")
+        p, c = await _seed_churn_rate(save_fixture, cr_org, events)
+        organizations["churn_rate"] = OrganizationContext(
+            organization=cr_org, product_ids=p, customer_ids=c
+        )
 
-            # --- churn_rate ---
-            cr_org = await make_org("churn_rate")
-            p, c = await _seed_churn_rate(save_fixture, cr_org, events)
-            organizations["churn_rate"] = OrganizationContext(
-                organization=cr_org, product_ids=p, customer_ids=c
-            )
+        # --- churn_rate_rolling ---
+        crr_org = await make_org("churn_rate_rolling")
+        p, c = await _seed_churn_rate_rolling(save_fixture, crr_org, events)
+        organizations["churn_rate_rolling"] = OrganizationContext(
+            organization=crr_org, product_ids=p, customer_ids=c
+        )
 
-            # --- churn_rate_rolling ---
-            crr_org = await make_org("churn_rate_rolling")
-            p, c = await _seed_churn_rate_rolling(save_fixture, crr_org, events)
-            organizations["churn_rate_rolling"] = OrganizationContext(
-                organization=crr_org, product_ids=p, customer_ids=c
-            )
+        # --- customer_filter_external ---
+        cfe_org = await make_org("customer_filter_external")
+        p, c = await _seed_customer_filter_external(save_fixture, cfe_org, events)
+        organizations["customer_filter_external"] = OrganizationContext(
+            organization=cfe_org, product_ids=p, customer_ids=c
+        )
 
-            # --- customer_filter_external ---
-            cfe_org = await make_org("customer_filter_external")
-            p, c = await _seed_customer_filter_external(save_fixture, cfe_org, events)
-            organizations["customer_filter_external"] = OrganizationContext(
-                organization=cfe_org, product_ids=p, customer_ids=c
-            )
+        # --- customer_filter_null ---
+        cfn_org = await make_org("customer_filter_null")
+        p, c = await _seed_customer_filter_null(save_fixture, cfn_org, events)
+        organizations["customer_filter_null"] = OrganizationContext(
+            organization=cfn_org, product_ids=p, customer_ids=c
+        )
 
-            # --- customer_filter_null ---
-            cfn_org = await make_org("customer_filter_null")
-            p, c = await _seed_customer_filter_null(save_fixture, cfn_org, events)
-            organizations["customer_filter_null"] = OrganizationContext(
-                organization=cfn_org, product_ids=p, customer_ids=c
-            )
+        # --- hourly_orders ---
+        ho_org = await make_org("hourly_orders")
+        p, c = await _seed_hourly_orders(save_fixture, ho_org, events)
+        organizations["hourly_orders"] = OrganizationContext(
+            organization=ho_org, product_ids=p, customer_ids=c
+        )
 
-            # --- hourly_orders ---
-            ho_org = await make_org("hourly_orders")
-            p, c = await _seed_hourly_orders(save_fixture, ho_org, events)
-            organizations["hourly_orders"] = OrganizationContext(
-                organization=ho_org, product_ids=p, customer_ids=c
-            )
+        # --- sub_after_bounds ---
+        sab_org = await make_org("sub_after_bounds")
+        p, c = await _seed_sub_after_bounds(save_fixture, sab_org, events)
+        organizations["sub_after_bounds"] = OrganizationContext(
+            organization=sab_org, product_ids=p, customer_ids=c
+        )
 
-            # --- sub_after_bounds ---
-            sab_org = await make_org("sub_after_bounds")
-            p, c = await _seed_sub_after_bounds(save_fixture, sab_org, events)
-            organizations["sub_after_bounds"] = OrganizationContext(
-                organization=sab_org, product_ids=p, customer_ids=c
-            )
+        # --- seats ---
+        seats_org = await make_org("seats")
+        p, c = await _seed_seats(save_fixture, seats_org, events)
+        organizations["seats"] = OrganizationContext(
+            organization=seats_org, product_ids=p, customer_ids=c
+        )
 
-            # --- seats ---
-            seats_org = await make_org("seats")
-            p, c = await _seed_seats(save_fixture, seats_org, events)
-            organizations["seats"] = OrganizationContext(
-                organization=seats_org, product_ids=p, customer_ids=c
-            )
+        # --- filtering_churn_rate ---
+        fcr_org = await make_org("filtering_churn_rate")
+        p, c = await _seed_filtering_churn_rate(save_fixture, fcr_org, events)
+        organizations["filtering_churn_rate"] = OrganizationContext(
+            organization=fcr_org, product_ids=p, customer_ids=c
+        )
 
-            # --- filtering_churn_rate ---
-            fcr_org = await make_org("filtering_churn_rate")
-            p, c = await _seed_filtering_churn_rate(save_fixture, fcr_org, events)
-            organizations["filtering_churn_rate"] = OrganizationContext(
-                organization=fcr_org, product_ids=p, customer_ids=c
-            )
+        # --- filtering_ltv ---
+        fltv_org = await make_org("filtering_ltv")
+        p, c = await _seed_filtering_ltv(save_fixture, fltv_org, events)
+        organizations["filtering_ltv"] = OrganizationContext(
+            organization=fltv_org, product_ids=p, customer_ids=c
+        )
 
-            # --- filtering_ltv ---
-            fltv_org = await make_org("filtering_ltv")
-            p, c = await _seed_filtering_ltv(save_fixture, fltv_org, events)
-            organizations["filtering_ltv"] = OrganizationContext(
-                organization=fltv_org, product_ids=p, customer_ids=c
-            )
+        await session.commit()
 
-            if events:
-                await tinybird_client.ingest(
-                    DATASOURCE_EVENTS,
-                    [_event_to_tinybird(event) for event in events],
-                    wait=True,
-                )
+        harness = MetricsHarness(
+            sessionmaker=sessionmaker,
+            organizations=organizations,
+            user=user,
+            unauthorized_user=unauthorized_user,
+        )
 
-            await session.commit()
-
-            harness = MetricsHarness(
-                sessionmaker=sessionmaker,
-                organizations=organizations,
-                user=user,
-                unauthorized_user=unauthorized_user,
-            )
-
-            await session.close()
-            yield harness
+        await session.close()
+        yield harness
     finally:
         await session.close()
         await engine.dispose()
@@ -2754,8 +2558,7 @@ async def checkout_metrics_harness(
 
         async def make_context(key: str) -> CheckoutMetricsContext:
             user = await create_user(save_fixture)
-            account = await create_account(save_fixture, user)
-            organization = await create_organization(save_fixture, account)
+            organization = await create_organization(save_fixture)
             await save_fixture(UserOrganization(user=user, organization=organization))
             context = CheckoutMetricsContext(organization=organization, user=user)
             scenarios[key] = context
@@ -2810,7 +2613,6 @@ async def checkout_metrics_session(
         yield session
 
 
-@pytest.mark.skipif(not tinybird_available(), reason="Tinybird not running")
 @pytest.mark.anyio
 class TestGetMetrics:
     @pytest.mark.parametrize(
@@ -4076,12 +3878,12 @@ class TestGetMetrics:
         assert jan.monthly_recurring_revenue == 108_33
         assert jan.average_revenue_per_user == 108_33
 
-    async def test_mrr_uses_per_currency_per_bucket_average_exchange_rate(
+    async def test_non_usd_subscriptions_do_not_inflate_usd_metrics(
         self,
         metrics_harness: MetricsHarness,
         metrics_session: AsyncSession,
     ) -> None:
-        case = QUERY_CASES_BY_LABEL["fx_multi_currency"]
+        case = QUERY_CASES_BY_LABEL["multi_currency"]
         org_ctx = metrics_harness.organizations[case.org_key]
         auth_subject = _metrics_auth_subject(
             metrics_harness.user,
@@ -4109,58 +3911,11 @@ class TestGetMetrics:
 
         assert len(metrics.periods) == 2
 
-        jan = metrics.periods[0]
-        assert jan.monthly_recurring_revenue == 800_00
-        assert jan.committed_monthly_recurring_revenue == 800_00
-        assert jan.average_revenue_per_user == 400_00
-
-        feb = metrics.periods[1]
-        assert feb.monthly_recurring_revenue == 300_00
-        assert feb.committed_monthly_recurring_revenue == 300_00
-        assert feb.average_revenue_per_user == 150_00
-
-    async def test_mrr_bucket_without_fx_uses_closest_global_rate_outside_range(
-        self,
-        metrics_harness: MetricsHarness,
-        metrics_session: AsyncSession,
-    ) -> None:
-        case = QUERY_CASES_BY_LABEL["fx_closest_global"]
-        org_ctx = metrics_harness.organizations[case.org_key]
-        auth_subject = _metrics_auth_subject(
-            metrics_harness.user,
-            metrics_harness.unauthorized_user,
-            org_ctx.organization,
-            case.auth_type,
-        )
-
-        metrics = await metrics_service.get_metrics(
-            metrics_session,
-            auth_subject,
-            start_date=case.start_date,
-            end_date=case.end_date,
-            timezone=ZoneInfo(case.timezone),
-            interval=case.interval,
-            organization_id=[org_ctx.organization.id]
-            if case.organization_id_filter or case.auth_type == "user"
-            else None,
-            product_id=[org_ctx.product_ids[k] for k in case.product_keys] or None,
-            billing_type=list(case.billing_types) or None,
-            customer_id=[org_ctx.customer_ids[k] for k in case.customer_keys] or None,
-            metrics=list(case.metrics) if case.metrics is not None else None,
-            now=case.now,
-        )
-
-        assert len(metrics.periods) == 2
-
-        jan = metrics.periods[0]
-        assert jan.monthly_recurring_revenue == 200_00
-        assert jan.committed_monthly_recurring_revenue == 200_00
-        assert jan.average_revenue_per_user == 200_00
-
-        feb = metrics.periods[1]
-        assert feb.monthly_recurring_revenue == 200_00
-        assert feb.committed_monthly_recurring_revenue == 200_00
-        assert feb.average_revenue_per_user == 200_00
+        for period in metrics.periods:
+            assert period.monthly_recurring_revenue is None
+            assert period.committed_monthly_recurring_revenue is None
+            assert period.average_revenue_per_user is None
+        assert metrics.totals.monthly_recurring_revenue is None
 
     async def test_average_revenue_per_user_no_customers(
         self,
@@ -4888,7 +4643,6 @@ class TestGetMetrics:
         assert jan.average_seats_per_customer == 4.0
 
 
-@pytest.mark.skipif(not tinybird_available(), reason="Tinybird not running")
 @pytest.mark.anyio
 class TestMetricsFiltering:
     """Tests for the metrics parameter filtering functionality."""

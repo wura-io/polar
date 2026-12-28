@@ -23,13 +23,13 @@ Each visit creates a fresh Checkout Session from the link's settings and redirec
   </Tab>
   <Tab title="CLI">
     ```bash
-    polar checkout_links create --payment-processor stripe \
+    polar checkout_links create \
       --products <product_id> \
       --label "Pricing page" \
       --success-url "https://example.com/billing?checkout_id={CHECKOUT_ID}"
     ```
 
-    `--payment-processor stripe` is required. Repeat `--products` to offer several products. See [`polar checkout_links`](/integrate/cli/reference/checkout_links).
+    Repeat `--products` to offer several products. Each visit uses the organization's connection for the checkout currency. See [`polar checkout_links`](/integrate/cli/reference/checkout_links).
   </Tab>
   <Tab title="Prompt">
     ```text Prompt
@@ -45,7 +45,6 @@ The response's `url` is the link to share. From the API, send the same fields to
 <CodeGroup>
 ```typescript TypeScript
 const link = await polar.checkoutLinks.create({
-  payment_processor: "stripe",
   products: [product.id],
   label: "Pricing page",
   success_url: "https://example.com/billing?checkout_id={CHECKOUT_ID}",
@@ -56,7 +55,6 @@ console.log(link.url);
 
 ```python Python
 link = polar.checkout_links.create(
-    payment_processor="stripe",
     products=[product.id],
     label="Pricing page",
     success_url="https://example.com/billing?checkout_id={CHECKOUT_ID}",
@@ -71,7 +69,6 @@ curl -X POST https://sandbox-api.polar.sh/v1/checkout-links/ \
   -H "Polar-Version: 2026-10" \
   -H "Content-Type: application/json" \
   -d '{
-    "payment_processor": "stripe",
     "products": ["'"$PRODUCT_ID"'"],
     "label": "Pricing page",
     "success_url": "https://example.com/billing?checkout_id={CHECKOUT_ID}"

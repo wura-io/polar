@@ -40,7 +40,7 @@ class CustomerOrder(OrderBase):
             # Validate from stored webhook payload
             "user_id",
             # Validate from ORM model
-            AliasPath("customer", "legacy_user_id"),
+            AliasPath("customer", "id"),
         ),
         deprecated="Use `customer_id`.",
     )
@@ -62,7 +62,7 @@ class CustomerOrder(OrderBase):
         description="A summary description of the order.", examples=["Pro Plan"]
     )
     is_payment_required: Annotated[bool, Version(starting_from=V2027_01)] = Field(
-        description="Whether the order has a positive amount due after discounts, taxes, and applied balance."
+        description="Whether the order has a positive amount due after discounts."
     )
     is_payment_setup_required: Annotated[bool, Version(starting_from=V2027_01)] = Field(
         description=(

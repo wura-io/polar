@@ -18,54 +18,6 @@ class PaymentProcessor(StrEnum):
     asaas = "asaas"
 
 
-class TaxProcessor(StrEnum):
-    stripe = "stripe"
-    numeral = "numeral"
-
-
-class TaxBehavior(StrEnum):
-    inclusive = "inclusive"
-    exclusive = "exclusive"
-
-    def to_option(self) -> "TaxBehaviorOption":
-        match self:
-            case TaxBehavior.inclusive:
-                return TaxBehaviorOption.inclusive
-            case TaxBehavior.exclusive:
-                return TaxBehaviorOption.exclusive
-
-    def to_stripe(self) -> Literal["inclusive", "exclusive"]:
-        match self:
-            case TaxBehavior.inclusive:
-                return "inclusive"
-            case TaxBehavior.exclusive:
-                return "exclusive"
-
-
-class TaxBehaviorOption(StrEnum):
-    location = "location"
-    inclusive = "inclusive"
-    exclusive = "exclusive"
-
-
-class PayoutAccountType(StrEnum):
-    stripe = "stripe"
-    manual = "manual"
-
-    def get_display_name(self) -> str:
-        return {
-            PayoutAccountType.stripe: "Stripe Connect Express",
-            PayoutAccountType.manual: "Manual",
-        }[self]
-
-
-class PayoutAccountStatus(StrEnum):
-    incomplete = "incomplete"
-    under_review = "under_review"
-    paused = "paused"
-    ready = "ready"
-
-
 class RecurringInterval(StrEnum):
     day = "day"
     week = "week"

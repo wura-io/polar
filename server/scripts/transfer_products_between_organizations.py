@@ -579,7 +579,6 @@ class ProductTransferService:
             name=original_customer.name,
             billing_name=original_customer.billing_name,
             billing_address=original_customer.billing_address,
-            tax_id=original_customer.tax_id,
             short_id=new_short_id,
             stripe_customer_id=original_customer.stripe_customer_id,
             external_id=None,  # Can be set later if needed
@@ -1194,7 +1193,6 @@ class ProductTransferService:
                 organization_id=self.target_organization_id,
                 type=benefit.type,
                 description=benefit.description,
-                is_tax_applicable=benefit.is_tax_applicable,
                 selectable=benefit.selectable,
                 deletable=benefit.deletable,
                 visibility=benefit.visibility,

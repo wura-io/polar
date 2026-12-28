@@ -28,7 +28,6 @@ export const navMenus: NavMenu[] = [
       items: [
         { label: 'Usage Billing', href: '/features/usage-billing' },
         { label: 'Subscriptions', href: '/features/subscriptions' },
-        { label: 'Merchant of Record', href: '/features/merchant-of-record' },
       ],
     },
     sections: [
@@ -40,7 +39,7 @@ export const navMenus: NavMenu[] = [
           { label: 'Trials', href: '/features/trials' },
           { label: 'Discounts', href: '/features/discounts' },
           { label: 'Cost Insights', href: '/features/cost-insights' },
-          { label: 'Finance', href: '/features/finance' },
+          { label: 'Net sales', href: '/features/finance' },
           { label: 'Versioning', href: '/features/versioning' },
         ],
       },
@@ -111,8 +110,8 @@ export const navMenus: NavMenu[] = [
             target: '_blank',
           },
           {
-            label: 'Finance & Payouts',
-            href: '/docs/features/finance/payouts',
+            label: 'Net sales',
+            href: '/docs/features/finance/net-sales',
             target: '_blank',
           },
         ],

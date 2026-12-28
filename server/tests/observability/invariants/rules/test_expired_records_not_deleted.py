@@ -18,9 +18,6 @@ from polar.models import (
     ExternalEvent,
     Member,
     MemberSession,
-    MerchantMigration,
-    MerchantMigrationSourcePlatform,
-    MerchantMigrationStep,
     OAuth2Client,
     OAuth2State,
     OAuth2Token,
@@ -265,15 +262,6 @@ async def create_deletable_records(
     )
     checkout.customer_email = "john@example.com"
     await save_fixture(checkout)
-    await save_fixture(
-        MerchantMigration(
-            organization=organization,
-            source_platform=MerchantMigrationSourcePlatform.stripe,
-            step=MerchantMigrationStep.activate_subscriptions,
-            modified_at=deletable_at
-            - settings.MERCHANT_MIGRATION_IDLE_RETENTION_PERIOD,
-        )
-    )
 
 
 @pytest.mark.anyio
@@ -404,15 +392,6 @@ class TestCheck:
             - settings.EMAIL_LOG_RETENTION_PERIOD
             + timedelta(days=1),
             status=EmailLogStatus.failed,
-        )
-        await save_fixture(
-            MerchantMigration(
-                organization=organization,
-                source_platform=MerchantMigrationSourcePlatform.stripe,
-                step=MerchantMigrationStep.completed,
-                modified_at=deletable_at
-                - settings.MERCHANT_MIGRATION_IDLE_RETENTION_PERIOD,
-            )
         )
 
         invariant = ExpiredRecordsNotDeletedInvariant(session)

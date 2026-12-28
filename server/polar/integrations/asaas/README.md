@@ -7,7 +7,7 @@ access. Do not also schedule a subscription in Asaas.
 
 ## Prepare the environment
 
-1. Use a dedicated sandbox database and queue. Apply both migrations from
+1. Use a dedicated sandbox database and queue. Apply all migrations from
    `server/` with `uv run alembic upgrade head` before deploying workers, API
    and web, in that order. Verify that workers recognize `asaas.initial_payment`,
    `checkout.verify_asaas_card`, `asaas.webhook.payment`, `asaas.renewal` and
@@ -62,8 +62,8 @@ Use `baseUrl` or `base_url` respectively. Open `checkout.url`, not an Asaas
 invoice. For a multi-currency checkout link, select BRL with `?currency=brl`.
 
 - Check the processor on the new session. Other currencies and organizations
-  without an enabled connection use Stripe. Unsupported BRL configurations
-  can be blocked rather than silently switching a pinned checkout to Stripe.
+  without an enabled connection return `unconfigured`. Only free purchases
+  can complete without a connection. No checkout falls back to Stripe.
 - Complete an approved test purchase. `confirmed` means processing. Wait for
   `succeeded`, one paid order and the expected access. Try a declined card:
   a failed charge must not grant access. Start a fresh checkout after failure.
@@ -87,7 +87,7 @@ processed event. A missing result is not a decline. Retry reads and inspect
 the worker queue before intervening. See the [pending payment runbook](../EXTENDING.md#when-a-payment-is-stuck).
 
 To stop automatic dispatch, disable the automatic flag on both services.
-Switching to Stripe routes new sessions only. It also blocks new charges
+Disconnecting Asaas leaves new sessions without a paid route. It also blocks new charges
 and refund requests on the disabled connection. Keep its credentials, webhook,
 workers and encryption key available for reconciliation. Do not drop the
 tables or redirect existing subscriptions to another account.
@@ -97,8 +97,7 @@ tables or redirect existing subscriptions to another account.
 The sandbox uses fictitious card details. Two-account tests do not verify
 production issuer challenges, off-session authorization, PCI scope, or a real
 saved-card decline. Before any live trial, validate secure card capture, 3DS
-and step-up recovery, replacement-token behavior, tax recording and reversal,
-Stripe coexistence, delivery retries and queue recovery on the target deployment.
+and step-up recovery, replacement-token behavior, refund and dispute evidence, delivery retries and queue recovery on the target deployment.
 See [card evidence](../../../../.agents/skills/asaas-payments/references/12-card-evidence.md)
 and [open questions](../../../../.agents/skills/asaas-payments/references/10-known-gaps.md).
 Changing the environment or a flag cannot enable live Asaas cards.

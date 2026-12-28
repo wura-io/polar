@@ -12,7 +12,6 @@ class TaskQueue(StrEnum):
     MEDIUM_PRIORITY = "medium_priority"
     LOW_PRIORITY = "low_priority"
     WEBHOOKS = "webhooks"
-    TINYBIRD = "tinybird"
     INVOICES_AND_RECEIPTS = "invoices_and_receipts"
 
 

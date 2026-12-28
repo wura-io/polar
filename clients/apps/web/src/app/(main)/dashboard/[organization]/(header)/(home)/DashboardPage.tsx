@@ -3,7 +3,6 @@
 import { OverviewQuickActions } from '@/components/DashboardOverview/OverviewQuickActions'
 import { OverviewSection } from '@/components/DashboardOverview/OverviewSection'
 import { DashboardBody } from '@/components/Layout/DashboardLayout'
-import { PlanUpsell } from '@/components/Upsell/PlanUpsell'
 import { AccountWidget } from '@/components/Widgets/AccountWidget'
 import { ActivityWidget } from '@/components/Widgets/ActivityWidget'
 import RevenueWidget from '@/components/Widgets/RevenueWidget'
@@ -61,7 +60,6 @@ export default function OverviewPage({ organization }: OverviewPageProps) {
       className="gap-y-8 md:gap-y-16"
       title={<OverviewTitle organization={organization} />}
     >
-      <PlanUpsell organization={organization} />
       <OrganizationStatusBanner organization={organization} />
       <DisputesBanner organization={organization} />
       <div className="flex flex-col gap-y-10">

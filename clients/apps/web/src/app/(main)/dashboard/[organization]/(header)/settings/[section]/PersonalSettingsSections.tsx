@@ -3,7 +3,6 @@
 import AccessTokensSettings from '@/components/Settings/AccessTokenSettings'
 import AuthenticationSettings from '@/components/Settings/AuthenticationSettings'
 import GeneralSettings from '@/components/Settings/GeneralSettings'
-import IdentityVerificationSettings from '@/components/Settings/IdentityVerificationSettings'
 import { NotificationRecipientsSettings } from '@/components/Settings/NotificationRecipientsSettings'
 import OAuthSettings from '@/components/Settings/OAuth/OAuthSettings'
 import OrganizationNotificationSettings from '@/components/Settings/OrganizationNotificationSettings'
@@ -50,9 +49,6 @@ export const ProfileSettings = () => (
   <>
     <SettingsSection title="Personal information">
       <PersonalInformationSettings />
-    </SettingsSection>
-    <SettingsSection title="Identity verification">
-      <IdentityVerificationSettings />
     </SettingsSection>
     <SettingsSection title="Appearance">
       <GeneralSettings />

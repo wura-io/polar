@@ -237,7 +237,7 @@ grep -E 'POST|payment_intent|charge' /tmp/stripe-listen.log
 
 # order + subscription created by the worker
 dev docker exec db psql -U polar -d polar_dev_<N> -tc \
- "select o.status, o.net_amount_v2, c.email from orders o
+ "select o.status, o.net_amount, c.email from orders o
    join customers c on c.id=o.customer_id
    where c.email='petru+verify-<flow>@polar.sh' order by o.created_at desc limit 1;"
 ```

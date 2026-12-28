@@ -17,7 +17,7 @@ from polar.kit.pagination import PaginationParams, paginate
 from polar.kit.utils import utc_now
 from polar.logging import Logger
 from polar.models import Organization, OrganizationDomain
-from polar.models.organization import STATUS_CAPABILITIES, OrganizationStatus
+from polar.models.organization import OrganizationStatus
 from polar.organization.embed_hosts import (
     WILDCARD_PREFIX,
     is_shared_host,
@@ -27,7 +27,6 @@ from polar.postgres import AsyncReadSession, AsyncSession
 from polar.user_organization.service import (
     user_organization as user_organization_service,
 )
-from polar.worker import enqueue_job
 
 from .repository import OrganizationDomainRepository
 from .schemas import OrganizationDomainCreate
@@ -144,7 +143,6 @@ class OrganizationDomainService:
                 ).where(OrganizationDomain.id != organization_domain.id)
                 if await repository.count(statement) == 0:
                     raise OrganizationDomainRequiredBySSO()
-        await self.unregister_payment_method_domains(session, organization)
         await repository.soft_delete(organization_domain)
 
     async def verify(
@@ -187,7 +185,6 @@ class OrganizationDomainService:
             *organization.embed_hosts,
             *(host for host in hosts if host not in organization.embed_hosts),
         ]
-        await self.register_payment_method_domains(session, organization)
         return organization_domain
 
     async def get_payment_method_domains(
@@ -229,85 +226,6 @@ class OrganizationDomainService:
                 domains.append(pattern.host)
         return domains
 
-    async def register_payment_method_domains(
-        self,
-        session: AsyncSession,
-        organization: Organization,
-        embed_hosts: Iterable[str] | None = None,
-    ) -> None:
-        domains = await self.get_payment_method_domains(
-            session, organization, embed_hosts
-        )
-        if domains:
-            enqueue_job(
-                "organization_domain.register_payment_method_domains",
-                domains=domains,
-            )
-
-    async def unregister_payment_method_domains(
-        self,
-        session: AsyncSession,
-        organization: Organization,
-        embed_hosts: Iterable[str] | None = None,
-    ) -> None:
-        domains = await self.get_payment_method_domains(
-            session, organization, embed_hosts, approved_only=False
-        )
-        if domains:
-            enqueue_job(
-                "organization_domain.unregister_payment_method_domains",
-                domains=domains,
-            )
-
-    def on_organization_status_changed(
-        self,
-        organization_id: UUID,
-        previous_status: OrganizationStatus,
-        status: OrganizationStatus,
-    ) -> None:
-        if (
-            status == OrganizationStatus.ACTIVE
-            and previous_status != OrganizationStatus.ACTIVE
-        ):
-            enqueue_job(
-                "organization_domain.register_organization_payment_method_domains",
-                organization_id=organization_id,
-            )
-        elif (
-            STATUS_CAPABILITIES[previous_status]["checkout_payments"]
-            and not STATUS_CAPABILITIES[status]["checkout_payments"]
-        ):
-            enqueue_job(
-                "organization_domain.unregister_organization_payment_method_domains",
-                organization_id=organization_id,
-            )
-
-    def on_organization_checkout_payments_changed(
-        self, organization_id: UUID, enabled: bool
-    ) -> None:
-        enqueue_job(
-            "organization_domain.register_organization_payment_method_domains"
-            if enabled
-            else "organization_domain.unregister_organization_payment_method_domains",
-            organization_id=organization_id,
-        )
-
-    async def is_payment_method_domain_vouched_for(
-        self, session: AsyncReadSession, domain: str
-    ) -> bool:
-        labels = domain.split(".")
-        parents = [".".join(labels[i:]) for i in range(len(labels))]
-        repository = OrganizationDomainRepository.from_session(session)
-        organization_domains = (
-            await repository.get_all_verified_for_paying_organizations(parents)
-        )
-        for organization_domain in organization_domains:
-            if domain in await self.get_payment_method_domains(
-                session, organization_domain.organization, approved_only=False
-            ):
-                return True
-        return False
-
     async def reverify(
         self, session: AsyncSession, organization: Organization
     ) -> Sequence[OrganizationDomain]:
@@ -345,7 +263,6 @@ class OrganizationDomainService:
                     organization_id=str(organization.id),
                     domain=organization_domain.domain,
                 )
-                await self.unregister_payment_method_domains(session, organization)
                 await repository.update(
                     organization_domain,
                     update_dict={

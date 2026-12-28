@@ -9,7 +9,7 @@ from polar_sdk.base import (
     deserialize,
 )
 
-__version__ = "1.10.0b1"
+__version__ = "1.10.0-beta.1"
 __all__ = [
     "PolarClientError",
     "PolarDeserializationError",

@@ -100,4 +100,8 @@ export const command = Command.make(
         invoke: (client) => client.refunds.create(body),
       })
     }),
-).pipe(Command.withDescription('Create a refund.'))
+).pipe(
+  Command.withDescription(
+    'Request a full refund of a payment on its original Asaas connection.',
+  ),
+)

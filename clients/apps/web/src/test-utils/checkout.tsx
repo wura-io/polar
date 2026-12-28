@@ -92,7 +92,7 @@ const withDiscount = (
     discount,
     discount_amount: discountAmount,
     net_amount: netAmount,
-    total_amount: netAmount + (checkout.tax_amount ?? 0),
+    total_amount: netAmount,
   }
 }
 

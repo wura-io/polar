@@ -3,13 +3,12 @@ import uuid
 import pytest
 from httpx2 import AsyncClient
 
-from polar.models import Account, Customer, Member, Organization, User, UserOrganization
+from polar.models import Customer, Member, Organization, User, UserOrganization
 from polar.models.customer import CustomerType
 from polar.models.user_organization import OrganizationRole
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_account,
     create_customer,
     create_organization,
 )
@@ -195,12 +194,10 @@ class TestListMembers:
         save_fixture: SaveFixture,
         client: AsyncClient,
         organization: Organization,
-        account: Account,
         user: User,
     ) -> None:
         # Create a customer for a different organization that the user doesn't have access to
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=other_org,
@@ -393,8 +390,7 @@ class TestCreateMember:
         organization: Organization,
         user: User,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         other_org.feature_settings = {"member_model_enabled": True}
         await save_fixture(other_org)
 
@@ -546,8 +542,7 @@ class TestGetMemberByExternalID:
         organization: Organization,
         user: User,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=other_org,
@@ -698,10 +693,8 @@ class TestUpdateMemberByExternalID:
         client: AsyncClient,
         organization: Organization,
         user: User,
-        account: Account,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=other_org,
@@ -809,11 +802,9 @@ class TestDeleteMemberByExternalID:
         save_fixture: SaveFixture,
         client: AsyncClient,
         organization: Organization,
-        account: Account,
         user: User,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=other_org,
@@ -910,11 +901,9 @@ class TestGetMember:
         save_fixture: SaveFixture,
         client: AsyncClient,
         organization: Organization,
-        account: Account,
         user: User,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=other_org,
@@ -1204,8 +1193,7 @@ class TestUpdateMember:
         organization: Organization,
         user: User,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=other_org,
@@ -1340,8 +1328,7 @@ class TestDeleteMember:
         user: User,
     ) -> None:
         # Create a member for a different organization
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture,
             organization=other_org,
@@ -1391,8 +1378,7 @@ class TestListCustomerMembers:
         user: User,
         user_organization: UserOrganization,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture, organization=other_org, email="customer@example.com"
         )
@@ -1547,8 +1533,7 @@ class TestListCustomerMembersByExternalID:
             external_id="cus_dup",
             email="a@example.com",
         )
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         await save_fixture(UserOrganization(user=user, organization=other_org))
         await create_customer(
             save_fixture,
@@ -1680,8 +1665,7 @@ class TestCreateCustomerMember:
         client: AsyncClient,
         user: User,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         other_org.feature_settings = {"member_model_enabled": True}
         await save_fixture(other_org)
         customer = await create_customer(
@@ -1702,8 +1686,7 @@ class TestCreateCustomerMember:
         client: AsyncClient,
         user: User,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         other_org.feature_settings = {"member_model_enabled": True}
         await save_fixture(other_org)
         await create_customer(
@@ -1739,8 +1722,7 @@ class TestCreateCustomerMember:
 
         # A second org the same user belongs to has a customer with the same
         # external ID, making the external lookup ambiguous.
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         other_org.feature_settings = {"member_model_enabled": True}
         await save_fixture(other_org)
         await save_fixture(UserOrganization(user=user, organization=other_org))
@@ -1902,8 +1884,7 @@ class TestGetCustomerMember:
         client: AsyncClient,
         user: User,
     ) -> None:
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         customer = await create_customer(
             save_fixture, organization=other_org, email="customer@example.com"
         )
@@ -1943,8 +1924,7 @@ class TestGetCustomerMember:
             )
         )
 
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         await save_fixture(UserOrganization(user=user, organization=other_org))
         other_customer = await create_customer(
             save_fixture,
@@ -1995,8 +1975,7 @@ class TestGetCustomerMember:
             )
         )
 
-        other_account = await create_account(save_fixture, user)
-        other_org = await create_organization(save_fixture, other_account)
+        other_org = await create_organization(save_fixture)
         await save_fixture(UserOrganization(user=user, organization=other_org))
         await create_customer(
             save_fixture,

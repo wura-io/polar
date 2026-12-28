@@ -2,7 +2,7 @@ from collections.abc import Collection, Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, delete, exists, func, or_, select
+from sqlalchemy import Select, exists, func, or_, select
 from sqlalchemy.orm import joinedload
 
 from polar.kit.repository import RepositoryBase
@@ -49,47 +49,6 @@ class ReducerRepository(RepositoryBase[Reducer]):
             (meter_id, reducer)
             for meter_id, reducer in (await self.session.execute(statement)).all()
         ]
-
-    async def get_meters_without_reducers(self, *, limit: int) -> Sequence[Meter]:
-        """Meters missing a reducer of some kind."""
-        statement = (
-            select(Meter)
-            .where(
-                Meter.deleted_at.is_(None),
-                or_(
-                    *(
-                        ~select(MeterReducer.meter_id)
-                        .join(Reducer)
-                        .where(MeterReducer.meter_id == Meter.id, Reducer.kind == kind)
-                        .exists()
-                        for kind in ReducerKind
-                    )
-                ),
-            )
-            .order_by(Meter.id)
-            .limit(limit)
-        )
-        return (await self.session.scalars(statement)).all()
-
-    async def delete_without_meters(self, *, limit: int) -> int:
-        orphaned_ids = (
-            select(Reducer.id)
-            .where(
-                ~select(MeterReducer.reducer_id)
-                .join(Meter, Meter.id == MeterReducer.meter_id)
-                .where(
-                    MeterReducer.reducer_id == Reducer.id,
-                    Meter.deleted_at.is_(None),
-                )
-                .exists()
-            )
-            .order_by(Reducer.id)
-            .limit(limit)
-        )
-        statement = (
-            delete(Reducer).where(Reducer.id.in_(orphaned_ids)).returning(Reducer.id)
-        )
-        return len((await self.session.scalars(statement)).all())
 
     def get_active_statement(self, kinds: Collection[ReducerKind]) -> Select[Reducer]:
         """Reducers of the kinds used by at least one active meter."""

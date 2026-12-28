@@ -2,10 +2,9 @@ import { WhyPolarPage } from '@/components/Landing/resources/WhyPolarPage'
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Why Polar is the best way to monetize your software',
-  description: 'Learn why Polar is the best way to monetize your software',
-  keywords:
-    'monetize, monetization, switch, migration, payment infrastructure, saas, monetization, developer tools',
+  title: 'How Polar works',
+  description:
+    'Manage subscriptions, usage and checkout with direct payments to your provider account.',
   openGraph: {
     siteName: 'Polar',
     type: 'website',

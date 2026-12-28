@@ -35,7 +35,6 @@ const buildOrder = (
     is_payment_setup_required: false,
     billing_name: 'Jane Doe',
     billing_address: billingAddress,
-    tax_id: null,
   }) as unknown as schemas['CustomerOrder']
 
 const customer = {
@@ -92,14 +91,14 @@ describe('OrderPaymentForm', () => {
     expect(payButton()).toBeEnabled()
   })
 
-  it('keeps the pay button disabled while the billing address is incomplete', () => {
+  it('does not require a postal code to calculate tax', () => {
     renderForm(buildOrder({ ...completeAddress, postal_code: null }), [
       savedCard,
     ])
 
     fireEvent.click(screen.getByText(/4242/))
 
-    expect(payButton()).toBeDisabled()
+    expect(payButton()).toBeEnabled()
   })
 
   it('lists and selects a saved non-card payment method', () => {

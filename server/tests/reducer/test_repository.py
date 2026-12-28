@@ -11,7 +11,6 @@ from polar.reducer.repository import ReducerRepository
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
     METER_TEST_EVENT,
-    create_account,
     create_event,
     create_meter,
     create_organization,
@@ -39,9 +38,7 @@ class TestGetAllActiveWithEvents:
         organization: Organization,
         organization_second: Organization,
     ) -> None:
-        idle_organization = await create_organization(
-            save_fixture, await create_account(save_fixture, user)
-        )
+        idle_organization = await create_organization(save_fixture)
         event_reducer = await create_usage_reducer(save_fixture, organization)
         staged_reducer = await create_usage_reducer(save_fixture, organization_second)
         await create_usage_reducer(save_fixture, idle_organization)

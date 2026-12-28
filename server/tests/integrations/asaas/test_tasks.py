@@ -11,9 +11,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from polar.benefit.grant.service import benefit_grant as benefit_grant_service
 from polar.dispute.repository import DisputeRepository
-from polar.dispute.service import DisputeNotOpenError
 from polar.dispute.service import dispute as dispute_service
-from polar.enums import PaymentProcessor, SubscriptionRecurringInterval, TaxProcessor
+from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.exceptions import PolarTaskError
 from polar.external_event.service import external_event as external_event_service
 from polar.integrations.asaas.card import AsaasPayment
@@ -84,13 +83,12 @@ async def paid_card(
         save_fixture,
         organization=organization,
         recurring_interval=SubscriptionRecurringInterval.month if recurring else None,
-        prices=[(2700, "brl")],
+        prices=[(2990, "brl")],
     )
     checkout = await create_checkout(
         save_fixture,
         products=[product],
         currency="brl",
-        tax_amount=290,
         customer=customer,
         payment_processor=PaymentProcessor.asaas,
         status=CheckoutStatus.succeeded,
@@ -119,8 +117,7 @@ async def paid_card(
         checkout=checkout if initial else None,
         subscription=subscription,
         billing_reason=OrderBillingReasonInternal(kind),
-        subtotal_amount=2700,
-        tax_amount=290,
+        subtotal_amount=2990,
     )
     return await create_payment(
         save_fixture,
@@ -168,7 +165,7 @@ class TestProcessRefund:
     def request_body(self, paid_card: Payment) -> dict[str, object]:
         return {
             "order_id": str(paid_card.order_id),
-            "amount": 2700,
+            "amount": 2990,
             "reason": "customer_request",
             "comment": "Private merchant note",
             "metadata": {"case": "example"},
@@ -214,11 +211,11 @@ class TestProcessRefund:
         order = paid_card.order
         assert order is not None
         if previous_refund:
-            order.update_refunds(1, 0)
+            order.update_refunds(1)
             await session.flush()
         enqueue = mocker.patch("polar.refund.service.enqueue_job")
         response = await client.post(
-            "/v1/refunds/", json={**request_body, "amount": 2699}
+            "/v1/refunds/", json={**request_body, "amount": 2989}
         )
         assert response.status_code == 403
         assert "Only full refunds" in response.json()["detail"]
@@ -247,8 +244,7 @@ class TestProcessRefund:
             processor_id="Polar legacy",
             processor_reason="submitted" if submitted else "requested",
             status=RefundStatus.pending,
-            amount=1350,
-            tax_amount=145,
+            amount=1495,
             currency="brl",
         )
         if submitted:
@@ -261,7 +257,7 @@ class TestProcessRefund:
         assert refund.status == (
             RefundStatus.succeeded if submitted else RefundStatus.failed
         )
-        assert order.refunded_amount == (1350 if submitted else 0)
+        assert order.refunded_amount == (1495 if submitted else 0)
         refund_post.assert_not_called()
 
     @pytest.mark.parametrize(
@@ -282,14 +278,8 @@ class TestProcessRefund:
         order = paid_card.order
         assert order is not None
         assert order.subscription_id is not None
-        order.tax_processor = TaxProcessor.stripe
-        order.tax_transaction_processor_id = "tax_original"
         order.billing_address = Address.model_validate({"country": "BR"})
         await session.flush()
-        revert = mocker.patch(
-            "polar.refund.service.tax_calculation_service.revert",
-            return_value="tax_reversal",
-        )
         if paid_card.checkout_id is None:
             reference = paid_card.id
             if order.billing_reason == OrderBillingReasonInternal.subscription_cycle:
@@ -311,8 +301,7 @@ class TestProcessRefund:
             order.id, options=repository.get_eager_options()
         )
         assert order is not None
-        assert order.refunded_amount == 2700
-        assert order.refunded_tax_amount == 290
+        assert order.refunded_amount == 2990
         assert order.status == OrderStatus.refunded
         assert order.subscription is not None
         assert order.subscription.status == SubscriptionStatus.active
@@ -321,11 +310,6 @@ class TestProcessRefund:
         )
         assert len(refunds) == 1
         assert refunds[0].subscription_id == order.subscription_id
-        assert refunds[0].tax_transaction_processor_id == "tax_reversal"
-        revert.assert_awaited_once()
-        assert revert.call_args.args == (TaxProcessor.stripe, "tax_original")
-        assert revert.call_args.kwargs["reverted_amount"] == 2990
-        assert revert.call_args.kwargs["reverted_tax_amount"] == 290
         revoke.assert_not_called()
         refund_post.assert_called_once()
 
@@ -349,7 +333,8 @@ class TestProcessRefund:
         assert response.status_code == 201, response.text
         data = response.json()
         assert data["status"] == "pending"
-        assert data["tax_amount"] == 290
+        assert "tax_amount" not in data
+        assert data["amount"] == 2990
         refund_id = UUID(data["id"])
         enqueue.assert_called_once_with("asaas.refund", refund_id)
         refund_post.assert_not_called()
@@ -376,8 +361,7 @@ class TestProcessRefund:
         await process_refund(*message.args)
         await session.refresh(order)
         assert order.status == OrderStatus.refunded
-        assert order.refunded_amount == 2700
-        assert order.refunded_tax_amount == 290
+        assert order.refunded_amount == 2990
         refunds = await RefundRepository.from_session(session).get_all_by_order(
             order.id
         )
@@ -574,12 +558,6 @@ class TestAdjustments:
         assert checkout is not None
         assert paid_card.order_id is not None
         mocker.patch("polar.external_event.service.enqueue_job")
-        transaction = mocker.patch(
-            "polar.refund.service.refund_transaction_service.create"
-        )
-        wallet = mocker.patch(
-            "polar.refund.service.wallet_service.get_billing_wallet_balance"
-        )
         revoke = mocker.spy(benefit_grant_service, "enqueue_benefits_grants")
         for notification, total in (
             ("PAYMENT_REFUND_IN_PROGRESS", 0),
@@ -617,12 +595,10 @@ class TestAdjustments:
                 paid_card.order_id
             )
             assert order is not None
-            assert order.refunded_amount + order.refunded_tax_amount == total
+            assert order.refunded_amount == total
             if total == 1000:
                 assert order.status == OrderStatus.partially_refunded
-                assert order.refunded_tax_amount == 97
             elif total == 2990:
-                assert order.refunded_tax_amount == 290
                 assert order.status == OrderStatus.refunded
         refunds = await RefundRepository.from_session(session).get_succeeded_by_order(
             paid_card.order_id
@@ -630,8 +606,6 @@ class TestAdjustments:
         assert [r.total_amount for r in refunds] == [1000, 1990]
         revoke.assert_awaited_once()
         assert revoke.await_args.kwargs["task"] == "revoke"
-        transaction.assert_not_called()
-        wallet.assert_not_called()
 
     async def test_over_refund(
         self, session: AsyncSession, paid_card: Payment, charge: dict[str, object]
@@ -718,7 +692,6 @@ class TestAdjustments:
     ) -> None:
         send = mocker.spy(dispute_service, "_send_webhook")
         revoke = mocker.spy(dispute_service, "_revoke")
-        close = mocker.patch("polar.dispute.service.stripe_service.close_dispute")
         final = DisputeStatus.lost if outcome == "DONE" else DisputeStatus.won
         for status, expected in (
             ("REQUESTED", DisputeStatus.needs_response),
@@ -737,13 +710,11 @@ class TestAdjustments:
             )
             dispute = await DisputeRepository.from_session(
                 session
-            ).get_by_payment_processor_dispute_id(PaymentProcessor.asaas, "cb_test")
+            ).get_by_payment_processor_dispute_id(
+                PaymentProcessor.asaas, f"{paid_card.id}:cb_test"
+            )
             assert dispute is not None
             assert dispute.status == expected
-            if dispute.status == DisputeStatus.needs_response:
-                with pytest.raises(DisputeNotOpenError):
-                    await dispute_service.accept(session, dispute)
-                assert not await dispute_service.auto_accept_applies(session, dispute)
             # Each webhook runs in a new worker session, without the previous order binding.
             session.expunge(dispute)
         assert [call.args[2] for call in send.await_args_list] == [
@@ -752,6 +723,5 @@ class TestAdjustments:
             WebhookEventType.dispute_updated,
         ]
         assert revoke.await_count == (1 if outcome == "DONE" else 0)
-        close.assert_not_called()
         assert paid_card.order is not None
         assert paid_card.order.status == OrderStatus.paid

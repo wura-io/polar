@@ -55,8 +55,8 @@ export const OverviewQuickActions = ({
   return (
     <Box alignItems="center" columnGap="s">
       <QuickLink
-        label="Payouts"
-        href={`${base}/finance/payouts`}
+        label="Net sales"
+        href={`${base}/finance/income`}
         icon={<Wallet className="h-4 w-4" />}
       />
       <QuickLink

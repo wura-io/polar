@@ -11,7 +11,6 @@ from shared import (
     DEFAULT_DB_PORT,
     DEFAULT_MINIO_PORT,
     DEFAULT_REDIS_PORT,
-    DEFAULT_TINYBIRD_PORT,
     DEFAULT_WEB_PORT,
     ROOT_DIR,
     SERVER_DIR,
@@ -156,7 +155,6 @@ def register(app: typer.Typer, prompt_setup: callable) -> None:
             "db": ("PostgreSQL", DEFAULT_DB_PORT),
             "redis": ("Redis", DEFAULT_REDIS_PORT),
             "minio": ("Minio", DEFAULT_MINIO_PORT),
-            "tinybird": ("Tinybird", DEFAULT_TINYBIRD_PORT),
         }
 
         for service_key, (name, port) in services.items():

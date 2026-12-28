@@ -9,7 +9,6 @@ import {
   Cloud,
   CodeXml,
   CreditCard,
-  Download,
   Flag,
   FlaskConical,
   Globe,
@@ -78,13 +77,6 @@ const settingsGroupsList = (
         },
         section('notifications', <Bell size="1em" />),
         {
-          id: 'settings-billing',
-          title: 'Billing',
-          link: `${base}/billing`,
-          icon: <CreditCard size="1em" />,
-          if: true,
-        },
-        {
           id: 'settings-sso',
           title: 'Single Sign-On',
           link: `${base}/sso`,
@@ -119,13 +111,6 @@ const settingsGroupsList = (
           if: true,
         },
         section('embedding', <ShieldCheck size="1em" />),
-        {
-          id: 'settings-migrations',
-          title: 'Migrations',
-          link: `${base}/migrations`,
-          icon: <Download size="1em" />,
-          if: true,
-        },
       ],
     },
     {

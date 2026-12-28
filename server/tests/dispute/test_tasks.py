@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock, call
+from unittest.mock import MagicMock, call
 
 import pytest
 from pytest_mock import MockerFixture
@@ -8,8 +8,6 @@ from polar.dispute.dispute_case import DISPUTE_GREETING
 from polar.dispute.tasks import (
     attach_evidence_pack,
     attach_receipt,
-    auto_accept,
-    enqueue_auto_accepts,
     enqueue_response_reminders,
     notify_opened,
     notify_status_changed,
@@ -49,8 +47,6 @@ from tests.fixtures.random_objects import (
 )
 
 _post_dispute_greeting = post_dispute_greeting.__wrapped__  # type: ignore[attr-defined]
-_enqueue_auto_accepts = enqueue_auto_accepts.__wrapped__  # type: ignore[attr-defined]
-_auto_accept = auto_accept.__wrapped__  # type: ignore[attr-defined]
 _attach_receipt = attach_receipt.__wrapped__  # type: ignore[attr-defined]
 _notify_opened = notify_opened.__wrapped__  # type: ignore[attr-defined]
 _notify_status_changed = notify_status_changed.__wrapped__  # type: ignore[attr-defined]
@@ -145,122 +141,6 @@ class TestPostDisputeGreeting:
 
 
 @pytest.mark.anyio
-class TestEnqueueAutoAccepts:
-    async def test_enqueues_only_aged_opted_in_disputes(
-        self,
-        mocker: MockerFixture,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        customer: Customer,
-        product: Product,
-    ) -> None:
-        organization.feature_settings = {"dispute_auto_accept_enabled": True}
-        organization.dispute_settings = {"auto_accept_below_amount": 2500}
-        await save_fixture(organization)
-
-        aged = await _dispute(
-            save_fixture,
-            organization,
-            customer,
-            product,
-            announced_at=utc_now() - timedelta(hours=48),
-        )
-        await _dispute(
-            save_fixture, organization, customer, product, processor_id="STRIPE_FRESH"
-        )
-
-        mocker.patch(
-            "polar.worker._sqlalchemy.SQLAlchemyMiddleware.get",
-            return_value=session,
-        )
-        enqueue_mock = mocker.patch("polar.dispute.tasks.enqueue_job")
-
-        await _enqueue_auto_accepts()
-
-        enqueue_mock.assert_called_once_with("dispute.auto_accept", aged.id)
-
-    async def test_skips_organizations_without_a_threshold(
-        self,
-        mocker: MockerFixture,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        customer: Customer,
-        product: Product,
-    ) -> None:
-        organization.feature_settings = {"dispute_auto_accept_enabled": True}
-        organization.dispute_settings = {"auto_accept_below_amount": None}
-        await save_fixture(organization)
-        await _dispute(
-            save_fixture,
-            organization,
-            customer,
-            product,
-            announced_at=utc_now() - timedelta(hours=48),
-        )
-
-        mocker.patch(
-            "polar.worker._sqlalchemy.SQLAlchemyMiddleware.get",
-            return_value=session,
-        )
-        enqueue_mock = mocker.patch("polar.dispute.tasks.enqueue_job")
-
-        await _enqueue_auto_accepts()
-
-        enqueue_mock.assert_not_called()
-
-    async def test_skips_disputes_never_announced(
-        self,
-        mocker: MockerFixture,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        customer: Customer,
-        product: Product,
-    ) -> None:
-        organization.feature_settings = {"dispute_auto_accept_enabled": True}
-        organization.dispute_settings = {"auto_accept_below_amount": 2500}
-        await save_fixture(organization)
-        await _dispute(save_fixture, organization, customer, product)
-
-        mocker.patch(
-            "polar.worker._sqlalchemy.SQLAlchemyMiddleware.get",
-            return_value=session,
-        )
-        enqueue_mock = mocker.patch("polar.dispute.tasks.enqueue_job")
-
-        await _enqueue_auto_accepts()
-
-        enqueue_mock.assert_not_called()
-
-
-@pytest.mark.anyio
-class TestAutoAccept:
-    async def test_noop_when_no_longer_eligible(
-        self,
-        mocker: MockerFixture,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-        customer: Customer,
-        product: Product,
-    ) -> None:
-        dispute = await _dispute(save_fixture, organization, customer, product)
-        mocker.patch(
-            "polar.worker._sqlalchemy.SQLAlchemyMiddleware.get",
-            return_value=session,
-        )
-        accept_mock = mocker.patch(
-            "polar.dispute.tasks.dispute_service.accept", new_callable=AsyncMock
-        )
-
-        await _auto_accept(dispute.id)
-
-        accept_mock.assert_not_awaited()
-
-
-@pytest.mark.anyio
 class TestNotifyOpened:
     async def test_emails_the_managers_what_to_do(
         self,
@@ -295,7 +175,7 @@ class TestNotifyOpened:
         )
         props = enqueue_email.call_args.args[0].props
         assert props.respond_by == "2026-12-20T11:53:00+00:00"
-        assert props.auto_accept_at == (announced_at + timedelta(hours=24)).isoformat()
+        assert props.auto_accept_at is None
         assert props.url.endswith(
             f"/sales/disputes/{dispute.id}?utm_source=email&utm_campaign=dispute_opened"
         )

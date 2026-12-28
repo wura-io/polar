@@ -32,7 +32,7 @@ from sqlalchemy.orm.attributes import OP_BULK_REPLACE, Event
 
 from polar.config import settings
 from polar.custom_field.data import CustomFieldDataMixin
-from polar.enums import MeterInterval, SubscriptionRecurringInterval, TaxBehavior
+from polar.enums import MeterInterval, SubscriptionRecurringInterval
 from polar.kit.db.models import RecordModel
 from polar.kit.extensions.sqlalchemy.types import StringEnum
 from polar.kit.metadata import MetadataMixin
@@ -51,7 +51,6 @@ if TYPE_CHECKING:
         CustomerSeat,
         Discount,
         Meter,
-        Order,
         Organization,
         PaymentMethod,
         Product,
@@ -166,8 +165,8 @@ class Subscription(CustomFieldDataMixin, MetadataMixin, RecordModel):
         ),
     )
 
-    amount: Mapped[int] = mapped_column("amount_v2", BigInteger, nullable=False)
-    net_amount: Mapped[int] = mapped_column("net_amount_v2", BigInteger, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    net_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     recurring_interval: Mapped[SubscriptionRecurringInterval] = mapped_column(
         StringEnum(SubscriptionRecurringInterval), nullable=False, index=True
@@ -186,32 +185,6 @@ class Subscription(CustomFieldDataMixin, MetadataMixin, RecordModel):
     meter_interval_count: Mapped[int | None] = mapped_column(
         Integer, nullable=True, default=None
     )
-
-    legacy_stripe_subscription_id: Mapped[str | None] = mapped_column(
-        String, nullable=True, index=True, default=None
-    )
-    """
-    Original ID of the subscription in Stripe.
-
-    If set, indicates that the subscription was originally managed by Stripe Billing,
-    but has been migrated to be managed by Polar.
-    """
-
-    tax_behavior: Mapped[TaxBehavior | None] = mapped_column(
-        StringEnum(TaxBehavior), nullable=True, default=None
-    )
-    """
-    Store the tax behavior of the subscription so we remain consistent in case of
-    product or organization default changes.
-    """
-    tax_exempted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    """
-    Whether the subscription is tax exempted.
-
-    We use this to disable tax on subscriptions created before we were
-    registered in a given country, so we don't surprise customers with
-    tax charges.
-    """
 
     status: Mapped[SubscriptionStatus] = mapped_column(
         StringEnum(SubscriptionStatus), nullable=False
@@ -652,40 +625,8 @@ class Subscription(CustomFieldDataMixin, MetadataMixin, RecordModel):
         if discount is not None:
             amount -= discount.get_discount_amount(amount, self.currency)
 
-        # Preserve the net/gross ratio across the amount change. The customer's
-        # effective tax rate is fixed (single tax code, stable address) and recurring
-        # orders bill against subscription.tax_behavior, which is pinned at creation —
-        # so the ratio the first charge established stays valid even across plan
-        # changes. Cold start (creation, or free becoming paid) has no ratio: fall
-        # back to gross and let the next order derive the real net.
-        # TODO: once a plan change can move subscription.tax_behavior, reset to gross
-        # when the new behavior isn't inclusive instead of carrying the old ratio.
-        previous_amount = self.amount
-        previous_net_amount = self.net_amount
         self.amount = amount
-        if previous_amount:
-            self.net_amount = round(amount * previous_net_amount / previous_amount)
-        else:
-            self.net_amount = amount
-
-    def update_net_amount_from(self, charge: "Order | Checkout") -> None:
-        """
-        Derive net_amount from the tax treatment of a charge (an order or checkout).
-
-        net_amount is the recurring amount net of inclusive tax. The fraction the
-        charge applied is uniform across its recurring, proration and metered line
-        items, so we reapply it to the subscription's own amount: tax-inclusive
-        charges back the tax out, tax-exclusive charges leave net_amount equal to
-        amount. Charges with no usable tax treatment ($0/credit, or a failed tax
-        calculation) are skipped so they can't overwrite a previously derived value.
-        """
-        taxable_total = charge.net_amount + (charge.tax_amount or 0)
-        if charge.tax_behavior is None or taxable_total <= 0:
-            return
-        if charge.tax_behavior == TaxBehavior.inclusive:
-            self.net_amount = round(self.amount * charge.net_amount / taxable_total)
-        else:
-            self.net_amount = self.amount
+        self.net_amount = amount
 
     def update_meters(self, prices: Sequence["SubscriptionProductPrice"]) -> None:
         subscription_meters = self.meters or []

@@ -14,6 +14,6 @@ export function useScreenTracking() {
     const redirectsAway = signedIn && screen === '/'
     if (isLoading || redirectsAway || lastScreen.current === screen) return
     lastScreen.current = screen
-    posthog.screen(screen)
+    posthog?.screen(screen)
   }, [screen, isLoading, signedIn])
 }

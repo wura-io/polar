@@ -55,12 +55,12 @@ An agent can create **one** organization. Until you claim it, it can only set up
 | Can | Can't |
 | --- | --- |
 | Products, benefits and discounts | Customers, orders and subscriptions |
-| Files and meters | Refunds and payouts |
+| Files and meters | Refunds |
 | Events | Members |
 | Checkout Sessions and Checkout Links | Webhook endpoints |
 | Read custom fields | Organization access tokens |
 
-In the sandbox, checkout works right away with test cards. In production, the organization can't take payments until you claim it and pass the [account review](/merchant-of-record/account-reviews).
+Paid checkout requires a supported provider connection for the organisation. Free checkout needs no payment credentials.
 
 ## Claim the agent
 
@@ -94,7 +94,6 @@ The sandbox and production are separate: agents, organizations, products, access
 2. Asks for your email and gives you a new link and code. Claim it with your production Polar account, the same way as in the sandbox.
 3. Switches the app to production credentials and the production API.
 
-Then complete the [account review](/merchant-of-record/account-reviews) so the organization can take payments.
 
 ## Manage your Pricing as Code <Badge color="gray">Beta</Badge>
 
@@ -111,6 +110,5 @@ Move my pricing into a Polar billing config, using my sandbox organization.
 | [`auth.md`](https://polar.sh/auth.md) | The exact requests, responses and error codes, written for agents |
 | [Sandbox](/integrate/sandbox) | Test without real money before going live |
 | [Build with agents](/agents/overview) | Other ways to connect an agent to Polar |
-| [Account reviews](/merchant-of-record/account-reviews) | What happens before the organization can take payments |
 | [Access tokens](/integrate/oat) | Give an agent access to one organization only |
 | [Pricing as Code](/features/pricing-as-code/overview) | Keep the catalog in a billing config in your repository |

@@ -62,9 +62,7 @@ SubscriptionUsageInvoice.PreviewProps = {
     subtotal_amount: 1050,
     discount_amount: 0,
     net_amount: 1050,
-    tax_amount: 0,
     total_amount: 1050,
-    applied_balance_amount: 0,
     due_amount: 1050,
     items: [
       {

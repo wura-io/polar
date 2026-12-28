@@ -1,13 +1,5 @@
-import { CONFIG } from '@/utils/config'
-import { GoogleAnalytics } from '@next/third-parties/google'
+import { redirect } from 'next/navigation'
 
-export default function Layout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      {CONFIG.GOOGLE_ANALYTICS_ID && (
-        <GoogleAnalytics gaId={CONFIG.GOOGLE_ANALYTICS_ID} />
-      )}
-      {children}
-    </>
-  )
+export default function Layout() {
+  redirect('/dashboard')
 }

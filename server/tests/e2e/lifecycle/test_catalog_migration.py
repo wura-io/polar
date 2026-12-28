@@ -134,7 +134,6 @@ class Scenario:
             prices=[(base, "usd"), (meter, Decimal(1), None, "usd")]
             if metered
             else [(base, "usd")],
-            is_tax_applicable=False,
         )
         benefit = await create_benefit(
             self.save_fixture,
@@ -234,6 +233,16 @@ class Scenario:
         with time_machine.travel(at + timedelta(seconds=1), tick=False):
             assert await self.scheduler_sim.get_due_count() == 1
             await self.scheduler_sim.trigger_due_cycles(drain)  # type: ignore[arg-type]
+            response = await self.client.get("/v1/orders/", params={"limit": 1})
+            (renewal,) = response.json()["items"]
+            assert renewal["billing_reason"] == "subscription_cycle"
+            await self.stripe_sim.send_order_charge_webhook(
+                self.session,
+                organization_id=self.organization.id,
+                order_id=renewal["id"],
+                amount=renewal["total_amount"],
+            )
+            await self._drain()
 
     async def then_the_subscription(self) -> dict[str, Any]:
         response = await self.client.get(f"/v1/subscriptions/{self.subscription_id}")

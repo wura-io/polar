@@ -1,9 +1,11 @@
+from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Literal, Self
 from uuid import UUID
 
 import stripe as stripe_lib
 from sqlalchemy import (
+    TIMESTAMP,
     BigInteger,
     Boolean,
     ColumnElement,
@@ -28,7 +30,6 @@ if TYPE_CHECKING:
         Order,
         Organization,
         Payment,
-        Pledge,
         Subscription,
     )
 
@@ -51,8 +52,6 @@ class RefundReason(StrEnum):
     service_disruption = "service_disruption"
     satisfaction_guarantee = "satisfaction_guarantee"
     dispute_prevention = "dispute_prevention"
-    tax_refund = "tax_refund"
-    vat_reverse_charge_correction = "vat_reverse_charge_correction"
     other = "other"
 
     @classmethod
@@ -131,11 +130,15 @@ class RefundFailureReason(StrEnum):
 
 class Refund(MetadataMixin, RecordModel):
     __tablename__ = "refunds"
+    effective_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    reversed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    # Positive amount returned by the gateway, not principal returned to the buyer.
+    gateway_fee_amount: Mapped[int | None] = mapped_column(BigInteger)
+    gateway_fee_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
 
     status: Mapped[RefundStatus] = mapped_column(String, nullable=False)
     reason: Mapped[RefundReason] = mapped_column(String, nullable=False)
     amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    tax_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
 
     comment: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -196,17 +199,6 @@ class Refund(MetadataMixin, RecordModel):
     def customer(cls) -> Mapped["Customer | None"]:
         return relationship("Customer", lazy="raise")
 
-    pledge_id: Mapped[UUID | None] = mapped_column(
-        Uuid,
-        ForeignKey("pledges.id"),
-        nullable=True,
-        index=True,
-    )
-
-    @declared_attr
-    def pledge(cls) -> Mapped["Pledge | None"]:
-        return relationship("Pledge", lazy="raise")
-
     dispute_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("disputes.id"), nullable=True, index=True
     )
@@ -234,13 +226,6 @@ class Refund(MetadataMixin, RecordModel):
     )
     processor_reason: Mapped[str] = mapped_column(String, nullable=False)
     processor_receipt_number: Mapped[str | None] = mapped_column(String, nullable=True)
-    processor_balance_transaction_id: Mapped[str | None] = mapped_column(
-        String, nullable=True
-    )
-
-    tax_transaction_processor_id: Mapped[str | None] = mapped_column(
-        String, nullable=True, default=None
-    )
 
     @hybrid_property
     def succeeded(self) -> bool:
@@ -256,21 +241,17 @@ class Refund(MetadataMixin, RecordModel):
 
     @hybrid_property
     def total_amount(self) -> int:
-        return self.amount + self.tax_amount
+        return self.amount
 
     @total_amount.inplace.expression
     @classmethod
     def _total_amount_expression(cls) -> ColumnElement[int]:
-        return cls.amount + cls.tax_amount
+        return cls.amount.__clause_element__()
 
     @classmethod
     def from_stripe(
         cls, stripe_refund: stripe_lib.Refund, order: "Order", payment: "Payment"
     ) -> Self:
-        amount, tax_amount = order.calculate_refunded_tax_from_total(
-            stripe_refund.amount
-        )
-
         failure_reason = getattr(stripe_refund, "failure_reason", None)
         failure_reason = RefundFailureReason.from_stripe(failure_reason)
         stripe_reason = stripe_refund.reason if stripe_refund.reason else "other"
@@ -280,15 +261,10 @@ class Refund(MetadataMixin, RecordModel):
         if stripe_refund.status:
             status = RefundStatus(stripe_refund.status)
 
-        balance_transaction_id: str | None = None
-        if stripe_refund.balance_transaction:
-            balance_transaction_id = str(stripe_refund.balance_transaction)
-
         return cls(
             status=status,
             reason=reason,
-            amount=amount,
-            tax_amount=tax_amount,
+            amount=stripe_refund.amount,
             currency=stripe_refund.currency,
             failure_reason=failure_reason,
             destination_details=cls.destination_details_from_stripe(stripe_refund),
@@ -297,13 +273,11 @@ class Refund(MetadataMixin, RecordModel):
             subscription=order.subscription,
             organization=order.organization,
             customer=order.customer,
-            pledge=None,
             dispute=None,
             processor=PaymentProcessor.stripe,
             processor_id=stripe_refund.id,
             processor_reason=stripe_reason,
             processor_receipt_number=stripe_refund.receipt_number,
-            processor_balance_transaction_id=balance_transaction_id,
         )
 
     @staticmethod
@@ -325,7 +299,3 @@ class Refund(MetadataMixin, RecordModel):
             stripe_refund.reason if stripe_refund.reason else "other"
         )
         self.processor_receipt_number = stripe_refund.receipt_number
-        if stripe_refund.balance_transaction:
-            self.processor_balance_transaction_id = str(
-                stripe_refund.balance_transaction
-            )

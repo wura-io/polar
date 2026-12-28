@@ -6,7 +6,7 @@ from polar.config import settings
 
 @pytest.mark.anyio
 class TestProfile:
-    async def test_valid(
+    async def test_global_stripe_profile_does_not_advertise_a_payment_route(
         self, monkeypatch: pytest.MonkeyPatch, client: AsyncClient
     ) -> None:
         monkeypatch.setattr(settings, "STRIPE_BUSINESS_PROFILE_ID", "profile_123")
@@ -20,11 +20,7 @@ class TestProfile:
         assert ucp["version"] == "2026-08-25"
         assert ucp["services"] == {}
         assert "capabilities" not in ucp
-        (handler,) = ucp["payment_handlers"]["com.stripe.payments"]
-        assert handler["config"] == {
-            "environment": "testmode",
-            "business_profile": "profile_123",
-        }
+        assert ucp["payment_handlers"] == {}
 
     async def test_unset_profile(self, client: AsyncClient) -> None:
         response = await client.get("/.well-known/ucp")

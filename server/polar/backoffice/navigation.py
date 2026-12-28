@@ -18,14 +18,11 @@ NAVIGATION = [
         [
             _item("Organizations", "organizations", "building-2", "organizations"),
             _item("Users", "users", "users"),
-            _item("Payout Accounts", "payout_accounts", "landmark"),
-            _item("Migrations", "merchant_migrations", "arrow-right-left"),
         ],
     ),
     navigation.NavigationItem(
         "Support",
         [
-            navigation.NavigationItem("Appeals", "support_cases:appeals", icon="scale"),
             navigation.NavigationItem(
                 "Disputes", "support_cases:disputes", icon="shield-alert"
             ),
@@ -38,7 +35,6 @@ NAVIGATION = [
             _item("Orders", "orders", "receipt"),
             _item("Subscriptions", "subscriptions", "repeat"),
             _item("Customers", "customers", "contact"),
-            _item("Payouts", "payouts", "banknote"),
         ],
     ),
     navigation.NavigationItem(

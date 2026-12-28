@@ -699,7 +699,7 @@ with tag.div(classes="grid grid-cols-1 lg:grid-cols-2 gap-4"):
 
 # Full-width sections below main grid
 with tag.div(classes="flex flex-col gap-4 mt-6"):
-    # Additional cards (billing, tax info, etc.)
+    # Additional cards (billing, payment details, etc.)
     if condition:
         with tag.div(classes="card card-border w-full shadow-sm"):
             # ...
@@ -709,7 +709,7 @@ with tag.div(classes="flex flex-col gap-4 mt-6"):
 
 - Use separate cards for logically distinct information (Customer, Product, Financial, etc.)
 - Keep related information together within a single card
-- Use conditional cards for optional sections (billing info, tax details)
+- Use conditional cards for optional sections (billing info, payment details)
 - Maintain consistent card structure across all detail pages
 
 ### Model Properties
@@ -725,7 +725,7 @@ currency(order.total_amount, order.currency)
 currency(order.get_remaining_balance(), order.currency)
 
 # Avoid - manual calculation
-total = order.subtotal_amount - order.discount_amount + order.tax_amount
+total = order.total_amount
 ```
 
 ### Security

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -143,7 +144,9 @@ async def request_renewal(
             and previous.is_failed
             and previous.processor_metadata.get("pending_charge")
         ):
-            attempt.processor_id = previous.processor_metadata["pending_charge"]
+            attempt.processor_id = Payment.asaas_key(
+                token.connection_id, previous.processor_metadata["pending_charge"]
+            )
             attempt.processor_metadata = {
                 **attempt.processor_metadata,
                 "charge_reference": previous.processor_metadata["charge_reference"],
@@ -218,6 +221,8 @@ async def _dispatch_two_step(
     assert subscription is not None
     assert subscription.checkout is not None
     checkout = subscription.checkout
+    if checkout.asaas_connection_id is None:
+        raise PolarTaskError("Missing Asaas renewal connection")
     await session.refresh(
         subscription,
         attribute_names=[
@@ -294,13 +299,15 @@ async def _dispatch_two_step(
                 await _fail_renewal(session, order, attempt, "asaas_creation_rejected")
                 return
             if created is not None:
-                attempt.processor_id = created.id
+                attempt.processor_id = Payment.asaas_key(
+                    checkout.asaas_connection_id, created.id
+                )
         else:
             secret = await token.get_token()
             # A pending charge after a lost debit response is not a new authorization.
             async with SQLAlchemyMiddleware.transaction() as claim:
                 if not await PaymentRepository.from_session(claim).claim_asaas_debit(
-                    attempt.id, charge.id
+                    attempt.id, charge.id, checkout.asaas_connection_id
                 ):
                     raise Retry()
             try:
@@ -322,6 +329,7 @@ async def process_renewal(
     connection_id: UUID | None = None,
     provider_id: str | None = None,
     event_type: str | None = None,
+    occurred_at: datetime | None = None,
 ) -> None:
     payments = PaymentRepository.from_session(session)
     attempt = await payments.get_by_id(reference)
@@ -361,13 +369,14 @@ async def process_renewal(
     customer_id = checkout.payment_processor_metadata.get("asaas_customer_id")
     if (
         not customer_id
+        or checkout.asaas_connection_id is None
         or checkout.payment_processor != PaymentProcessor.asaas
         or checkout.status != CheckoutStatus.succeeded
         or checkout.customer_id != order.customer_id
         or checkout.organization_id != order.organization_id
         or (connection_id is not None and checkout.asaas_connection_id != connection_id)
         or attempt.is_failed
-        or (attempt.is_succeeded and provider_id != attempt.processor_id)
+        or (attempt.is_succeeded and provider_id != attempt.asaas_payment_id)
     ):
         return
 
@@ -464,14 +473,16 @@ async def process_renewal(
                 await _fail_renewal(session, order, attempt, "asaas_card_declined")
                 return
             if accepted is not None:
-                attempt.processor_id = accepted.id
+                attempt.processor_id = Payment.asaas_key(
+                    checkout.asaas_connection_id, accepted.id
+                )
             enqueue_job("asaas.renewal", attempt.id, delay=5000)
             return
 
         if attempt.processor_id != f"asaas:submitted:{attempt.id}":
-            if provider_id is not None and provider_id != attempt.processor_id:
+            if provider_id is not None and provider_id != attempt.asaas_payment_id:
                 raise PolarTaskError("Asaas renewal payment mismatch")
-            provider_id = attempt.processor_id
+            provider_id = attempt.asaas_payment_id
         original = attempt.processor_metadata.get("charge_reference")
         charge = await verified_subscription_charge(
             cards, attempt, customer_id, provider_id
@@ -479,10 +490,14 @@ async def process_renewal(
     check_adjustment_visibility(charge, event_type)
     if attempt.is_succeeded:
         record_settlement(attempt, charge)
-        await reconcile_adjustments(session, attempt, charge)
+        await reconcile_adjustments(
+            session, attempt, charge, event_type=event_type, occurred_at=occurred_at
+        )
         return
     if charge.status in {"REPROVED_BY_RISK_ANALYSIS", "CANCELED", "CANCELLED"}:
-        attempt.processor_id = charge.id
+        attempt.processor_id = Payment.asaas_key(
+            checkout.asaas_connection_id, charge.id
+        )
         await _fail_renewal(session, order, attempt, "asaas_card_rejected")
         return
     # A recovered charge shares the original payment reference. A delayed
@@ -525,8 +540,10 @@ async def process_renewal(
         or charge.creditCard.creditCardBrand.lower() != attempt.method_metadata["brand"]
     ):
         raise PolarTaskError("Unverified Asaas renewal card or settlement")
-    attempt.processor_id = charge.id
+    attempt.processor_id = Payment.asaas_key(checkout.asaas_connection_id, charge.id)
     attempt.status = PaymentStatus.succeeded
+    if event_type == "PAYMENT_CONFIRMED":
+        attempt.confirmed_at = occurred_at
     order.payment_processor_metadata = {
         "processor": "asaas",
         "intent_status": "succeeded",

@@ -12,7 +12,6 @@ from polar.kit.utils import utc_now
 from polar.models import BackofficeUser, Customer, Organization, Product
 from polar.models.support_case import (
     DisputeSupportCase,
-    ReviewAppealSupportCase,
     SupportCaseParticipant,
     SupportCaseParticipantKind,
 )
@@ -23,7 +22,6 @@ from polar.support_case.repository import (
 )
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_appeal_case,
     create_dispute_case,
 )
 
@@ -47,21 +45,6 @@ class TestGetById:
         assert isinstance(loaded, DisputeSupportCase)
         assert loaded.dispute_id == dispute_id
 
-    async def test_loads_appeal_subclass_column(
-        self,
-        session: AsyncSession,
-        save_fixture: SaveFixture,
-        organization: Organization,
-    ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
-        organization_review_id = case.organization_review_id
-        session.expunge_all()
-
-        loaded = await SupportCaseRepository.from_session(session).get_by_id(case.id)
-
-        assert isinstance(loaded, ReviewAppealSupportCase)
-        assert loaded.organization_review_id == organization_review_id
-
 
 @pytest.mark.anyio
 class TestPlatformParticipant:
@@ -70,9 +53,11 @@ class TestPlatformParticipant:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         backoffice_user: BackofficeUser,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         repository = SupportCaseParticipantRepository.from_session(session)
         first_read = utc_now()
         first = await repository.upsert_platform_read(
@@ -97,9 +82,11 @@ class TestPlatformParticipant:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         kind: SupportCaseParticipantKind,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         staff = BackofficeUser(email="staff@example.com")
         await save_fixture(staff)
         merchant = kind == SupportCaseParticipantKind.merchant

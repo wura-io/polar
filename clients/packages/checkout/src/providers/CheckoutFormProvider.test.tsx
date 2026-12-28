@@ -255,7 +255,7 @@ describe('CheckoutFormProvider', () => {
             bResult = value
           })
         void getCtx()
-          .update({ customer_tax_id: 'C' })
+          .update({ customer_billing_name: 'C' })
           .then((value) => {
             cResult = value
           })
@@ -270,7 +270,7 @@ describe('CheckoutFormProvider', () => {
       expect(update).toHaveBeenCalledTimes(2)
       expect(update).toHaveBeenLastCalledWith({
         customer_name: 'B',
-        customer_tax_id: 'C',
+        customer_billing_name: 'C',
       })
 
       // Both coalesced callers resolve with the trailing request's result.

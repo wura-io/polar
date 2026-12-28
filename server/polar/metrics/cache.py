@@ -18,7 +18,7 @@ from .schemas import MetricsResponse
 log: Logger = structlog.get_logger()
 
 METRICS_CACHE_TTL_SECONDS = 60
-_CACHE_KEY_PREFIX = "metrics:response:v1"
+_CACHE_KEY_PREFIX = "metrics:response:v2"
 
 
 def _sorted_uuid_strs(values: Sequence[UUID] | None) -> list[str] | None:

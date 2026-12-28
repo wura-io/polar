@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { agentOps } from './agents'
 import { marginCheck } from './check'
 import { delegation, economics, rollup } from './identities'
-import { polarBilling, psp } from './payments'
+import { psp } from './payments'
 import { branchReplay, simulationCompare } from './simulations'
 import { cover } from './cover'
 import { fold } from './fold'
@@ -61,11 +61,10 @@ export const chapters: { title: string; ids: string[] }[] = [
   { title: '07 · Simulations', ids: ['m-branch', 'm-compare'] },
   { title: '08 · Credits', ids: ['m-credits', 'm-grants', 'm-zero'] },
   { title: '09 · Entitlements', ids: ['m-gates', 'm-entitlements'] },
-  { title: '10 · Bring your own PSP', ids: ['m-psp', 'm-mor'] },
+  { title: '10 · Bring your own PSP', ids: ['m-psp'] },
 ]
 const ORDER = chapters.flatMap((c) => c.ids)
 const all = [
-  polarBilling,
   psp,
   delegation,
   rollup,

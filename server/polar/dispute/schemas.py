@@ -89,9 +89,6 @@ class DisputeBase(IDSchema, TimestampedSchema):
     amount: Annotated[
         int, Field(description="Amount in cents disputed.", examples=[1000])
     ]
-    tax_amount: Annotated[
-        int, Field(description="Tax amount in cents disputed.", examples=[200])
-    ]
     currency: Annotated[
         str, Field(description="Currency code of the dispute.", examples=["usd"])
     ]

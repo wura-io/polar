@@ -36,13 +36,17 @@ const plugins = [
 // Only include Sentry plugin for non-widget builds
 // The Sentry plugin fails with @bacons/apple-targets blank template
 // because it expects the "Bundle React Native code and images" build phase to exist
-if (!IS_WIDGET_BUILD) {
+if (
+  !IS_WIDGET_BUILD &&
+  process.env.EXPO_PUBLIC_SENTRY_DSN &&
+  process.env.SENTRY_AUTH_TOKEN
+) {
   plugins.push([
     '@sentry/react-native/expo',
     {
-      url: 'https://sentry.io/',
-      project: 'polar-app',
-      organization: 'polar-sh',
+      url: process.env.SENTRY_URL,
+      project: process.env.SENTRY_PROJECT,
+      organization: process.env.SENTRY_ORG,
     },
   ])
 }

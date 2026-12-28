@@ -83,11 +83,6 @@ export const CustomerPreview = ({
                 {formatCountry(country)}
               </EntityPreviewRow>
             )}
-            {customer.tax_id && (
-              <EntityPreviewRow label="Tax ID">
-                {customer.tax_id[0]}
-              </EntityPreviewRow>
-            )}
             {customer.external_id && (
               <EntityPreviewRow label="External ID">
                 {customer.external_id}

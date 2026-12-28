@@ -52,6 +52,7 @@ class TestBuild:
 
         polar_records, merchant_records = records.split(RECORDS_DIVIDER)
         assert polar_records.startswith("RECORDS FROM POLAR\n")
+        assert "merchant of record" not in polar_records.lower()
         assert f"<{customer.email}>" in polar_records
         assert "$10.00 by Visa ending in 4242" in polar_records
         assert "Access granted: Pro access (Custom), revoked" in polar_records

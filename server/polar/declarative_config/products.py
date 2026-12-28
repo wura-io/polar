@@ -29,7 +29,6 @@ from .schemas import (
 _PRICE_INPUT_FIELDS = {
     "amount_type",
     "price_currency",
-    "tax_behavior",
     "price_amount",
     "unit_amount",
     "cap_amount",

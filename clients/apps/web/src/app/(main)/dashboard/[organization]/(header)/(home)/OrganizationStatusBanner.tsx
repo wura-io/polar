@@ -1,11 +1,7 @@
 import { useOrganizationPaymentStatus } from '@/hooks/queries'
 import { CONFIG } from '@/utils/config'
 import { schemas } from '@polar-sh/client'
-import { DeniedBanner } from './DeniedBanner'
-import { OffboardedBanner } from './OffboardedBanner'
-import { OffboardingBanner } from './OffboardingBanner'
-import { OnboardingChecklistCard } from './OnboardingChecklistCard/OnboardingChecklistCard'
-import { ResubmissionBanner } from './ResubmissionBanner'
+import { Alert } from '@polar-sh/orbit'
 
 interface OrganizationStatusBannerProps {
   organization: schemas['Organization']
@@ -22,25 +18,18 @@ export const OrganizationStatusBanner = ({
     return null
   }
 
-  if (paymentStatus?.organization_status === 'denied') {
-    return <DeniedBanner organization={organization} />
+  if (
+    paymentStatus &&
+    ['denied', 'offboarding', 'offboarded', 'blocked'].includes(
+      paymentStatus.organization_status,
+    )
+  ) {
+    return (
+      <Alert
+        variant="warning"
+        title="This organization has restricted access."
+      />
+    )
   }
-
-  if (paymentStatus?.organization_status === 'offboarding') {
-    return <OffboardingBanner organization={organization} />
-  }
-
-  if (paymentStatus?.organization_status === 'offboarded') {
-    return <OffboardedBanner organization={organization} />
-  }
-
-  if (paymentStatus?.organization_status === 'created') {
-    if (paymentStatus.onboarding_resubmission_requested_at) {
-      return <ResubmissionBanner organization={organization} />
-    }
-
-    return <OnboardingChecklistCard organization={organization} />
-  }
-
   return null
 }

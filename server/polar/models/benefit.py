@@ -9,7 +9,6 @@ from sqlalchemy import Boolean, ForeignKey, Index, Text, Uuid, text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 
-from polar.exceptions import PolarError
 from polar.kit.db.models import RecordModel
 from polar.kit.extensions.sqlalchemy.types import StringEnum
 from polar.kit.external_id import ExternalIDMixin
@@ -20,13 +19,6 @@ from polar.kit.visibility import Visibility, VisibilityMixin
 if TYPE_CHECKING:
     from polar.benefit.strategies import BenefitProperties
     from polar.models import BenefitGrant, Catalog, Organization
-
-
-class TaxApplicationMustBeSpecified(PolarError):
-    def __init__(self, type: "BenefitType") -> None:
-        self.type = type
-        message = "The tax application should be specified for this type."
-        super().__init__(message)
 
 
 BenefitVisibility = Annotated[Visibility, SetSchemaReference("BenefitVisibility")]
@@ -53,22 +45,6 @@ class BenefitType(StrEnum):
             BenefitType.feature_flag: "Feature Flag",
             BenefitType.slack_shared_channel: "Slack Shared Channel",
         }[self]
-
-    def is_tax_applicable(self) -> bool:
-        try:
-            _is_tax_applicable_map: dict[BenefitType, bool] = {
-                BenefitType.custom: True,
-                BenefitType.discord: True,
-                BenefitType.github_repository: True,
-                BenefitType.downloadables: True,
-                BenefitType.license_keys: True,
-                BenefitType.meter_credit: True,
-                BenefitType.feature_flag: True,
-                BenefitType.slack_shared_channel: True,
-            }
-            return _is_tax_applicable_map[self]
-        except KeyError as e:
-            raise TaxApplicationMustBeSpecified(self) from e
 
     def is_visibility_configurable(self) -> bool:
         return self in VISIBILITY_CONFIGURABLE_BENEFIT_TYPES
@@ -123,9 +99,6 @@ class Benefit(VisibilityMixin, MetadataMixin, ExternalIDMixin, RecordModel):
         StringEnum(BenefitType), nullable=False, index=True
     )
     description: Mapped[str] = mapped_column(Text, nullable=False)
-    is_tax_applicable: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False
-    )
     selectable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     deletable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     organization_id: Mapped[UUID] = mapped_column(

@@ -82,7 +82,6 @@ export default function SharedLayout({
           <Plus size={18} />
           <UploadImage
             src={client.logo_uri}
-            approximateWidth={40}
             className="h-10"
             alt={client.client_name ?? client.client_id}
           />

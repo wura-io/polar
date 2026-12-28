@@ -610,10 +610,6 @@ class TestUpdate:
         session: AsyncSession,
         organization: Organization,
     ) -> None:
-        mocker.patch(
-            "polar.meter.service.TinybirdEventRepository.get_meter_customer_ids",
-            return_value=([], []),
-        )
         organization.feature_settings = {
             "reducer_unique_meters_enabled": unique_meters,
         }

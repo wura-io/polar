@@ -18,24 +18,6 @@ def typer_async(f):  # type: ignore
     return wrapper
 
 
-async def delete_stripe_payout_accounts(apply: bool = False) -> None:
-    accounts = stripe_lib.Account.list()
-    for account in accounts.auto_paging_iter():
-        print(f"Deleting Stripe Connect account {account.id}... ", end="", flush=True)
-
-        if apply:
-            stripe_lib.Account.delete(account.id)
-            print("Deleted")
-        else:
-            print("DRY-RUN: not deleted")
-
-
-@cli.command("delete-accounts")
-@typer_async
-async def cmd_delete_stripe_payout_accounts(apply: bool = False) -> None:
-    await delete_stripe_payout_accounts(apply=apply)
-
-
 async def delete_stripe_products(apply: bool = False) -> None:
     products = stripe_lib.Product.list()
     for product in products.auto_paging_iter():

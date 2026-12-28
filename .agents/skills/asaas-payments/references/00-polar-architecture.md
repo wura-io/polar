@@ -6,8 +6,8 @@ Paths below are relative to the repository root.
 - A merchant uses the Polar SDK, products and prices. The buyer stays on
   Polar checkout. Do not redirect to an Asaas checkout, invoice or payment link.
 - `server/polar/integrations/asaas/service.py` selects the connection per
-  organization and environment. New BRL sessions can select Asaas; keep Stripe
-  for other currencies and unconfigured organizations. Check method support
+  organization and environment. New BRL sessions can select Asaas; reject paid checkouts
+  for unsupported currencies and unconfigured organizations. Check method support
   separately. A link creates a new session; an existing session stays pinned.
 - Each organization receives directly. No central collection, split, Stripe
   receivable, Polar payout balance or wallet debit for an Asaas transaction.

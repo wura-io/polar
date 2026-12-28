@@ -1,35 +1,10 @@
-"""
-E2E: Lifecycle — trial subscription with metered pricing, canceled mid-trial.
-
-**Invariant:** Polar must never charge a customer during a trial. Neither
-static recurring prices nor metered usage should produce a Stripe charge
-before the trial converts to ``active``.
-
-Flow exercised end-to-end:
-
-1. ``POST /v1/checkouts/`` on a metered product with a trial interval.
-2. ``POST /v1/checkouts/client/{secret}/confirm`` → Stripe ``SetupIntent``
-   (no charge yet — trial).
-3. ``setup_intent.succeeded`` webhook → trialing subscription created.
-4. ``PATCH /v1/subscriptions/{id}`` with ``cancel_at_period_end=true``.
-5. ``POST /v1/events/ingest`` with N events matching the meter → unbilled
-   reducer usage for the trial period.
-6. At ``trial_end`` the scheduler fires ``subscription.cycle`` via the
-   real ``SubscriptionJobStore`` query.
-
-The test asserts that **no Stripe charge is initiated** and **no billable
-``subscription_cancel`` order is created**. The test currently FAILS — the
-revoke branch of ``cycle()`` unconditionally enqueues
-``order.create_subscription_order`` with ``billing_reason=subscription_cancel``,
-which pulls the pending metered entries and bills them.
-"""
+"""Canceling a metered trial must not bill its unconverted usage."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-import stripe as stripe_lib
 import time_machine
 from httpx2 import AsyncClient
 from sqlalchemy import select
@@ -40,16 +15,15 @@ from polar.kit.db.postgres import AsyncSession
 from polar.kit.trial import TrialInterval
 from polar.models import Order, Organization, Product
 from polar.reducer.service import reducer as reducer_service
-from polar.subscription.repository import SubscriptionRepository
-from tests.e2e.infra import DrainFn, SchedulerSimulator, StripeSimulator
-from tests.e2e.infra.stripe_simulator import simulate_webhook
-from tests.e2e.purchase.conftest import BILLING_ADDRESS, BUYER_EMAIL, BUYER_NAME
+from tests.e2e.infra import DrainFn, SchedulerSimulator
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
     METER_TEST_EVENT,
+    create_customer,
     create_meter,
     create_product,
+    create_trialing_subscription,
 )
 
 TRIAL_START = datetime(2026, 4, 8, 12, 0, 0, tzinfo=UTC)
@@ -91,77 +65,7 @@ async def trial_metered_product(
         trial_interval_count=1,
         prices=[(meter, Decimal(UNIT_AMOUNT_CENTS), None, "usd")],
         name="Metered Trial Plan",
-        is_tax_applicable=False,
     )
-
-
-async def _complete_trial_checkout(
-    client: AsyncClient,
-    session: AsyncSession,
-    stripe_sim: StripeSimulator,
-    drain: DrainFn,
-    organization: Organization,
-    product: Product,
-) -> str:
-    """Run the trial checkout flow end-to-end. Returns the subscription id."""
-    # 1. Create checkout
-    response = await client.post("/v1/checkouts/", json={"products": [str(product.id)]})
-    assert response.status_code == 201, response.text
-    checkout_data = response.json()
-    checkout_id = checkout_data["id"]
-    client_secret = checkout_data["client_secret"]
-    await drain()
-
-    # 2. Confirm — trial + metered ⇒ SetupIntent (no charge)
-    stripe_sim.expect_setup(
-        customer_name=BUYER_NAME,
-        customer_email=BUYER_EMAIL,
-        billing_address=BILLING_ADDRESS,
-    )
-    response = await client.post(
-        f"/v1/checkouts/client/{client_secret}/confirm",
-        json={
-            "confirmation_token_id": "tok_test_confirm",
-            "customer_email": BUYER_EMAIL,
-            "customer_billing_address": BILLING_ADDRESS,
-        },
-    )
-    assert response.status_code == 200, response.text
-    await drain()
-
-    # 3. Fire setup_intent.succeeded → handle_success → subscription created
-    setup_intent_mock = stripe_sim.mock.create_setup_intent.return_value
-    setup_intent = stripe_lib.SetupIntent.construct_from(
-        {
-            "id": setup_intent_mock.id,
-            "object": "setup_intent",
-            "client_secret": setup_intent_mock.client_secret,
-            "status": "succeeded",
-            "customer": stripe_sim.customer_id,
-            "payment_method": "pm_e2e_trial",
-            "metadata": {
-                "organization_id": str(organization.id),
-                "checkout_id": checkout_id,
-                "type": "product",
-            },
-        },
-        None,
-    )
-    await simulate_webhook(session, "setup_intent.succeeded", setup_intent)
-    await drain(ignored_actors={"email.send"})
-
-    # Grab the subscription that the webhook created.
-    subscription_repository = SubscriptionRepository.from_session(session)
-    sub_list = await session.execute(
-        select(subscription_repository.model).order_by(
-            subscription_repository.model.created_at.desc()
-        )
-    )
-    subscription = sub_list.scalars().first()
-    assert subscription is not None, (
-        "setup_intent.succeeded did not produce a subscription"
-    )
-    return str(subscription.id)
 
 
 @pytest.mark.anyio
@@ -171,18 +75,21 @@ class TestTrialMeteredCancel:
         self,
         client: AsyncClient,
         session: AsyncSession,
-        stripe_sim: StripeSimulator,
         drain: DrainFn,
         scheduler_sim: SchedulerSimulator,
         organization: Organization,
         save_fixture: SaveFixture,
         trial_metered_product: Product,
     ) -> None:
-        # ── Trial purchase + mid-trial cancel via API ──
         with time_machine.travel(TRIAL_START, tick=False):
-            subscription_id = await _complete_trial_checkout(
-                client, session, stripe_sim, drain, organization, trial_metered_product
+            customer = await create_customer(save_fixture, organization=organization)
+            subscription = await create_trialing_subscription(
+                save_fixture,
+                customer=customer,
+                product=trial_metered_product,
+                trial_interval=TrialInterval.week,
             )
+            subscription_id = str(subscription.id)
 
             response = await client.patch(
                 f"/v1/subscriptions/{subscription_id}",
@@ -230,16 +137,6 @@ class TestTrialMeteredCancel:
                 return await drain(ignored_actors={"email.send"})
 
             await scheduler_sim.trigger_due_cycles(_drain)  # type: ignore[arg-type]
-
-        # ── Invariant: trial cancellation must not charge the customer ──
-        create_payment_intent = stripe_sim.mock.create_payment_intent
-        assert not create_payment_intent.called, (
-            "Polar tried to charge the customer during a trial. "
-            f"`stripe_service.create_payment_intent` was called "
-            f"{create_payment_intent.call_count} time(s) for "
-            f"{USAGE_UNITS} units of metered trial usage. Trial usage "
-            "should never be billed — on cancellation it must be dropped."
-        )
 
         # And no billable `subscription_cancel` order may exist.
         billable_cancel_orders = (

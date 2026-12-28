@@ -1,4 +1,3 @@
-from collections.abc import Awaitable, Callable
 from decimal import Decimal
 from unittest.mock import MagicMock
 
@@ -8,7 +7,6 @@ from pytest_mock.plugin import MockerFixture
 from polar.auth.models import AuthSubject
 from polar.enums import SubscriptionRecurringInterval
 from polar.exceptions import PolarRequestValidationError
-from polar.integrations.tinybird.client import TinybirdClient
 from polar.kit.utils import utc_now
 from polar.meter.aggregation import UniqueAggregation
 from polar.meter.service import UniqueAggregationUnsupported
@@ -211,7 +209,6 @@ class TestMeterArchive:
     async def test_unarchive_success(
         self,
         save_fixture: SaveFixture,
-        tinybird_client: TinybirdClient,
         session: AsyncSession,
         meter: Meter,
         organization: Organization,
@@ -236,10 +233,6 @@ class TestMeterArchive:
         session: AsyncSession,
         organization: Organization,
     ) -> None:
-        mocker.patch(
-            "polar.meter.service.TinybirdEventRepository.get_meter_customer_ids",
-            return_value=([], []),
-        )
         organization.feature_settings = {
             "reducer_unique_meters_enabled": unique_meters,
         }
@@ -264,8 +257,6 @@ class TestMeterArchive:
     async def test_unarchive_queues_customer_meter_updates(
         self,
         save_fixture: SaveFixture,
-        buffered_save_fixture: SaveFixture,
-        flush_tinybird_events: Callable[[], Awaitable[None]],
         enqueue_job_mock: MagicMock,
         session: AsyncSession,
         meter: Meter,
@@ -282,19 +273,17 @@ class TestMeterArchive:
         # Create an event that matches the meter for this customer
         # (default name="TEST_EVENT" matches the default meter filter)
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=customer,
         )
 
         # Create an event for the deleted customer that matches the meter - should be ignored
         await create_event(
-            buffered_save_fixture,
+            save_fixture,
             organization=organization,
             customer=deleted_customer,
         )
-
-        await flush_tinybird_events()
 
         # First archive the meter
         await meter_service.archive(session, meter)
@@ -312,7 +301,6 @@ class TestMeterArchive:
         self,
         enqueue_job_mock: MagicMock,
         save_fixture: SaveFixture,
-        tinybird_client: TinybirdClient,
         session: AsyncSession,
         meter: Meter,
         customer: Customer,

@@ -65,8 +65,6 @@
               # server/ requires Python 3.14 and runs everything through uv
               python314
               uv
-              # Tinybird's install.sh (run by dev up) does `uv tool install tinybird --python 3.11`
-              python311
 
               # sdk/generator tasks and packages/cli tests
               just
@@ -92,7 +90,7 @@
             '' + ''
               # The Docker daemon is a system service this shell can't provide
               if ! command -v docker >/dev/null || ! timeout 3 docker info >/dev/null 2>&1; then
-                echo "warning: Docker isn't reachable, and dev up needs it for Postgres, Redis, MinIO and Tinybird." >&2
+                echo "warning: Docker isn't reachable, and dev up needs it for Postgres, Redis and MinIO." >&2
                 if command -v docker >/dev/null; then
                   echo "  Start the daemon (sudo systemctl start docker) and check you're in the docker group." >&2
                 elif [ -e /etc/NIXOS ]; then

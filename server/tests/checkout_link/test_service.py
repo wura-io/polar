@@ -9,7 +9,7 @@ from polar.checkout_link.schemas import (
     CheckoutLinkUpdate,
 )
 from polar.checkout_link.service import checkout_link as checkout_link_service
-from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
+from polar.enums import SubscriptionRecurringInterval
 from polar.exceptions import PolarRequestValidationError
 from polar.kit.pagination import PaginationParams
 from polar.kit.trial import TrialInterval
@@ -121,7 +121,6 @@ class TestCreate:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[uuid.uuid4()],
                 ),
                 auth_subject,
@@ -141,7 +140,6 @@ class TestCreate:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product_one_time.id],
                 ),
                 auth_subject,
@@ -171,7 +169,6 @@ class TestCreate:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product_one_time.id],
                 ),
                 auth_subject,
@@ -200,7 +197,6 @@ class TestCreate:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product.id, product_organization_second.id],
                 ),
                 auth_subject,
@@ -217,7 +213,6 @@ class TestCreate:
         checkout_link = await checkout_link_service.create(
             session,
             CheckoutLinkCreateProducts(
-                payment_processor=PaymentProcessor.stripe,
                 products=[product_one_time.id],
                 success_url=HttpUrl(
                     "https://example.com/success?checkout_id={CHECKOUT_ID}"
@@ -249,7 +244,6 @@ class TestCreate:
         checkout_link = await checkout_link_service.create(
             session,
             CheckoutLinkCreateProducts(
-                payment_processor=PaymentProcessor.stripe,
                 products=[product_one_time.id],
                 discount_id=discount_fixed_once.id,
                 success_url=HttpUrl(
@@ -276,7 +270,6 @@ class TestCreateSeats:
         checkout_link = await checkout_link_service.create(
             session,
             CheckoutLinkCreateProducts(
-                payment_processor=PaymentProcessor.stripe,
                 products=[product_seat_based_2_to_20.id],
                 seats=5,
             ),
@@ -297,7 +290,6 @@ class TestCreateSeats:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product_one_time.id],
                     seats=5,
                 ),
@@ -317,7 +309,6 @@ class TestCreateSeats:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product_seat_based_2_to_20.id, product_one_time.id],
                     seats=5,
                 ),
@@ -336,7 +327,6 @@ class TestCreateSeats:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product_seat_based_2_to_20.id],
                     seats=1,
                 ),
@@ -355,7 +345,6 @@ class TestCreateSeats:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product_seat_based_2_to_20.id],
                     seats=21,
                 ),
@@ -376,7 +365,6 @@ class TestCreateUnits:
         checkout_link = await checkout_link_service.create(
             session,
             CheckoutLinkCreateProducts(
-                payment_processor=PaymentProcessor.stripe,
                 products=[product_unit_based_minimum_2.id],
                 units=5,
             ),
@@ -397,7 +385,6 @@ class TestCreateUnits:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product_one_time.id],
                     units=5,
                 ),
@@ -416,7 +403,6 @@ class TestCreateUnits:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product_unit_based_minimum_2.id],
                     units=1,
                 ),
@@ -455,7 +441,6 @@ class TestCreateUnits:
             await checkout_link_service.create(
                 session,
                 CheckoutLinkCreateProducts(
-                    payment_processor=PaymentProcessor.stripe,
                     products=[product.id],
                     units=5,
                 ),

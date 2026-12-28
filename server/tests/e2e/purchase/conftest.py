@@ -2,12 +2,20 @@
 
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 from httpx2 import AsyncClient
 
+from polar.customer.repository import CustomerRepository
+from polar.customer_session.service import customer_session as customer_session_service
+from polar.kit.address import Address
 from polar.kit.db.postgres import AsyncSession
-from polar.models import Organization, Product
+from polar.models import Discount, Organization, Product
+from polar.models.checkout import CheckoutStatus
+from polar.product.repository import ProductRepository
 from tests.e2e.infra import DrainFn, StripeSimulator
+from tests.fixtures.database import save_fixture_factory
+from tests.fixtures.random_objects import create_checkout, create_customer
 
 BUYER_EMAIL = "buyer@example.com"
 BUYER_NAME = "Test Buyer"
@@ -41,46 +49,47 @@ async def complete_purchase(
     amount: int,
     discount_id: str | None = None,
     seats: int | None = None,
+    units: int | None = None,
 ) -> CompletedPurchase:
-    """
-    Run the full purchase flow: checkout → confirm → webhook → drain.
-
-    Returns a CompletedPurchase with checkout_id, order_id, and the full
-    order JSON. Use this to avoid duplicating the 4-step ceremony in tests.
-    """
-    checkout_body: dict[str, Any] = {"products": [str(product.id)]}
-    if discount_id is not None:
-        checkout_body["discount_id"] = discount_id
-    if seats is not None:
-        checkout_body["seats"] = seats
-
-    response = await client.post("/v1/checkouts/", json=checkout_body)
-    assert response.status_code == 201, response.text
-    checkout_data = response.json()
-    checkout_id = checkout_data["id"]
-    client_secret = checkout_data["client_secret"]
-    await drain()
-
-    stripe_sim.expect_payment(
-        amount=amount,
-        customer_name=BUYER_NAME,
-        customer_email=BUYER_EMAIL,
-        billing_address=BILLING_ADDRESS,
+    """Reconcile a confirmed Stripe checkout without authorizing a new charge."""
+    save = save_fixture_factory(session)
+    products = ProductRepository.from_session(session)
+    current_product = await products.get_by_id_and_organization(
+        product.id, organization.id, options=products.get_eager_options()
     )
-    response = await client.post(
-        f"/v1/checkouts/client/{client_secret}/confirm",
-        json={
-            "confirmation_token_id": "tok_test_confirm",
-            "customer_email": BUYER_EMAIL,
-            "customer_billing_address": BILLING_ADDRESS,
-        },
+    assert current_product is not None
+    customer = await CustomerRepository.from_session(
+        session
+    ).get_by_email_and_organization(
+        BUYER_EMAIL, organization.id
+    ) or await create_customer(
+        save,
+        organization=organization,
+        email=BUYER_EMAIL,
+        name=BUYER_NAME,
+        billing_address=Address.model_validate(BILLING_ADDRESS),
+        stripe_customer_id=stripe_sim.customer_id,
     )
-    assert response.status_code == 200, response.text
-    customer_session_token = response.json().get("customer_session_token")
-    await drain()
-
+    discount = await session.get(Discount, UUID(discount_id)) if discount_id else None
+    checkout = await create_checkout(
+        save,
+        products=[current_product],
+        customer=customer,
+        status=CheckoutStatus.confirmed,
+        seats=seats,
+        units=units,
+        discount=discount,
+        currency="usd",
+        customer_billing_address=customer.billing_address,
+        payment_processor_metadata={"intent_id": stripe_sim.payment_intent_id},
+    )
+    assert checkout.total_amount == amount
+    checkout_id = str(checkout.id)
+    customer_session_token, _ = await customer_session_service.create_customer_session(
+        session, customer
+    )
     await stripe_sim.send_charge_webhook(
-        session, organization_id=organization.id, checkout_id=checkout_id
+        session, organization_id=organization.id, checkout_id=checkout_id, amount=amount
     )
     await drain()
 

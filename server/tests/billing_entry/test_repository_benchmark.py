@@ -163,7 +163,6 @@ async def _make_order_item(
         label=label,
         amount=0,
         net_amount=0,
-        tax_amount=0,
         proration=False,
         order=order,
         product_price=product.prices[0],

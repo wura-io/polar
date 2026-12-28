@@ -43,7 +43,6 @@ from polar.enums import (
     ProrationBehaviorSetting,
     SubscriptionProrationBehavior,
     SubscriptionRecurringInterval,
-    TaxBehaviorOption,
 )
 from polar.kit.external_id import ExternalID
 from polar.kit.metadata import MetadataInputMixin, MetadataOutputType
@@ -528,13 +527,6 @@ class ConfigSettingsPayments(Schema):
         description=(
             "The organization's default presentment currency. "
             "Every active product must have a price in it. Defaults to `usd`."
-        ),
-    )
-    tax: TaxBehaviorOption = Field(
-        default=TaxBehaviorOption.location,
-        description=(
-            "The organization's default tax behavior, used by prices without "
-            "their own. Defaults to `location`."
         ),
     )
 
@@ -1159,14 +1151,12 @@ class ConfigTiersRead(_ConfigRead):
 class ConfigProductPriceFixedRead(_ConfigRead):
     amount_type: Literal[ProductPriceAmountType.fixed]
     price_currency: PresentmentCurrency
-    tax_behavior: TaxBehaviorOption | None
     price_amount: Int32
 
 
 class ConfigProductPriceMeteredUnitRead(_ConfigRead):
     amount_type: Literal[ProductPriceAmountType.metered_unit]
     price_currency: PresentmentCurrency
-    tax_behavior: TaxBehaviorOption | None
     meter: str
     unit_amount: Decimal
     cap_amount: Int32 | None
@@ -1175,7 +1165,6 @@ class ConfigProductPriceMeteredUnitRead(_ConfigRead):
 class ConfigProductPriceSeatBasedRead(_ConfigRead):
     amount_type: Literal[ProductPriceAmountType.seat_based]
     price_currency: PresentmentCurrency
-    tax_behavior: TaxBehaviorOption | None
     tiers: ConfigTiersRead
     minimum_units: int
 
@@ -1183,7 +1172,6 @@ class ConfigProductPriceSeatBasedRead(_ConfigRead):
 class ConfigProductPriceMeteredTiersRead(_ConfigRead):
     amount_type: Literal[ProductPriceAmountType.metered_tiers]
     price_currency: PresentmentCurrency
-    tax_behavior: TaxBehaviorOption | None
     meter: str
     tiers: ConfigTiersRead
     cap_amount: Int32 | None
@@ -1192,7 +1180,6 @@ class ConfigProductPriceMeteredTiersRead(_ConfigRead):
 class ConfigProductPriceUnitBasedRead(_ConfigRead):
     amount_type: Literal[ProductPriceAmountType.unit_based]
     price_currency: PresentmentCurrency
-    tax_behavior: TaxBehaviorOption | None
     tiers: ConfigTiersRead
     minimum_units: int
     unit_label: UnitLabel | None
@@ -1290,7 +1277,6 @@ class ConfigProductRead(_ConfigRead):
 
 class ConfigSettingsPaymentsRead(_ConfigRead):
     currency: PresentmentCurrency
-    tax: TaxBehaviorOption
 
 
 class ConfigSettingsSubscriptionsRead(_ConfigRead):

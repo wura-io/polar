@@ -11,7 +11,6 @@ from polar.credit_note.render import (
     render_credit_note_pdf,
 )
 from polar.models import CreditNote, Refund
-from polar.models.credit_note import CreditNoteReason
 from polar.models.refund import RefundStatus
 
 
@@ -24,44 +23,6 @@ def _render_in_process(credit_note: CreditNote) -> bytes:
 
 @pytest.mark.anyio
 class TestRenderCreditNotePDF:
-    async def test_generic_tax_refund_note(self, credit_note: CreditNote) -> None:
-        credit_note.reason = CreditNoteReason.tax_refund
-        credit_note.tax_id = None
-        credit_note.amount = 0
-        credit_note.items[0].amount = 0
-
-        pdf = _render_in_process(credit_note)
-
-        text = " ".join(PdfReader(BytesIO(pdf)).pages[0].extract_text().split())
-        assert (
-            "Tax of $20.00 originally charged on invoice INV-0001 is credited "
-            "as a correction to the tax charged on that invoice."
-        ) in text
-        assert "The original price excluding tax of $100.00 remains unchanged." in text
-        assert "reverse charge" not in text
-        assert "exemption" not in text
-
-    async def test_reverse_charge_tax_only_credit(
-        self, credit_note: CreditNote
-    ) -> None:
-        credit_note.reason = CreditNoteReason.vat_reverse_charge_correction
-        credit_note.amount = 0
-        credit_note.items[0].amount = 0
-        credit_note.items[0].description = "VAT correction for invoice INV-0001"
-
-        pdf = _render_in_process(credit_note)
-
-        text = PdfReader(BytesIO(pdf)).pages[0].extract_text()
-        assert "VAT correction for invoice INV-0001" in text
-        assert "Total credit $20.00" in text
-        assert (
-            "VAT of $20.00 originally charged on invoice INV-0001 is credited." in text
-        )
-        assert "The original net consideration of $100.00 remains unchanged." in text
-        assert "Corrected VAT treatment: reverse charge." in text
-        assert "VAT to be accounted for by the recipient." in text
-        assert "Customer VAT ID: FR12345678901" in text
-
     @pytest.mark.parametrize("refund_status", [None, *RefundStatus])
     async def test_document_content(
         self, credit_note: CreditNote, refund_status: RefundStatus | None
@@ -72,7 +33,6 @@ class TestRenderCreditNotePDF:
                     status=refund_status,
                     created_at=credit_note.created_at,
                     amount=10000,
-                    tax_amount=2000,
                     currency="usd",
                 )
             ]
@@ -86,12 +46,12 @@ class TestRenderCreditNotePDF:
         assert "Invoice number INV-0001" in text
         assert "Original Customer" in text
         assert "Subscription credit" in text
-        assert "Total credit $120.00" in text
+        assert "Total credit $100.00" in text
         assert reader.metadata is not None
         assert reader.metadata.title == "Credit Note CN-0001"
         if refund_status is not None:
             assert "Refund (October 21, 2026)" in text
-            assert text.count("$120.00") == 2
+            assert "$100.00" in text.split("Refund (October 21, 2026)", 1)[1]
             assert "succeeded" not in text
             assert "pending" not in text
             if refund_status in {RefundStatus.failed, RefundStatus.canceled}:

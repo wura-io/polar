@@ -1,13 +1,12 @@
 ---
 title: "Domains"
-description: "Verify that your organization owns a domain with a DNS TXT record, for SSO, embedded checkout and account reviews."
+description: "Verify that your organization owns a domain with a DNS TXT record, for SSO and embedded checkout."
 ---
 
 A **verified domain** is a domain your organization has proven it owns, by adding a DNS TXT record. Polar uses it to:
 
 - **Enable [Single Sign-On](/features/sso).** You can only add an SSO connection, or enforce SSO, once you've verified a domain. Accounts with an email on that domain are treated as company-managed.
 - **Allow [embedded checkout](/features/checkout/embed) on your sites.** Verifying `example.com` adds `example.com` and `*.example.com` to your embed hosts. See [Settings → Embedding](/features/settings#embedding).
-- **Support your [account review](/merchant-of-record/account-reviews).** A verified domain for your website shows the review that you own it.
 
 <Note>Only Admins, the Owner and organization access tokens can manage domains.</Note>
 
@@ -21,7 +20,6 @@ A **verified domain** is a domain your organization has proven it owns, by addin
 
 Once Polar finds the record, the domain shows **Verified on** and the date. If it doesn't find it yet, wait a few minutes for DNS to propagate and click **Verify** again.
 
-You can also verify your website's domain from the website item on [**Finance → Account**](/merchant-of-record/review-checklist#add-your-product-website). Click **Get DNS record**, add the record, then click **Verify**.
 
 ### From the API
 
@@ -43,7 +41,7 @@ Uses the `organization_domains_create` and `organization_domains_verify` operati
 
 ## Keep the record in place
 
-Leave the TXT record in your DNS after verification. Polar checks it again during account reviews. If the record is gone, the domain goes back to unverified, and every Admin and the Owner get an email saying the domain is no longer verified. Add the record again and click **Verify** to restore it.
+Leave the TXT record in your DNS after verification.
 
 ## Limits
 

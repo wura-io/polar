@@ -93,7 +93,7 @@ class TestImpersonationContract:
         "required_scopes",
         [
             {Scope.user_read, Scope.user_write},
-            {Scope.payouts_read, Scope.payouts_write},
+            {Scope.products_read, Scope.products_write},
         ],
     )
     async def test_impersonation_accepted_for_reads(
@@ -110,7 +110,7 @@ class TestImpersonationContract:
         "required_scopes",
         [
             {Scope.user_write},
-            {Scope.payouts_write},
+            {Scope.products_write},
         ],
     )
     async def test_impersonation_rejected_from_writes(

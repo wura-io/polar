@@ -15,17 +15,12 @@ import {
   FormLabel,
   FormMessage,
 } from '@polar-sh/ui/components/ui/form'
-import {
-  getTaxAddressFields,
-  type TaxAddressField,
-} from '@polar-sh/ui/lib/taxAddressFields'
 import { useEffect } from 'react'
 import { useFormContext, useFormState, useWatch } from 'react-hook-form'
 
 type CustomerBillingDetailsForm = {
   billing_name?: string | null
   billing_address?: schemas['AddressInput'] | null
-  tax_id?: string | null
 }
 
 type AddressTextField = 'line1' | 'line2' | 'postal_code' | 'city'
@@ -37,37 +32,12 @@ const isFixedStateCode = (state: string) =>
 
 const hasAnyBillingDetail = ({
   billing_address: address,
-  tax_id,
 }: CustomerBillingDetailsForm) =>
-  !!tax_id ||
   !!address?.line1 ||
   !!address?.line2 ||
   !!address?.postal_code ||
   !!address?.city ||
   !!address?.state
-
-const requiredTaxField = (field: TaxAddressField) => ({
-  validate: (
-    value: string | null | undefined,
-    values: CustomerBillingDetailsForm,
-  ) => {
-    const country = values.billing_address?.country
-    if (!country || !getTaxAddressFields(country).includes(field)) {
-      return true
-    }
-    if (!value) {
-      return 'This field is required'
-    }
-    if (
-      field === 'state' &&
-      hasFixedStateOptions(country) &&
-      !isValidFixedState(country, value)
-    ) {
-      return 'This field is required'
-    }
-    return true
-  },
-})
 
 const AddressInputField = ({
   name,
@@ -83,11 +53,6 @@ const AddressInputField = ({
     <FormField
       control={control}
       name={`billing_address.${name}`}
-      rules={
-        name === 'postal_code' || name === 'city'
-          ? requiredTaxField(name)
-          : undefined
-      }
       render={({ field }) => (
         <FormItem>
           <FormControl>
@@ -156,24 +121,6 @@ export const CustomerBillingDetailsFields = ({
           </FormItem>
         )}
       />
-      <FormField
-        control={control}
-        name="tax_id"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Tax ID</FormLabel>
-            <FormControl>
-              <Input
-                type="text"
-                autoComplete="off"
-                {...field}
-                value={field.value || ''}
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
       <FormItem>
         <FormLabel>Billing address</FormLabel>
         <Box flexDirection="column" rowGap="s">
@@ -203,7 +150,6 @@ export const CustomerBillingDetailsFields = ({
             <FormField
               control={control}
               name="billing_address.state"
-              rules={requiredTaxField('state')}
               render={({ field }) => (
                 <FormItem>
                   <FormControl>
@@ -227,7 +173,7 @@ export const CustomerBillingDetailsFields = ({
               validate: (value, values) =>
                 !!value ||
                 !hasAnyBillingDetail(values) ||
-                'Country is required for a billing address or tax ID',
+                'Country is required for a billing address',
             }}
             render={({ field }) => (
               <FormItem>

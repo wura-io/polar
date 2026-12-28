@@ -19,7 +19,7 @@ from polar.auth.dependencies import _auth_subject_factory_cache
 from polar.auth.middlewares import get_auth_subject
 from polar.auth.models import AuthSubject, Subject
 from polar.config import settings
-from polar.integrations.stripe.service import StripeService, stripe_risk_client
+from polar.integrations.stripe.service import stripe_client
 from polar.kit.address import Address
 from polar.kit.db.postgres import Session
 from polar.kit.utils import utc_now
@@ -91,7 +91,7 @@ def _data(**overrides: str) -> dict[str, str]:
 def current_token_mock(mocker: MockerFixture) -> MagicMock:
     """The token named by the proof, as Stripe returns it."""
     return mocker.patch.object(
-        stripe_risk_client,
+        stripe_client,
         "raw_request",
         return_value=MagicMock(
             body=json.dumps({"shared_metadata": {"polar_public_key": AGENT_PUBLIC_KEY}})
@@ -534,60 +534,24 @@ class TestPaymentRecovery:
             "intent_status": "requires_action",
         }
         await save_fixture(renewal)
-        stripe = mocker.patch("polar.order.service.stripe_service", spec=StripeService)
         response = await recovery_client.patch(
             f"/v1/customer-portal/orders/{renewal.id}/pay",
             json={"shared_payment_token_id": "spt_new"},
         )
         assert response.status_code == 409
-        assert not stripe.mock_calls
 
-    async def test_pay(
+    async def test_recovery_does_not_debit_a_global_stripe_account(
         self,
         renewal: Order,
-        subscription: Subscription,
         recovery_client: AsyncClient,
         session: AsyncSession,
-        mocker: MockerFixture,
     ) -> None:
-        stripe = MagicMock(spec=StripeService)
-        mocker.patch("polar.order.service.stripe_service", new=stripe)
-        stripe.get_shared_payment_granted_token.return_value = {
-            "usage_limits": {
-                "currency": renewal.currency,
-                "recurring": {
-                    "interval": subscription.recurring_interval,
-                    "interval_count": subscription.recurring_interval_count,
-                },
-            }
-        }
-        stripe.create_payment_intent_from_shared_payment_token.return_value = (
-            stripe_lib.PaymentIntent.construct_from(
-                {
-                    "id": "pi_test",
-                    "status": "requires_action",
-                    "client_secret": "private",
-                    "next_action": {"type": "shared_payment_token_action"},
-                },
-                None,
-            )
-        )
         response = await recovery_client.patch(
             f"/v1/customer-portal/orders/{renewal.id}/pay",
             json={"shared_payment_token_id": "spt_new"},
         )
-        assert response.status_code == 202, response.text
-        assert response.json() == {
-            "type": "payment_recovery_order",
-            "due_amount": renewal.due_amount,
-            "currency": renewal.currency,
-            "status": "pending",
-            "payment_processor_metadata": {
-                "intent_status": "requires_action",
-                "intent_next_action_type": "shared_payment_token_action",
-            },
-        }
-        stripe.create_payment_intent_from_shared_payment_token.assert_awaited_once()
+        assert response.status_code == 409, response.text
+        assert response.json()["error"] == "OrderNotEligibleForRetry"
         customer = await session.get(
             Customer, renewal.customer_id, populate_existing=True
         )

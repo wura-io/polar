@@ -2,7 +2,7 @@
 E2E: One-time purchase — free product.
 
 Free products skip Stripe entirely. The checkout confirm triggers
-handle_free_success directly (no payment intent, no webhook).
+checkout.success directly (no payment intent, no webhook).
 """
 
 import pytest

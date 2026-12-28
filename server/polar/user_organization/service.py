@@ -8,14 +8,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
 from polar.auth.permission import ROLE_PERMISSIONS, OrganizationPermission
-from polar.config import settings
 from polar.exceptions import PolarError
-from polar.integrations.polar.service import billing_member_role
-from polar.integrations.polar.service import polar_self as polar_self_service
 from polar.integrations.resend.service import resend as resend_service
 from polar.kit.utils import utc_now
 from polar.models import User, UserOrganization
-from polar.models.user import IdentityVerificationStatus
 from polar.models.user_organization import (
     OrganizationNotificationSettings,
     OrganizationRole,
@@ -99,17 +95,6 @@ class ConcurrentRoleModification(UserOrganizationError):
             f"modified by a concurrent request; retry the role change."
         )
         super().__init__(message, 409)
-
-
-class NewOwnerNotVerified(UserOrganizationError):
-    def __init__(self, user_id: UUID, status: IdentityVerificationStatus) -> None:
-        self.user_id = user_id
-        message = (
-            f"User {user_id} cannot be promoted to 'owner': "
-            f"identity verification status is {status.get_display_name()}, "
-            f"must be {IdentityVerificationStatus.verified.get_display_name()}."
-        )
-        super().__init__(message, 400)
 
 
 class AlreadyOwner(UserOrganizationError):
@@ -254,13 +239,6 @@ class UserOrganizationService:
         if result.rowcount == 0:
             raise ConcurrentRoleModification(user_id, organization_id)
         user_org.role = role
-        user = user_org.user
-        polar_self_service.enqueue_update_member(
-            external_customer_id=str(organization_id),
-            external_id=str(user_id),
-            name=user.full_name or user.email.split("@", 1)[0],
-            role=billing_member_role(role),
-        )
         log.info(
             "organization.member.role_changed",
             organization_id=organization_id,
@@ -280,10 +258,6 @@ class UserOrganizationService:
         """
         Atomically demote the current `owner` (if any) to `admin` and
         promote `new_owner_user_id` to `owner`.
-
-        Fires the `IdentityVerificationStatus.verified` gate on the new
-        owner, since payouts route through whoever holds `owner`. The gate
-        is skipped in the sandbox environment.
         """
         new_owner_user_org = await self.get_by_user_and_org(
             session, new_owner_user_id, organization_id
@@ -295,15 +269,6 @@ class UserOrganizationService:
 
         if new_owner_user_org.role == OrganizationRole.owner:
             raise AlreadyOwner(new_owner_user_id, organization_id)
-
-        if (
-            not settings.is_sandbox()
-            and new_owner_user.identity_verification_status
-            != IdentityVerificationStatus.verified
-        ):
-            raise NewOwnerNotVerified(
-                new_owner_user_id, new_owner_user.identity_verification_status
-            )
 
         repository = UserOrganizationRepository.from_session(session)
         await repository.lock_members_for_update(organization_id)
@@ -317,12 +282,6 @@ class UserOrganizationService:
             # different user as owner. Surface as `AlreadyOwner` so the
             # caller can refresh state and retry.
             raise AlreadyOwner(new_owner_user_id, organization_id) from e
-        polar_self_service.enqueue_update_member(
-            external_customer_id=str(organization_id),
-            external_id=str(new_owner_user_id),
-            name=new_owner_user.full_name or new_owner_user.email.split("@", 1)[0],
-            role=billing_member_role(OrganizationRole.owner),
-        )
         log.info(
             "organization.ownership.transferred",
             organization_id=organization_id,
@@ -362,10 +321,6 @@ class UserOrganizationService:
                 organization_id=organization_id,
                 user_id=user_id,
                 role=existing.role if existing is not None else None,
-            )
-            polar_self_service.enqueue_remove_member(
-                external_customer_id=str(organization_id),
-                external_id=str(user_id),
             )
             resend_service.enqueue_sync_user(user_id)
 

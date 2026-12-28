@@ -17,7 +17,6 @@ from polar.v2026_04.outputs import CustomerNotReady as CustomerNotReadyModel
 from polar.v2026_04.outputs import (
     DisputeAutoAcceptNotEnabled as DisputeAutoAcceptNotEnabledModel,
 )
-from polar.v2026_04.outputs import DisputeNotOpenError as DisputeNotOpenErrorModel
 from polar.v2026_04.outputs import ExpiredCheckoutError as ExpiredCheckoutErrorModel
 from polar.v2026_04.outputs import HTTPValidationError as HTTPValidationErrorModel
 from polar.v2026_04.outputs import InactiveSubscription as InactiveSubscriptionModel
@@ -49,9 +48,7 @@ from polar.v2026_04.outputs import (
 from polar.v2026_04.outputs import PaymentNotReady as PaymentNotReadyModel
 from polar.v2026_04.outputs import ProductNotDeletable as ProductNotDeletableModel
 from polar.v2026_04.outputs import RefundedAlready as RefundedAlreadyModel
-from polar.v2026_04.outputs import (
-    RefundPaymentAlreadyRefundedByStripe as RefundPaymentAlreadyRefundedByStripeModel,
-)
+from polar.v2026_04.outputs import RefundPendingCreation as RefundPendingCreationModel
 from polar.v2026_04.outputs import ResourceNotFound as ResourceNotFoundModel
 from polar.v2026_04.outputs import RotateNotPermitted as RotateNotPermittedModel
 from polar.v2026_04.outputs import (
@@ -717,15 +714,6 @@ class SSOEnforcementRequiresConnection(PolarClientError):
         super().__init__(status_code, error)
 
 
-class DisputeNotOpenError(PolarClientError):
-    error_type = DisputeNotOpenErrorModel
-    error: DisputeNotOpenErrorModel
-
-    def __init__(self, status_code: int, error: DisputeNotOpenErrorModel) -> None:
-        self.error = error
-        super().__init__(status_code, error)
-
-
 class RefundedAlready(PolarClientError):
     error_type = RefundedAlreadyModel
     error: RefundedAlreadyModel
@@ -735,13 +723,11 @@ class RefundedAlready(PolarClientError):
         super().__init__(status_code, error)
 
 
-class RefundPaymentAlreadyRefundedByStripe(PolarClientError):
-    error_type = RefundPaymentAlreadyRefundedByStripeModel
-    error: RefundPaymentAlreadyRefundedByStripeModel
+class RefundPendingCreation(PolarClientError):
+    error_type = RefundPendingCreationModel
+    error: RefundPendingCreationModel
 
-    def __init__(
-        self, status_code: int, error: RefundPaymentAlreadyRefundedByStripeModel
-    ) -> None:
+    def __init__(self, status_code: int, error: RefundPendingCreationModel) -> None:
         self.error = error
         super().__init__(status_code, error)
 

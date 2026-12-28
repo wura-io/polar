@@ -79,6 +79,23 @@ export const command = Command.make(
       ])
         .pipe(Flag.atLeast(1))
         .pipe(Flag.optional, Flag.withDescription('Filter by order status.')),
+      billing_reason: Flag.Literals('billing-reason', [
+        'purchase',
+        'subscription_create',
+        'subscription_cycle',
+        'subscription_update',
+        'subscription_meter_cycle',
+      ])
+        .pipe(Flag.atLeast(1))
+        .pipe(Flag.optional, Flag.withDescription('Filter by billing reason.')),
+      custom_field_slug: Flag.String('custom-field-slug')
+        .pipe(Flag.atLeast(1))
+        .pipe(
+          Flag.optional,
+          Flag.withDescription(
+            'Only include orders with a value for one of these custom fields.',
+          ),
+        ),
       query: nullableStringFlag('query').pipe(
         Flag.optional,
         Flag.withDescription(
@@ -150,6 +167,8 @@ export const command = Command.make(
         checkout_id: config.input.checkout_id,
         subscription_id: config.input.subscription_id,
         status: config.input.status,
+        billing_reason: config.input.billing_reason,
+        custom_field_slug: config.input.custom_field_slug,
         query: config.input.query,
         created_after: config.input.created_after,
         created_before: config.input.created_before,

@@ -271,7 +271,7 @@ describe('locateInScript with a settings section', () => {
     "import { defineConfig } from '@polar-sh/config'",
     '',
     'export default defineConfig({',
-    "  settings: { payments: { tax: 'exclusive', currency: 'eur' } },",
+    "  settings: { payments: { currency: 'eur' } },",
     '  products: ({ product, free }) => ({',
     "    free: product('Free').prices(free()).recurring('monthly'),",
     '  }),',
@@ -279,7 +279,7 @@ describe('locateInScript with a settings section', () => {
     '',
   ].join('\n')
   const input = {
-    settings: { payments: { tax: 'exclusive', currency: 'eur' } },
+    settings: { payments: { currency: 'eur' } },
     products: [{ external_id: 'free' }],
   }
 
@@ -291,7 +291,7 @@ describe('locateInScript with a settings section', () => {
         ['settings', 'payments', 'currency'],
         'eur',
       ),
-    ).toEqual({ line: 4, column: 55, length: 5 })
+    ).toEqual({ line: 4, column: 37, length: 5 })
   })
 
   test('points at the section key for a section-level issue', () => {
@@ -310,7 +310,7 @@ describe('locateInScript with a settings section', () => {
         ['settings', 'payments', 'currency'],
         undefined,
       ),
-    ).toEqual({ line: 4, column: 45, length: 8 })
+    ).toEqual({ line: 4, column: 27, length: 8 })
   })
 
   test('finds custom fields under customFields, by slug', () => {

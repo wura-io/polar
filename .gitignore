@@ -150,10 +150,6 @@ server/emails/.npmrc
 docker/.env.docker
 !docker/.env.docker.template
 
-# Tinybird
-server/.tinyb
-.tinyb
-
 .turbo
 .claude/worktrees
 # Per-worktree Claude Code preview config (ports differ per instance).

@@ -61,7 +61,6 @@ const SubscriptionUsageChargePreview = ({
           subtotalAmount={preview.subtotal_amount}
           discountAmount={preview.discount_amount}
           netAmount={preview.net_amount}
-          taxAmount={preview.tax_amount}
           totalAmount={preview.total_amount}
         />
         <Text color="muted">

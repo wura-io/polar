@@ -4,9 +4,16 @@ title: API Changelog
 description: Stay up to date with the latest changes introduced in our API
 ---
 
-Polar uses date-based API versions to evolve the API without unexpectedly changing
-the contract your integration depends on. Versions use the `YYYY-MM` format, such
-as `2026-10`, and apply to API requests, responses, webhook payloads, and SDK types. [Read more](/api-reference/current/versioning)
+## Breaking changes in this distribution
+
+The direct-payment contract replaces the upstream contract for `2026-04`, `2026-10` and `2027-01`. Choosing an earlier date doesn't restore removed fields or endpoints. Regenerate clients and webhook decoders from the matching specification.
+
+- Create sessions and [Checkout Links](/features/checkout/links) with `products`. Don't send `payment_processor` when creating a link. Open `checkout.url` on your own installation. A session with `payment_processor: "unconfigured"` can't collect payment.
+- Remove tax settings and calculated tax, applied balance and platform fee fields from your requests and reports. Don't replace missing amounts with zero.
+- Remove calls and scopes for financial accounts, transfers, wallets and payouts. Use [Net sales](/features/finance/net-sales) for period reporting and the provider for settlement.
+- Handle disputes with the original provider. The API no longer accepts a dispute on the seller's behalf.
+
+The version-specific notes below describe the upstream releases. For the fork, use the generated schema for your API version.
 
 <Update label="2027-01">
 
@@ -27,7 +34,7 @@ as `2026-10`, and apply to API requests, responses, webhook payloads, and SDK ty
 
 - Use `auto` proration to prorate upgrades and schedule downgrades for the next billing period. Pending subscription updates expose `discount_id` and `discount_unset` so you can tell whether a discount will be applied or removed. Subscription responses now type `started_at` as a non-null timestamp.
 - Use `PATCH /v1/customer-portal/orders/{id}/pay` to submit payment. HTTP 202 returns the order for asynchronous settlement. Use `is_payment_required` and `is_payment_setup_required` to tell whether the customer owes money or needs to save a payment method for future charges. If the payment requires customer authentication, use the returned `payment_processor_metadata` to complete it. A failed payment returns HTTP 402.
-- Set `billing_name` when creating or updating a customer, alongside `billing_address` and `tax_id`. Invoices show it instead of the customer's name. Send `null` on update to fall back to the name.
+- Set `billing_name` when creating or updating a customer, alongside `billing_address`. Invoices show it instead of the customer's name. Send `null` on update to fall back to the name.
 
 ### External IDs and list filters
 
@@ -53,7 +60,7 @@ as `2026-10`, and apply to API requests, responses, webhook payloads, and SDK ty
 Removed the following obsolete fields, including fields that were already hidden from the API documentation and SDKs. Response field removals also apply to webhook payloads. Earlier API versions retain these fields.
 
 - Fixed discounts: removed `amount` and `currency` from create and update requests, responses, and webhook payloads. Use `amounts` instead; it is required when creating a fixed discount. Removed input fields are ignored.
-- Organization onboarding details: removed `about`, `intended_use`, `customer_acquisition`, `future_annual_revenue`, and `previous_annual_revenue` from create/update requests and KYC responses. Removed input fields are ignored. Updating details replaces stored values with the remaining supported fields.
+- Organization onboarding details: removed `about`, `intended_use`, `customer_acquisition`, `future_annual_revenue`, and `previous_annual_revenue` from create/update requests. Removed input fields are ignored. Updating details replaces stored values with the remaining supported fields.
 - Orders: `user_id`, `user`, `product_price_id`, `product_price`, `amount` (use `net_amount`), and `from_balance_amount` (use `applied_balance_amount`). Embedded subscriptions also lose `user_id`.
 - Subscriptions: `user_id`, `user`, `price_id`, and `price`. Use `customer_id`, `customer`, and `prices` instead.
 - Customer state active subscriptions: `price_id`. Use `prices` instead.

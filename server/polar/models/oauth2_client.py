@@ -34,7 +34,7 @@ class OAuth2Client(RateLimitGroupMixin, RecordModel, OAuth2ClientMixin):
     # HMAC for synchronous verification and value lookup; the encrypted
     # column reveals the plaintext. See the secrets-encryption design doc.
     client_secret_hash: Mapped[str | None] = mapped_column(
-        "client_secret_hash_v2", String(80), nullable=True, default=None, index=True
+        String(80), nullable=True, default=None, index=True
     )
     client_secret_encrypted: Mapped[EncryptedString | None] = mapped_column(
         EncryptedStringType(OAUTH2_CLIENT_SECRET_CONTEXT),
@@ -42,7 +42,6 @@ class OAuth2Client(RateLimitGroupMixin, RecordModel, OAuth2ClientMixin):
         default=None,
     )
     registration_access_token_hash: Mapped[str | None] = mapped_column(
-        "registration_access_token_hash_v2",
         String(80),
         nullable=True,
         default=None,

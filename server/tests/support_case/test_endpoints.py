@@ -19,8 +19,9 @@ from polar.support_case.service import support_case as support_case_service
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
-    create_appeal_case,
+    create_customer,
     create_dispute_case,
+    create_product,
     create_support_case_attachment_file,
 )
 
@@ -32,8 +33,10 @@ class TestGetSupportCase:
         client: AsyncClient,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         response = await client.get(f"/v1/support-cases/{case.id}")
         assert response.status_code == 401
 
@@ -55,11 +58,13 @@ class TestGetSupportCase:
         client: AsyncClient,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
         user_organization.role = OrganizationRole.member
         await save_fixture(user_organization)
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
 
         response = await client.get(f"/v1/support-cases/{case.id}")
         assert response.status_code == 404
@@ -71,9 +76,11 @@ class TestGetSupportCase:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         await support_case_service.post_message(
             session,
             case,
@@ -104,8 +111,10 @@ class TestGetSupportCase:
         client: AsyncClient,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         response = await client.get(f"/v1/support-cases/{case.id}")
         assert response.status_code == 200
 
@@ -117,11 +126,13 @@ class TestReplyToSupportCase:
         client: AsyncClient,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         response = await client.post(
             f"/v1/support-cases/{case.id}/messages",
-            json={"type": "review_appeal", "body": "hello"},
+            json={"type": "dispute", "body": "hello"},
         )
         assert response.status_code == 401
 
@@ -131,12 +142,14 @@ class TestReplyToSupportCase:
         client: AsyncClient,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         response = await client.post(
             f"/v1/support-cases/{case.id}/messages",
-            json={"type": "review_appeal", "body": "here is more detail"},
+            json={"type": "dispute", "body": "here is more detail"},
         )
         assert response.status_code == 201
         assert response.json()["body"] == "here is more detail"
@@ -148,16 +161,18 @@ class TestReplyToSupportCase:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         file = await create_support_case_attachment_file(save_fixture, organization)
         await session.flush()
 
         response = await client.post(
             f"/v1/support-cases/{case.id}/messages",
             json={
-                "type": "review_appeal",
+                "type": "dispute",
                 "body": "see attached",
                 "file_ids": [str(file.id)],
             },
@@ -176,10 +191,12 @@ class TestReplyToSupportCase:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         organization_second: Organization,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         file = await create_support_case_attachment_file(
             save_fixture, organization_second
         )
@@ -187,7 +204,7 @@ class TestReplyToSupportCase:
 
         response = await client.post(
             f"/v1/support-cases/{case.id}/messages",
-            json={"type": "review_appeal", "file_ids": [str(file.id)]},
+            json={"type": "dispute", "file_ids": [str(file.id)]},
         )
         assert response.status_code == 404
 
@@ -198,9 +215,11 @@ class TestReplyToSupportCase:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         await support_case_service.close(
             session,
             case,
@@ -211,22 +230,24 @@ class TestReplyToSupportCase:
 
         response = await client.post(
             f"/v1/support-cases/{case.id}/messages",
-            json={"type": "review_appeal", "body": "reopen?"},
+            json={"type": "dispute", "body": "reopen?"},
         )
         assert response.status_code == 409
 
     @pytest.mark.auth
-    async def test_reply_type_must_match_case_type(
+    async def test_removed_reply_type_is_rejected(
         self,
         client: AsyncClient,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         response = await client.post(
             f"/v1/support-cases/{case.id}/messages",
-            json={"type": "dispute", "body": "wrong reply type"},
+            json={"type": "review_appeal", "body": "wrong reply type"},
         )
         assert response.status_code == 422
 
@@ -607,14 +628,16 @@ class TestDownloadSupportCaseAttachment:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         file = await create_support_case_attachment_file(save_fixture, organization)
         await session.flush()
         await client.post(
             f"/v1/support-cases/{case.id}/messages",
-            json={"type": "review_appeal", "file_ids": [str(file.id)]},
+            json={"type": "dispute", "file_ids": [str(file.id)]},
         )
 
         thread = await client.get(f"/v1/support-cases/{case.id}")
@@ -633,9 +656,11 @@ class TestDownloadSupportCaseAttachment:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         file = await create_support_case_attachment_file(save_fixture, organization)
         attachment = await support_case_service.add_attachment(
             session, case, file=file, audience=[]
@@ -653,9 +678,11 @@ class TestDownloadSupportCaseAttachment:
         client: AsyncClient,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         response = await client.get(
             f"/v1/support-cases/{case.id}/attachments/"
             "00000000-0000-4000-8000-000000000000/download"
@@ -669,11 +696,13 @@ class TestDownloadSupportCaseAttachment:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         user_organization: UserOrganization,
     ) -> None:
         user_organization.role = OrganizationRole.member
         await save_fixture(user_organization)
-        case = await create_appeal_case(save_fixture, organization)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
         file = await create_support_case_attachment_file(save_fixture, organization)
         attachment = await support_case_service.add_attachment(
             session, case, file=file, audience=[SupportCaseAudience.merchant]
@@ -692,11 +721,21 @@ class TestDownloadSupportCaseAttachment:
         session: AsyncSession,
         save_fixture: SaveFixture,
         organization: Organization,
+        customer: Customer,
+        product: Product,
         organization_second: Organization,
         user_organization: UserOrganization,
     ) -> None:
-        case = await create_appeal_case(save_fixture, organization)
-        other_case = await create_appeal_case(save_fixture, organization_second)
+        case = await create_dispute_case(save_fixture, organization, customer, product)
+        other_case = await create_dispute_case(
+            save_fixture,
+            organization_second,
+            await create_customer(save_fixture, organization=organization_second),
+            await create_product(
+                save_fixture, organization=organization_second, recurring_interval=None
+            ),
+            payment_processor_id="other_dispute",
+        )
         file = await create_support_case_attachment_file(
             save_fixture, organization_second
         )
@@ -767,7 +806,7 @@ class TestListSupportCases:
         assert other.json()["pagination"]["total_count"] == 0
 
     @pytest.mark.auth
-    async def test_type_filter_excludes_appeals(
+    async def test_dispute_type_filter(
         self,
         client: AsyncClient,
         save_fixture: SaveFixture,
@@ -776,7 +815,6 @@ class TestListSupportCases:
         product: Product,
         user_organization: UserOrganization,
     ) -> None:
-        await create_appeal_case(save_fixture, organization)
         await create_dispute_case(save_fixture, organization, customer, product)
 
         response = await client.get("/v1/support-cases/", params={"type": "dispute"})

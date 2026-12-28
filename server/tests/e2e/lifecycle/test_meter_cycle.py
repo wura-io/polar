@@ -76,7 +76,6 @@ class TestUsageCycle:
                 (BASE_AMOUNT, "usd"),
                 (meter, Decimal(UNIT_AMOUNT_CENTS), None, "usd"),
             ],
-            is_tax_applicable=False,
         )
 
         # Purchase: charges the yearly base, creates a subscription with a monthly

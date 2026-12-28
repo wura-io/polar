@@ -174,7 +174,7 @@ export function SandboxFormFields({
                 <p className="cursor-pointer text-sm leading-snug font-medium">
                   I agree to Polar&apos;s{' '}
                   <a
-                    href="https://polar.sh/legal/terms"
+                    href="/legal/master-services-terms"
                     className="text-gray-900 underline dark:text-white"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -183,21 +183,12 @@ export function SandboxFormFields({
                   </a>
                   ,{' '}
                   <a
-                    href="https://polar.sh/legal/privacy"
+                    href="/legal/privacy-policy"
                     className="text-gray-900 underline dark:text-white"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
                     Privacy Policy
-                  </a>{' '}
-                  &amp;{' '}
-                  <a
-                    href="https://polar.sh/docs/merchant-of-record/account-reviews"
-                    className="text-gray-900 underline dark:text-white"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    AUP
                   </a>
                 </p>
               </Box>
