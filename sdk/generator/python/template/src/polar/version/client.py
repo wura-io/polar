@@ -38,13 +38,14 @@ class Polar(PolarSyncBase):
         *,
         environment: Environment = "production",
         base_url: str | None = None,
+        server_url: str | None = None,
         timeout: RequestTimeout | None = 5.0,
         organization_id: {{ internal }} = None,
         organization_external_id: {{ external }} = None,
     ) -> None:{% if not loop.last %} ...{% endif %}
 
 {% endfor %}
-        resolved_base_url = resolve_base_url(SERVERS, environment, base_url)
+        resolved_base_url = resolve_base_url(SERVERS, environment, base_url, server_url)
         super().__init__(
             resolved_base_url, access_token, timeout,
             resolve_organization(organization_id, organization_external_id),
@@ -111,6 +112,7 @@ class PolarAsync(PolarAsyncBase):
         *,
         environment: Environment = "production",
         base_url: str | None = None,
+        server_url: str | None = None,
         timeout: RequestTimeout | None = 5.0,
         organization_id: {{ internal }} = None,
         organization_external_id: {{ external }} = None,
@@ -121,7 +123,7 @@ class PolarAsync(PolarAsyncBase):
     ) -> None:{% if not loop.last %} ...{% endif %}
 
 {% endfor %}
-        resolved_base_url = resolve_base_url(SERVERS, environment, base_url)
+        resolved_base_url = resolve_base_url(SERVERS, environment, base_url, server_url)
         super().__init__(
             resolved_base_url, access_token, timeout,
             resolve_organization(organization_id, organization_external_id),

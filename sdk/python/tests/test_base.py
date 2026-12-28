@@ -291,6 +291,21 @@ def test_resolve_base_url_invalid_environment() -> None:
         resolve_base_url(SERVERS, "invalid", None)
 
 
+def test_self_hosted_server_url() -> None:
+    with Polar(
+        "test", environment="sandbox", server_url="http://localhost:8101/polar/"
+    ) as polar:
+        request = polar._client._client.build_request("GET", "/v1/orders/")
+        assert str(request.url) == "http://localhost:8101/polar/v1/orders/"
+
+
+def test_conflicting_server_urls() -> None:
+    with pytest.raises(ValueError, match="either server_url or base_url"):
+        PolarAsync(
+            "test", server_url="https://self.test", base_url="https://other.test"
+        )
+
+
 @pytest.fixture(params=[SyncClientBase, AsyncClientBase])
 def client(request) -> SyncClientBase | AsyncClientBase:
     cls = request.param
@@ -485,7 +500,7 @@ class TestOrganization:
 def test_user_agent(client: SyncClientBase | AsyncClientBase) -> None:
     request = client.build_request(method="GET", url="/v1/items/")
 
-    assert request.headers["User-Agent"] == "polar-sdk-python/1.9.0"
+    assert request.headers["User-Agent"] == "polar-sdk-python/1.10.0b1"
 
 
 def test_parse_response_json_empty_body() -> None:

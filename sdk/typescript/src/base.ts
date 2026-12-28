@@ -155,17 +155,36 @@ export const resolveBaseUrl = (
   servers: Record<string, string>,
   environment: string,
   baseUrl?: string,
+  serverUrl?: string,
 ): string => {
+  if (serverUrl !== undefined) {
+    if (baseUrl !== undefined) {
+      throw new Error("Provide either serverUrl or baseUrl, not both");
+    }
+    const url = new URL(serverUrl);
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    ) {
+      throw new Error(
+        "serverUrl must be an HTTP(S) API URL without credentials, query or fragment",
+      );
+    }
+    return url.href.replace(/\/+$/, "");
+  }
   if (baseUrl !== undefined) {
     return baseUrl;
   }
-  const serverUrl = servers[environment];
-  if (serverUrl === undefined) {
+  const defaultUrl = servers[environment];
+  if (defaultUrl === undefined) {
     throw new Error(
       `Invalid environment ${JSON.stringify(environment)}. Expected one of: ${Object.keys(servers).sort().join(", ")}.`,
     );
   }
-  return serverUrl;
+  return defaultUrl;
 };
 
 export class ClientBase {
@@ -202,7 +221,7 @@ export class ClientBase {
     const headers = new Headers({
       "Content-Type": "application/json",
       "Polar-Version": this.options.version,
-      "User-Agent": "polar-sdk-typescript/1.9.0",
+      "User-Agent": "polar-sdk-typescript/1.10.0-beta.1",
     });
     if (typeof this.options.accessToken === "string") {
       headers.set("Authorization", `Bearer ${this.options.accessToken}`);

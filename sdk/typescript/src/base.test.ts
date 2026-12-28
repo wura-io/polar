@@ -268,6 +268,26 @@ const servers = {
 };
 
 describe("resolveBaseUrl", () => {
+  test("routes requests to a self-hosted API instead of the selected environment", () => {
+    const core = createPolarCore({
+      accessToken: "test",
+      environment: "sandbox",
+      serverUrl: "http://localhost:8101/polar/",
+    });
+    const [url] = core.buildRequest("GET", "/v1/orders/");
+    expect(url).toBe("http://localhost:8101/polar/v1/orders/");
+  });
+
+  test("rejects ambiguous destinations", () => {
+    expect(() =>
+      createPolarCore({
+        accessToken: "test",
+        serverUrl: "https://self.test",
+        baseUrl: "https://other.test",
+      }),
+    ).toThrow("either serverUrl or baseUrl");
+  });
+
   test.each([
     ["production", undefined, "https://api.polar.sh"],
     ["sandbox", undefined, "https://sandbox-api.polar.sh"],
@@ -482,7 +502,9 @@ describe("organization", () => {
 test("sends the SDK user agent", () => {
   const [, requestInit] = client.buildRequest("GET", "/v1/items/");
 
-  expect((requestInit.headers as Headers).get("User-Agent")).toBe("polar-sdk-typescript/1.9.0");
+  expect((requestInit.headers as Headers).get("User-Agent")).toBe(
+    "polar-sdk-typescript/1.10.0-beta.1",
+  );
 });
 
 describe("parseResponse", () => {

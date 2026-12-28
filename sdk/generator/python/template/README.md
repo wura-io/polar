@@ -1,6 +1,29 @@
-# Polar Python SDK
+# Polar Python SDK (Wura fork)
 
-The official Python client for the [Polar API](https://polar.sh/docs/api-reference).
+This is the [Wura fork](https://github.com/wura-io/polar) of the Polar client.
+Install the wheel from [GitHub Releases](https://github.com/wura-io/polar/releases),
+not the upstream PyPI package. Both distributions use the same import path.
+The Asaas integration is for sandbox cards only.
+
+## Wura checkout
+
+Use a server-side organization token from your fork and set `POLAR_API_URL` to
+its API origin (without `/v1`). `server_url` overrides `environment` for both
+`Polar` and `PolarAsync`. The older `base_url` option still works; set only one.
+Without either, the SDK targets Polar's hosted API. Never pass an Asaas key to this client.
+
+```python
+import os
+
+from polar.v2027_01 import Polar
+
+polar = Polar(os.environ["POLAR_ACCESS_TOKEN"], server_url=os.environ["POLAR_API_URL"])
+checkout = polar.checkouts.create(products=[os.environ["POLAR_PRODUCT_ID"]], currency="brl")
+print(checkout.payment_processor)
+```
+
+Redirect the buyer to `checkout.url` without logging it. The organization and
+currency select the processor. Native checkout collects renewal consent.
 
 ## Building with a coding agent
 
@@ -12,23 +35,23 @@ polar agent setup
 
 Or read them at [polarsource/agent-toolkit](https://github.com/polarsource/agent-toolkit).
 
-## Installation
+## Installation from a release
 
 The SDK requires Python 3.11 or later.
 
 To install it with `uv`:
 
 ```bash
-uv add polar-sdk
+uv add ./polar_sdk-{{ version }}-py3-none-any.whl
 ```
 
 or, with `pip`:
 
 ```bash
-pip install polar-sdk
+python -m pip install ./polar_sdk-{{ version }}-py3-none-any.whl
 ```
 
-## Quick Start
+## Upstream Polar examples
 
 Create an [organization access token](https://polar.sh/docs/integrate/oat) and use the client for
 the current API version:

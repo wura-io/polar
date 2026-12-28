@@ -40,6 +40,8 @@ export type PolarOptions<Config extends HasCatalogReferences | undefined = undef
   ClientOptions & PolarEventOptions & {
     environment?: Environment;
     baseUrl?: string;
+    /** Self-hosted Polar API URL, without `/v1`. Do not combine with `baseUrl`. */
+    serverUrl?: string;
     /**
      * Your `defineConfig` from `@polar-sh/config`. Requests then accept only its
      * keys where they take an external ID, and its custom fields' answers.
@@ -54,6 +56,7 @@ export function createPolarCore(options: PolarOptions<HasCatalogReferences | und
       SERVERS,
       options.environment ?? "production",
       options.baseUrl,
+      options.serverUrl,
     ),
     version: "{{ api.version }}",
   });
