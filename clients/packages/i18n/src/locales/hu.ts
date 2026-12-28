@@ -39,6 +39,16 @@ export default {
       fieldRequired: 'Ez a mező kötelező',
       billingDetails: 'Cégadatok',
       addDiscountCode: 'Kedvezménykód hozzáadása',
+      asaasSandbox: 'Asaas tesztkörnyezet · Visa tesztkártya',
+      asaasTestCard:
+        'A teszt fiktív kártyát és számlázási adatokat használ. Valódi pénzmozgás nem történik.',
+      asaasManualRenewal:
+        'A teszt egy fiktív kártyát ment ehhez az előfizetéshez. Valódi pénzmozgás nem történik. Minden megújítást erősíts meg az ügyfélportálon, a próbaidőszak utáni első fizetést is. A kártyádat nem terheljük meg automatikusan.',
+      asaasAutoRenew:
+        'Az előfizetés lemondásáig engedélyezem az automatikus fizetést ezzel a tesztkártyával minden megújításkor, az esetleges próbaidőszak utáni első fizetést is beleértve.',
+      asaasDecline: 'Kártyaelutasítás szimulálása',
+      asaasUnsupported:
+        'Ezen a fizetési oldalon nem lehet kártyával fizetni az Asaas rendszerén keresztül. Adj meg fix árat BRL-ben, és előfizetés esetén engedélyezd a megújítást.',
     },
     pricing: {
       subtotal: 'Részösszeg',
@@ -325,5 +335,8 @@ export default {
         'A fizetési módot nem sikerült feldolgozni. Próbálja újra.',
       unknown: 'Valami hiba történt.',
     },
+  },
+  refunds: {
+    asaasFullOnly: 'Az Asaas-fizetés csak teljes összegben téríthető vissza.',
   },
 } as const

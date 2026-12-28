@@ -39,6 +39,15 @@ export default {
       optional: '選填',
       apply: '套用',
       fieldRequired: '此欄位為必填',
+      asaasSandbox: 'Asaas 沙盒環境 · Visa 測試卡',
+      asaasTestCard: '此測試使用虛構的卡片和帳單資料，不會實際扣款。',
+      asaasManualRenewal:
+        '此測試會為這項訂閱儲存一張虛構的卡片，不會實際扣款。每次續訂時，請在客戶入口網站確認付款，包括試用期結束後的首次付款。系統不會自動從卡片扣款。',
+      asaasAutoRenew:
+        '我同意在取消訂閱前，每次續訂時自動使用這張測試卡付款，包括試用期（如有）結束後的首次付款。',
+      asaasDecline: '模擬卡片遭拒',
+      asaasUnsupported:
+        '此結帳頁面不支援透過 Asaas 以信用卡付款。請以 BRL 設定固定價格，並為訂閱啟用續訂功能。',
     },
     orderSummary: '訂單摘要',
     pricing: {
@@ -316,5 +325,8 @@ export default {
       processingFailed: '無法處理付款方式，請再試一次。',
       unknown: '發生錯誤。',
     },
+  },
+  refunds: {
+    asaasFullOnly: 'Asaas 付款僅支援全額退款。',
   },
 } as const

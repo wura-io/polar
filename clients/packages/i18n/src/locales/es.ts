@@ -39,6 +39,16 @@ export default {
       fieldRequired: 'Este campo es obligatorio',
       billingDetails: 'Datos de la empresa',
       addDiscountCode: 'Añadir código de descuento',
+      asaasSandbox: 'Entorno de pruebas de Asaas · Tarjeta Visa de prueba',
+      asaasTestCard:
+        'Esta prueba usa una tarjeta y datos de facturación ficticios. No se realizará ningún cobro real.',
+      asaasManualRenewal:
+        'Esta prueba guarda una tarjeta ficticia para esta suscripción. No se realizarán cobros reales. Confirma cada renovación en el portal del cliente, incluido el primer pago tras un periodo de prueba. No se harán cargos automáticos en tu tarjeta.',
+      asaasAutoRenew:
+        'Autorizo los pagos automáticos con esta tarjeta de prueba en cada renovación, incluido el primer pago tras cualquier periodo de prueba, hasta que cancele la suscripción.',
+      asaasDecline: 'Simular una tarjeta rechazada',
+      asaasUnsupported:
+        'Esta página no admite pagos con tarjeta a través de Asaas. Usa un precio fijo en BRL y activa las renovaciones para las suscripciones.',
     },
     pricing: {
       subtotal: 'Subtotal',
@@ -326,5 +336,9 @@ export default {
         'No se ha podido procesar el método de pago. Inténtalo de nuevo.',
       unknown: 'Algo ha ido mal.',
     },
+  },
+  refunds: {
+    asaasFullOnly:
+      'Los pagos de Asaas solo se pueden reembolsar en su totalidad.',
   },
 } as const

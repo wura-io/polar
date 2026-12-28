@@ -39,6 +39,16 @@ export default {
       fieldRequired: 'Detta fält är obligatoriskt',
       billingDetails: 'Företagsuppgifter',
       addDiscountCode: 'Lägg till rabattkod',
+      asaasSandbox: 'Asaas testmiljö · Visa-testkort',
+      asaasTestCard:
+        'Testet använder ett fiktivt kort och påhittade faktureringsuppgifter. Inga pengar dras.',
+      asaasManualRenewal:
+        'Ett fiktivt kort sparas för den här prenumerationen. Inga riktiga pengar dras. Bekräfta varje förnyelse i kundportalen, även den första betalningen efter en provperiod. Ditt kort debiteras inte automatiskt.',
+      asaasAutoRenew:
+        'Jag godkänner automatiska betalningar med detta testkort vid varje förnyelse, inklusive den första betalningen efter en eventuell provperiod, tills jag säger upp prenumerationen.',
+      asaasDecline: 'Simulera att kortet nekas',
+      asaasUnsupported:
+        'Den här kassan stöder inte kortbetalningar via Asaas. Använd ett fast pris i BRL och aktivera förnyelser för prenumerationer.',
     },
     pricing: {
       subtotal: 'Delsumma',
@@ -324,5 +334,9 @@ export default {
         'Det gick inte att behandla betalningsmetoden. Försök igen.',
       unknown: 'Något gick fel.',
     },
+  },
+  refunds: {
+    asaasFullOnly:
+      'Du kan bara återbetala hela beloppet för en Asaas-betalning.',
   },
 } as const

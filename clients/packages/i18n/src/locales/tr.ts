@@ -39,6 +39,16 @@ export default {
       optional: 'İsteğe bağlı',
       apply: 'Uygula',
       fieldRequired: 'Bu alan zorunludur',
+      asaasSandbox: 'Asaas test ortamı · Visa test kartı',
+      asaasTestCard:
+        'Bu testte hayali bir kart ve fatura bilgileri kullanılır. Gerçek bir ödeme yapılmaz.',
+      asaasManualRenewal:
+        'Bu testte abonelik için hayali bir kart kaydedilir. Gerçek bir ödeme yapılmaz. Deneme süresinden sonraki ilk ödeme dahil her yenilemeyi müşteri portalında onaylayın. Kartınızdan otomatik ödeme alınmaz.',
+      asaasAutoRenew:
+        'Aboneliğimi iptal edene kadar varsa deneme süresinden sonraki ilk ödeme dahil her yenilemede bu test kartından otomatik ödeme alınmasına izin veriyorum.',
+      asaasDecline: 'Kartın reddedilmesini simüle et',
+      asaasUnsupported:
+        'Bu ödeme sayfası Asaas üzerinden kartla ödemeyi desteklemiyor. BRL cinsinden sabit fiyat kullanın ve abonelikler için yenilemeyi etkinleştirin.',
     },
     pricing: {
       subtotal: 'Ara toplam',
@@ -324,5 +334,9 @@ export default {
       processingFailed: 'Ödeme yöntemi işlenemedi. Lütfen tekrar deneyin.',
       unknown: 'Bir sorun oluştu.',
     },
+  },
+  refunds: {
+    asaasFullOnly:
+      'Asaas ödemelerinde yalnızca tutarın tamamını iade edebilirsiniz.',
   },
 } as const

@@ -39,6 +39,16 @@ export default {
       fieldRequired: 'Questo campo è obbligatorio',
       billingDetails: 'Dati aziendali',
       addDiscountCode: 'Aggiungi codice sconto',
+      asaasSandbox: 'Ambiente di prova Asaas · Carta Visa di prova',
+      asaasTestCard:
+        'Questo test utilizza una carta e dati di fatturazione fittizi. Non verrà addebitato alcun importo.',
+      asaasManualRenewal:
+        'Questo test salva una carta fittizia per l’abbonamento. Non ci saranno addebiti reali. Conferma ogni rinnovo nel portale clienti, incluso il primo pagamento dopo un periodo di prova. La carta non verrà addebitata automaticamente.',
+      asaasAutoRenew:
+        'Autorizzo i pagamenti automatici con questa carta di prova a ogni rinnovo, incluso il primo pagamento dopo un eventuale periodo di prova, finché non disdico l’abbonamento.',
+      asaasDecline: 'Simula il rifiuto della carta',
+      asaasUnsupported:
+        'Questa pagina non supporta i pagamenti con carta tramite Asaas. Usa un prezzo fisso in BRL e attiva i rinnovi per gli abbonamenti.',
     },
     pricing: {
       subtotal: 'Subtotale',
@@ -327,5 +337,9 @@ export default {
         'Impossibile elaborare il metodo di pagamento. Riprova.',
       unknown: 'Si è verificato un problema.',
     },
+  },
+  refunds: {
+    asaasFullOnly:
+      'I pagamenti Asaas possono essere rimborsati solo per intero.',
   },
 } as const

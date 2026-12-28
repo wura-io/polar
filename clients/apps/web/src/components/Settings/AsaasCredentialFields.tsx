@@ -42,8 +42,9 @@ export default function AsaasCredentialFields({
           readOnly={pending}
         />
         <Text variant="caption" color="muted">
-          Leave blank to keep the existing token or generate one on first
-          connection. Webhook delivery is not enabled yet.
+          Use the same token in Asaas for /v1/integrations/asaas/webhook on your
+          Polar API. Leave blank to keep the existing token. If you skipped this
+          step, set a new token before enabling delivery.
         </Text>
       </Box>
     </>

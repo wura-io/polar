@@ -39,6 +39,16 @@ export default {
       fieldRequired: 'Dieses Feld ist erforderlich',
       billingDetails: 'Unternehmensdaten',
       addDiscountCode: 'Rabattcode hinzufügen',
+      asaasSandbox: 'Asaas-Sandbox · Visa-Testkarte',
+      asaasTestCard:
+        'Dieser Test verwendet eine fiktive Karte und fiktive Rechnungsdaten. Es wird kein Geld abgebucht.',
+      asaasManualRenewal:
+        'Für dieses Abo wird eine fiktive Karte gespeichert. Es wird kein echtes Geld abgebucht. Bestätige jede Verlängerung im Kundenportal, auch die erste Zahlung nach einer Testphase. Deine Karte wird nicht automatisch belastet.',
+      asaasAutoRenew:
+        'Ich erlaube bis zur Kündigung automatische Zahlungen mit dieser Testkarte bei jeder Verlängerung, einschließlich der ersten Zahlung nach einer etwaigen Testphase.',
+      asaasDecline: 'Kartenablehnung simulieren',
+      asaasUnsupported:
+        'Diese Zahlungsseite unterstützt keine Kartenzahlungen über Asaas. Verwende einen Festpreis in BRL und aktiviere bei Abos die Verlängerungen.',
     },
     pricing: {
       subtotal: 'Zwischensumme',
@@ -333,5 +343,8 @@ export default {
         'Die Zahlungsmethode konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut.',
       unknown: 'Etwas ist schiefgelaufen.',
     },
+  },
+  refunds: {
+    asaasFullOnly: 'Asaas-Zahlungen können nur vollständig erstattet werden.',
   },
 } as const
