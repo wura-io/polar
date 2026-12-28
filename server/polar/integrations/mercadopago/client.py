@@ -17,6 +17,7 @@ from .schemas import (
     CustomerConflict,
     CustomerResponse,
     Order,
+    OrderFailure,
     OrderSearch,
     PaymentProfile,
     RecurringCard,
@@ -29,7 +30,8 @@ class MercadoPagoError(PolarError):
 
 
 class UncertainPayment(MercadoPagoError):
-    def __init__(self) -> None:
+    def __init__(self, order_id: str | None = None) -> None:
+        self.order_id = order_id
         super().__init__("Mercado Pago payment requires reconciliation.", 502)
 
 
@@ -101,6 +103,25 @@ class MercadoPagoClient:
                     params=params,
                     json=body,
                 )
+            if (
+                schema is Order
+                and body is not None
+                and response.status_code in {402, 403}
+            ):
+                try:
+                    failure = OrderFailure.model_validate_json(response.content)
+                except ValidationError:
+                    failure = None
+                if response.status_code == 402:
+                    raise UncertainPayment(
+                        failure.data.id if failure and failure.data else None
+                    )
+                if failure and any(
+                    e.code == "action_not_allowed" for e in failure.errors
+                ):
+                    raise MercadoPagoError(
+                        "Mercado Pago has not authorized this payment type.", 403
+                    )
             if response.status_code in {401, 403}:
                 raise BadRequest(
                     "Mercado Pago rejected the credentials or permissions."
@@ -231,11 +252,11 @@ class MercadoPagoClient:
                     "transactions": {"payments": [{"amount": amount, **payment}]},
                 },
             )
-        except UncertainPayment:
+        except UncertainPayment as exc:
             try:
-                return await self.reconcile(attempt)
+                return await self.reconcile(attempt, order_id=exc.order_id)
             except PolarError:
-                raise UncertainPayment() from None
+                raise UncertainPayment(exc.order_id) from None
         return self._verify_order(attempt, order)
 
     async def reconcile(
@@ -272,6 +293,7 @@ class MercadoPagoClient:
             or order.integration_data.application_id != self.account.application_id
             or order.live_mode not in {None, self.account.live_mode}
             or order.country_code != "BRA"
+            or order.currency != "BRL"
             or order.currency_id not in {None, "BRL"}
             or order.external_reference != str(attempt.id)
             or order.total_amount != attempt.total

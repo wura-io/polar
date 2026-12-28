@@ -15,8 +15,8 @@ schedule payments, create gateway subscriptions, split proceeds or grant access.
   secret or permission to charge without CVV.
 - [Test credentials](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/resources/credentials)
   can also start with `APP_USR`. Use the **Test** selector and the corresponding
-  test seller ID, not a prefix check. Confirm the `/users/me` tag and seller
-  mapping in sandbox before enabling dispatch.
+  test seller ID, not a prefix check. The browser token's `live_mode` flag
+  alone does not identify a test seller either.
 - Initialize [MercadoPago.js Fields](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-integration/websites/cards)
   with the corresponding public key. Send only `{"token": "<token.id>",
   "payment_method_id": "visa"}` to `CardToken` after `mp.fields.createCardToken`.
@@ -33,8 +33,9 @@ the dispatch claim, not subscription creation. Supply positive integer BRL
 centavos, `currency="brl"` and a supported credit card brand. `charge` uses
 one installment, a browser token and the checkout email.
 
-On a lost or invalid response, an idempotency conflict or HTTP 402 (an order
-can already exist), the client performs a read-only
+For HTTP 402, the client retrieves the order by `data.id` if available.
+Without an ID, on a lost or invalid response or on an idempotency conflict,
+the client performs a read-only
 [search](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api/search-order/get)
 by reference from five minutes before the claim through one day after it.
 Exactly one result is required. `reconcile` reads that order, or a known
@@ -42,8 +43,8 @@ order ID, from the original account. No second debit is sent.
 
 Only `State.paid` indicates full capture: both order and payment must be
 `processed/accredited`, with matching requested and paid amounts. Orders
-uses the seller's local currency; the adapter requires `BRA` and rejects a
-conflicting `currency_id` when present. Confirm this convention in sandbox.
+returns `currency` on the order; the adapter requires `BRA` and `BRL` and
+rejects a conflicting `currency_id` when present.
 An authorization, challenge, pending review, reversal or unknown state is
 not a successful payment. Preserve the provider's transaction `status_detail`
 for decline handling.
@@ -98,7 +99,22 @@ binding, persist notifications before acknowledgment, deduplicate by binding,
 topic, resource and version, and serialize settlement by attempt.
 
 The unit suite uses `httpx2.MockTransport` and synthetic signatures.
-No live sandbox evidence or commercial authorization is available here.
+
+### Sandbox observations (2026-12-28)
+
+With one verified Brazilian test seller, MercadoPago.js Fields in an isolated
+browser tokenized the provider's fictitious credit card. The API credited the
+purchase. After deliberately discarding its successful response, the first
+search returned zero results. A later search found exactly one order and a
+GET verified the capture without a second POST. The `FUND` case returned
+HTTP 402 with the order in `data`, confirmed as `failed/insufficient_amount`
+on the payment. `CONT` returned `processing/in_process`.
+
+Test customer creation succeeded. The initial order requesting card storage
+returned HTTP 403 `action_not_allowed` for this application. No profile or
+MIT was verified. Request Automatic Payments authorization before retrying.
+There was no webhook secret, second seller or end-to-end Polar run.
+
 For [sandbox validation](https://www.mercadopago.com.br/developers/pt/docs/automatic-payments-orders/integration-test),
 use fictitious `testuser{number}@testuser.com` buyers and test cards only.
 Verify a lost purchase response and a single remote debit **before** MIT.

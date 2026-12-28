@@ -9,6 +9,7 @@ from pydantic import SecretStr
 from polar.exceptions import BadRequest
 from polar.integrations.mercadopago.client import (
     MercadoPagoClient,
+    MercadoPagoError,
     RecurringPaymentUnavailable,
     UncertainPayment,
 )
@@ -54,6 +55,26 @@ def profile() -> dict[str, Any]:
 
 @pytest.mark.anyio
 class TestRegistration:
+    async def test_payment_type_not_authorized(
+        self,
+        gateway: MercadoPagoClient,
+        attempt: Attempt,
+        card: CardToken,
+        responses: list[httpx2.Response | httpx2.RequestError],
+        requests_sent: list[httpx2.Request],
+    ) -> None:
+        customer = Customer(account=attempt.account, id="123-abc")
+        first = attempt.model_copy(
+            update={"recurring": RecurringCard(customer=customer)}
+        )
+        responses.append(
+            httpx2.Response(403, json={"errors": [{"code": "action_not_allowed"}]})
+        )
+        with pytest.raises(MercadoPagoError, match="not authorized") as exc:
+            await gateway.charge(first, card, email=EMAIL, consent=True)
+        assert exc.value.status_code == 403
+        assert [r.method for r in requests_sent] == ["GET", "POST"]
+
     @pytest.mark.parametrize("existing", [False, True])
     async def test_first_payment(
         self,

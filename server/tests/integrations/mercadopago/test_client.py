@@ -69,14 +69,13 @@ class TestCharge:
         requests_sent: list[httpx2.Request],
     ) -> None:
         order.update(status="failed", status_detail="failed", total_paid_amount="0")
-        order["transactions"]["payments"][0].update(
-            status="failed", status_detail="insufficient_amount", paid_amount="0"
-        )
+        payment = order["transactions"]["payments"][0]
+        payment.update(status="failed", status_detail="insufficient_amount")
+        del payment["paid_amount"]
         responses.extend(
             [
-                httpx2.Response(402, json={"errors": [{"code": "failed"}]}),
                 httpx2.Response(
-                    200, json={"paging": {"total": 1}, "data": [{"id": "ORD123"}]}
+                    402, json={"errors": [{"code": "failed"}], "data": order}
                 ),
                 httpx2.Response(200, json=order),
             ]
@@ -84,7 +83,11 @@ class TestCharge:
         result = await gateway.charge(attempt, card, email=EMAIL)
         assert result.state == State.declined
         assert result.transactions.payments[0].status_detail == "insufficient_amount"
-        assert sum(r.method == "POST" for r in requests_sent) == 1
+        assert [(r.method, r.url.path) for r in requests_sent] == [
+            ("GET", "/users/me"),
+            ("POST", "/v1/orders"),
+            ("GET", "/v1/orders/ORD123"),
+        ]
 
     async def test_automatic_payments_disabled_by_default(
         self,
@@ -146,6 +149,7 @@ class TestCharge:
         "failure",
         [
             httpx2.ReadTimeout("lost"),
+            httpx2.Response(402, json={"errors": [{"code": "failed"}]}),
             httpx2.Response(409),
             httpx2.Response(502),
             httpx2.Response(201, text="broken"),
@@ -261,6 +265,8 @@ class TestReconcile:
             {"external_reference": "other"},
             {"total_amount": "10.02"},
             {"currency_id": "USD"},
+            {"currency": "USD"},
+            {"currency": None},
             {"country_code": "ARG"},
             {"transactions": {"payments": []}},
         ],

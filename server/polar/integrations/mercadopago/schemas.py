@@ -107,6 +107,15 @@ class OrderReference(BaseModel):
     id: OrderID
 
 
+class OrderError(BaseModel):
+    code: str
+
+
+class OrderFailure(BaseModel):
+    errors: list[OrderError]
+    data: OrderReference | None = None
+
+
 class Paging(BaseModel):
     total: int
 
@@ -163,6 +172,7 @@ class Order(OrderReference):
     user_id: MerchantID
     integration_data: IntegrationData
     country_code: str
+    currency: str
     currency_id: str | None = None
     live_mode: StrictBool | None = None
     external_reference: str

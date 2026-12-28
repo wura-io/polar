@@ -50,6 +50,7 @@ def order(attempt: Attempt) -> dict[str, Any]:
         "user_id": "123",
         "integration_data": {"application_id": "456"},
         "country_code": "BRA",
+        "currency": "BRL",
         "external_reference": str(attempt.id),
         "status": "processed",
         "status_detail": "accredited",
