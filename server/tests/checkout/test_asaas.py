@@ -113,6 +113,21 @@ class TestAsaasCheckout:
                 {"asaas_test_card": "visa", token: "spt_test"}
             )
 
+    @pytest.mark.parametrize(
+        "field", ["creditCard", "credit_card_token", "asaas_test_card"]
+    )
+    async def test_reject_card_data_without_echo(
+        self, client: httpx2.AsyncClient, field: str
+    ) -> None:
+        body = {"asaas_test_card": "visa", field: "sensitive-fake-input"}
+        response = await client.post(
+            "/v1/checkouts/client/not-a-session/confirm",
+            json=body,
+            headers={"Polar-Version": "2027-01"},
+        )
+        assert response.status_code == 400
+        assert "sensitive-fake-input" not in response.text
+
     async def test_link_resolves_provider_once_per_checkout(
         self,
         session: AsyncSession,
@@ -251,6 +266,125 @@ class TestAsaasCheckout:
     @pytest.mark.parametrize(
         "scenario",
         [
+            "automatic_challenge",
+            "automatic_refused",
+            "automatic_abandoned",
+            "automatic_unsafe",
+            "automatic_ipv6",
+        ],
+    )
+    async def test_card_challenge(
+        self,
+        scenario: str,
+        session: AsyncSession,
+        mocker: MockerFixture,
+        auth_subject: AuthSubject[User],
+        card_checkout: tuple[Checkout, CheckoutConfirmAsaas, dict[str, object]],
+        client: httpx2.AsyncClient,
+        http_mocks: dict[tuple[str, str], Mock],
+    ) -> None:
+        checkout, confirm, charge = card_checkout
+        confirm.asaas_auto_renew = True
+        base = SANDBOX_API_BASE_URL
+        tokenize = http_mocks["POST", f"{base}/creditCard/tokenizeCreditCard"] = Mock(
+            return_value=httpx2.Response(
+                200,
+                json={
+                    "creditCardNumber": "2220",
+                    "creditCardBrand": "VISA",
+                    "creditCardToken": "sandbox-only",
+                },
+            )
+        )
+        if scenario == "automatic_ipv6":
+            with pytest.raises(PaymentError, match="IPv4"):
+                await checkout_service.confirm(
+                    session, auth_subject, checkout, confirm, ip_address="2001:db8::1"
+                )
+            tokenize.assert_not_called()
+            return
+        url = (
+            "https://issuer.invalid/challenge?token=private"
+            if scenario != "automatic_unsafe"
+            else "javascript:alert(1)"
+        )
+        pending = {
+            **charge,
+            "status": "PENDING",
+            "threeDSecureChallengeUrl": url,
+            "creditCard": None,
+        }
+        lookup = http_mocks["GET", f"{base}/payments"] = Mock(
+            return_value=httpx2.Response(200, json={"totalCount": 0, "data": []})
+        )
+        post = http_mocks["POST", f"{base}/payments"] = Mock(
+            return_value=httpx2.Response(200, json=pending)
+        )
+        await checkout_service.confirm(
+            session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
+        )
+        await session.flush()
+        await initial_payment(checkout.id)
+        checkout = await checkout_service.get_by_client_secret(
+            session, checkout.client_secret
+        )
+        path = f"/v1/checkouts/client/{checkout.client_secret}"
+        action = f"{path}/card-challenge"
+        assert url not in str(checkout.payment_processor_metadata)
+        assert checkout.status == CheckoutStatus.confirmed
+        if scenario == "automatic_unsafe":
+            assert (await client.get(action)).status_code == 404
+            return
+        response = await client.get(path)
+        assert response.json()["payment_processor_metadata"] == {
+            "intent_next_action_type": "card_challenge"
+        }
+        redirect = await client.get(action, follow_redirects=False)
+        assert redirect.status_code == 303
+        assert redirect.headers["location"] == url
+        assert redirect.headers["referrer-policy"] == "no-referrer"
+        assert redirect.headers["cache-control"] == "no-store"
+        assert (await client.get(action)).status_code == 404
+        orders = OrderRepository.from_session(session)
+        assert await orders.get_earliest_by_checkout_id(checkout.id) is None
+        success = scenario == "automatic_challenge"
+        mocker.patch("polar.external_event.service.enqueue_job")
+        lookup.return_value = httpx2.Response(
+            200, json={"totalCount": 1, "data": [charge if success else pending]}
+        )
+        event = await external_event_service.enqueue(
+            session,
+            ExternalEventSource.asaas,
+            "asaas.webhook.payment",
+            str(uuid4()),
+            {
+                "checkout_id": str(checkout.id),
+                "connection_id": str(checkout.asaas_connection_id),
+                "payment_id": charge["id"],
+                "event": {
+                    "automatic_challenge": "PAYMENT_CONFIRMED",
+                    "automatic_refused": "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+                    "automatic_abandoned": "PAYMENT_CREDIT_CARD_THREE_D_SECURE_CHALLENGE_FAILED",
+                }[scenario],
+            },
+        )
+        await payment_webhook(event.id)
+        await payment_webhook(event.id)
+        result = await checkout_service.get_by_client_secret(
+            session, checkout.client_secret
+        )
+        assert result.status == (
+            CheckoutStatus.succeeded if success else CheckoutStatus.failed
+        )
+        assert (
+            await orders.get_earliest_by_checkout_id(checkout.id) is not None
+        ) == success
+        post.assert_called_once()
+
+    @pytest.mark.auth
+    @pytest.mark.parametrize(
+        "scenario",
+        [
             "manual",
             "trial",
             "manual_timeout",
@@ -298,7 +432,7 @@ class TestAsaasCheckout:
         post = http_mocks["POST", f"{url}/payments"] = Mock(
             return_value=httpx2.Response(200, json=charge)
         )
-        with pytest.raises(PaymentError, match="Missing buyer IP"):
+        with pytest.raises(PaymentError, match="IPv4"):
             await checkout_service.confirm(session, auth_subject, checkout, confirm)
         tokenize = http_mocks["POST", f"{url}/creditCard/tokenizeCreditCard"] = Mock(
             return_value=httpx2.Response(
@@ -528,7 +662,9 @@ class TestAsaasCheckout:
             assert checkout.status == CheckoutStatus.open
             return
         if scenario == "recurring":
-            with pytest.raises(PaymentError, match="one-time BRL price"):
+            with pytest.raises(
+                PaymentError, match="does not support Asaas card payments"
+            ):
                 await checkout_service.confirm(
                     session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
                 )

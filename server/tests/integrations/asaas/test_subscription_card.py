@@ -11,10 +11,16 @@ from pydantic import SecretStr
 from pytest_mock import MockerFixture
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from polar.billing_entry.repository import BillingEntryRepository
 from polar.checkout.service import NotConfirmedCheckout
 from polar.checkout.service import checkout as checkout_service
 from polar.config import settings
-from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
+from polar.enums import (
+    PaymentProcessor,
+    SubscriptionRecurringInterval,
+    TaxBehavior,
+    TaxProcessor,
+)
 from polar.exceptions import BadRequest, NotPermitted, PolarTaskError
 from polar.external_event.service import external_event as external_event_service
 from polar.integrations.asaas.card import AsaasCardDeclined
@@ -24,6 +30,7 @@ from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
 from polar.integrations.asaas.subscription_card import subscription_card
 from polar.integrations.asaas.tasks import payment_webhook, renewal
+from polar.kit.address import Address
 from polar.kit.trial import TrialInterval
 from polar.kit.utils import utc_now
 from polar.models import Checkout, Customer, Order, Organization, Payment
@@ -406,6 +413,246 @@ class TestPortalRenewal:
 
 
 @pytest.mark.anyio
+@pytest.mark.auth
+@pytest.mark.usefixtures("user_organization")
+@pytest.mark.api_version(V2027_01)
+class TestPlanChange:
+    @pytest.mark.parametrize(
+        "scenario",
+        ["paid", "declined", "no_consent", "even", "downgrade", "revoke", "end_cycle"],
+    )
+    async def test_invoice(
+        self,
+        scenario: str,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        customer: Customer,
+        organization: Organization,
+        recurring_checkout: Checkout,
+        tokenize: Mock,
+        client: httpx2.AsyncClient,
+        redis: Redis,
+        http_mocks: dict[tuple[str, str], Mock],
+        mocker: MockerFixture,
+    ) -> None:
+        mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
+        mocker.patch.object(RedisMiddleware, "get", return_value=redis)
+        mocker.patch.object(
+            SQLAlchemyMiddleware,
+            "get_async_session",
+            side_effect=async_sessionmaker(
+                session.bind,
+                expire_on_commit=False,
+                join_transaction_mode="create_savepoint",
+            ),
+        )
+        checkout = recurring_checkout
+        method = await subscription_card.prepare(session, checkout.id, "visa")
+        checkout.status = CheckoutStatus.succeeded
+        if scenario != "no_consent":
+            checkout.payment_processor_metadata = {
+                **checkout.payment_processor_metadata,
+                "asaas_auto_renew": "true",
+            }
+        assert checkout.product is not None
+        previous = checkout.product.id
+        now = utc_now()
+        sub = await create_active_subscription(
+            save_fixture,
+            customer=customer,
+            product=checkout.product,
+            currency="brl",
+            payment_method=method,
+            current_period_start=now - timedelta(days=15),
+            current_period_end=now + timedelta(days=15),
+        )
+        sub.checkout = checkout
+        downgrade = scenario in {"downgrade", "revoke", "end_cycle"}
+        price = 790 if downgrade else 2990 if scenario == "even" else 4990
+        target = await create_product(
+            save_fixture,
+            organization=organization,
+            recurring_interval=SubscriptionRecurringInterval.month,
+            prices=[(price, "brl")],
+        )
+        target.is_tax_applicable = scenario == "paid"
+        if scenario == "paid":
+            customer.billing_address = Address.model_validate({"country": "BR"})
+            sub.tax_behavior = TaxBehavior.exclusive
+            calculate = mocker.patch(
+                "polar.order.amounts.tax_calculation_service.calculate",
+                return_value=(
+                    {
+                        "processor_id": "tax_calculation",
+                        "amount": 100,
+                        "currency": "brl",
+                        "tax_behavior": TaxBehavior.exclusive,
+                        "tax_breakdown": [],
+                    },
+                    TaxProcessor.stripe,
+                ),
+            )
+            record = mocker.patch(
+                "polar.order.service.tax_calculation_service.record",
+                return_value=("tax_record", TaxProcessor.stripe),
+            )
+        await session.flush()
+        path = f"/v1/subscriptions/{sub.id}"
+        body = {"product_id": str(target.id), "proration_behavior": "invoice"}
+        if downgrade:
+            preview = await client.post(f"{path}/change-preview", json=body)
+            assert preview.json()["proration_amount"] == -1100
+            assert preview.json()["due_amount"] == 0
+        response = await client.patch(path, json=body)
+        if scenario == "no_consent":
+            assert response.status_code == 402, response.text
+            return
+        assert response.status_code == 200, response.text
+        orders = OrderRepository.from_session(session)
+        (order,) = await orders.get_all_by_subscription(sub.id)
+        assert order.billing_reason == OrderBillingReasonInternal.subscription_update
+        attempt = await PaymentRepository.from_session(
+            session
+        ).get_pending_asaas_renewal(order.id)
+        if scenario == "even" or downgrade:
+            assert response.json()["product_id"] == str(target.id)
+            assert order.paid
+            assert order.total_amount == 0
+            assert order.applied_balance_amount == 0
+            assert attempt is None
+            if scenario in {"revoke", "end_cycle"}:
+                entries = BillingEntryRepository.from_session(session)
+                (credit,) = await entries.get_pending_by_subscription(sub.id)
+                assert credit.amount == 1100
+                if scenario == "revoke":
+                    assert (await client.delete(path)).status_code == 200
+                else:
+                    scheduled = await client.patch(
+                        path, json={"cancel_at_period_end": True}
+                    )
+                    assert scheduled.status_code == 200
+                    assert await entries.get_pending_by_subscription(sub.id)
+                    with time_machine.travel(sub.current_period_end, tick=False):
+                        await subscription_cycle(sub.id)
+                assert (await client.get(path)).json()["status"] == "canceled"
+                assert not await entries.get_pending_by_subscription(sub.id)
+                expired = await entries.get_by_id(credit.id, include_deleted=True)
+                assert expired is not None
+                assert expired.deleted_at is not None
+                assert expired.amount == 1100
+                assert expired.order_item_id is None
+                assert len(await orders.get_all_by_subscription(sub.id)) == 1
+                return
+            if scenario == "downgrade":
+                for expected_count, due in enumerate((0, 480), start=2):
+                    active = await SubscriptionRepository.from_session(
+                        session
+                    ).get_by_id(sub.id)
+                    assert active is not None
+                    await session.refresh(
+                        active, attribute_names=["current_period_end"]
+                    )
+                    period_end = active.current_period_end
+                    assert period_end is not None
+                    with time_machine.travel(period_end, tick=False):
+                        await subscription_cycle(sub.id)
+                        for _ in range(2):
+                            await create_subscription_order(
+                                sub.id,
+                                OrderBillingReasonInternal.subscription_cycle,
+                                force=True,
+                            )
+                    invoices = await orders.get_all_by_subscription(sub.id)
+                    assert len(invoices) == expected_count
+                    cycle = max(invoices, key=lambda item: item.created_at)
+                    assert cycle.due_amount == due
+                    assert cycle.applied_balance_amount == 0
+                    payment = await PaymentRepository.from_session(
+                        session
+                    ).get_pending_asaas_renewal(cycle.id)
+                    assert (payment.amount if payment else 0) == due
+            return
+        assert response.json()["product_id"] == str(previous)
+        assert response.json()["pending_update"]["product_id"] == str(target.id)
+        assert order.due_amount == (1100 if scenario == "paid" else 1000)
+        assert attempt is not None
+        assert (await client.patch(path, json=body)).status_code == 409
+        assert (await client.delete(path)).status_code == 409
+        subscriptions = SubscriptionRepository.from_session(session)
+        waiting = await subscriptions.get_by_id(sub.id)
+        assert waiting is not None
+        waiting.scheduler_locked_at = utc_now()
+        await session.flush()
+        await subscription_cycle(sub.id, force=True)
+        held = (await client.get(path)).json()
+        assert held["product_id"] == str(previous)
+        assert held["pending_update"]["product_id"] == str(target.id)
+        url = f"{SANDBOX_API_BASE_URL}/payments"
+        pending = {
+            "id": "pay_update",
+            "customer": "cus_test",
+            "value": order.due_amount / 100,
+            "billingType": "CREDIT_CARD",
+            "externalReference": str(attempt.id),
+            "deleted": False,
+            "status": "PENDING",
+        }
+        lookup = http_mocks["GET", url] = Mock(
+            return_value=httpx2.Response(200, json={"totalCount": 0, "data": []})
+        )
+        create = http_mocks["POST", url] = Mock(
+            return_value=httpx2.Response(200, json=pending)
+        )
+        pay = http_mocks["POST", f"{url}/pay_update/payWithCreditCard"] = Mock(
+            return_value=httpx2.Response(
+                400, json={"errors": [{"code": "invalid_creditCard"}]}
+            )
+            if scenario == "declined"
+            else httpx2.Response(200)
+        )
+        await renewal(attempt.id)
+        lookup.return_value = httpx2.Response(
+            200, json={"totalCount": 1, "data": [pending]}
+        )
+        await renewal(attempt.id)
+        if scenario == "paid":
+            assert calculate.call_args.args[1:3] == ("brl", 1000)
+            assert json.loads(create.call_args.args[0].content)["value"] == 11
+            record.assert_not_awaited()
+            pending.update(
+                status="CONFIRMED",
+                netValue=10.5,
+                creditCard={"creditCardNumber": "2220", "creditCardBrand": "VISA"},
+            )
+            lookup.return_value = httpx2.Response(
+                200, json={"totalCount": 1, "data": [pending]}
+            )
+            await renewal(attempt.id)
+        await renewal(attempt.id)
+        create.assert_called_once()
+        pay.assert_called_once()
+        (order,) = await orders.get_all_by_subscription(sub.id)
+        assert order.payment_lock_acquired_at is None
+        if scenario == "paid":
+            record.assert_awaited_once()
+            assert record.call_args.kwargs["tax_amount"] == 100
+            assert order.tax_transaction_processor_id == "tax_record"
+        assert order.status == (
+            OrderStatus.paid if scenario == "paid" else OrderStatus.void
+        )
+        result = (await client.get(path)).json()
+        assert result["status"] == "active"
+        assert result["product_id"] == str(
+            target.id if scenario == "paid" else previous
+        )
+        assert result["pending_update"] is None
+        settled = await subscriptions.get_by_id(sub.id)
+        assert settled is not None
+        await session.refresh(settled, attribute_names=["scheduler_locked_at"])
+        assert settled.scheduler_locked_at is None
+
+
+@pytest.mark.anyio
 class TestRenewal:
     @pytest.fixture
     async def renewal_order(
@@ -508,6 +755,8 @@ class TestRenewal:
             "success",
             "creation_timeout",
             "debit_timeout",
+            "challenge",
+            "capture_refused",
             "disabled",
             "wrong_amount",
             "cancel_after_creation",
@@ -562,6 +811,8 @@ class TestRenewal:
                 await renewal(attempt.id)
         if scenario == "wrong_amount":
             pending["value"] = 12
+        if scenario == "challenge":
+            pending["threeDSecureChallengeUrl"] = "https://issuer.invalid/secret"
         lookup.return_value = httpx2.Response(
             200, json={"totalCount": 1, "data": [pending]}
         )
@@ -569,6 +820,15 @@ class TestRenewal:
             with pytest.raises(AsaasClientError):
                 await renewal(attempt.id)
             pay.assert_not_called()
+            return
+        if scenario == "challenge":
+            with pytest.raises(Retry):
+                await renewal(attempt.id)
+            pay.assert_not_called()
+            await session.refresh(order)
+            assert not order.paid
+            assert order.payment_lock_acquired_at is not None
+            assert "issuer.invalid" not in str(order.payment_processor_metadata)
             return
         if scenario == "disabled":
             mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", False)
@@ -592,6 +852,29 @@ class TestRenewal:
             assert order.payment_lock_acquired_at is None
             return
         assert json.loads(pay.call_args.args[0].content) == {"creditCardToken": TOKEN}
+        if scenario == "capture_refused":
+            mocker.patch("polar.external_event.service.enqueue_job")
+            event = await external_event_service.enqueue(
+                session,
+                ExternalEventSource.asaas,
+                "asaas.webhook.payment",
+                str(uuid4()),
+                {
+                    "checkout_id": str(attempt.id),
+                    "connection_id": str(checkout.asaas_connection_id),
+                    "payment_id": "pay_cycle",
+                    "event": "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+                },
+            )
+            await payment_webhook(event.id)
+            await renewal(attempt.id)
+            await session.refresh(attempt)
+            await session.refresh(order)
+            assert attempt.is_failed
+            assert order.status == OrderStatus.pending
+            assert order.payment_lock_acquired_at is None
+            pay.assert_called_once()
+            return
         with pytest.raises(Retry):
             await renewal(attempt.id)
         await session.refresh(attempt)
@@ -616,6 +899,68 @@ class TestRenewal:
         await renewal(attempt.id)
         create.assert_called_once()
         pay.assert_called_once()
+
+    async def test_other_merchant_cannot_settle_pending_renewal(
+        self,
+        client: httpx2.AsyncClient,
+        session: AsyncSession,
+        organization_second: Organization,
+        renewal_order: Order,
+        automatic_attempt: Payment,
+        mocker: MockerFixture,
+        http_mocks: dict[tuple[str, str], Mock],
+    ) -> None:
+        account = uuid4()
+        secret = SecretStr("second-merchant-test-webhook-secret")
+        http_mocks["GET", f"{SANDBOX_API_BASE_URL}/myAccount/status"] = Mock(
+            return_value=httpx2.Response(200, json={"id": str(account)})
+        )
+        await asaas_connection.update(
+            session,
+            organization_second,
+            PaymentProviderUpdate(
+                processor=PaymentProcessor.asaas,
+                api_key=SecretStr("$aact_hmlg_second"),
+                webhook_secret=secret,
+            ),
+        )
+        url = f"{SANDBOX_API_BASE_URL}/payments"
+        await renewal(automatic_attempt.id)
+        pending = http_mocks["POST", url].return_value.json()
+        lookup = http_mocks["GET", url]
+        lookup.reset_mock()
+        enqueue = mocker.patch("polar.external_event.service.enqueue_job")
+        response = await client.post(
+            "/v1/integrations/asaas/webhook",
+            headers={"asaas-access-token": secret.get_secret_value()},
+            json={
+                "id": "evt_other_merchant",
+                "event": "PAYMENT_CONFIRMED",
+                "account": {"id": str(account)},
+                "payment": {**pending, "status": "CONFIRMED"},
+            },
+        )
+        assert response.status_code == 200
+        enqueue.assert_called_once()
+        await payment_webhook(enqueue.call_args.args[1])
+        lookup.assert_not_called()
+        attempt = await PaymentRepository.from_session(
+            session
+        ).get_pending_asaas_renewal(renewal_order.id)
+        assert attempt is not None
+        assert attempt.id == automatic_attempt.id
+        order = await OrderRepository.from_session(session).get_by_id(renewal_order.id)
+        assert order is not None
+        assert order.payment_lock_acquired_at is not None
+        assert not order.paid
+
+        lookup.return_value = httpx2.Response(
+            200, json={"totalCount": 1, "data": [pending]}
+        )
+        await renewal(automatic_attempt.id)
+        debit = http_mocks["POST", f"{url}/pay_cycle/payWithCreditCard"]
+        debit.assert_called_once()
+        assert debit.call_args.args[0].headers["access_token"] == "$aact_hmlg_test"
 
     @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
     @pytest.mark.api_version(V2027_01)

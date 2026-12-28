@@ -271,7 +271,7 @@ class DisputeService:
     ) -> None:
         repository = DisputeRepository.from_session(session)
         dispute = await repository.get_by_payment_processor_dispute_id(
-            PaymentProcessor.asaas, processor_id
+            PaymentProcessor.asaas, processor_id, options=repository.get_eager_options()
         )
         event: Literal[
             WebhookEventType.dispute_created, WebhookEventType.dispute_updated
@@ -307,7 +307,11 @@ class DisputeService:
                 return
             dispute.status = status
             event = WebhookEventType.dispute_updated
-        if status == DisputeStatus.lost and not order.refunded:
+        # Asaas can report a completed refund alongside the loss. Refunding an
+        # order does not stop its subscription from renewing.
+        if status == DisputeStatus.lost and (
+            order.subscription_id is not None or not order.refunded
+        ):
             await self._revoke(session, dispute)
         await self._send_webhook(session, dispute, event)
 

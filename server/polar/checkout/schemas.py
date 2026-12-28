@@ -35,6 +35,7 @@ from polar.discount.schemas import (
     DiscountRepeatDurationBase,
 )
 from polar.enums import PaymentProcessor, TaxBehavior
+from polar.exceptions import BadRequest
 from polar.kit.address import Address, AddressInput
 from polar.kit.catalog_reference import CatalogReference
 from polar.kit.email import EmailStrDNS
@@ -627,9 +628,30 @@ class CheckoutConfirmSharedPaymentToken(CheckoutConfirmBase):
 
 
 def get_checkout_confirm_discriminator_value(v: Any) -> str:
+    # Reject raw credentials before a union validation error can echo the input.
+    if isinstance(v, dict) and any(
+        key.replace("_", "").lower()
+        in {
+            "creditcard",
+            "creditcardholderinfo",
+            "creditcardtoken",
+            "cardnumber",
+            "card",
+            "pan",
+            "ccv",
+            "cvv",
+            "cvc",
+            "threedsecure",
+            "deviceinfo",
+        }
+        for key in v
+    ):
+        raise BadRequest("Card details are not accepted on this endpoint.")
     if isinstance(v, CheckoutConfirmAsaas):
         return "asaas"
     if isinstance(v, dict) and "asaas_test_card" in v:
+        if v["asaas_test_card"] not in ("visa", "visa_declined"):
+            raise BadRequest("Select an Asaas sandbox test card.")
         if "confirmation_token_id" in v or "shared_payment_token_id" in v:
             return "mixed_processors"
         return "asaas"
