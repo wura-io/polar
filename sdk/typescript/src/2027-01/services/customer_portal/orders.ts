@@ -9,6 +9,7 @@ import type {
   CustomerOrderUpdate,
   ListResourceCustomerOrder,
   OrderStatus,
+  PaymentRecoveryOrder,
   ProductBillingType,
 } from "../../models";
 
@@ -149,18 +150,21 @@ export const createOrders = (client: ClientBase) => {
 };
 export const getOrders = (client: ClientBase) => {
   /**
-   * Get an order by ID for the authenticated customer.
+   * Get an order. Payment recovery tokens return only the amount, currency and payment status.
    *
    * @param id - The order ID.
    * @param requestOptions - Request options
-   * @returns {CustomerOrder}
+   * @returns {CustomerOrder | PaymentRecoveryOrder}
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
    * @throws {ResourceNotFound} Order not found.
    * @throws {HTTPValidationError} Validation Error
    */
-  return async (id: string, requestOptions?: RequestOptions): Promise<CustomerOrder> => {
+  return async (
+    id: string,
+    requestOptions?: RequestOptions,
+  ): Promise<CustomerOrder | PaymentRecoveryOrder> => {
     const pathParams = {
       id: id,
     };
@@ -173,7 +177,7 @@ export const getOrders = (client: ClientBase) => {
       undefined,
     );
     const response = await client.sendRequest(request, requestOptions);
-    return client.parseResponse<CustomerOrder>(response, "json", {
+    return client.parseResponse<CustomerOrder | PaymentRecoveryOrder>(response, "json", {
       404: ResourceNotFound,
       422: HTTPValidationError,
     });
@@ -218,12 +222,15 @@ export const updateOrders = (client: ClientBase) => {
 };
 export const payOrders = (client: ClientBase) => {
   /**
-   * Submit payment for an order for asynchronous settlement.
+   * Submit payment for asynchronous settlement.
+   *
+   * A payment recovery token accepts only a replacement shared_payment_token_id
+   * and returns the same limited fields as the recovery order lookup.
    *
    * @param id - The order ID.
    * @param body - Request body
    * @param requestOptions - Request options
-   * @returns {CustomerOrder}
+   * @returns {CustomerOrder | PaymentRecoveryOrder}
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
@@ -238,7 +245,7 @@ export const payOrders = (client: ClientBase) => {
     id: string,
     body: CustomerOrderPay,
     requestOptions?: RequestOptions,
-  ): Promise<CustomerOrder> => {
+  ): Promise<CustomerOrder | PaymentRecoveryOrder> => {
     const pathParams = {
       id: id,
     };
@@ -251,7 +258,7 @@ export const payOrders = (client: ClientBase) => {
       body,
     );
     const response = await client.sendRequest(request, requestOptions);
-    return client.parseResponse<CustomerOrder>(response, "json", {
+    return client.parseResponse<CustomerOrder | PaymentRecoveryOrder>(response, "json", {
       402: PaymentError,
       403: PaymentNotReady,
       404: ResourceNotFound,

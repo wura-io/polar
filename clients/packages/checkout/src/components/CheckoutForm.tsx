@@ -1156,9 +1156,12 @@ const AsaasCheckoutForm = (props: CheckoutFormProps) => {
   const { checkout, confirm, locale } = props
   const t = useTranslations(locale || 'en')
   const [decline, setDecline] = useState(false)
+  const [consented, setConsented] = useState(false)
+  const recurring = checkout.product?.is_recurring
+  const automatic = recurring && checkout.asaas_auto_renew_required
   const supported =
     checkout.currency === 'brl' &&
-    !checkout.product?.is_recurring &&
+    (!recurring || checkout.payment_method_types.includes('card')) &&
     checkout.product_price?.amount_type === 'fixed'
 
   return (
@@ -1169,13 +1172,14 @@ const AsaasCheckoutForm = (props: CheckoutFormProps) => {
           {
             ...data,
             asaas_test_card: decline ? 'visa_declined' : 'visa',
+            ...(automatic && { asaas_auto_renew: consented }),
           },
           null,
           null,
         )
       }
-      isPaymentFormReady={supported}
-      isPaymentFormComplete={supported}
+      isPaymentFormReady={supported && (!automatic || consented)}
+      isPaymentFormComplete={supported && (!automatic || consented)}
     >
       {!supported ? (
         <CheckoutBanner title={t('checkout.form.asaasUnsupported')} />
@@ -1183,8 +1187,23 @@ const AsaasCheckoutForm = (props: CheckoutFormProps) => {
         <>
           <CheckoutBanner
             title={t('checkout.form.asaasSandbox')}
-            description={t('checkout.form.asaasTestCard')}
+            description={
+              recurring && !automatic
+                ? t('checkout.form.asaasManualRenewal')
+                : t('checkout.form.asaasTestCard')
+            }
           />
+          {automatic && (
+            <label>
+              <Checkbox
+                required
+                checked={consented}
+                disabled={props.loading}
+                onCheckedChange={(value) => setConsented(value === true)}
+              />{' '}
+              {t('checkout.form.asaasAutoRenew')}
+            </label>
+          )}
           <label>
             <Checkbox
               checked={decline}
@@ -1208,7 +1227,12 @@ const CheckoutForm = (props: CheckoutFormProps) => {
     return <StripeCheckoutForm {...props} />
   }
   if (payment_processor === 'asaas') {
-    return <AsaasCheckoutForm {...props} />
+    return (
+      <AsaasCheckoutForm
+        key={`${props.checkout.id}:${props.checkout.product_id}:${props.checkout.asaas_auto_renew_required}`}
+        {...props}
+      />
+    )
   }
   return <DummyCheckoutForm {...props} />
 }
