@@ -5,7 +5,8 @@ import { parseEventMetadata, type EventInput, type TrackedEventInput } from "../
 {% if state_webhooks %}
 import { validateEvent } from "./webhooks";
 {% endif %}
-import type { CatalogReferences, HasCatalogReferences, NoConfig,{% if meter_selectors.values() | selectattr("catalog_reference") | first %} CatalogReference,{% endif %} References, CatalogReferencesOf } from "../references";
+{% set generic_meter = meter_selectors.values() | selectattr("catalog_reference") | first %}
+import type { CatalogReferences, HasCatalogReferences, NoConfig,{% if generic_meter %} CatalogReference,{% endif %} References, CatalogReferencesOf } from "../references";
 {% for service in api.services %}
 import { create{{ service.name }}Service } from "./services/{{ service.name | snake }}";
 {% endfor %}
@@ -19,7 +20,7 @@ const SERVERS: Record<Environment, string> = {
   {% endfor %}
 };
 
-{% for type_name, selectors in [("MeterSelector<R extends References = NoConfig>", meter_selectors), ("CustomerSelector", customer_selectors)] %}
+{% for type_name, selectors in [("MeterSelector<R extends References = NoConfig>" if generic_meter else "MeterSelector", meter_selectors), ("CustomerSelector", customer_selectors)] %}
 type {{ type_name }} =
 {% for name, type in selectors.items() %}
   | { {{ name }}: {{ type | ts_type(scope) }}; {% for other in selectors if other != name %}{{ other }}?: never; {% endfor %}}
@@ -29,7 +30,9 @@ type {{ type_name }} =
 ;
 
 {% endfor %}
-export type Actor<R extends References = NoConfig> = {% if benefit_checks %}MeteringActor<MeterSelector<R>, R>{% else %}Omit<MeteringActor<MeterSelector<R>, R>, "benefit">{% endif %};
+{% set actor_meter = "MeterSelector<R>" if generic_meter else "MeterSelector" %}
+{% set config_meter = "MeterSelector<CatalogReferencesOf<Config>>" if generic_meter else "MeterSelector" %}
+export type Actor<R extends References = NoConfig> = {% if benefit_checks %}MeteringActor<{{ actor_meter }}, R>{% else %}Omit<MeteringActor<{{ actor_meter }}, R>, "benefit">{% endif %};
 
 /** The body of `events.ingest()`: with a config, only its events, with the metadata each event's schema takes. */
 type IngestBody<R extends References, Body extends { events: unknown[] }> = R extends CatalogReferences
@@ -65,7 +68,7 @@ export function createPolar<Config extends HasCatalogReferences | undefined = un
   options: PolarOptions<Config>,
 ) {
   const client = createPolarCore(options);
-  const events = new PolarEventClient<MeterSelector<CatalogReferencesOf<Config>>>(
+  const events = new PolarEventClient<{{ config_meter }}>(
     client,
     options,
     options.config?.["~eventSchemas"],
@@ -111,7 +114,7 @@ export function createPolar<Config extends HasCatalogReferences | undefined = un
     events: { ...services.events, ingest: ingestEvents },
     actor,
     track,
-    meter: (input: CustomerSelector & MeterSelector<CatalogReferencesOf<Config>>) => events.meter(input),
+    meter: (input: CustomerSelector & {{ config_meter }}) => events.meter(input),
 {% if benefit_checks %}
     benefit: (input: ActorInput & BenefitSelector) => events.benefit(input),
 {% endif %}

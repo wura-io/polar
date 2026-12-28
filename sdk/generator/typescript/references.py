@@ -88,6 +88,20 @@ def compute_scope(api: APIVersion) -> ReferenceScope:
     return ReferenceScope(frozenset(generic))
 
 
+def model_reference_helpers(api: APIVersion) -> set[str]:
+    return {
+        helper
+        for model in api.input_models
+        for field in _model_types(model)
+        for helper in _reference_helpers(field)
+    } | {
+        helper
+        for union in api.input_unions
+        for variant in union.variants
+        for helper in _reference_helpers(variant)
+    }
+
+
 def has_catalog_reference(type_ref: TypeRef | None) -> bool:
     if isinstance(type_ref, PrimitiveType):
         return type_ref.catalog_reference is not None

@@ -44,14 +44,14 @@ const SERVERS: Record<Environment, string> = {
   sandbox: "https://sandbox-api.polar.sh",
 };
 
-type MeterSelector<R extends References = NoConfig> = { meter_id: string };
+type MeterSelector = { meter_id: string };
 
 type CustomerSelector =
   | { customer_id: string; external_customer_id?: never }
   | { external_customer_id: string; customer_id?: never };
 
 export type Actor<R extends References = NoConfig> = Omit<
-  MeteringActor<MeterSelector<R>, R>,
+  MeteringActor<MeterSelector, R>,
   "benefit"
 >;
 
@@ -87,7 +87,7 @@ export function createPolar<Config extends HasCatalogReferences | undefined = un
   options: PolarOptions<Config>,
 ) {
   const client = createPolarCore(options);
-  const events = new PolarEventClient<MeterSelector<CatalogReferencesOf<Config>>>(
+  const events = new PolarEventClient<MeterSelector>(
     client,
     options,
     options.config?.["~eventSchemas"],
@@ -158,8 +158,7 @@ export function createPolar<Config extends HasCatalogReferences | undefined = un
     events: { ...services.events, ingest: ingestEvents },
     actor,
     track,
-    meter: (input: CustomerSelector & MeterSelector<CatalogReferencesOf<Config>>) =>
-      events.meter(input),
+    meter: (input: CustomerSelector & MeterSelector) => events.meter(input),
     flush: events.flush.bind(events),
     close: events.close.bind(events),
   };

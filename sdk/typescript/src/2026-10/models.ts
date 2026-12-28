@@ -1,4 +1,4 @@
-import type { CustomFieldData, NoConfig, CatalogReference, References } from "../references";
+import type { CustomFieldData, NoConfig, References } from "../references";
 
 /**
  * AggregationFunction

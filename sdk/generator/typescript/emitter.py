@@ -19,7 +19,7 @@ from typescript.naming import (
     paginator_name,
     service_name,
 )
-from typescript.references import ReferenceScope, compute_scope
+from typescript.references import ReferenceScope, compute_scope, model_reference_helpers
 from typescript.types import (
     collect_enum_names,
     collect_type_imports,
@@ -264,6 +264,7 @@ class TypeScriptEmitter(EmitterBase):
                 "enums": api.enums,
                 "models": api.all_models,
                 "unions": api.all_unions,
+                "reference_helpers": model_reference_helpers(api),
             },
         )
 
