@@ -8,6 +8,7 @@ from sqlalchemy.orm import joinedload
 
 from polar.checkout.repository import CheckoutRepository
 from polar.checkout.service import checkout as checkout_service
+from polar.dispute.repository import DisputeRepository
 from polar.dispute.service import dispute as dispute_service
 from polar.enums import PaymentProcessor
 from polar.exceptions import NotPermitted, PolarTaskError
@@ -24,15 +25,23 @@ from polar.models.checkout import CheckoutStatus
 from polar.models.dispute import DisputeStatus
 from polar.models.order import OrderStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
+from polar.models.refund import RefundStatus
 from polar.order.repository import OrderRepository
 from polar.order.service import order as order_service
 from polar.payment.repository import PaymentRepository
 from polar.payment_method.repository import PaymentMethodRepository
 from polar.postgres import AsyncSession
+from polar.refund.repository import RefundRepository
 from polar.refund.service import refund as refund_service
-from polar.worker import SQLAlchemyMiddleware
+from polar.worker import SQLAlchemyMiddleware, enqueue_job
 
-from .client import AbacatePayClient, CardDeclined, CardsUnavailable, InvalidCardToken
+from .client import (
+    AbacatePayClient,
+    CardDeclined,
+    CardsUnavailable,
+    InvalidCardToken,
+    RequestRejected,
+)
 from .repository import AttemptRepository, ConnectionRepository
 from .schemas import (
     Attempt,
@@ -131,9 +140,20 @@ async def fail(
     payment.decline_reason = reason
     await session.flush()
     if order is None:
-        await checkout_service.handle_failure(session, checkout, payment, reopen=False)
+        await checkout_service.handle_failure(
+            session,
+            checkout,
+            payment,
+            reopen=reason
+            in {
+                CardDeclined.__name__,
+                InvalidCardToken.__name__,
+                ChargeStatus.failed.value,
+            },
+        )
     else:
         order.payment_processor_metadata = {
+            **order.payment_processor_metadata,
             "processor": "abacatepay",
             "intent_status": "requires_payment_method",
         }
@@ -142,9 +162,7 @@ async def fail(
         )
 
 
-async def record_adjustment(
-    session: AsyncSession, payment: Payment, charge: Charge, *, disputed: bool
-) -> None:
+async def lock_adjustment_order(session: AsyncSession, payment: Payment) -> Order:
     if payment.order_id is None:
         raise Retry()
     orders = OrderRepository.from_session(session)
@@ -159,8 +177,79 @@ async def record_adjustment(
         or order.currency != payment.currency
     ):
         raise PolarTaskError("AbacatePay adjustment does not match the order")
+    return order
+
+
+async def submit_refund(
+    session: AsyncSession,
+    client: AbacatePayClient,
+    payment: Payment,
+    charge: Charge,
+    refund_id: UUID,
+    enabled: bool,
+) -> None:
+    order = await lock_adjustment_order(session, payment)
+    pending = await RefundRepository.from_session(session).get_pending_request(payment)
+    if pending is None or pending.id != refund_id:
+        return
+    if pending.processor_reason == "submitted":
+        raise Retry()
+    disputes = await DisputeRepository.from_session(session).get_all_by_order(order.id)
+    if (
+        not enabled
+        or not charge.status.successful
+        or not order.paid
+        or order.refunds_blocked
+        or not order.organization.can_refund
+        or pending.order_id != order.id
+        or pending.customer_id != order.customer_id
+        or pending.organization_id != order.organization_id
+        or pending.subscription_id != order.subscription_id
+        or pending.currency != order.currency
+        or pending.total_amount != payment.amount
+        or pending.amount != order.refundable_amount
+        or pending.tax_amount != order.refundable_tax_amount
+        or pending.total_amount > order.remaining_balance
+        or any(d.status != DisputeStatus.won for d in disputes)
+    ):
+        await refund_service.finish_request(
+            session, order, pending, RefundStatus.failed
+        )
+        return
+    async with SQLAlchemyMiddleware.transaction() as independent:
+        claimed = await RefundRepository.from_session(independent).claim_request(
+            pending.id, PaymentProcessor.abacatepay
+        )
+    if not claimed:
+        raise Retry()
+    try:
+        await client.refund(charge)
+    except RequestRejected:
+        await refund_service.finish_request(
+            session, order, pending, RefundStatus.failed
+        )
+        return
+    enqueue_job("abacatepay.refund", refund_id, delay=5000)
+
+
+async def record_adjustment(
+    session: AsyncSession, payment: Payment, charge: Charge, *, disputed: bool
+) -> None:
+    order = await lock_adjustment_order(session, payment)
     if charge.status == ChargeStatus.refunded:
-        await refund_service.reconcile_external(session, order, payment, payment.amount)
+        pending = await RefundRepository.from_session(session).get_pending_request(
+            payment
+        )
+        if pending is not None:
+            if pending.order_id != order.id or pending.total_amount != payment.amount:
+                raise PolarTaskError("Inconsistent AbacatePay refund")
+            await refund_service.finish_request(
+                session, order, pending, RefundStatus.succeeded
+            )
+        else:
+            await refund_service.reconcile_external(
+                session, order, payment, payment.amount
+            )
     if disputed:
         status = {
             ChargeStatus.under_dispute: DisputeStatus.under_review,
@@ -185,6 +274,7 @@ async def process(
     connection_id: UUID | None = None,
     event: Transparent | None = None,
     event_type: str | None = None,
+    refund_id: UUID | None = None,
 ) -> None:
     payment = await PaymentRepository.from_session(session).get_by_id(reference)
     if payment is None or payment.processor != PaymentProcessor.abacatepay:
@@ -213,7 +303,11 @@ async def process(
 
     # Re-read after taking the checkout/order lock: a concurrent worker may have settled.
     row = await AttemptRepository.from_session(session).get(reference)
-    if row is None or payment.is_failed or (payment.is_succeeded and event is None):
+    if (
+        row is None
+        or payment.is_failed
+        or (payment.is_succeeded and event is None and refund_id is None)
+    ):
         return
     if connection_id is not None and connection_id != row.connection_id:
         return
@@ -264,7 +358,7 @@ async def process(
     connection = await ConnectionRepository.from_session(session).pinned(
         payment.organization_id, row.connection_id
     )
-    if connection is None or not connection.dev_mode:
+    if connection is None:
         raise PolarTaskError("AbacatePay connection mismatch")
     store = Store(id=connection.store_id, dev_mode=connection.dev_mode)
     attempt = Attempt(
@@ -279,6 +373,10 @@ async def process(
     charge_id = (
         payment.processor_id if payment.processor_id.startswith("card_") else None
     )
+    if refund_id and (
+        not payment.is_succeeded or not charge_id or not row.submitted_at
+    ):
+        raise PolarTaskError("Invalid AbacatePay refund payment")
     if event is not None:
         if (
             not row.submitted_at
@@ -311,27 +409,29 @@ async def process(
                 CardDeclined,
                 InvalidCardToken,
                 CardsUnavailable,
+                RequestRejected,
             ) as exc:
                 await fail(session, row, checkout, order, type(exc).__name__)
                 return
         else:
             charge = await client.reconcile(attempt, charge_id=charge_id)
+        if refund_id and charge.status != ChargeStatus.refunded:
+            await submit_refund(
+                session, client, payment, charge, refund_id, connection.enabled
+            )
+            return
         if (
-            order is None
+            not payment.is_succeeded
+            and order is None
             and attempt.renewal_consent
             and charge.status.successful
             and not charge.saved_card
+            and row.submitted_at is None
         ):
             charge = await client.reconcile(attempt, charge_id=charge.id)
 
     previous = payment.processor_metadata.get("status")
-    if charge.status == ChargeStatus.pending or (
-        not payment.is_succeeded
-        and order is None
-        and attempt.renewal_consent
-        and charge.status.successful
-        and not charge.saved_card
-    ):
+    if charge.status == ChargeStatus.pending:
         if not payment.is_succeeded and payment.processor_id != charge.id:
             # Retry rolls back this worker's transaction. Keep the verified ID for
             # direct lookup even when the charge is not yet visible in the list.
@@ -371,7 +471,10 @@ async def process(
             "AbacatePay adjustment before fulfillment; review the original charge"
         )
     payment.processor_id = charge.id
-    payment.processor_metadata = {"status": charge.status.value}
+    payment.processor_metadata = {
+        **payment.processor_metadata,
+        "status": charge.status.value,
+    }
     if payment.is_succeeded:
         if disputed or charge.status == ChargeStatus.refunded:
             await record_adjustment(session, payment, charge, disputed=disputed)
@@ -380,8 +483,7 @@ async def process(
         await fail(session, row, checkout, order, charge.status.value)
         return
     method = None
-    if order is None and attempt.renewal_consent:
-        assert charge.saved_card is not None
+    if order is None and attempt.renewal_consent and charge.saved_card is not None:
         assert checkout.customer is not None
         method = await PaymentMethodRepository.from_session(session).create(
             PaymentMethod(
@@ -400,6 +502,8 @@ async def process(
         )
     else:
         row.payer = row.token = None
+        if order is None and attempt.renewal_consent:
+            payment.processor_metadata["missing_card_token"] = True
     payment.status = PaymentStatus.succeeded
     await session.flush()
     if order is None:
@@ -408,6 +512,7 @@ async def process(
         )
     else:
         order.payment_processor_metadata = {
+            **order.payment_processor_metadata,
             "processor": "abacatepay",
             "intent_status": "succeeded",
         }

@@ -238,8 +238,6 @@ class AsaasConnectionService:
             organization_id
         )
         if abacate:
-            if not abacate.dev_mode:
-                raise BadRequest("AbacatePay cards are only available in sandbox.")
             return PaymentProcessor.abacatepay, abacate.id
         connection = await AsaasConnectionRepository.from_session(session).get_active(
             organization_id, self.environment

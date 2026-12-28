@@ -18,9 +18,7 @@ it('locks the Asaas amount and submits the full payment amount', async () => {
   } as schemas['Order']
   render(<RefundModal order={order} hide={vi.fn()} />)
   expect(screen.getByRole('textbox')).toBeDisabled()
-  expect(
-    screen.getByText(/full amount of an Asaas payment/),
-  ).toBeInTheDocument()
+  expect(screen.getByText(/full amount of this payment/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Refund Order' }))
   await waitFor(() =>
     expect(mutateAsync).toHaveBeenCalledWith(

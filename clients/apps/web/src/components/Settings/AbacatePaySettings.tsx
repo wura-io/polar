@@ -61,7 +61,7 @@ export default function AbacatePaySettings({
       }
     },
   })
-  const busy = disabled || action.isPending
+  const busy = disabled || action.isPending || (active && !settings.data)
   return (
     <Box
       flexDirection="column"
@@ -82,12 +82,19 @@ export default function AbacatePaySettings({
         </Text>
       </Box>
       <Text color="muted" variant="caption">
-        {!sandbox
-          ? 'AbacatePay is available in sandbox only.'
-          : active && settings.data
-            ? `Store ending in ${settings.data.account_suffix}. ${settings.data.off_session ? 'Monthly and yearly card renewals enabled.' : 'One-time card payments only.'}`
-            : 'Accept BRL card payments directly in your test store. No real money will move.'}
+        {active && settings.data
+          ? `Store ending in ${settings.data.account_suffix}. ${settings.data.off_session ? 'Monthly and yearly card renewals enabled.' : 'One-time card payments only.'}`
+          : sandbox
+            ? 'Accept BRL card payments directly in your test store. No real money will move.'
+            : 'Receive BRL card payments directly in your AbacatePay store.'}
       </Text>
+      {active && settings.isError && (
+        <Alert
+          variant="danger"
+          title="Could not load the connected store"
+          actions={[{ text: 'Retry', onClick: () => void settings.refetch() }]}
+        />
+      )}
       {active && settings.data?.webhook_url && (
         <Box flexDirection="column" gap="s">
           <Text variant="caption">
@@ -102,113 +109,126 @@ export default function AbacatePaySettings({
           />
         </Box>
       )}
-      {sandbox &&
-        (editing ? (
-          <Box
-            as="form"
-            ref={form}
-            flexDirection="column"
-            gap="m"
-            onChange={() => action.reset()}
-            onSubmit={(event) => {
-              event.preventDefault()
-              action.mutate('save')
-            }}
-          >
+      {editing ? (
+        <Box
+          as="form"
+          ref={form}
+          flexDirection="column"
+          gap="m"
+          onChange={() => action.reset()}
+          onSubmit={(event) => {
+            event.preventDefault()
+            action.mutate('save')
+          }}
+        >
+          {sandbox ? (
             <Text variant="caption">
               Use both keys from the same test store with transparent card
               payments enabled.
             </Text>
-            <Box as="label" display="flex" flexDirection="column" gap="s">
-              Sandbox API key
-              <Input
-                name="api_key"
-                type="password"
-                autoComplete="new-password"
-                required
-                readOnly={busy}
-              />
-            </Box>
-            <Box as="label" display="flex" flexDirection="column" gap="s">
-              Public key
-              <Input
-                name="public_key"
-                autoComplete="off"
-                required
-                readOnly={busy}
-              />
-            </Box>
-            <Box as="label" display="flex" flexDirection="column" gap="s">
-              Webhook secret (32 to 255 characters)
-              <Input
-                name="webhook_secret"
-                type="password"
-                autoComplete="new-password"
-                minLength={32}
-                maxLength={255}
-                required
-                readOnly={busy}
-              />
-            </Box>
-            <Box as="label">
-              <input
-                ref={renewals}
-                type="checkbox"
-                disabled={busy}
-                defaultChecked={active && settings.data?.off_session}
-              />{' '}
-              Enable test renewals with the buyer&apos;s saved card
-            </Box>
-            <Box flexWrap="wrap" gap="s">
-              <Button
-                type="submit"
-                disabled={busy}
-                loading={action.isPending && action.variables === 'save'}
-              >
-                {active ? 'Save credentials' : 'Use AbacatePay for BRL'}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  if (form.current?.reportValidity()) action.mutate('test')
-                }}
-              >
-                Test API key
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={action.isPending}
-                onClick={() => {
-                  action.reset()
-                  setEditing(false)
-                }}
-              >
-                Cancel
-              </Button>
-            </Box>
+          ) : (
+            <Alert
+              variant="warning"
+              title="Production payments"
+              description="Saving enables real charges. Use both live keys from the same store with transparent card payments enabled."
+            />
+          )}
+          <Box as="label" display="flex" flexDirection="column" gap="s">
+            {sandbox ? 'Sandbox API key' : 'Production API key'}
+            <Input
+              name="api_key"
+              type="password"
+              autoComplete="new-password"
+              required
+              readOnly={busy}
+            />
           </Box>
-        ) : (
-          <Box gap="s" flexWrap="wrap">
-            {active && (
-              <Button disabled={busy} onClick={() => action.mutate('test')}>
-                Test connection
-              </Button>
-            )}
-            <Button
+          <Box as="label" display="flex" flexDirection="column" gap="s">
+            Public key
+            <Input
+              name="public_key"
+              autoComplete="off"
+              required
+              readOnly={busy}
+            />
+          </Box>
+          <Box as="label" display="flex" flexDirection="column" gap="s">
+            Webhook secret (32 to 255 characters)
+            <Input
+              name="webhook_secret"
+              type="password"
+              autoComplete="new-password"
+              minLength={32}
+              maxLength={255}
+              required
+              readOnly={busy}
+            />
+          </Box>
+          <Box as="label">
+            <input
+              ref={renewals}
+              type="checkbox"
               disabled={busy}
-              variant={active ? 'secondary' : 'default'}
+              defaultChecked={active && settings.data?.off_session}
+            />{' '}
+            {sandbox
+              ? "Enable test renewals with the buyer's saved card"
+              : 'AbacatePay has authorized this store to charge saved cards for automatic renewals. Enable renewals with buyer consent.'}
+          </Box>
+          <Box flexWrap="wrap" gap="s">
+            <Button
+              type="submit"
+              disabled={busy}
+              loading={action.isPending && action.variables === 'save'}
+            >
+              {active
+                ? 'Save credentials'
+                : sandbox
+                  ? 'Use AbacatePay for BRL'
+                  : 'Enable live BRL payments'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
               onClick={() => {
-                action.reset()
-                setEditing(true)
+                if (form.current?.reportValidity()) action.mutate('test')
               }}
             >
-              {active ? 'Rotate credentials' : 'Connect AbacatePay'}
+              Test API key
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={action.isPending}
+              onClick={() => {
+                action.reset()
+                setEditing(false)
+              }}
+            >
+              Cancel
             </Button>
           </Box>
-        ))}
+        </Box>
+      ) : (
+        <Box gap="s" flexWrap="wrap">
+          {active && (
+            <Button disabled={busy} onClick={() => action.mutate('test')}>
+              Test connection
+            </Button>
+          )}
+          <Button
+            disabled={busy}
+            variant={active ? 'secondary' : 'default'}
+            onClick={() => {
+              action.reset()
+              setEditing(true)
+            }}
+          >
+            {active ? 'Rotate credentials' : 'Connect AbacatePay'}
+          </Button>
+        </Box>
+      )}
       {action.isError && (
         <Alert variant="danger" title={action.error.message} />
       )}

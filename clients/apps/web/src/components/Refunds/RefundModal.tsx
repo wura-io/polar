@@ -91,7 +91,7 @@ export const RefundModal = ({ order, hide }: RefundModalProps) => {
         </Text>
       </InlineModalHeader>
       <Box flexDirection="column" gap="3xl" px="3xl" pb="5xl">
-        <Text color="muted">{t('refunds.asaasFullOnly')}</Text>
+        <Text color="muted">{t('refunds.fullOnly')}</Text>
 
         <Form {...form}>
           <Box

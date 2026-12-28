@@ -1,10 +1,13 @@
 from typing import Annotated
 from uuid import UUID
 
+from polar.enums import PaymentProcessor
 from polar.external_event.service import ExternalEventAlreadyHandled
 from polar.external_event.service import external_event as external_event_service
 from polar.models.external_event import ExternalEventSource
+from polar.models.refund import RefundStatus
 from polar.observability.task_logging import LoggableField
+from polar.refund.repository import RefundRepository
 from polar.worker import SQLAlchemyMiddleware, TaskPriority, actor
 
 from .reconciliation import process
@@ -25,6 +28,20 @@ async def initial_payment(payment_id: Annotated[UUID, LoggableField]) -> None:
 )
 async def renewal(payment_id: Annotated[UUID, LoggableField]) -> None:
     await process(SQLAlchemyMiddleware.get(), UUID(str(payment_id)))
+
+
+@actor(actor_name="abacatepay.refund", priority=TaskPriority.MEDIUM, time_limit=120_000)
+async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
+    session = SQLAlchemyMiddleware.get()
+    refund = await RefundRepository.from_session(session).get_by_id(
+        UUID(str(refund_id))
+    )
+    if (
+        refund
+        and refund.processor == PaymentProcessor.abacatepay
+        and refund.status == RefundStatus.pending
+    ):
+        await process(session, refund.payment_id, refund_id=refund.id)
 
 
 @actor(actor_name="abacatepay.webhook", priority=TaskPriority.MEDIUM)

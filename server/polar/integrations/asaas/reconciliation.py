@@ -86,7 +86,7 @@ async def reconcile_adjustments(
             raise Retry()
         return
     order = await lock_payment_order(session, payment)
-    pending = await RefundRepository.from_session(session).get_pending_asaas(payment.id)
+    pending = await RefundRepository.from_session(session).get_pending_request(payment)
     if pending is not None and pending.processor_reason == "submitted":
         matches = [
             item
@@ -116,11 +116,11 @@ async def reconcile_adjustments(
             if item.status == "DONE":
                 if refunded < order.refunded_amount + pending.total_amount:
                     raise PolarTaskError("Asaas refund already accounted for")
-                await refund_service.finish_asaas_request(
+                await refund_service.finish_request(
                     session, order, pending, RefundStatus.succeeded
                 )
             elif item.status == "CANCELLED":
-                await refund_service.finish_asaas_request(
+                await refund_service.finish_request(
                     session, order, pending, RefundStatus.canceled
                 )
     if refunded:

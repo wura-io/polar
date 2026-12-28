@@ -1,7 +1,7 @@
 # AbacatePay transparent cards
 
-**Sandbox only.** Issue ([#30](https://github.com/wura-io/polar/issues/30))
-connects the merchant's test store to Polar checkout. The merchant receives the funds. Polar supplies
+Issue ([#30](https://github.com/wura-io/polar/issues/30)) connects the
+organization's own AbacatePay store to Polar checkout. The merchant receives the funds. Polar supplies
 the final BRL amount (integer cents, minimum 100) and decides when to charge.
 There is no gateway subscription, schedule, split or fallback account.
 
@@ -10,9 +10,10 @@ There is no gateway subscription, schedule, split or fallback account.
 1. Use a dedicated test database and queue. Apply the migration with
    `uv run alembic upgrade head` from `server/`. Before enabling a store, verify
    the API, web checkout and workers are updated and the workers recognize
-   `abacatepay.initial_payment`, `abacatepay.renewal` and `abacatepay.webhook`.
+   `abacatepay.initial_payment`, `abacatepay.renewal`, `abacatepay.webhook`
+   and `abacatepay.refund`.
    Use the same encryption key on the API and workers (`POLAR_AWS_KMS_KEY_ID`
-   in sandbox, `POLAR_ENCRYPTION_LOCAL_KEY` in development).
+   in sandbox and production, `POLAR_ENCRYPTION_LOCAL_KEY` in development).
 2. In the organization's payment provider settings, connect AbacatePay with
    the test API and public keys from **the same store**. Use a separate webhook
    secret (32-255 printable ASCII characters without spaces). Test API access,
@@ -25,12 +26,12 @@ There is no gateway subscription, schedule, split or fallback account.
    test cards. For a paid monthly or yearly subscription, enable test renewals
    in the store settings and authorize them in checkout. Trials, metered
    prices and card setup without an initial payment are not supported.
-5. After a decline, the authenticated buyer can retry the **same** invoice
-   in the portal with its saved card. This does not replace an invalid card.
+5. A definitive card decline or invalid browser token reopens the checkout
+   for a fresh token. After a renewal decline, the authenticated buyer can
+   retry the **same** invoice in the portal with its saved card. This does
+   not replace an invalid saved card.
    Switching to Stripe disables new debits on this connection; previously
-   submitted attempts still reconcile against the original store. Request
-   refunds in AbacatePay, not through Polar. Only verified full refunds and
-   dispute transitions on fulfilled payments are reconciled automatically.
+   submitted attempts still reconcile against the original store.
 
 The `2027-01` client confirmation accepts an `abacatepay` object with
 `token`, `tax_id`, `cellphone` and `auto_renew`. A free one-time checkout uses
@@ -42,13 +43,16 @@ Create an `AbacatePayClient` with the merchant's v2 key and the expected
 `dev_mode`. Close it with `aclose()` in `finally`. Both environments use
 `https://api.abacatepay.com/v2`; [the key](https://docs.abacatepay.com/pages/comecar/chaves-de-api)
 selects test (`abc_dev_`) or production (`abc_prod_`).
+Polar production only accepts live keys. All other environments require test
+keys. Saving live credentials enables real BRL payments for that organization.
+Do not connect a live store until AbacatePay has authorized card payments.
 
 `verify_credentials()` reads `/stores/get` (`STORE:READ`), a page of card
 history (`TRANSPARENT:READ`) and a [quote](https://docs.abacatepay.com/pages/transparents/quote)
 for 100 cents (`TRANSPARENT:CREATE`). It returns the store ID and environment.
 These probes do **not** prove the merchant can process a card. The documented
 store response has no card activation flag. `CardAccess` defaults to disabled.
-Set `transparent` only after verifying activation for that store and environment.
+The worker checks the pinned connection before submitting a new charge.
 Confirm merchant-initiated monthly and annual charges with AbacatePay separately
 before enabling `off_session`. A successful quote or a saved token is not approval.
 
@@ -106,6 +110,22 @@ is the [provider's success signal](https://docs.abacatepay.com/pages/pagamentos/
 when settlement is the first observation. `UNDER_DISPUTE` and `REFUNDED`
 are adjustments, not new sales.
 
+## Full refunds
+
+Use **Refund order** or `POST /v1/refunds/` with the entire original subtotal.
+Polar includes tax and rejects partial returns. The original store must be
+enabled and its API key needs `REFUND:CREATE`. Refunding a subscription
+invoice does not cancel the subscription.
+
+The worker verifies the charge, commits a dispatch claim and sends only
+the charge ID to [`/transparents/refund`](https://docs.abacatepay.com/pages/vender/reembolsos).
+Only `REFUNDED` on the verified charge completes the request. If the response
+is lost, replay `abacatepay.refund` with the same Polar refund ID. A submitted
+request only performs reads. Escalate unresolved requests instead of clearing
+the claim. If the provider refuses a settled card refund, the request fails
+and the order remains paid. Check the original store before arranging any
+alternative refund through the provider.
+
 ## Verification and handoff
 
 Run from `server/` without the shared database fixtures:
@@ -130,9 +150,13 @@ Chrome, a fictitious buyer and the prefilled test card:
 3. After closing the browser, the recovered card paid BRL 3.00. The final
    listing showed one distinct charge per attempt, with three POSTs in total.
 
-The timeout and dispatch claim were simulated, not a real worker crash.
-Cross-store isolation, declines and webhook delivery still need sandbox checks.
-Test mode does not exercise issuer 3DS or establish approval for recurring use.
+The Polar checkout rehearsal on one test store produced five approvals
+and one decline across six distinct attempts. Monthly and yearly subscriptions
+each produced two paid orders. A separate local replay used a signed fixture,
+Redis, Dramatiq and a real sandbox charge lookup. Duplicate deliveries produced
+one handled event, one successful payment and one paid order.
 
-The full dashboard-to-worker flow has not been verified against live sandbox
-deliveries from two independent stores. Production is disabled.
+Refund and dispute responses and the second store were simulated. Provider
+delivery to a public HTTPS endpoint and isolation across two independent
+sandbox accounts remain unverified. Test mode does not exercise issuer 3DS
+or establish approval for recurring use. No production payments were tested.

@@ -63,12 +63,14 @@ export type Tokenize = (
 export const AbacatePayCard = ({
   publicKey,
   amount,
+  sandbox,
   locale,
   tokenizeRef,
   setStatus,
 }: {
   publicKey: string
   amount: number
+  sandbox: boolean
   locale: AcceptedLocale
   tokenizeRef: RefObject<Tokenize | null>
   setStatus: (status: 'ready' | 'failed') => void
@@ -118,7 +120,9 @@ export const AbacatePayCard = ({
 
   return (
     <>
-      <CheckoutBanner title={t('checkout.form.abacatePaySandbox')} />
+      {sandbox && (
+        <CheckoutBanner title={t('checkout.form.abacatePaySandbox')} />
+      )}
       <label>
         {t('checkout.form.abacatePayDocument')}
         <Input

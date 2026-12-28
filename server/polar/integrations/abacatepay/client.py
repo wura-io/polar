@@ -48,6 +48,9 @@ class InvalidCardToken(BadRequest): ...
 class CardsUnavailable(BadRequest): ...
 
 
+class RequestRejected(BadRequest): ...
+
+
 def _require_access(attempt: Attempt, access: CardAccess) -> None:
     if (
         not access.transparent
@@ -60,9 +63,17 @@ def _require_access(attempt: Attempt, access: CardAccess) -> None:
 def _check_error(response: httpx2.Response, error: object) -> None:
     if response.status_code in (401, 403):
         if error == "Insufficient permissions":
-            raise BadRequest("Insufficient AbacatePay API permissions.")
-        raise BadRequest("AbacatePay rejected the API key.")
+            raise RequestRejected("Insufficient AbacatePay API permissions.")
+        raise RequestRejected("AbacatePay rejected the API key.")
     if response.status_code == 400:
+        if error in (
+            "Cobrança está em disputa e não pode ser reembolsada.",
+            "Saldo insuficiente para realizar o reembolso.",
+            "Não é possível reembolsar pelo cartão porque essa venda já foi liquidada. Faça um Pix para o comprador final.",
+            "Não foi possível reembolsar porque a liquidação desta cobrança já está em andamento.",
+            "Não é possível reembolsar esta cobrança porque o prazo de reembolso expirou.",
+        ):
+            raise RequestRejected("AbacatePay rejected the refund.")
         if error == "Não foi possível processar o pagamento com este cartão":
             raise CardDeclined("AbacatePay declined the card.")
         if error in (
@@ -82,7 +93,7 @@ def _check_error(response: httpx2.Response, error: object) -> None:
         ):
             raise PolarError("AbacatePay cards are temporarily unavailable.", 503)
     if response.status_code == 422:
-        raise BadRequest("AbacatePay rejected the request parameters.")
+        raise RequestRejected("AbacatePay rejected the request parameters.")
     if response.status_code == 429:
         raise PolarError("AbacatePay rate limit reached.", 429)
     raise ProviderError()
@@ -241,6 +252,11 @@ class AbacatePayClient:
                 token=payment.cardToken,
             )
         return Charge(id=payment.id, status=payment.status, saved_card=saved_card)
+
+    async def refund(self, charge: Charge) -> None:
+        if not charge.status.successful:
+            raise RequestRejected("AbacatePay charge is not refundable.")
+        await self._request("/transparents/refund", payload={"id": charge.id})
 
     async def _find_id(self, attempt: Attempt) -> str:
         # CARD ignores externalId. Search the metadata, including later pages for conflicts.

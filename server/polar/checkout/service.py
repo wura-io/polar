@@ -1340,14 +1340,20 @@ class CheckoutService:
                 or not payment.is_succeeded
                 or payment.checkout_id != checkout.id
                 or payment.processor != PaymentProcessor.abacatepay
+                or checkout.payment_processor_metadata.get("abacatepay_attempt")
+                != str(payment.id)
                 or payment.organization_id != checkout.organization_id
                 or payment.amount != checkout.total_amount
                 or payment.currency != checkout.currency
                 or (
                     product.is_recurring
+                    and payment_method is None
+                    and payment.processor_metadata.get("missing_card_token") is not True
+                )
+                or (
+                    payment_method is not None
                     and (
-                        payment_method is None
-                        or payment_method.id != payment.id
+                        payment_method.id != payment.id
                         or payment_method.customer_id != checkout.customer_id
                         or payment_method.processor != payment.processor
                     )
@@ -1547,6 +1553,7 @@ class CheckoutService:
                 "intent_client_secret",
                 "intent_next_action_type",
                 "asaas_challenge",
+                "abacatepay_attempt",
             }
         }
         session.add(checkout)

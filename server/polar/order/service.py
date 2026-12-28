@@ -1487,6 +1487,10 @@ class OrderService:
             ):
                 raise NoPendingBillingEntries(subscription)
             processor_metadata["processor"] = str(origin.payment_processor)
+            if origin.payment_processor == PaymentProcessor.abacatepay:
+                processor_metadata["environment"] = (
+                    origin.payment_processor_metadata.get("environment", "sandbox")
+                )
             if (
                 origin.asaas_auto_renewal
                 or origin.payment_processor == PaymentProcessor.abacatepay

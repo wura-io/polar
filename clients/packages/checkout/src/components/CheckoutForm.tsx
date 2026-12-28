@@ -925,6 +925,9 @@ const AbacatePayCheckoutForm = (props: CheckoutFormProps) => {
           <>
             <AbacatePayCard
               publicKey={publicKey}
+              sandbox={
+                checkout.payment_processor_metadata.environment !== 'production'
+              }
               amount={checkout.total_amount}
               tokenizeRef={tokenize}
               setStatus={setStatus}

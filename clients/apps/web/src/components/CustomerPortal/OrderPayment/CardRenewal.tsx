@@ -25,6 +25,8 @@ export const CardRenewal = ({
     useState<schemas['CustomerOrderPayAsaas']['replacement']>(null)
   const onSucceeded = useHandleOrderPaid(order, doneHref)
   const abacate = order.payment_processor_metadata.processor === 'abacatepay'
+  const sandbox =
+    !abacate || order.payment_processor_metadata.environment !== 'production'
   const { state, payAsaas, payAbacatePay, clearError } = useOrderPayment({
     api,
     orderId: order.id,
@@ -37,13 +39,14 @@ export const CardRenewal = ({
       <OrderPaymentSummary order={order} />
       <OrderPaymentCard rowGap="l">
         <Text variant="heading-xs">
-          Renew with {abacate ? 'AbacatePay' : 'Asaas'} · Sandbox
+          Renew with {abacate ? 'AbacatePay' : 'Asaas'}
+          {sandbox && ' · Sandbox'}
         </Text>
         <Text color="muted">
           Pay this invoice with your subscription card.
           {!abacate &&
             ' You can replace it with a test card for this and future invoices.'}{' '}
-          No real money will move.
+          {sandbox && 'No real money will move.'}
         </Text>
         {state.status === 'unconfirmed' ? (
           <UnconfirmedPaymentAlert />

@@ -1,6 +1,6 @@
 export default {
   refunds: {
-    asaasFullOnly: 'You can only refund the full amount of an Asaas payment.',
+    fullOnly: 'You can only refund the full amount of this payment.',
   },
   checkout: {
     footer: {

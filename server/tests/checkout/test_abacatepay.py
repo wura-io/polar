@@ -1,8 +1,9 @@
+import asyncio
 import base64
 import hmac
 import json
 from unittest.mock import Mock
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx2
 import pytest
@@ -10,7 +11,7 @@ import time_machine
 from dramatiq import Retry
 from polar_currency import PresentmentCurrency
 from pytest_mock import MockerFixture
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from polar.auth.models import AuthSubject
 from polar.checkout.schemas import (
@@ -25,23 +26,31 @@ from polar.dispute.repository import DisputeRepository
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.external_event.repository import ExternalEventRepository
 from polar.external_event.service import external_event as external_event_service
-from polar.integrations.abacatepay.client import UncertainCharge
+from polar.integrations.abacatepay.client import ProviderError, UncertainCharge
 from polar.integrations.abacatepay.reconciliation import process
 from polar.integrations.abacatepay.repository import (
     AttemptRepository,
     ConnectionRepository,
 )
-from polar.integrations.abacatepay.schemas import AbacatePayCredentials
+from polar.integrations.abacatepay.schemas import AbacatePayCard, AbacatePayCredentials
 from polar.integrations.abacatepay.service import ConnectionConflict
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
-from polar.integrations.abacatepay.tasks import initial_payment, renewal, webhook
+from polar.integrations.abacatepay.tasks import (
+    initial_payment,
+    process_refund,
+    renewal,
+    webhook,
+)
 from polar.integrations.abacatepay.webhooks import PUBLIC_KEY, Transparent
+from polar.kit.db.postgres import create_async_sessionmaker
+from polar.kit.encryption import get_key_provider
 from polar.models import Checkout, Organization, User, UserOrganization
 from polar.models.checkout import CheckoutStatus
 from polar.models.dispute import DisputeStatus
 from polar.models.external_event import ExternalEventSource
 from polar.models.order import OrderStatus
 from polar.models.payment import PaymentTrigger
+from polar.models.refund import RefundReason, RefundStatus
 from polar.order.repository import OrderRepository
 from polar.order.service import order as order_service
 from polar.order.tasks import create_subscription_order
@@ -49,12 +58,21 @@ from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
 from polar.redis import Redis
 from polar.refund.repository import RefundRepository
+from polar.refund.service import refund as refund_service
 from polar.subscription.repository import SubscriptionRepository
 from polar.subscription.tasks import subscription_cycle
 from polar.version import V2027_01
 from polar.worker import RedisMiddleware, SQLAlchemyMiddleware
-from tests.fixtures.database import SaveFixture
-from tests.fixtures.random_objects import create_checkout_link, create_product
+from tests.fixtures.database import SaveFixture, save_fixture_factory
+from tests.fixtures.random_objects import (
+    create_account,
+    create_checkout,
+    create_checkout_link,
+    create_customer,
+    create_organization,
+    create_product,
+    create_user,
+)
 from tests.integrations.abacatepay.fixtures import (
     CUSTOMER,
     PAYMENT,
@@ -79,6 +97,7 @@ class TestAbacatePay:
     @pytest.fixture
     async def connected(
         self,
+        request: pytest.FixtureRequest,
         session: AsyncSession,
         organization: Organization,
         user_organization: UserOrganization,
@@ -96,9 +115,17 @@ class TestAbacatePay:
             )
         )
         url = f"/v1/organizations/{organization.id}/payment-providers/abacatepay"
-        response = await client.put(url, json=CREDENTIALS)
+        credentials = CREDENTIALS
+        if getattr(request, "param", None) == Environment.production:
+            mocker.patch(
+                "polar.kit.encryption.get_key_provider", return_value=get_key_provider()
+            )
+            mocker.patch.object(settings, "ENV", Environment.production)
+            assert (await client.put(url, json=credentials)).status_code == 400
+            credentials = {**credentials, "api_key": "abc_prod_test"}
+        response = await client.put(url, json=credentials)
         assert response.status_code == 200, response.text
-        assert "abc_dev_test" not in response.text
+        assert str(credentials["api_key"]) not in response.text
         assert response.json()["webhook_url"]
         mocker.patch.object(
             SQLAlchemyMiddleware,
@@ -281,10 +308,201 @@ class TestAbacatePay:
         metadata = CheckoutPublic.model_validate(checkout).payment_processor_metadata
         assert metadata == {
             "publishable_key": "pk_test",
+            "environment": "production" if settings.is_production() else "sandbox",
             "off_session": "true",
             "intent_status": "processing",
         }
         return checkout
+
+    @pytest.mark.parametrize("interval", [None])
+    async def test_retry_after_decline(
+        self,
+        purchase: Checkout,
+        session: AsyncSession,
+        client: httpx2.AsyncClient,
+        http_mocks: dict[tuple[str, str], Mock],
+    ) -> None:
+        original = UUID(purchase.payment_processor_metadata["abacatepay_attempt"])
+        post = http_mocks["POST", f"{BASE}/transparents/create"] = Mock(
+            return_value=httpx2.Response(
+                400,
+                json={
+                    "success": False,
+                    "error": "Não foi possível processar o pagamento com este cartão",
+                },
+            )
+        )
+        # Keep the actor's job queue context separate from the next API request.
+        await asyncio.ensure_future(initial_payment(original))
+        await session.refresh(purchase)
+        assert purchase.status == CheckoutStatus.open
+        assert "abacatepay_attempt" not in purchase.payment_processor_metadata
+        orders = OrderRepository.from_session(session)
+        assert await orders.get_earliest_by_checkout_id(purchase.id) is None
+        response = await client.post(
+            f"/v1/checkouts/client/{purchase.client_secret}/confirm",
+            json={
+                "abacatepay": {
+                    "token": "ctok_replacement",
+                    "tax_id": CUSTOMER.taxId,
+                    "cellphone": CUSTOMER.cellphone,
+                    "auto_renew": False,
+                }
+            },
+        )
+        assert response.status_code == 200, response.text
+        purchase = await checkout_service.get_by_client_secret(
+            session, purchase.client_secret
+        )
+        replacement = UUID(purchase.payment_processor_metadata["abacatepay_attempt"])
+        assert replacement != original
+        post.return_value = success(
+            {
+                **PAYMENT,
+                "metadata": {
+                    "polarAttemptId": str(replacement),
+                    "polarCustomerId": str(purchase.customer_id),
+                },
+            }
+        )
+        await initial_payment(original)
+        await initial_payment(replacement)
+        assert post.call_count == 2
+        assert (
+            json.loads(post.call_args.args[0].content)["data"]["token"]
+            == "ctok_replacement"
+        )
+        order = await orders.get_earliest_by_checkout_id(purchase.id)
+        assert order
+        assert order.paid
+
+    @pytest.mark.parametrize(
+        ("interval", "settled"),
+        [(None, False), (SubscriptionRecurringInterval.month, False), (None, True)],
+    )
+    async def test_full_refund(
+        self,
+        settled: bool,
+        purchase: Checkout,
+        session: AsyncSession,
+        client: httpx2.AsyncClient,
+        http_mocks: dict[tuple[str, str], Mock],
+        mocker: MockerFixture,
+    ) -> None:
+        reference = UUID(purchase.payment_processor_metadata["abacatepay_attempt"])
+        payment = {
+            **PAYMENT,
+            "metadata": {
+                "polarAttemptId": str(reference),
+                "polarCustomerId": str(purchase.customer_id),
+            },
+        }
+        http_mocks["POST", f"{BASE}/transparents/create"] = Mock(
+            return_value=success(payment)
+        )
+        await initial_payment(reference)
+        order = await OrderRepository.from_session(session).get_earliest_by_checkout_id(
+            purchase.id
+        )
+        assert order
+        request = {
+            "order_id": str(order.id),
+            "amount": 4700,
+            "reason": "customer_request",
+            "comment": "Merchant only",
+        }
+        partial = await client.post("/v1/refunds/", json={**request, "amount": 4699})
+        assert partial.status_code == 403
+        enqueue = mocker.patch("polar.refund.service.enqueue_job")
+        response = await client.post("/v1/refunds/", json=request)
+        assert response.status_code == 201, response.text
+        refund_id = UUID(response.json()["id"])
+        enqueue.assert_called_once_with("abacatepay.refund", refund_id)
+        assert (await client.post("/v1/refunds/", json=request)).status_code == 409
+        lookup = http_mocks["GET", f"{BASE}/transparents/get"] = Mock(
+            return_value=success(payment)
+        )
+        post = http_mocks["POST", f"{BASE}/transparents/refund"] = Mock(
+            return_value=success({})
+        )
+        if settled:
+            lookup.return_value = success({**payment, "status": "PAID"})
+            post.return_value = httpx2.Response(
+                400,
+                json={
+                    "success": False,
+                    "error": "Não é possível reembolsar pelo cartão porque essa venda já foi liquidada. Faça um Pix para o comprador final.",
+                },
+            )
+            await process_refund(refund_id)
+            await process_refund(refund_id)
+            post.assert_called_once()
+            failed = await RefundRepository.from_session(session).get_by_id(refund_id)
+            assert failed
+            assert failed.status == RefundStatus.failed
+            unchanged = await OrderRepository.from_session(session).get_by_id(order.id)
+            assert unchanged
+            assert unchanged.status == OrderStatus.paid
+            assert unchanged.refunded_amount == 0
+            return
+        await process_refund(refund_id)
+        with pytest.raises(Retry):
+            await process_refund(refund_id)
+        lookup.return_value = success({**payment, "status": "REFUNDED"})
+        await process_refund(refund_id)
+        await process_refund(refund_id)
+        post.assert_called_once()
+        assert json.loads(post.call_args.args[0].content) == {"id": PAYMENT["id"]}
+        (refund,) = await RefundRepository.from_session(session).get_all_by_order(
+            order.id
+        )
+        assert refund.id == refund_id
+        assert refund.succeeded
+        assert refund.subscription_id == order.subscription_id
+        updated = await OrderRepository.from_session(session).get_by_id(order.id)
+        assert updated
+        assert updated.refunded
+
+    @pytest.mark.parametrize("interval", [SubscriptionRecurringInterval.month])
+    async def test_approved_without_reusable_card(
+        self,
+        purchase: Checkout,
+        session: AsyncSession,
+        http_mocks: dict[tuple[str, str], Mock],
+    ) -> None:
+        reference = UUID(purchase.payment_processor_metadata["abacatepay_attempt"])
+        payment = {
+            **PAYMENT,
+            "cardToken": None,
+            "metadata": {
+                "polarAttemptId": str(reference),
+                "polarCustomerId": str(purchase.customer_id),
+            },
+        }
+        post = http_mocks["POST", f"{BASE}/transparents/create"] = Mock(
+            return_value=success(payment)
+        )
+        lookup = http_mocks["GET", f"{BASE}/transparents/get"] = Mock(
+            return_value=success(payment)
+        )
+        await initial_payment(reference)
+        await initial_payment(reference)
+        row = await AttemptRepository.from_session(session).get(reference)
+        assert row
+        assert row.payment.is_succeeded
+        assert row.token is None
+        assert row.payer is None
+        subscription = await SubscriptionRepository.from_session(
+            session
+        ).get_by_checkout_id(purchase.id)
+        assert subscription
+        assert subscription.payment_method_id is None
+        (order,) = await OrderRepository.from_session(session).get_all_by_subscription(
+            subscription.id
+        )
+        assert order.paid
+        post.assert_called_once()
+        lookup.assert_called_once()
 
     @pytest.mark.parametrize("interval", [None])
     async def test_lost_response_pending_webhook_and_settlement(
@@ -406,12 +624,14 @@ class TestAbacatePay:
         post.assert_called_once()
 
     @pytest.mark.parametrize(
-        ("interval", "cancel"),
+        ("interval", "cancel", "connected"),
         [
-            (SubscriptionRecurringInterval.month, False),
-            (SubscriptionRecurringInterval.year, False),
-            (SubscriptionRecurringInterval.month, True),
+            (SubscriptionRecurringInterval.month, False, Environment.testing),
+            (SubscriptionRecurringInterval.year, False, Environment.testing),
+            (SubscriptionRecurringInterval.month, True, Environment.testing),
+            (SubscriptionRecurringInterval.year, False, Environment.production),
         ],
+        indirect=["connected"],
     )
     async def test_subscription_cycle(
         self,
@@ -426,12 +646,15 @@ class TestAbacatePay:
         reference = UUID(purchase.payment_processor_metadata["abacatepay_attempt"])
 
         def charge(request: httpx2.Request) -> httpx2.Response:
+            if settings.is_production():
+                assert request.headers["authorization"] == "Bearer abc_prod_test"
             data = json.loads(request.content)["data"]
             if "token" not in data:
                 assert data["cardToken"] == PAYMENT["cardToken"]
             return success(
                 {
                     **PAYMENT,
+                    "devMode": not settings.is_production(),
                     "id": f"card_{data['metadata']['polarAttemptId']}",
                     "metadata": data["metadata"],
                 }
@@ -478,6 +701,9 @@ class TestAbacatePay:
                 invoice.id, PaymentProcessor.abacatepay
             )
             assert attempt
+            assert invoice.payment_processor_metadata["environment"] == (
+                "production" if settings.is_production() else "sandbox"
+            )
             if cancel:
                 subscription.cancel_at_period_end = True
                 await session.flush()
@@ -523,3 +749,141 @@ class TestAbacatePay:
             assert post.call_count == (
                 3 if interval == SubscriptionRecurringInterval.month else 2
             )
+
+
+@pytest.mark.anyio
+async def test_concurrent_redelivery_after_worker_rollback(
+    database_engine: AsyncEngine,
+    mocker: MockerFixture,
+    http_mocks: dict[tuple[str, str], Mock],
+) -> None:
+    sessions = create_async_sessionmaker(database_engine)
+    mocker.patch.object(SQLAlchemyMiddleware, "get_async_session", side_effect=sessions)
+    store_id = f"store_{uuid4()}"
+    http_mocks["GET", f"{BASE}/stores/get"] = Mock(
+        return_value=success({"id": store_id})
+    )
+    listing = http_mocks["GET", f"{BASE}/transparents/list"] = Mock(return_value=page())
+    http_mocks["GET", f"{BASE}/transparents/quote"] = Mock(
+        return_value=success({"installments": [{"installmentCount": 1, "total": 100}]})
+    )
+    async with sessions.begin() as setup:
+        save = save_fixture_factory(setup)
+        account = await create_account(save, await create_user(save))
+        organization = await create_organization(save, account)
+        await abacatepay_service.configure(
+            setup,
+            organization,
+            AbacatePayCredentials.model_validate(CREDENTIALS),
+            save=True,
+        )
+        connection = await ConnectionRepository.from_session(setup).active(
+            organization.id
+        )
+        assert connection
+        product = await create_product(
+            save,
+            organization=organization,
+            recurring_interval=None,
+            prices=[(4700, "brl")],
+            is_tax_applicable=False,
+        )
+        customer = await create_customer(
+            save, organization=organization, stripe_customer_id=None
+        )
+        checkout = await create_checkout(
+            save,
+            products=[product],
+            customer=customer,
+            currency="brl",
+            payment_processor=PaymentProcessor.abacatepay,
+            status=CheckoutStatus.confirmed,
+            payment_processor_metadata={"publishable_key": "pk_test"},
+        )
+        checkout.abacatepay_connection_id = connection.id
+        checkout.customer_name = CUSTOMER.name
+        checkout.customer_email = customer.email
+        await abacatepay_service.confirm(
+            setup,
+            checkout,
+            AbacatePayCard.model_validate(
+                {
+                    "token": "ctok_test",
+                    "tax_id": CUSTOMER.taxId,
+                    "cellphone": CUSTOMER.cellphone,
+                    "auto_renew": False,
+                }
+            ),
+        )
+        reference = UUID(checkout.payment_processor_metadata["abacatepay_attempt"])
+    post = http_mocks["POST", f"{BASE}/transparents/create"] = Mock(
+        side_effect=httpx2.ReadTimeout("lost")
+    )
+    with pytest.raises(UncertainCharge):
+        await initial_payment(reference)
+    async with sessions() as observer:
+        claim = await AttemptRepository.from_session(observer).get(reference)
+        assert claim
+        assert claim.submitted_at
+        assert claim.token is None
+    payment = {
+        **PAYMENT,
+        "id": f"card_{reference}",
+        "metadata": json.loads(post.call_args.args[0].content)["data"]["metadata"],
+    }
+    listing.return_value = page(payment)
+    lookup = http_mocks["GET", f"{BASE}/transparents/get"] = Mock(
+        return_value=success({**payment, "status": "PENDING"})
+    )
+    with pytest.raises(Retry):
+        await initial_payment(reference)
+    listing.reset_mock()
+    lookup.return_value = success(payment)
+    async with asyncio.timeout(12):
+        await asyncio.gather(initial_payment(reference), initial_payment(reference))
+    async with sessions() as observer:
+        order = await OrderRepository.from_session(
+            observer
+        ).get_earliest_by_checkout_id(checkout.id)
+        assert order
+        assert order.paid
+        (sale,) = await PaymentRepository.from_session(observer).get_all_by_order(
+            order.id
+        )
+        assert sale.id == reference
+    listing.assert_not_called()
+    post.assert_called_once()
+
+    enqueue = mocker.patch("polar.refund.service.enqueue_job")
+    async with sessions.begin() as merchant:
+        orders = OrderRepository.from_session(merchant)
+        paid = await orders.get_by_id(order.id, options=orders.get_eager_options())
+        assert paid
+        refund = await refund_service.create(
+            merchant,
+            paid,
+            amount=paid.net_amount,
+            tax_amount=paid.tax_amount,
+            reason=RefundReason.customer_request,
+        )
+    enqueue.assert_called_once_with("abacatepay.refund", refund.id)
+    refund_post = http_mocks["POST", f"{BASE}/transparents/refund"] = Mock(
+        side_effect=httpx2.ReadTimeout("lost refund response")
+    )
+    with pytest.raises(ProviderError):
+        await process_refund(refund.id)
+    with pytest.raises(Retry):
+        await process_refund(refund.id)
+    lookup.return_value = success({**payment, "status": "REFUNDED"})
+    async with asyncio.timeout(12):
+        await asyncio.gather(process_refund(refund.id), process_refund(refund.id))
+    async with sessions() as observer:
+        (result,) = await RefundRepository.from_session(observer).get_all_by_order(
+            order.id
+        )
+        assert result.id == refund.id
+        assert result.succeeded
+        updated = await OrderRepository.from_session(observer).get_by_id(order.id)
+        assert updated
+        assert updated.refunded_amount == sale.amount
+    refund_post.assert_called_once()

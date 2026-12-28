@@ -63,8 +63,7 @@ class AbacatePayService:
         *,
         save: bool,
     ) -> AbacatePaySettings:
-        if settings.is_production():
-            raise BadRequest("AbacatePay cards are only available in sandbox.")
+        dev_mode = not settings.is_production()
         repo = ConnectionRepository.from_session(session)
         if data is None:
             stored = await repo.active(organization.id)
@@ -75,7 +74,7 @@ class AbacatePayService:
         else:
             key = data.api_key
             off_session = data.off_session
-        async with aclosing(AbacatePayClient(key, dev_mode=True)) as client:
+        async with aclosing(AbacatePayClient(key, dev_mode=dev_mode)) as client:
             store = await client.verify_credentials()
         if save:
             locked = await OrganizationRepository.from_session(session).get_by_id(
@@ -84,7 +83,8 @@ class AbacatePayService:
             if locked is None:
                 raise ResourceNotFound()
             if await AsaasConnectionRepository.from_session(session).get_active(
-                organization.id, AsaasEnvironment.sandbox
+                organization.id,
+                AsaasEnvironment.sandbox if dev_mode else AsaasEnvironment.production,
             ):
                 raise ConnectionConflict()
         active = await repo.active(organization.id)
@@ -125,10 +125,11 @@ class AbacatePayService:
         connection = await ConnectionRepository.from_session(session).pinned(
             organization_id, connection_id
         )
-        if not connection or not connection.enabled or not connection.dev_mode:
+        if not connection or not connection.enabled:
             raise BadRequest("AbacatePay connection unavailable.")
         return {
             "publishable_key": connection.public_key,
+            "environment": "sandbox" if connection.dev_mode else "production",
             "off_session": str(connection.off_session).lower(),
         }
 
@@ -154,8 +155,9 @@ class AbacatePayService:
         )
         if (
             not connection
-            or not connection.dev_mode
             or not connection.enabled
+            or checkout.payment_processor_metadata.get("publishable_key")
+            != connection.public_key
             or (card.auto_renew and not connection.off_session)
         ):
             raise BadRequest("This AbacatePay connection is unavailable.")
@@ -170,11 +172,12 @@ class AbacatePayService:
             raise BadRequest(
                 "Check the cardholder name, email, CPF/CNPJ and phone number."
             ) from None
+        reference = uuid4()
         payment = await PaymentRepository.from_session(session).create(
             Payment(
-                id=uuid4(),
+                id=reference,
                 processor=PaymentProcessor.abacatepay,
-                processor_id=f"abacatepay:checkout:{checkout.id}",
+                processor_id=f"abacatepay:checkout:{reference}",
                 status=PaymentStatus.pending,
                 trigger=PaymentTrigger.purchase,
                 checkout=checkout,
@@ -300,6 +303,7 @@ class AbacatePayService:
             flush=True,
         )
         order.payment_processor_metadata = {
+            **order.payment_processor_metadata,
             "processor": "abacatepay",
             "intent_status": "processing",
         }
