@@ -3,7 +3,7 @@ name = "polar-internal-sdk"
 authors = [{ name = "Polar", email = "contact@polar.sh" }]
 license = "MIT"
 license-files = ["LICENSE"]
-description = "Polar SDK — A billing platform for the intelligence era"
+description = "Wura fork of the Polar SDK with Asaas sandbox checkout support"
 dynamic = ["version"]
 classifiers = [
   "Private :: Do Not Upload",
@@ -32,7 +32,7 @@ vercel = ["vercel-oidc>=0.12.0"]
 
 [project.urls]
 homepage = "https://polar.sh"
-repository = "https://github.com/polarsource/polar/tree/main/sdk/python"
+repository = "https://github.com/wura-io/polar"
 
 [build-system]
 requires = ["hatchling"]

@@ -79,6 +79,29 @@ describe('CheckoutConfirmation', () => {
     ).toBeInTheDocument()
   })
 
+  it('directs a pending card challenge to Polar without treating it as success', async () => {
+    const { api, router } = renderConfirmation({
+      checkout: { status: 'confirmed', payment_processor: 'asaas' },
+    })
+    api.set({
+      payment_processor_metadata: { intent_next_action_type: 'card_challenge' },
+    })
+    api.emitCheckoutEvent({
+      key: 'checkout.updated',
+      payload: { status: 'confirmed' },
+    })
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /\/v1\/checkouts\/client\/polar_c_test\/card-challenge$/,
+        ),
+      ),
+    )
+    expect(
+      screen.queryByText('Thank you for your order!'),
+    ).not.toBeInTheDocument()
+  })
+
   it('sends the buyer to the paying app when a shared payment token needs authentication', () => {
     renderConfirmation({
       checkout: {

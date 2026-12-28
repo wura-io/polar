@@ -1,0 +1,45 @@
+{
+  "skill_name": "asaas-payments",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "An organization switched back to Stripe. A confirmed BRL card event arrives twice for an old checkout. How should we handle it?",
+      "expectations": [
+        "Authenticate against the original Asaas connection and verify the charge through its account.",
+        "Deduplicate per connection and event, lock the checkout and fulfill once without a Polar balance."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The worker timed out after sending a partial refund. The next GET shows another refund for the same amount.",
+      "expectations": [
+        "Do not retry the POST or match by amount alone.",
+        "Distinguish the local request from external refunds, count only DONE and preserve tax and benefit choices."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Implement monthly BRL card renewals while leaving USD customers on Stripe.",
+      "expectations": [
+        "Keep Polar as the only scheduler and prove one invoice, order and charge per paid cycle.",
+        "Bind the token to the account, environment and customer; test cross-organization rejection and ambiguous results."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "A buyer paid the first Pix, but recurring authorization was refused. Should we retry payment?",
+      "expectations": [
+        "Verify and retain the first payment without charging twice.",
+        "Do not schedule automatic debits on refused consent."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "The boleto due date changed and the buyer opened the old PDF.",
+      "expectations": [
+        "Refresh the digit line in Polar and verify amount and status against the charge.",
+        "Do not grant access merely because the PDF was opened."
+      ]
+    }
+  ]
+}

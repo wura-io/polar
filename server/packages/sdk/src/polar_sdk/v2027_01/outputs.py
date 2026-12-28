@@ -2659,7 +2659,7 @@ class BenefitSlackSharedChannelProperties:
     """Polar Slack integration linked to this benefit."""
 
     channel_name_template: str
-    """Template for the channel name. Supports placeholders: {customer_name}, {customer_email_local}, and {metadata.<key>} for any value stored in customer user metadata."""
+    """The channel name template supports {customer_name}, {customer_email_local}, {customer_email_domain} (acme for admin@acme.com), and {metadata.<key>} for any value stored in customer user metadata."""
 
     private: bool = True
     """Create the channel as private (recommended)."""
@@ -3706,6 +3706,9 @@ class CheckoutPublic:
 
     organization: CheckoutOrganization
 
+    asaas_auto_renew_required: bool
+    """Whether confirmation requires consent to automatic Asaas sandbox renewals."""
+
     attached_custom_fields: list[AttachedCustomField] | None
 
     payment_method_types: list[str]
@@ -3887,6 +3890,9 @@ class CheckoutPublicConfirmed:
     )
 
     organization: CheckoutOrganization
+
+    asaas_auto_renew_required: bool
+    """Whether confirmation requires consent to automatic Asaas sandbox renewals."""
 
     attached_custom_fields: list[AttachedCustomField] | None
 
@@ -4911,6 +4917,9 @@ class CustomerOrder:
 
     payment_processor_metadata: dict[str, str]
 
+    payment_method_types: list[str]
+    """Payment method types to offer in the payment form."""
+
     refundable_amount: int
     """Amount in cents that can still be refunded (net, before taxes). Accounts for any applied customer balance and previous refunds."""
 
@@ -5386,7 +5395,7 @@ class CustomerSeat:
     """Status of the seat"""
 
     customer_id: str | None
-    """The customer ID. When member_model_enabled is true, this is the billing customer (purchaser). When false, this is the seat member customer."""
+    """The billing customer ID (purchaser)."""
 
     member_id: str | None
     """The member ID of the seat occupant"""
@@ -5395,7 +5404,7 @@ class CustomerSeat:
     """The member associated with this seat"""
 
     email: str | None
-    """Email of the seat member (set when member_model_enabled is true)"""
+    """Email of the seat member"""
 
     customer_email: str | None
     """The assigned customer email"""
@@ -7178,6 +7187,13 @@ class LLMMetadata:
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
+class LastAggregation:
+    func: typing.Literal["last"] = "last"
+
+    property: str
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
 class LicenseKeyActivationBase:
     id: str
 
@@ -7740,12 +7756,13 @@ class Meter:
     """The filter to apply on events that'll be used to calculate the meter."""
 
     aggregation: typing.Annotated[
-        CountAggregation | PropertyAggregation | UniqueAggregation,
+        CountAggregation | PropertyAggregation | UniqueAggregation | LastAggregation,
         _Discriminator(
             "func",
             (
                 ("avg", PropertyAggregation),
                 ("count", CountAggregation),
+                ("last", LastAggregation),
                 ("max", PropertyAggregation),
                 ("min", PropertyAggregation),
                 ("sum", PropertyAggregation),
@@ -9295,9 +9312,6 @@ class OrganizationFeatureSettings:
     catalog_versioning_enabled: bool = False
     """If changes to this organization's products, benefits and meters create new versions, published as catalogs. Config as code implies it."""
 
-    reducer_billing_enabled: bool = False
-    """If this organization's metered usage is billed from the reducer instead of the legacy billing entries."""
-
     reducer_unique_meters_enabled: bool = False
     """If this organization can use unique aggregation meters with reducer billing."""
 
@@ -9470,6 +9484,21 @@ class PaymentNotReady:
     error: typing.Literal["PaymentNotReady"]
 
     detail: str
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class PaymentRecoveryOrder:
+    """Unpaid order details available with a payment recovery token."""
+
+    type: typing.Literal["payment_recovery_order"]
+
+    due_amount: int
+
+    currency: str
+
+    status: OrderStatus
+
+    payment_processor_metadata: dict[str, str]
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
@@ -11828,6 +11857,47 @@ class WebhookDelivery:
 @dataclasses.dataclass(kw_only=True, slots=True)
 class WebhookEndpoint:
     """A webhook endpoint."""
+
+    external_id: str | None
+    """An ID from your own system to reference this resource. It must be unique within the organization for this type of resource."""
+
+    created_at: str
+    """Creation timestamp of the object."""
+
+    modified_at: str | None
+    """Last modification timestamp of the object."""
+
+    id: str
+    """The ID of the object."""
+
+    url: str
+    """The URL where the webhook events will be sent."""
+
+    name: str | None = None
+    """An optional name for the webhook endpoint to help organize and identify it."""
+
+    api_version: str
+    """The API version that'll be used in event payloads."""
+
+    format: WebhookFormat
+    """The format of the webhook payload."""
+
+    organization_id: str
+    """The organization ID associated with the webhook endpoint."""
+
+    events: list[WebhookEventType]
+    """The events that will trigger the webhook."""
+
+    enabled: bool
+    """Whether the webhook endpoint is enabled and will receive events."""
+
+    uses_standard_webhook_signature: bool
+    """Whether Polar signs deliveries to this endpoint with Standard Webhooks. False means Polar's original HMAC over the UTF-8 bytes of the full secret."""
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class WebhookEndpointWithSecret:
+    """A webhook endpoint with its newly issued signing secret."""
 
     external_id: str | None
     """An ID from your own system to reference this resource. It must be unique within the organization for this type of resource."""

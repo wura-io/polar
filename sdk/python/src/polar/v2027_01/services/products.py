@@ -50,6 +50,7 @@ class ProductsSync(SyncServiceBase):
         benefit_id: str | builtins.list[str] | None = None,
         visibility: builtins.list[ProductVisibility] | None = None,
         meter_id: str | builtins.list[str] | None = None,
+        custom_field_slug: str | builtins.list[str] | None = None,
         page: int = 1,
         limit: int = 10,
         sorting: builtins.list[ProductSortProperty] | None = ["-created_at"],
@@ -74,6 +75,7 @@ class ProductsSync(SyncServiceBase):
             benefit_id: Filter products granting specific benefit.
             visibility: Filter by visibility.
             meter_id: Filter products with a metered price on one of these meters.
+            custom_field_slug: Filter products with one of these custom fields attached.
             page: Page number, defaults to 1.
             limit: Size of a page, defaults to 10. Maximum is 100.
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
@@ -104,6 +106,7 @@ class ProductsSync(SyncServiceBase):
                 "benefit_id": benefit_id,
                 "visibility": visibility,
                 "meter_id": meter_id,
+                "custom_field_slug": custom_field_slug,
                 "page": page,
                 "limit": limit,
                 "sorting": sorting,
@@ -132,6 +135,7 @@ class ProductsSync(SyncServiceBase):
         benefit_id: str | builtins.list[str] | None = None,
         visibility: builtins.list[ProductVisibility] | None = None,
         meter_id: str | builtins.list[str] | None = None,
+        custom_field_slug: str | builtins.list[str] | None = None,
         page: int = 1,
         limit: int = 10,
         sorting: builtins.list[ProductSortProperty] | None = ["-created_at"],
@@ -156,6 +160,7 @@ class ProductsSync(SyncServiceBase):
             benefit_id: Filter products granting specific benefit.
             visibility: Filter by visibility.
             meter_id: Filter products with a metered price on one of these meters.
+            custom_field_slug: Filter products with one of these custom fields attached.
             page: Page number, defaults to 1.
             limit: Size of a page, defaults to 10. Maximum is 100.
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
@@ -186,6 +191,7 @@ class ProductsSync(SyncServiceBase):
                 benefit_id=benefit_id,
                 visibility=visibility,
                 meter_id=meter_id,
+                custom_field_slug=custom_field_slug,
                 page=page,
                 limit=limit,
                 sorting=sorting,
@@ -502,6 +508,7 @@ class ProductsAsync(AsyncServiceBase):
         benefit_id: str | builtins.list[str] | None = None,
         visibility: builtins.list[ProductVisibility] | None = None,
         meter_id: str | builtins.list[str] | None = None,
+        custom_field_slug: str | builtins.list[str] | None = None,
         page: int = 1,
         limit: int = 10,
         sorting: builtins.list[ProductSortProperty] | None = ["-created_at"],
@@ -526,6 +533,7 @@ class ProductsAsync(AsyncServiceBase):
             benefit_id: Filter products granting specific benefit.
             visibility: Filter by visibility.
             meter_id: Filter products with a metered price on one of these meters.
+            custom_field_slug: Filter products with one of these custom fields attached.
             page: Page number, defaults to 1.
             limit: Size of a page, defaults to 10. Maximum is 100.
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
@@ -556,6 +564,7 @@ class ProductsAsync(AsyncServiceBase):
                 "benefit_id": benefit_id,
                 "visibility": visibility,
                 "meter_id": meter_id,
+                "custom_field_slug": custom_field_slug,
                 "page": page,
                 "limit": limit,
                 "sorting": sorting,
@@ -584,6 +593,7 @@ class ProductsAsync(AsyncServiceBase):
         benefit_id: str | builtins.list[str] | None = None,
         visibility: builtins.list[ProductVisibility] | None = None,
         meter_id: str | builtins.list[str] | None = None,
+        custom_field_slug: str | builtins.list[str] | None = None,
         page: int = 1,
         limit: int = 10,
         sorting: builtins.list[ProductSortProperty] | None = ["-created_at"],
@@ -608,6 +618,7 @@ class ProductsAsync(AsyncServiceBase):
             benefit_id: Filter products granting specific benefit.
             visibility: Filter by visibility.
             meter_id: Filter products with a metered price on one of these meters.
+            custom_field_slug: Filter products with one of these custom fields attached.
             page: Page number, defaults to 1.
             limit: Size of a page, defaults to 10. Maximum is 100.
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
@@ -638,6 +649,7 @@ class ProductsAsync(AsyncServiceBase):
                 benefit_id=benefit_id,
                 visibility=visibility,
                 meter_id=meter_id,
+                custom_field_slug=custom_field_slug,
                 page=page,
                 limit=limit,
                 sorting=sorting,
