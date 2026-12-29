@@ -1,5 +1,6 @@
 'use client'
 
+import CreateOrganizationForm from '@/components/Organization/CreateOrganizationForm'
 import { getServerURL } from '@/utils/api'
 import { schemas } from '@polar-sh/client'
 import { Avatar } from '@polar-sh/orbit'
@@ -10,8 +11,8 @@ import { useCallback, useState } from 'react'
 import OrganizationSelector, {
   type OrganizationSelection,
 } from './OrganizationSelector'
-import CreateOrganizationForm from './components/CreateOrganizationForm'
 import SharedLayout from './components/SharedLayout'
+import SupportedUseCases from './components/SupportedUseCases'
 
 const groupScopes = (scopes: schemas['Scope'][]) => {
   return scopes.reduce<Record<string, schemas['Scope'][]>>((acc, scope) => {
@@ -180,6 +181,7 @@ const AuthorizePage = ({
         {step === 'create' ? (
           <CreateOrganizationForm
             actionsContainer={createOrganizationActionsContainer}
+            restrictions={<SupportedUseCases />}
             onCreated={(organization) => {
               setCreatedOrganization(organization)
               setStep('organizations')

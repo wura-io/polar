@@ -252,9 +252,7 @@ export const DashboardSidebar = ({
                   {!currentUser?.organization_scoped && (
                     <DropdownMenuItem
                       onClick={() =>
-                        CONFIG.IS_SANDBOX
-                          ? router.push('/onboarding/sandbox')
-                          : router.push('/onboarding/business')
+                        router.push('/dashboard/account/new-organization')
                       }
                     >
                       New Organization

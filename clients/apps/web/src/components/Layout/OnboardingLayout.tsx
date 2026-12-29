@@ -21,11 +21,6 @@ interface OnboardingLayoutProps<StepId extends string> {
   subtitle?: ReactNode
   actions?: ReactNode
   actionsContainerRef?: Ref<HTMLElement>
-  // Set while the flow launches what it built: the image takes the window
-  // and shows it.
-  launch?: ReactNode
-  // The launch is over: the panel takes the window for the next page.
-  launchEnding?: boolean
   children?: ReactNode
 }
 
@@ -44,8 +39,6 @@ export function OnboardingLayout<StepId extends string>({
   subtitle,
   actions,
   actionsContainerRef,
-  launch,
-  launchEnding,
   children,
 }: OnboardingLayoutProps<StepId>) {
   return (
@@ -187,13 +180,7 @@ export function OnboardingLayout<StepId extends string>({
         )}
       </Box>
 
-      {/* Holds the right half; the panel itself is fixed so it can grow. */}
-      <Box as="aside" display={{ base: 'none', lg: 'block' }} />
-      <OnboardingPanel
-        image={image}
-        launch={launch}
-        launchEnding={launchEnding}
-      >
+      <OnboardingPanel image={image}>
         {steps.length > 0 && (
           <Box
             position="relative"

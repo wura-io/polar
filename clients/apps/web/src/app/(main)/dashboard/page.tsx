@@ -14,10 +14,10 @@ export default async function Page({
   const qs = query ? `?${query}` : ''
 
   if (userOrganizations.length === 0) {
-    redirect(`/onboarding/start${qs}`)
+    redirect(`/dashboard/account/new-organization${qs}`)
   }
 
   const lastVisitedOrg = getLastVisitedOrg(await cookies(), userOrganizations)
-  const organization = lastVisitedOrg ? lastVisitedOrg : userOrganizations[0]
+  const organization = lastVisitedOrg ?? userOrganizations[0]
   redirect(`/dashboard/${organization.slug}${qs}`)
 }

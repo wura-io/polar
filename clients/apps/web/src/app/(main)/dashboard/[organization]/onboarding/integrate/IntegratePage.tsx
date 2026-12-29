@@ -1,6 +1,6 @@
 'use client'
 
-import { IntegrateStep } from '@/components/Onboarding/IntegrateStep'
+import { IntegrateStep } from '@/components/Products/IntegrateStep'
 import { useSelectedProducts } from '@/hooks/queries/products'
 
 import { useSearchParams } from 'next/navigation'

@@ -2,13 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 
-const PUBLIC_PAGES = [
-  '/',
-  '/auth',
-  '/auth/email-otp',
-  '/auth/totp',
-  '/onboarding/sandbox',
-]
+const PUBLIC_PAGES = ['/', '/auth', '/auth/email-otp', '/auth/totp']
 
 const SandboxBanner = () => {
   const pathname = usePathname()

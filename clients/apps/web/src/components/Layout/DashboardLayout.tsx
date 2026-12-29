@@ -5,11 +5,7 @@ import { Modal } from '@polar-sh/orbit'
 import { useModal } from '@/components/Modal/useModal'
 import { useOptionalDashboardOrganization } from '@/hooks/dashboardOrganization'
 import { CONFIG } from '@/utils/config'
-import {
-  clearOnboardingLaunched,
-  setLastVisitedEnv,
-  setLastVisitedOrg,
-} from '@/utils/cookies'
+import { setLastVisitedEnv, setLastVisitedOrg } from '@/utils/cookies'
 import { ViewSidebarOutlined } from '@polar-sh/orbit/icons'
 import { Button } from '@polar-sh/orbit'
 import { SidebarTrigger } from '@polar-sh/ui/components/atoms/Sidebar'
@@ -24,8 +20,6 @@ const DashboardLayout = (
   props: PropsWithChildren<{
     type?: 'organization' | 'account'
     className?: string
-    // Arriving straight from onboarding: fades in from its launch.
-    arriving?: boolean
   }>,
 ) => {
   const organization = useOptionalDashboardOrganization()
@@ -37,17 +31,8 @@ const DashboardLayout = (
     }
   }, [organization])
 
-  useEffect(() => {
-    if (props.arriving) clearOnboardingLaunched()
-  }, [props.arriving])
-
   return (
-    <m.div
-      className="relative flex h-full w-full flex-col bg-white md:flex-row md:bg-gray-100 md:p-2 dark:bg-transparent"
-      initial={props.arriving ? { opacity: 0 } : false}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.7, ease: [0, 0, 0, 1] }}
-    >
+    <div className="relative flex h-full w-full flex-col bg-white md:flex-row md:bg-gray-100 md:p-2 dark:bg-transparent">
       <MobileNav />
       <div className="hidden md:flex">
         <DashboardSidebar organization={organization} type={props.type} />
@@ -63,7 +48,7 @@ const DashboardLayout = (
           {props.children}
         </main>
       </div>
-    </m.div>
+    </div>
   )
 }
 
