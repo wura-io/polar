@@ -17753,7 +17753,7 @@
             }
           },
           "409": {
-            "description": "A request is pending or the key was used for a different refund.",
+            "description": "A refund request is already pending.",
             "content": {
               "application/json": {
                 "schema": {

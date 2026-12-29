@@ -1,12 +1,14 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, Query
 
 from polar.kit.pagination import ListResource, PaginationParamsQuery
+from polar.kit.versioning import version
 from polar.models import Refund
 from polar.openapi import APITag
 from polar.postgres import AsyncSession, get_db_session
 from polar.routing import APIRouter
+from polar.version import V2027_01
 
 from . import auth
 from .schemas import Refund as RefundSchema
@@ -50,19 +52,24 @@ async def list(
     )
 
 
+create_responses: dict[int | str, dict[str, Any]] = {
+    201: {"description": "Refund created."},
+    403: {
+        "description": "Order is already fully refunded.",
+        "model": RefundedAlready.schema(),
+    },
+}
+
+
 @router.post(
     "/",
     summary="Create Refund",
     response_model=RefundSchema,
     status_code=201,
     responses={
-        201: {"description": "Refund created."},
-        403: {
-            "description": "Order is already fully refunded.",
-            "model": RefundedAlready.schema(),
-        },
+        **create_responses,
         409: {
-            "description": "A request is pending or the key was used for a different refund.",
+            "description": "A refund request is already pending.",
             "model": RefundPendingCreation.schema(),
         },
     },
@@ -78,3 +85,27 @@ async def create(
         auth_subject,
         create_schema=refund_create,
     )
+
+
+@router.post(
+    "/",
+    name="create",
+    summary="Create Refund",
+    response_model=RefundSchema,
+    status_code=201,
+    description=create.__doc__,
+    responses={
+        **create_responses,
+        409: {
+            "description": "A request is pending or the key was used for a different refund.",
+            "model": RefundPendingCreation.schema(),
+        },
+    },
+)
+@version(starting_from=V2027_01)
+async def create_v2027_01(
+    refund_create: RefundCreate,
+    auth_subject: auth.RefundsWrite,
+    session: AsyncSession = Depends(get_db_session),
+) -> Refund:
+    return await create(refund_create, auth_subject, session)

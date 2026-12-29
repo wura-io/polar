@@ -188,7 +188,7 @@ class RefundsSync(SyncServiceBase):
 
         Raises:
             RefundedAlready: Order is already fully refunded.
-            RefundPendingCreation: A request is pending or the key was used for a different refund.
+            RefundPendingCreation: A refund request is already pending.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -375,7 +375,7 @@ class RefundsAsync(AsyncServiceBase):
 
         Raises:
             RefundedAlready: Order is already fully refunded.
-            RefundPendingCreation: A request is pending or the key was used for a different refund.
+            RefundPendingCreation: A refund request is already pending.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
