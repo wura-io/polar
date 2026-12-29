@@ -1504,7 +1504,10 @@ class OrderService:
                     == "true"
                     else "sandbox"
                 )
-            if origin.payment_processor == PaymentProcessor.abacatepay:
+            if origin.payment_processor in {
+                PaymentProcessor.abacatepay,
+                PaymentProcessor.asaas,
+            }:
                 processor_metadata["environment"] = (
                     origin.payment_processor_metadata.get("environment", "sandbox")
                 )

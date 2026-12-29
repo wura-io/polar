@@ -97,15 +97,33 @@ const checkoutsClientGet = async (
 const checkoutsClientConfirm = async (
   api: Client,
   path: operations['checkouts:client_confirm']['parameters']['path'],
-  body: operations['checkouts:client_confirm']['requestBody']['content']['application/json'],
+  body:
+    | operations['checkouts:client_confirm']['requestBody']['content']['application/json']
+    | schemas['CheckoutConfirmAsaasProduction'],
 ): Promise<Result<'checkouts:client_confirm'>> => {
   try {
-    const confirmedCheckout = await unwrap(
-      api.POST('/v1/checkouts/client/{client_secret}/confirm', {
-        params: { path },
-        body,
-      }),
-    )
+    const live = 'asaas_card' in body
+    if (
+      live &&
+      new URL(api.baseUrl, window.location.href).protocol !== 'https:'
+    ) {
+      throw new Error('Secure capture unavailable')
+    }
+    const confirmedCheckout = live
+      ? await unwrap(
+          api.POST('/v1/checkouts/client/{client_secret}/confirm-asaas', {
+            params: { path },
+            body,
+            redirect: 'error',
+            cache: 'no-store',
+          }),
+        )
+      : await unwrap(
+          api.POST('/v1/checkouts/client/{client_secret}/confirm', {
+            params: { path },
+            body,
+          }),
+        )
 
     return {
       ok: true,
@@ -197,6 +215,7 @@ export interface CheckoutContextProps {
     data:
       | schemas['CheckoutConfirmStripe']
       | schemas['CheckoutConfirmAsaas']
+      | schemas['CheckoutConfirmAsaasProduction']
       | schemas['CheckoutConfirmAbacatePay']
       | schemas['CheckoutConfirmMercadoPago'],
   ) => Promise<Result<'checkouts:client_confirm'>>
@@ -302,6 +321,7 @@ export const CheckoutProvider = ({
       data:
         | schemas['CheckoutConfirmStripe']
         | schemas['CheckoutConfirmAsaas']
+        | schemas['CheckoutConfirmAsaasProduction']
         | schemas['CheckoutConfirmAbacatePay']
         | schemas['CheckoutConfirmMercadoPago'],
     ) => {

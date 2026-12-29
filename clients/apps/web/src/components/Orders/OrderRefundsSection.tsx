@@ -5,6 +5,8 @@ import { RefundModal } from '@/components/Refunds/RefundModal'
 import { RefundStatus } from '@/components/Refunds/RefundStatus'
 import { RefundReasonDisplay } from '@/components/Refunds/utils'
 import { useRefunds } from '@/hooks/queries/refunds'
+import { dashboardSegment, isSandboxRoute } from '@/utils/dashboardEnvironment'
+import { usePathname } from 'next/navigation'
 import { schemas } from '@polar-sh/client'
 import { formatCurrency } from '@polar-sh/currency'
 import {
@@ -25,6 +27,7 @@ export const OrderRefundsSection = ({
   paymentProcessor: schemas['PaymentProcessor'] | undefined
 }) => {
   const { data: refunds, isLoading } = useRefunds(order.id)
+  const path = usePathname()
   const {
     isShown: isRefundModalShown,
     show: showRefundModal,
@@ -35,9 +38,12 @@ export const OrderRefundsSection = ({
     return null
   }
 
+  const partial =
+    paymentProcessor === 'mercadopago' ||
+    (paymentProcessor === 'asaas' && !isSandboxRoute(dashboardSegment(path)))
   const canRefund =
     order.refundable_amount > 0 &&
-    (paymentProcessor === 'mercadopago' ||
+    (partial ||
       ((paymentProcessor === 'asaas' || paymentProcessor === 'abacatepay') &&
         order.refunded_amount === 0))
 
@@ -102,11 +108,7 @@ export const OrderRefundsSection = ({
         isShown={isRefundModalShown}
         hide={hideRefundModal}
         modalContent={
-          <RefundModal
-            order={order}
-            partial={paymentProcessor === 'mercadopago'}
-            hide={hideRefundModal}
-          />
+          <RefundModal order={order} partial={partial} hide={hideRefundModal} />
         }
       />
     </OrderSection>

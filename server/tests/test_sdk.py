@@ -11,13 +11,17 @@ from pytest_mock import MockerFixture
 
 from polar.auth.scope import Scope
 from polar.checkout.service import checkout as checkout_service
-from polar.config import settings
+from polar.config import Environment, settings
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.exceptions import BadRequest
-from polar.integrations.asaas.card import SandboxAccountKey
-from polar.integrations.asaas.client import SANDBOX_API_BASE_URL
+from polar.integrations.asaas.card import AsaasAccountKey
+from polar.integrations.asaas.client import (
+    PRODUCTION_API_BASE_URL,
+    SANDBOX_API_BASE_URL,
+)
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
+from polar.kit.encryption import get_key_provider
 from polar.kit.utils import utc_now
 from polar.models import (
     Benefit,
@@ -184,8 +188,10 @@ class TestSDK:
         assert response.product_id == str(product.id)
         assert response.external_customer_id == "EXTERNAL_CUSTOMER_ID"
 
+    @pytest.mark.parametrize("live", [True, False])
     async def test_recurring_checkout_account_isolation(
         self,
+        live: bool,
         polar: PolarAsync,
         client: AsyncClient,
         session: AsyncSession,
@@ -197,15 +203,26 @@ class TestSDK:
         mocker: MockerFixture,
         http_mocks: dict[tuple[str, str], Mock],
     ) -> None:
-        mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
+        if live:
+            mocker.patch(
+                "polar.kit.encryption.get_key_provider", return_value=get_key_provider()
+            )
+            mocker.patch.object(settings, "ENV", Environment.production)
+        else:
+            mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
         await save_fixture(
             UserOrganization(user=user, organization=organization_second)
         )
-        status = http_mocks["GET", f"{SANDBOX_API_BASE_URL}/myAccount/status"] = Mock()
+        base = PRODUCTION_API_BASE_URL if live else SANDBOX_API_BASE_URL
+        status = http_mocks["GET", f"{base}/myAccount/status"] = Mock()
         merchants = []
         for org, amount in ((organization, 2990), (organization_second, 4990)):
             status.return_value = Response(200, json={"id": str(uuid4())})
-            key = SandboxAccountKey(org.id, f"$aact_hmlg_{org.id}")
+            key = AsaasAccountKey(
+                org.id,
+                f"$aact_{'prod' if live else 'hmlg'}_{org.id}",
+                asaas_connection.environment,
+            )
             await asaas_connection.update(
                 session,
                 org,
@@ -242,6 +259,8 @@ class TestSDK:
                 session, checkout.client_secret
             )
             assert linked.id != direct.id
+            assert linked.asaas_live is live
+            assert direct.asaas_live is live
             assert linked.asaas_connection_id == direct.asaas_connection_id
             assert linked.asaas_auto_renew_required
             assert direct.asaas_auto_renew_required

@@ -4,18 +4,22 @@ import { CredentialField } from './PaymentProviderForm'
 
 export default function AsaasCredentialFields({
   active,
+  sandbox,
   pending,
 }: {
   active: boolean
+  sandbox: boolean
   pending: boolean
 }) {
   return (
     <>
       <Box flexDirection="column" gap="s">
         <CredentialField
-          label="Sandbox API key"
+          label={sandbox ? 'Sandbox API key' : 'Production API key'}
           id="asaas-key"
           name="api_key"
+          className="ph-no-capture"
+          data-sentry-block
           type="password"
           autoComplete="new-password"
           required
@@ -32,6 +36,8 @@ export default function AsaasCredentialFields({
           label="Webhook token (optional)"
           id="asaas-token"
           name="webhook_secret"
+          className="ph-no-capture"
+          data-sentry-block
           type="password"
           autoComplete="new-password"
           minLength={32}

@@ -134,6 +134,9 @@ export const CheckoutConfirmation = ({
     _checkout.payment_processor === 'stripe' ? loadPolarStripe() : null,
   )
   const { status, organization } = checkout
+  const liveAsaas =
+    checkout.payment_processor === 'asaas' &&
+    checkout.payment_processor_metadata.environment === 'production'
   const requiresPayingAppAction =
     checkout.payment_processor_metadata.intent_next_action_type ===
     'shared_payment_token_action'
@@ -171,6 +174,7 @@ export const CheckoutConfirmation = ({
 
     if (
       status === 'confirmed' &&
+      !liveAsaas &&
       checkout.payment_processor === 'asaas' &&
       checkout.payment_processor_metadata.intent_next_action_type ===
         'card_challenge'
@@ -189,6 +193,7 @@ export const CheckoutConfirmation = ({
     }
   }, [
     disabled,
+    liveAsaas,
     router,
     checkout,
     status,
@@ -236,13 +241,37 @@ export const CheckoutConfirmation = ({
                   product: checkout.product.name,
                 })}
               {status === 'failed' &&
-                t('checkout.confirmation.failedDescription')}
+                t(
+                  checkout.payment_processor_metadata.payment_error ===
+                    'provider_unavailable'
+                    ? 'checkout.form.asaasProviderUnavailable'
+                    : checkout.payment_processor_metadata.payment_error ===
+                        'authentication_failed'
+                      ? 'checkout.form.asaasAuthenticationFailed'
+                      : 'checkout.confirmation.failedDescription',
+                )}
             </p>
           </div>
           {status === 'confirmed' && (
             <div className="flex items-center justify-center">
-              {checkout.payment_processor === 'stripe' &&
-              !requiresPayingAppAction ? (
+              {liveAsaas &&
+              checkout.payment_processor_metadata.intent_next_action_type ===
+                'card_challenge' ? (
+                <Button
+                  onClick={() =>
+                    window.open(
+                      getServerURL(
+                        `/v1/checkouts/client/${encodeURIComponent(checkout.client_secret)}/card-challenge`,
+                      ),
+                      '_blank',
+                      'noopener,noreferrer',
+                    )
+                  }
+                >
+                  {t('checkout.form.asaasChallenge')}
+                </Button>
+              ) : checkout.payment_processor === 'stripe' &&
+                !requiresPayingAppAction ? (
                 <Elements stripe={stripePromise}>
                   <ElementsConsumer>
                     {({ stripe }) => (
@@ -275,7 +304,7 @@ export const CheckoutConfirmation = ({
                   />
                 )}
               <p className="dark:text-polar-500 text-center text-xs text-gray-500">
-                {checkout.payment_processor === 'asaas'
+                {checkout.payment_processor === 'asaas' && !liveAsaas
                   ? t('checkout.form.asaasSandbox')
                   : checkout.payment_processor === 'abacatepay' &&
                       checkout.payment_processor_metadata.environment ===

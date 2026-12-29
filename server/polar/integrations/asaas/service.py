@@ -36,7 +36,7 @@ from polar.models.organization import OrganizationStatus
 from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncReadSession, AsyncSession
 
-from .card import SandboxAccountKey
+from .card import AsaasAccountKey
 from .client import verify_account
 from .repository import AsaasConnectionRepository
 from .schemas import (
@@ -222,8 +222,6 @@ class AsaasConnectionService:
                     "Use a separate webhook token of 32 to 255 printable ASCII characters without spaces."
                 )
         if data.processor == PaymentProcessor.asaas:
-            if environment != AsaasEnvironment.sandbox:
-                raise BadRequest("Asaas card processing is only available in sandbox.")
             if key is None:
                 raise BadRequest("Enter an Asaas API key.")
             account_id = await verify_account(key, environment)
@@ -285,19 +283,22 @@ class AsaasConnectionService:
     async def receive_webhook(
         self, session: AsyncSession, notification: AsaasNotification, token: str
     ) -> None:
-        connection = await AsaasConnectionRepository.from_session(
+        candidates = await AsaasConnectionRepository.from_session(
             session
-        ).get_by_account(AsaasEnvironment.sandbox, notification.account.id)
-        if (
-            connection is None
-            or await self.environment_for(session, connection.organization_id)
-            != AsaasEnvironment.sandbox
-        ):
+        ).webhook_candidates(notification.account.id)
+        matching = []
+        for candidate in candidates:
+            expected = await candidate.webhook_secret_encrypted.decrypt(
+                id=str(candidate.id)
+            )
+            if compare_digest(expected.encode(), token.encode()):
+                matching.append(candidate)
+        if len(matching) != 1:
             raise NotPermitted()
-        expected = await connection.webhook_secret_encrypted.decrypt(
-            id=str(connection.id)
-        )
-        if not compare_digest(expected.encode(), token.encode()):
+        connection = matching[0]
+        if connection.environment != await self.environment_for(
+            session, connection.organization_id
+        ):
             raise NotPermitted()
 
         payment = notification.payment
@@ -354,8 +355,6 @@ class AsaasConnectionService:
             return "unconfigured", None
         if processor not in active:
             raise BadRequest("The requested payment provider is unavailable.")
-        if processor == PaymentProcessor.asaas and organization.live_payments:
-            raise BadRequest("Asaas card processing is only available in sandbox.")
         return processor, active[processor][0]
 
     async def get_subscription_origin(
@@ -397,8 +396,6 @@ class AsaasConnectionService:
     ) -> Checkout | None:
         if (
             payment.processor != PaymentProcessor.asaas
-            or await self.environment_for(session, order.organization_id)
-            != AsaasEnvironment.sandbox
             or not payment.is_succeeded
             or payment.method != "card"
             or payment.order_id != order.id
@@ -449,12 +446,10 @@ class AsaasConnectionService:
 
     async def get_checkout_key(
         self, session: AsyncReadSession, checkout: Checkout, *, reconcile: bool = False
-    ) -> SecretStr:
+    ) -> AsaasAccountKey:
         if checkout.asaas_connection_id is None:
             raise BadRequest("Missing Asaas connection. Start a new checkout.")
         environment = await self.environment_for(session, checkout.organization_id)
-        if environment != AsaasEnvironment.sandbox:
-            raise BadRequest("Asaas card processing is only available in sandbox.")
         connection = await AsaasConnectionRepository.from_session(
             session
         ).get_for_checkout(
@@ -463,8 +458,10 @@ class AsaasConnectionService:
         # Disabled accounts may still have charges awaiting verification.
         if connection is None or not (connection.enabled or reconcile):
             raise BadRequest("Asaas connection disabled. Start a new checkout.")
-        return SandboxAccountKey(
-            connection.organization_id, await connection.get_api_key()
+        return AsaasAccountKey(
+            connection.organization_id,
+            await connection.get_api_key(),
+            connection.environment,
         )
 
 

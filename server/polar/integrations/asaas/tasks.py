@@ -13,7 +13,6 @@ from polar.external_event.service import ExternalEventAlreadyHandled
 from polar.external_event.service import external_event as external_event_service
 from polar.kit.utils import utc_now
 from polar.models import Refund
-from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.checkout import CheckoutStatus
 from polar.models.external_event import ExternalEventSource
 from polar.models.refund import RefundStatus
@@ -29,7 +28,8 @@ from polar.worker import (
     enqueue_job,
 )
 
-from .card import AsaasCardDeclined, AsaasSandboxCards, valid_buyer_ip
+from .capture import open_dispatch
+from .card import AsaasAccessDenied, AsaasCardDeclined, AsaasCards, valid_buyer_ip
 from .challenge import record_challenge
 from .reconciliation import (
     lock_payment_order,
@@ -62,6 +62,7 @@ async def initial_payment(checkout_id: Annotated[UUID, LoggableField]) -> None:
         metadata = checkout.payment_processor_metadata.copy()
         deadline = metadata.pop("asaas_dispatch_before", None)
         test_card = metadata.pop("asaas_test_card", None)
+        dispatch = metadata.pop("asaas_dispatch", None)
         if deadline is not None:
             checkout.payment_processor_metadata = {
                 **metadata,
@@ -97,24 +98,37 @@ async def initial_payment(checkout_id: Annotated[UUID, LoggableField]) -> None:
     except BadRequest:
         await checkout_service.handle_failure(session, checkout, reopen=False)
         return
-    cards = AsaasSandboxCards(checkout.organization_id, key)
+    cards = AsaasCards(checkout.organization_id, key)
     async with cards.client:
+        if (
+            cards.live != checkout.asaas_live
+            or cards.live != bool(dispatch)
+            or (cards.live and test_card)
+        ):
+            await checkout_service.handle_failure(session, checkout, reopen=False)
+            return
+        device, secret = (
+            await open_dispatch(checkout, dispatch) if dispatch else (None, None)
+        )
         try:
             if checkout.should_save_payment_method:
                 token = await AsaasCardTokenRepository.from_session(
                     session
-                ).get_for_checkout(checkout, AsaasEnvironment.sandbox)
+                ).get_for_checkout(checkout, key.environment)
                 if token is None:
                     await checkout_service.handle_failure(
                         session, checkout, reopen=False
                     )
                     return
+                secret = await token.get_token()
+            if secret is not None:
                 payment = await cards.charge_token(
                     reference=checkout.id,
                     customer_id=customer_id,
                     amount=checkout.total_amount,
-                    token=await token.get_token(),
+                    token=secret,
                     ip_address=ip,
+                    device=device,
                 )
             elif test_card == "visa" or test_card == "visa_declined":
                 payment = await cards.charge(
@@ -126,7 +140,12 @@ async def initial_payment(checkout_id: Annotated[UUID, LoggableField]) -> None:
                 )
             else:
                 raise PolarTaskError("Missing Asaas sandbox card selector")
-        except AsaasCardDeclined:
+        except (AsaasCardDeclined, AsaasAccessDenied) as exc:
+            if isinstance(exc, AsaasAccessDenied):
+                checkout.payment_processor_metadata = {
+                    **checkout.payment_processor_metadata,
+                    "payment_error": "provider_unavailable",
+                }
             await checkout_service.handle_failure(session, checkout, reopen=False)
             return
     if payment is not None:
@@ -251,7 +270,7 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
         )
         return
 
-    cards = AsaasSandboxCards(order.organization_id, key)
+    cards = AsaasCards(order.organization_id, key)
     async with cards.client:
         if payment.checkout_id is not None:
             charge = await verified_charge(cards, checkout, payment.asaas_payment_id)
@@ -277,7 +296,7 @@ async def process_refund(refund_id: Annotated[UUID, LoggableField]) -> None:
             )
             or order.refunds_blocked
             or not order.organization.can_refund
-            or pending.total_amount != payment.amount
+            or (not cards.live and pending.total_amount != payment.amount)
             or not 0 < pending.total_amount <= order.refundable_amount
             or pending.amount > order.refundable_amount
             or charge.refunded_amount != order.refunded_amount

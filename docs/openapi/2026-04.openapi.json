@@ -17702,7 +17702,7 @@
           "cli"
         ],
         "summary": "Create Refund",
-        "description": "Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.\n\n**Scopes**: `refunds:write`",
+        "description": "Refund a payment on its original connection. Mercado Pago and production Asaas cards support partial refunds. Asaas Sandbox and AbacatePay require the full payment amount.\n\n**Scopes**: `refunds:write`",
         "operationId": "refunds:create",
         "security": [
           {
@@ -17775,7 +17775,7 @@
         },
         "x-tool-name": "refunds_create",
         "x-tool-title": "Create Refund",
-        "x-tool-description": "Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.",
+        "x-tool-description": "Refund a payment on its original connection. Mercado Pago and production Asaas cards support partial refunds. Asaas Sandbox and AbacatePay require the full payment amount.",
         "x-polar-allowed-subjects": [
           "Organization",
           "Platform",

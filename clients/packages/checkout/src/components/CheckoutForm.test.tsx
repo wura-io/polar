@@ -326,6 +326,88 @@ describe('CheckoutForm', () => {
     expect(unmount).toHaveBeenCalledTimes(3)
   })
 
+  it('keeps live Asaas fields out of autosave and masks a failed submission', async () => {
+    vi.stubGlobal('location', new URL('https://checkout.example.invalid'))
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const checkout = createCheckout({
+      payment_processor: 'asaas',
+      payment_processor_metadata: { environment: 'production' },
+      currency: 'brl',
+      product: recurringProduct,
+      asaas_auto_renew_required: true,
+      is_payment_setup_required: true,
+      payment_method_types: ['card'],
+    })
+    const update = vi.fn(async () => checkout)
+    const confirm = vi.fn(async () => {
+      throw new Error('sensitive-provider-response')
+    })
+    const view = render(
+      <FormWrapper
+        checkout={checkout}
+        {...defaultProps}
+        update={update}
+        confirm={confirm}
+        defaultValues={{
+          customer_email: 'buyer@example.com',
+          customer_name: 'Test Buyer',
+          customer_billing_address: { country: 'BR' },
+        }}
+        locale="en"
+      />,
+    )
+    expect(
+      screen.queryByText(/Asaas sandbox|Simulate a declined card/),
+    ).toBeNull()
+    const inputs = view.container.querySelectorAll<HTMLInputElement>(
+      'input[data-private]',
+    )
+    const values = [
+      'Test Holder',
+      '4111111111111111',
+      '08',
+      '2035',
+      '834',
+      'holder@example.invalid',
+      '12345678901',
+      '11912345678',
+      '01234567',
+      '44',
+    ]
+    expect(inputs).toHaveLength(values.length)
+    inputs.forEach((field, index) =>
+      fireEvent.change(field, { target: { value: values[index] } }),
+    )
+    const submit = screen.getByRole('button', { name: 'Subscribe now' })
+    expect(submit).toBeDisabled()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /save my card with Asaas/ }),
+    )
+    await act(async () => {
+      fireEvent.click(submit)
+    })
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        asaas_auto_renew: true,
+        asaas_card: expect.objectContaining({
+          number: values[1],
+          ccv: values[4],
+        }),
+        device: expect.objectContaining({ language: navigator.language }),
+      }),
+      null,
+      null,
+    )
+    expect(inputs[4]).toHaveValue('')
+    expect(JSON.stringify(update.mock.calls)).not.toContain(values[1])
+    expect(view.container.textContent).not.toContain(
+      'sensitive-provider-response',
+    )
+    expect(mockLoadStripe).not.toHaveBeenCalled()
+  })
+
   it('requires fresh consent to charge the sandbox card on renewal', async () => {
     const checkout = createCheckout({
       payment_processor: 'asaas',

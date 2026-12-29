@@ -1074,8 +1074,25 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** Pay a sandbox renewal with the subscription card */
+    /** Pay an Asaas renewal with the subscription card */
     post: operations['customer_portal:orders:pay_asaas']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/customer-portal/orders/{id}/asaas-challenge': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Asaas Challenge */
+    post: operations['customer_portal:orders:asaas_challenge']
     delete?: never
     options?: never
     head?: never
@@ -1728,6 +1745,23 @@ export interface paths {
      *     Orders and subscriptions will be processed.
      */
     post: operations['checkouts:client_confirm']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/checkouts/client/{client_secret}/confirm-asaas': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Client Confirm Asaas */
+    post: operations['checkouts:client_confirm_asaas']
     delete?: never
     options?: never
     head?: never
@@ -3631,6 +3665,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/integrations/asaas/card-return': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Card Return */
+    get: operations['integrations_asaas:card_return']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/integrations/asaas/webhook': {
     parameters: {
       query?: never
@@ -4081,7 +4132,7 @@ export interface paths {
     put?: never
     /**
      * Create Refund
-     * @description Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.
+     * @description Refund a payment on its original connection. Mercado Pago and production Asaas cards support partial refunds. Asaas Sandbox and AbacatePay require the full payment amount.
      *
      *     **Scopes**: `refunds:write`
      */
@@ -8731,6 +8782,29 @@ export interface components {
       /** Detail */
       detail: string
     }
+    /** AsaasCardInput */
+    AsaasCardInput: {
+      /** Holder Name */
+      holder_name: string
+      /** Number */
+      number: string
+      /** Expiry Month */
+      expiry_month: string
+      /** Expiry Year */
+      expiry_year: string
+      /** Ccv */
+      ccv: string
+      /** Email */
+      email: string
+      /** Cpf Cnpj */
+      cpf_cnpj: string
+      /** Postal Code */
+      postal_code: string
+      /** Address Number */
+      address_number: string
+      /** Phone */
+      phone: string
+    }
     /** AsaasClientError */
     AsaasClientError: {
       /**
@@ -8746,6 +8820,21 @@ export interface components {
     AsaasConnectionTest: {
       /** Api Key */
       api_key?: string | null
+    }
+    /** AsaasDevice */
+    AsaasDevice: {
+      /** Colordepth */
+      colorDepth: number
+      /** Screenheight */
+      screenHeight: number
+      /** Screenwidth */
+      screenWidth: number
+      /** Timezoneoffset */
+      timeZoneOffset: number
+      /** Language */
+      language: string
+      /** Useragent */
+      userAgent: string
     }
     /**
      * AsaasEnvironment
@@ -14533,6 +14622,72 @@ export interface components {
        */
       asaas_auto_renew?: boolean
     }
+    /** CheckoutConfirmAsaasProduction */
+    CheckoutConfirmAsaasProduction: {
+      asaas_card: components['schemas']['AsaasCardInput']
+      device: components['schemas']['AsaasDevice']
+      /**
+       * Custom Field Data
+       * @description Key-value object storing custom field values.
+       */
+      custom_field_data?: {
+        [key: string]: string | number | boolean | null
+      }
+      /**
+       * Product Id
+       * Format: uuid4
+       * @description ID of the product to checkout. Must be present in the checkout's product list.
+       */
+      product_id?: string
+      /**
+       * Amount
+       * @description Amount in cents, before discounts. Only useful for custom prices, it'll be ignored for fixed and free prices.
+       */
+      amount?: number
+      /**
+       * Seats
+       * @description Number of seats for seat-based pricing.
+       */
+      seats?: number
+      /**
+       * Units
+       * @description Number of units for unit-based pricing.
+       */
+      units?: number
+      /** Is Business Customer */
+      is_business_customer?: boolean
+      /** Customer Name */
+      customer_name?: string | null
+      /** Customer Email */
+      customer_email?: string | null
+      /** Customer Billing Name */
+      customer_billing_name?: string | null
+      /** @description Billing address of the customer. */
+      customer_billing_address?: components['schemas']['AddressInput']
+      /** Locale */
+      locale?: string | null
+      /**
+       * Payment Method Type
+       * @description Payment method type selected by the customer in the checkout form, e.g. `card`, `apple_pay` or `upi`.
+       */
+      payment_method_type?: string | null
+      /**
+       * Discount Code
+       * @description Discount code to apply to the checkout.
+       */
+      discount_code?: string | null
+      /**
+       * Allow Trial
+       * @description Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
+       * @constant
+       */
+      allow_trial?: false
+      /**
+       * Asaas Auto Renew
+       * @default false
+       */
+      asaas_auto_renew: boolean
+    }
     /**
      * CheckoutConfirmMercadoPago
      * @description Confirm using a single-use credit card token from MercadoPago.js Fields.
@@ -16140,7 +16295,7 @@ export interface components {
       organization: components['schemas']['CheckoutOrganization']
       /**
        * Asaas Auto Renew Required
-       * @description Whether confirmation requires consent to automatic Asaas sandbox renewals.
+       * @description Whether confirmation requires consent to automatic Asaas renewals.
        */
       asaas_auto_renew_required: boolean
       /** Attached Custom Fields */
@@ -16426,7 +16581,7 @@ export interface components {
       organization: components['schemas']['CheckoutOrganization']
       /**
        * Asaas Auto Renew Required
-       * @description Whether confirmation requires consent to automatic Asaas sandbox renewals.
+       * @description Whether confirmation requires consent to automatic Asaas renewals.
        */
       asaas_auto_renew_required: boolean
       /** Attached Custom Fields */
@@ -21478,6 +21633,8 @@ export interface components {
       | components['schemas']['CustomerOrderPayWithoutCredentials']
     /** CustomerOrderPayAsaas */
     CustomerOrderPayAsaas: {
+      asaas_card?: components['schemas']['AsaasCardInput'] | null
+      device?: components['schemas']['AsaasDevice'] | null
       /** Replacement */
       replacement?: ('visa' | 'mastercard') | null
     }
@@ -48931,6 +49088,47 @@ export interface operations {
       }
     }
   }
+  'customer_portal:orders:asaas_challenge': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The order ID. */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': string
+        }
+      }
+      /** @description Order not found. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   'customer_portal:orders:pay': {
     parameters: {
       query?: never
@@ -51086,6 +51284,89 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CheckoutPaymentError']
+        }
+      }
+      /** @description The checkout is expired, the customer already has an active subscription, or the organization is not ready to accept payments. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CheckoutForbiddenError']
+        }
+      }
+      /** @description Checkout session not found. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description The checkout session is being processed. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CheckoutLocked']
+        }
+      }
+      /** @description The checkout session is expired. */
+      410: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ExpiredCheckoutError']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'checkouts:client_confirm_asaas': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The checkout session client secret. */
+        client_secret: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CheckoutConfirmAsaasProduction']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CheckoutPublicConfirmed']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json':
+            | components['schemas']['PaymentError']
+            | components['schemas']['BadRequest']
         }
       }
       /** @description The checkout is expired, the customer already has an active subscription, or the organization is not ready to accept payments. */
@@ -59069,6 +59350,26 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'integrations_asaas:card_return': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/html': string
         }
       }
     }

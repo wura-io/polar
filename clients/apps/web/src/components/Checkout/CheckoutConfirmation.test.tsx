@@ -1,7 +1,7 @@
 import { createCheckout } from '@polar-sh/checkout/test-utils'
 import { API_VERSION } from '@polar-sh/client'
-import { screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import {
   createBenefitGrant,
   customBenefit,
@@ -77,6 +77,41 @@ describe('CheckoutConfirmation', () => {
     expect(
       screen.getByText('A problem occurred while processing your order'),
     ).toBeInTheDocument()
+  })
+
+  it('keeps the live checkout open until the bank challenge settles', async () => {
+    using open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const { api } = renderConfirmation({
+      checkout: {
+        status: 'confirmed',
+        payment_processor: 'asaas',
+        payment_processor_metadata: {
+          environment: 'production',
+          intent_next_action_type: 'card_challenge',
+        },
+      },
+    })
+    fireEvent.click(
+      screen.getByRole('button', { name: /Authenticate with your bank/ }),
+    )
+    expect(open).toHaveBeenCalledWith(
+      expect.stringMatching(/\/card-challenge$/),
+      '_blank',
+      'noopener,noreferrer',
+    )
+    expect(screen.queryByText('Thank you for your order!')).toBeNull()
+    api.set({
+      status: 'succeeded',
+      payment_processor_metadata: { environment: 'production' },
+    })
+    api.emitCheckoutEvent({
+      key: 'checkout.updated',
+      payload: { status: 'succeeded' },
+    })
+    expect(
+      await screen.findByText('Thank you for your order!'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Asaas sandbox/)).toBeNull()
   })
 
   it('directs a pending card challenge to Polar without treating it as success', async () => {

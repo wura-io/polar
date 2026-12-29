@@ -183,6 +183,7 @@ const Checkout = ({
       data:
         | schemas['CheckoutConfirmStripe']
         | schemas['CheckoutConfirmAsaas']
+        | schemas['CheckoutConfirmAsaasProduction']
         | schemas['CheckoutConfirmAbacatePay']
         | schemas['CheckoutConfirmMercadoPago'],
       stripe: Stripe | null,

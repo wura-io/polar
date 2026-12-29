@@ -36,6 +36,9 @@ _PII_KEYS = frozenset(
         "account_email",
         "account_username",
         "api_key",
+        "asaas_card",
+        "webhook_secret",
+        "device",
         "assertion",
         "billing_address",
         "billing_manager_email",
@@ -142,6 +145,16 @@ def before_send(event: Event, hint: Hint) -> Event | None:
     if request is not None:
         url = request.get("url")
         if isinstance(url, str):
+            if any(
+                path in url
+                for path in (
+                    "/confirm-asaas",
+                    "/pay-asaas",
+                    "/payment-providers/",
+                    "/integrations/asaas/",
+                )
+            ):
+                request.pop("data", None)
             request["url"] = url_without_request_values(url)
         request.pop("query_string", None)
         request.pop("fragment", None)
@@ -149,7 +162,11 @@ def before_send(event: Event, hint: Hint) -> Event | None:
         # Its sentry-transaction entry holds the page path, e.g. a checkout secret.
         headers = request.get("headers")
         if isinstance(headers, dict):
-            for key in [key for key in headers if key.lower() == "baggage"]:
+            for key in [
+                key
+                for key in headers
+                if key.lower() in {"baggage", "asaas-access-token", "access_token"}
+            ]:
                 headers.pop(key)
     breadcrumbs = event.get("breadcrumbs")
     if isinstance(breadcrumbs, dict):

@@ -1,8 +1,13 @@
+import {
+  AsaasCardFields,
+  asaasDevice,
+  type ReadAsaasCard,
+} from '@polar-sh/checkout/components'
 import { type Client, type schemas } from '@polar-sh/client'
 import { formatCurrency } from '@polar-sh/currency'
 import { Alert, Button, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ConfirmingPaymentAlert,
   UnconfirmedPaymentAlert,
@@ -24,21 +29,47 @@ export const CardRenewal = ({
   const [replacement, setReplacement] =
     useState<schemas['CustomerOrderPayAsaas']['replacement']>(null)
   const onSucceeded = useHandleOrderPaid(order, doneHref)
+  const [replace, setReplace] = useState(false)
+  const [insecure, setInsecure] = useState(false)
+  const readCard = useRef<ReadAsaasCard>(null)
   const mercadoPago =
     order.payment_processor_metadata.processor === 'mercadopago'
   const abacate = order.payment_processor_metadata.processor === 'abacatepay'
-  const sandbox =
-    (!abacate && !mercadoPago) ||
-    order.payment_processor_metadata.environment !== 'production'
-  const { state, payAsaas, payAbacatePay, payMercadoPago, clearError } =
-    useOrderPayment({
-      api,
-      orderId: order.id,
-      onSucceeded,
-      processing:
-        order.payment_processor_metadata.intent_status === 'processing',
-    })
+  const sandbox = order.payment_processor_metadata.environment !== 'production'
+  const {
+    state,
+    payAsaas,
+    authenticateAsaas,
+    payAbacatePay,
+    payMercadoPago,
+    clearError,
+  } = useOrderPayment({
+    api,
+    orderId: order.id,
+    onSucceeded,
+    processing: order.payment_processor_metadata.intent_status === 'processing',
+  })
   const busy = state.status !== 'idle' && state.status !== 'failed'
+  const submitAsaas = () => {
+    if (sandbox) return payAsaas({ replacement })
+    if (
+      window.location.protocol !== 'https:' ||
+      new URL(api.baseUrl, window.location.href).protocol !== 'https:'
+    ) {
+      setInsecure(true)
+      return
+    }
+    if (replace && !readCard.current) return
+    try {
+      return payAsaas({
+        device: asaasDevice(),
+        asaas_card: replace ? readCard.current?.() : undefined,
+      })
+    } catch {
+      // The invalid field has focus and the browser displays its validation error.
+      return
+    }
+  }
   return (
     <Box flexDirection="column" rowGap="xl">
       <OrderPaymentSummary order={order} />
@@ -52,13 +83,23 @@ export const CardRenewal = ({
           Pay this invoice with your subscription card.
           {!abacate &&
             !mercadoPago &&
+            sandbox &&
             ' You can replace it with a test card for this and future invoices.'}{' '}
           {sandbox && 'No real money will move.'}
         </Text>
-        {state.status === 'unconfirmed' ? (
+        {state.status === 'challenge' ? (
+          <Button onClick={() => void authenticateAsaas()}>
+            Authenticate with your bank
+          </Button>
+        ) : state.status === 'unconfirmed' ? (
           <UnconfirmedPaymentAlert />
         ) : busy ? (
           <ConfirmingPaymentAlert />
+        ) : insecure ? (
+          <Alert
+            variant="danger"
+            title="Open the payment page over HTTPS to pay by card."
+          />
         ) : (
           <>
             {state.status === 'failed' && (
@@ -68,7 +109,21 @@ export const CardRenewal = ({
                 description={state.error}
               />
             )}
-            {!abacate && !mercadoPago && (
+            {!abacate && !mercadoPago && !sandbox && (
+              <>
+                <Button
+                  variant="secondary"
+                  aria-pressed={replace}
+                  onClick={() => setReplace(!replace)}
+                >
+                  {replace
+                    ? 'Use saved card'
+                    : 'Replace card for this and future invoices'}
+                </Button>
+                {replace && <AsaasCardFields ref={readCard} />}
+              </>
+            )}
+            {!abacate && !mercadoPago && sandbox && (
               <Box
                 flexDirection="column"
                 gap="s"
@@ -100,10 +155,10 @@ export const CardRenewal = ({
                   ? payMercadoPago()
                   : abacate
                     ? payAbacatePay()
-                    : payAsaas(replacement))
+                    : submitAsaas())
               }
             >
-              {replacement ? 'Save card and pay' : 'Pay'}{' '}
+              {replacement || replace ? 'Save card and pay' : 'Pay'}{' '}
               {formatCurrency('compact')(order.due_amount, order.currency)}
             </Button>
           </>

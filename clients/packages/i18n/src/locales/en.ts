@@ -39,6 +39,22 @@ export default {
       abacatePayLoadFailed:
         'The secure card form could not load. Refresh the page to try again.',
       asaasSandbox: 'Asaas sandbox · Visa test card',
+      asaasMonth: 'Month (MM)',
+      asaasYear: 'Year (YYYY)',
+      asaasHolderEmail: 'Cardholder email',
+      asaasDocument: 'Cardholder CPF or CNPJ (digits only)',
+      asaasPhone: 'Phone with area code (digits only)',
+      asaasPostalCode: 'Billing ZIP (CEP)',
+      asaasAddressNumber: 'Street number',
+      asaasConsent:
+        'I authorize this seller to save my card with Asaas and charge it at each renewal, including after a trial, until I cancel.',
+      asaasCardError:
+        'Could not confirm your card. Check the card and billing details and try again.',
+      asaasChallenge: 'Authenticate with your bank in a new tab',
+      asaasProviderUnavailable:
+        'The seller cannot accept this payment through Asaas. Contact the seller.',
+      asaasAuthenticationFailed:
+        'Your bank could not authenticate this payment. Start a new checkout to try again.',
       mercadoPagoSandbox: 'Mercado Pago sandbox - use a test credit card only.',
       mercadoPagoUnavailable: 'Mercado Pago is unavailable for this purchase.',
       mercadoPagoConsent:

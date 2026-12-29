@@ -248,7 +248,16 @@ class Checkout(
         )
 
     @property
+    def asaas_live(self) -> bool:
+        return (
+            self.payment_processor == PaymentProcessor.asaas
+            and self.payment_processor_metadata.get("environment") == "production"
+        )
+
+    @property
     def _asaas_renewals_enabled(self) -> bool:
+        if self.asaas_live:
+            return self.organization.live_payments
         return settings.asaas_auto_renewals_enabled or (
             settings.ASAAS_SANDBOX_AUTO_RENEWALS and self.environment == "sandbox"
         )

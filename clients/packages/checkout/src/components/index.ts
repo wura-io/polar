@@ -16,6 +16,12 @@ import MeteredPricesDisplay from './MeteredPricesDisplay'
 import ProductPriceLabel from './ProductPriceLabel'
 
 export {
+  AsaasCardFields,
+  asaasDevice,
+  type ReadAsaasCard,
+} from './AsaasCardFields'
+
+export {
   CheckoutForm,
   CheckoutHeroPrice,
   CheckoutPricing,

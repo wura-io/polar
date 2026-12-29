@@ -6,6 +6,8 @@ from fastapi import Depends, Query, Request, Response
 from polar.config import settings
 from polar.exceptions import NotPermitted, PaymentNotReady, ResourceNotFound
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
+from polar.integrations.asaas.capture import capture_ip
+from polar.integrations.asaas.challenge import consume_renewal_challenge
 from polar.integrations.asaas.renewal import request_renewal
 from polar.integrations.mercadopago.billing import queue_renewal
 from polar.kit.db.postgres import AsyncSession
@@ -287,7 +289,7 @@ async def pay_abacatepay(
 @router.post(
     "/{id}/pay-asaas",
     status_code=202,
-    summary="Pay a sandbox renewal with the subscription card",
+    summary="Pay an Asaas renewal with the subscription card",
     response_model=CustomerOrder,
     responses={
         403: {
@@ -325,10 +327,42 @@ async def pay_asaas(
         session,
         redis,
         order,
-        buyer_ip=get_ip_address(request),
+        buyer_ip=capture_ip(request)
+        if payment.device or payment.asaas_card
+        else get_ip_address(request),
         replacement=payment.replacement,
+        card=payment.asaas_card,
+        device=payment.device,
     )
     return order
+
+
+@router.post(
+    "/{id}/asaas-challenge",
+    tags=[APITag.private],
+    response_model=str,
+    responses={404: OrderNotFound},
+)
+@version(starting_from=V2027_01)
+async def asaas_challenge(
+    id: OrderID,
+    response: Response,
+    auth_subject: auth.CustomerPortalUnionBillingWrite,
+    session: AsyncSession = Depends(get_db_session),
+    redis: Redis = Depends(get_redis),
+) -> str:
+    order = await customer_order_service.get_by_id(
+        session, auth_subject, id, for_update=True
+    )
+    if order is None:
+        raise ResourceNotFound()
+    attempt = await PaymentRepository.from_session(session).get_pending_asaas_renewal(
+        order.id
+    )
+    if attempt is None:
+        raise ResourceNotFound()
+    response.headers["Cache-Control"] = "no-store"
+    return await consume_renewal_challenge(redis, order, attempt)
 
 
 @router.patch(

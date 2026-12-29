@@ -10,13 +10,17 @@ from pytest_mock import MockerFixture
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from polar.benefit.grant.service import benefit_grant as benefit_grant_service
+from polar.config import Environment, settings
 from polar.dispute.repository import DisputeRepository
 from polar.dispute.service import dispute as dispute_service
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.exceptions import PolarTaskError
 from polar.external_event.service import external_event as external_event_service
 from polar.integrations.asaas.card import AsaasPayment
-from polar.integrations.asaas.client import SANDBOX_API_BASE_URL
+from polar.integrations.asaas.client import (
+    PRODUCTION_API_BASE_URL,
+    SANDBOX_API_BASE_URL,
+)
 from polar.integrations.asaas.reconciliation import (
     reconcile_adjustments,
     reconcile_card,
@@ -26,6 +30,7 @@ from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
 from polar.integrations.asaas.tasks import payment_webhook, process_refund
 from polar.kit.address import Address
+from polar.kit.encryption import get_key_provider
 from polar.models import Customer, Organization, Payment
 from polar.models.checkout import CheckoutStatus
 from polar.models.dispute import DisputeStatus
@@ -57,27 +62,36 @@ from tests.fixtures.random_objects import (
 @pytest.fixture
 async def paid_card(
     request: pytest.FixtureRequest,
+    mocker: MockerFixture,
     session: AsyncSession,
     save_fixture: SaveFixture,
     organization: Organization,
     customer: Customer,
     http_mocks: dict[tuple[str, str], Mock],
 ) -> Payment:
-    http_mocks["GET", f"{SANDBOX_API_BASE_URL}/myAccount/status"] = Mock(
+    live = getattr(request, "param", None) == "production"
+    if live:
+        mocker.patch(
+            "polar.kit.encryption.get_key_provider", return_value=get_key_provider()
+        )
+        mocker.patch.object(settings, "ENV", Environment.production)
+    base = PRODUCTION_API_BASE_URL if live else SANDBOX_API_BASE_URL
+    http_mocks["GET", f"{base}/myAccount/status"] = Mock(
         return_value=httpx2.Response(200, json={"id": str(uuid4())})
     )
     await asaas_connection.update(
         session,
         organization,
         PaymentProviderUpdate(
-            processor=PaymentProcessor.asaas, api_key=SecretStr("$aact_hmlg_test")
+            processor=PaymentProcessor.asaas,
+            api_key=SecretStr("$aact_prod_fake" if live else "$aact_hmlg_test"),
         ),
     )
     connection = await AsaasConnectionRepository.from_session(session).get_active(
         organization.id, asaas_connection.environment
     )
     assert connection is not None
-    kind = getattr(request, "param", "purchase")
+    kind = "purchase" if live else getattr(request, "param", "purchase")
     recurring = kind != "purchase"
     product = await create_product(
         save_fixture,
@@ -93,6 +107,7 @@ async def paid_card(
         payment_processor=PaymentProcessor.asaas,
         status=CheckoutStatus.succeeded,
         payment_processor_metadata={
+            **({"environment": "production"} if live else {}),
             "asaas_customer_id": "cus_test",
             "asaas_payment_id": "pay_test",
         },
@@ -176,14 +191,64 @@ class TestProcessRefund:
     def refund_post(
         self, http_mocks: dict[tuple[str, str], Mock], charge: dict[str, object]
     ) -> Mock:
-        http_mocks["GET", f"{SANDBOX_API_BASE_URL}/payments"] = Mock(
+        base = (
+            PRODUCTION_API_BASE_URL
+            if settings.is_production()
+            else SANDBOX_API_BASE_URL
+        )
+        http_mocks["GET", f"{base}/payments"] = Mock(
             side_effect=lambda _: httpx2.Response(
                 200, json={"totalCount": 1, "data": [charge]}
             )
         )
         post = Mock(return_value=httpx2.Response(200, json={}))
-        http_mocks["POST", f"{SANDBOX_API_BASE_URL}/payments/pay_test/refund"] = post
+        http_mocks["POST", f"{base}/payments/pay_test/refund"] = post
         return post
+
+    @pytest.mark.parametrize("paid_card", ["production"], indirect=True)
+    @pytest.mark.parametrize("amount", [1290, 2990])
+    async def test_production_refund(
+        self,
+        client: httpx2.AsyncClient,
+        session: AsyncSession,
+        amount: int,
+        paid_card: Payment,
+        request_body: dict[str, object],
+        refund_post: Mock,
+        charge: dict[str, object],
+    ) -> None:
+        refund_post.side_effect = httpx2.ReadTimeout("lost response")
+        response = await client.post(
+            "/v1/refunds/",
+            json={**request_body, "amount": amount, "revoke_benefits": False},
+        )
+        assert response.status_code == 201, response.text
+        refund_id = UUID(response.json()["id"])
+        await process_refund(refund_id)
+        assert (
+            json.loads(refund_post.call_args.args[0].content)["value"] == amount / 100
+        )
+        charge["refunds"] = [{"status": "DONE", "value": amount / 100}]
+        if amount == 2990:
+            charge["status"] = "REFUNDED"
+        with pytest.raises(PolarTaskError, match="Unmatched"):
+            await process_refund(refund_id)
+        charge["refunds"] = [
+            {
+                "status": "DONE",
+                "value": amount / 100,
+                "description": f"Polar {refund_id}",
+            }
+        ]
+        await process_refund(refund_id)
+        await process_refund(refund_id)
+        refund_post.assert_called_once()
+        assert paid_card.order_id
+        order = await OrderRepository.from_session(session).get_by_id(
+            paid_card.order_id
+        )
+        assert order is not None
+        assert order.refunded_amount == amount
 
     @pytest.mark.auth(AuthSubjectFixture(subject="organization_second"))
     async def test_other_organization(
@@ -681,6 +746,7 @@ class TestAdjustments:
         assert refunds[0].subscription_id == subscription.id
         assert not refunds[0].revoke_benefits
 
+    @pytest.mark.parametrize("paid_card", ["purchase", "production"], indirect=True)
     @pytest.mark.parametrize("outcome", ["DONE", "REVERSED"])
     async def test_chargeback(
         self,
