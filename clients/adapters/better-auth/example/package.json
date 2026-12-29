@@ -8,8 +8,8 @@
     "start": "next start"
   },
   "dependencies": {
-    "@polar-sh/better-auth": "workspace:*",
-    "@polar-sh/sdk": "1.0.0",
+    "@wura-io/polar-better-auth": "workspace:*",
+    "@wura-io/polar-sdk": "link:../../../../sdk/typescript",
     "better-auth": "1.7.7",
     "better-sqlite3": "^11.10.0",
     "next": "^16.4.6",

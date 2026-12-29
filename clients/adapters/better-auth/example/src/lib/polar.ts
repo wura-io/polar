@@ -1,6 +1,6 @@
-import { createPolarCore } from '@polar-sh/sdk/2026-10'
+import { createPolarCore } from '@wura-io/polar-sdk/2026-10'
 
 export const polarSDK = createPolarCore({
   accessToken: process.env['POLAR_ACCESS_TOKEN'] as string,
-  environment: 'sandbox',
+  baseUrl: process.env['POLAR_API_URL'] as string,
 })

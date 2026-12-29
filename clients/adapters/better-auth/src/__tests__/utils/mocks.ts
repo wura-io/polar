@@ -3,7 +3,7 @@ import {
   type models,
   type Polar,
   type PolarCore,
-} from '@polar-sh/sdk/2026-10'
+} from '@wura-io/polar-sdk/2026-10'
 import type { User } from 'better-auth'
 import { type Mock, vi } from 'vitest'
 
@@ -185,7 +185,6 @@ export const createMockCustomer = (
     name: 'Test Customer',
     billing_name: null,
     billing_address: null,
-    tax_id: null,
     organization_id: 'org-123',
     avatar_url: '',
     created_at: new Date().toISOString(),

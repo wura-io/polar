@@ -3,7 +3,7 @@ import { type MemoryDB, memoryAdapter } from 'better-auth/adapters/memory'
 import { organization } from 'better-auth/plugins'
 import { memberAc } from 'better-auth/plugins/organization/access'
 import { describe, expect, it, vi } from 'vitest'
-import { errors, type models } from '@polar-sh/sdk/2026-10'
+import { errors, type models } from '@wura-io/polar-sdk/2026-10'
 import type {
   PolarOrganizationOptions,
   SelectSeatProductsForMember,
@@ -103,7 +103,6 @@ const createIntegrationHarness = (options: IntegrationHarnessOptions = {}) => {
       name: input.name,
       billing_name: null,
       billing_address: null,
-      tax_id: null,
       organization_id: 'polar-organization',
       deleted_at: null,
       first_user_event_at: null,

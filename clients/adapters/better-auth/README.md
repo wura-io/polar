@@ -1,4 +1,4 @@
-# @polar-sh/better-auth
+# @wura-io/polar-better-auth
 
 A [Better Auth](https://github.com/better-auth/better-auth) plugin for integrating [Polar](https://polar.sh) payments and subscriptions into your authentication flow.
 
@@ -24,8 +24,11 @@ Or read them at [polarsource/agent-toolkit](https://github.com/polarsource/agent
 
 ## Installation
 
+Configure the `@wura-io` scope to use `https://npm.pkg.github.com` and
+authenticate to GitHub Packages with a token that can read the packages.
+
 ```bash
-pnpm add better-auth @polar-sh/better-auth @polar-sh/sdk@1.0.0
+pnpm add better-auth @wura-io/polar-better-auth@1.0.0 @wura-io/polar-sdk@1.0.0
 ```
 
 ## Preparation
@@ -35,6 +38,7 @@ Go to your Polar Organization Settings, and create an Organization Access Token.
 ```bash
 # .env
 POLAR_ACCESS_TOKEN=...
+POLAR_API_URL=...
 ```
 
 ### Configuring BetterAuth Server
@@ -52,15 +56,12 @@ The Polar plugin comes with a handful additional plugins which adds functionalit
 ```typescript
 import { betterAuth } from 'better-auth'
 import { organization } from 'better-auth/plugins'
-import { polar, checkout, portal, webhooks } from '@polar-sh/better-auth'
-import { createPolarCore } from '@polar-sh/sdk/2026-10'
+import { polar, checkout, portal, webhooks } from '@wura-io/polar-better-auth'
+import { createPolarCore } from '@wura-io/polar-sdk/2026-10'
 
 export const polarClient = createPolarCore({
   accessToken: process.env.POLAR_ACCESS_TOKEN,
-  // Use 'sandbox' if you're using the Polar Sandbox environment
-  // Remember that access tokens, products, etc. are completely separated between environments.
-  // Access tokens obtained in Production are for instance not usable in the Sandbox environment.
-  environment: 'sandbox',
+  baseUrl: process.env.POLAR_API_URL!,
 })
 
 export const auth = betterAuth({
@@ -118,7 +119,7 @@ You will be using the BetterAuth Client to interact with the Polar functionaliti
 
 ```typescript
 import { createAuthClient } from 'better-auth/react'
-import { polarClient } from '@polar-sh/better-auth/client'
+import { polarClient } from '@wura-io/polar-better-auth/client'
 import { organizationClient } from 'better-auth/client/plugins'
 
 // This is all that is needed
@@ -132,16 +133,13 @@ export const authClient = createAuthClient({
 
 ```typescript
 import { betterAuth } from 'better-auth'
-import { polar, checkout, portal, webhooks } from '@polar-sh/better-auth'
-import { createPolarCore } from '@polar-sh/sdk/2026-10'
+import { polar, checkout, portal, webhooks } from '@wura-io/polar-better-auth'
+import { createPolarCore } from '@wura-io/polar-sdk/2026-10'
 import { organization } from 'better-auth/plugins'
 
 const polarClient = createPolarCore({
   accessToken: process.env.POLAR_ACCESS_TOKEN,
-  // Use 'sandbox' if you're using the Polar Sandbox environment
-  // Remember that access tokens, products, etc. are completely separated between environments.
-  // Access tokens obtained in Production are for instance not usable in the Sandbox environment.
-  environment: 'sandbox',
+  baseUrl: process.env.POLAR_API_URL!,
 })
 
 const auth = betterAuth({
@@ -194,7 +192,7 @@ The SDK v1 models returned by the state, benefits, subscriptions, orders, and me
 The core client has no service properties such as `customers` or `checkouts`. Import the operation you need and pass the core client to it:
 
 ```typescript
-import { getStateExternalCustomers } from '@polar-sh/sdk/2026-10/services/customers'
+import { getStateExternalCustomers } from '@wura-io/polar-sdk/2026-10/services/customers'
 
 const customerState = await getStateExternalCustomers(polarClient)(userId)
 ```
@@ -284,7 +282,7 @@ The adapter verifies the authenticated user's Better Auth membership before call
 To support checkouts in your app, simply pass the Checkout plugin to the use-property.
 
 ```typescript
-import { polar, checkout } from "@polar-sh/better-auth";
+import { polar, checkout } from "@wura-io/polar-better-auth";
 
 const auth = betterAuth({
     // ... Better Auth config
@@ -463,7 +461,7 @@ Do not send both `organizationId` and `reference_id` when listing subscriptions;
 A plugin which enables customer management of their purchases, orders and subscriptions.
 
 ```typescript
-import { polar, checkout, portal } from "@polar-sh/better-auth";
+import { polar, checkout, portal } from "@wura-io/polar-better-auth";
 
 const auth = betterAuth({
     // ... Better Auth config
@@ -624,7 +622,7 @@ Polar's Usage Based Billing builds entirely on event ingestion. Ingest events fr
 Ingest events with the Polar SDK from the server code that performs the metered work. With `createCustomerOnSignUp: true`, the Polar customer's external ID is the Better Auth user ID:
 
 ```typescript
-import { ingestEvents } from '@polar-sh/sdk/2026-10/services/events'
+import { ingestEvents } from '@wura-io/polar-sdk/2026-10/services/events'
 import { headers } from 'next/headers'
 import { auth, polarClient } from '@/lib/auth'
 
@@ -653,7 +651,7 @@ For organization billing, set `external_customer_id` to the Better Auth organiza
 The Webhooks plugin can be used to capture incoming events from your Polar organization.
 
 ```typescript
-import { polar, webhooks } from "@polar-sh/better-auth";
+import { polar, webhooks } from "@wura-io/polar-better-auth";
 
 const auth = betterAuth({
     // ... Better Auth config

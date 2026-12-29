@@ -1,6 +1,6 @@
 ---
 name: polar-typescript-sdk
-description: Call the Polar API from server-side TypeScript with the versioned createPolar and createPolarCore clients of @polar-sh/sdk. Use when writing or reviewing SDK calls: client configuration, argument and response conventions, pagination, tree-shakable calls, API error handling, webhook signature validation, usage-event ingestion, or migrating an application from the old Polar TypeScript SDK. Setting up Polar and building checkout, portal or entitlement flows is covered by the Polar skills this one points to.
+description: Call the Polar API from server-side TypeScript with the versioned createPolar and createPolarCore clients of @wura-io/polar-sdk. Use when writing or reviewing SDK calls: client configuration, argument and response conventions, pagination, tree-shakable calls, API error handling, webhook signature validation, usage-event ingestion, or migrating an application from the old Polar TypeScript SDK. Setting up Polar and building checkout, portal or entitlement flows is covered by the Polar skills this one points to.
 ---
 
 # Polar TypeScript SDK
@@ -17,7 +17,7 @@ An agent can create the organization and get an access token without a human, wh
 
 ## Inspect the application first
 
-1. Identify the installed `@polar-sh/sdk` version and preserve the API version already selected by the application.
+1. Identify the installed `@wura-io/polar-sdk` version and preserve the API version already selected by the application.
 2. Inspect generated service signatures, model interfaces, response types, and endpoint-specific errors before writing calls.
 3. Use `createPolar` for the full service client. Use `createPolarCore` with individual service functions when bundle size or tree-shaking matters.
 4. Identify whether the access token is scoped to an organization. When the selected token does not imply one, create the client with `createPolar({ ..., organizationId })` or pass `organization_id`, and confirm the required endpoint scopes.
@@ -32,7 +32,7 @@ Read [Migration from the `<1.0.0` SDK](references/migration-from-v0.md) before c
 Keep production and sandbox access tokens separate. Never expose an organization access token in browser, mobile, or other public client code. Pass `environment: "sandbox"` while testing; omit it or pass `environment: "production"` in production.
 
 ```typescript
-import { createPolar } from "@polar-sh/sdk/{{ (ir.versions[-2] | default({})).version }}";
+import { createPolar } from "@wura-io/polar-sdk/{{ (ir.versions[-2] | default({})).version }}";
 
 const accessToken = process.env.POLAR_ACCESS_TOKEN;
 if (!accessToken) {
@@ -52,8 +52,8 @@ Create the client once for a long-running server and reuse it. The TypeScript cl
 For tree-shakable individual functions, create a core client and bind only the operations the application uses:
 
 ```typescript
-import { createPolarCore } from "@polar-sh/sdk/{{ (ir.versions[-2] | default({})).version }}";
-import { getStateExternalCustomers } from "@polar-sh/sdk/{{ (ir.versions[-2] | default({})).version }}/services/customers";
+import { createPolarCore } from "@wura-io/polar-sdk/{{ (ir.versions[-2] | default({})).version }}";
+import { getStateExternalCustomers } from "@wura-io/polar-sdk/{{ (ir.versions[-2] | default({})).version }}/services/customers";
 
 const polarCore = createPolarCore({ accessToken });
 const getCustomerState = getStateExternalCustomers(polarCore);
@@ -96,7 +96,7 @@ Read [Usage-event ingestion](references/usage-events.md) before implementing met
 
 ## Handle API failures intentionally
 
-Handle generated endpoint-specific errors before broad SDK errors. Import base errors from `@polar-sh/sdk` and version-specific endpoint errors from the selected API version's `errors` namespace.
+Handle generated endpoint-specific errors before broad SDK errors. Import base errors from `@wura-io/polar-sdk` and version-specific endpoint errors from the selected API version's `errors` namespace.
 
 - `PolarNetworkError`: retry only when the operation is safe or carries a stable deduplication identifier.
 - `PolarRateLimitError`: apply bounded backoff and honor `retryAfter` when present.

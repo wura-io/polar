@@ -202,7 +202,7 @@ export class ClientBase {
     const headers = new Headers({
       "Content-Type": "application/json",
       "Polar-Version": this.options.version,
-      "User-Agent": "polar-sdk-typescript/1.10.0-beta.1",
+      "User-Agent": "polar-sdk-typescript/1.0.0",
     });
     if (typeof this.options.accessToken === "string") {
       headers.set("Authorization", `Bearer ${this.options.accessToken}`);

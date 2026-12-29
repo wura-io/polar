@@ -66,7 +66,7 @@ class AWS:
                 import boto3
             except ImportError as e:
                 raise ImportError(
-                    "Install polar-sdk[aws] to use AWS workload identity"
+                    "Install {{ 'polar-internal-sdk' if internal else 'wura-polar-sdk' }}[aws] to use AWS workload identity"
                 ) from e
             session = boto3.DEFAULT_SESSION or boto3.Session()
             region = session.region_name or os.getenv("AWS_REGION") or "us-east-1"
@@ -99,7 +99,7 @@ class GCP:
             from google.oauth2.id_token import fetch_id_token
         except ImportError as e:
             raise ImportError(
-                "Install polar-sdk[gcp] to use Google Cloud workload identity"
+                "Install {{ 'polar-internal-sdk' if internal else 'wura-polar-sdk' }}[gcp] to use Google Cloud workload identity"
             ) from e
 
         return fetch_id_token(Request(), audience)
@@ -111,7 +111,7 @@ class Vercel:
             from vercel.oidc import get_vercel_oidc_token
         except ImportError as e:
             raise ImportError(
-                "Install polar-sdk[vercel] to use Vercel workload identity"
+                "Install {{ 'polar-internal-sdk' if internal else 'wura-polar-sdk' }}[vercel] to use Vercel workload identity"
             ) from e
 
         response = httpx2.post(

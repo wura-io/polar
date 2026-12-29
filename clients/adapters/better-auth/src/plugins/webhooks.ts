@@ -1,9 +1,12 @@
-import { getSubscriptions } from '@polar-sh/sdk/2026-10/services/subscriptions'
+import { getSubscriptions } from '@wura-io/polar-sdk/2026-10/services/subscriptions'
 import {
   handleWebhookPayload,
   type WebhooksConfig,
 } from '@polar-sh/adapter-utils'
-import { type PolarCore, webhooks as sdkWebhooks } from '@polar-sh/sdk/2026-10'
+import {
+  type PolarCore,
+  webhooks as sdkWebhooks,
+} from '@wura-io/polar-sdk/2026-10'
 import { APIError, createAuthEndpoint } from 'better-auth/api'
 import { DEFAULT_BETTER_AUTH_CREATOR_ROLE } from '../organization/roles'
 import {
@@ -17,10 +20,23 @@ import type { PolarOptions } from '../types'
 
 type WebhookRootOptions = Pick<PolarOptions, 'experimental_organizationSync'>
 
-export interface WebhooksOptions extends Omit<
-  WebhooksConfig,
-  'webhookSecret' | 'entitlements'
-> {
+type PascalEventName<T extends string> = T extends `${infer Head}.${infer Tail}`
+  ? `${PascalEventName<Head>}${PascalEventName<Tail>}`
+  : T extends `${infer Head}_${infer Tail}`
+    ? `${Capitalize<Head>}${PascalEventName<Tail>}`
+    : Capitalize<T>
+
+type WebhookHandlers = {
+  [
+    Event in sdkWebhooks.WebhookPayload as `on${PascalEventName<Event['type']>}` extends keyof WebhooksConfig
+      ? `on${PascalEventName<Event['type']>}`
+      : never
+  ]?: (payload: Event) => Promise<void>
+} & {
+  onPayload?: (payload: sdkWebhooks.WebhookPayload) => Promise<void>
+}
+
+export interface WebhooksOptions extends WebhookHandlers {
   /**
    * Webhook Secret
    */
@@ -152,10 +168,14 @@ export const webhooks =
               }
             }
 
-            await handleWebhookPayload(event, {
-              webhookSecret: secret,
-              ...eventHandlers,
-            })
+            // The shared dispatcher only routes the verified payload to callbacks.
+            await handleWebhookPayload(
+              event as unknown as Parameters<typeof handleWebhookPayload>[0],
+              {
+                webhookSecret: secret,
+                ...eventHandlers,
+              } as unknown as WebhooksConfig,
+            )
           } catch (e: unknown) {
             if (e instanceof Error) {
               ctx.context.logger.error(

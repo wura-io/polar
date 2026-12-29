@@ -51,8 +51,8 @@ it("uses the memory queue without loading optional Outpost dependencies", () => 
       }
       return next(specifier, context);
     }});
-    const { createPolar } = await import("@polar-sh/sdk/2026-10");
-    const { workloadIdentity } = await import("@polar-sh/sdk/auth");
+    const { createPolar } = await import("@wura-io/polar-sdk/2026-10");
+    const { workloadIdentity } = await import("@wura-io/polar-sdk/auth");
     const polar = createPolar({ accessToken: workloadIdentity({organizationId: "org", provider: () => "id"}) });
     globalThis.fetch = async url => String(url).endsWith("/v1/oauth2/token")
       ? Response.json({ access_token: "token", expires_in: 3600 })

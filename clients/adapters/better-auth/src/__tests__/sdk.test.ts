@@ -1,11 +1,11 @@
-import { createPolarCore } from '@polar-sh/sdk/2026-10'
+import { createPolarCore } from '@wura-io/polar-sdk/2026-10'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ensureTeamCustomer } from '../organization/sync'
 import { portal } from '../plugins/portal'
 
-vi.unmock('@polar-sh/sdk/2026-10/services/customers')
-vi.unmock('@polar-sh/sdk/2026-10/services/customer_sessions')
-vi.unmock('@polar-sh/sdk/2026-10/services/customer_portal/benefit_grants')
+vi.unmock('@wura-io/polar-sdk/2026-10/services/customers')
+vi.unmock('@wura-io/polar-sdk/2026-10/services/customer_sessions')
+vi.unmock('@wura-io/polar-sdk/2026-10/services/customer_portal/benefit_grants')
 
 vi.mock('better-auth/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('better-auth/api')>()),
@@ -71,7 +71,10 @@ describe('SDK transport', () => {
       .mockResolvedValueOnce(Response.json({ token: 'session-token' }))
       .mockResolvedValueOnce(Response.json(benefits))
     vi.stubGlobal('fetch', fetch)
-    const client = createPolarCore({ accessToken: 'organization-token' })
+    const client = createPolarCore({
+      accessToken: 'organization-token',
+      baseUrl: 'https://polar.example.com/api',
+    })
     const endpoints = portal()(client)
 
     const result = await endpoints.benefits({
@@ -85,14 +88,16 @@ describe('SDK transport', () => {
 
     expect(result).toEqual(benefits)
     const [sessionUrl, sessionInit] = fetch.mock.calls[0]!
-    expect(sessionUrl).toBe('https://api.polar.sh/v1/customer-sessions/')
+    expect(sessionUrl).toBe(
+      'https://polar.example.com/api/v1/customer-sessions/',
+    )
     expect(new Headers(sessionInit.headers).get('Authorization')).toBe(
       'Bearer organization-token',
     )
     const [benefitsUrl, benefitsInit] = fetch.mock.calls[1]!
     const url = new URL(benefitsUrl)
     expect(url.origin + url.pathname).toBe(
-      'https://api.polar.sh/v1/customer-portal/benefit-grants/',
+      'https://polar.example.com/api/v1/customer-portal/benefit-grants/',
     )
     expect(url.searchParams.get('page')).toBe('2')
     expect(url.searchParams.get('limit')).toBe('10')

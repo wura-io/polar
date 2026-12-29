@@ -1,6 +1,6 @@
 {
-  "name": "@polar-sh/sdk",
-  "version": "1.10.0-beta.1",
+  "name": "@wura-io/polar-sdk",
+  "version": "1.0.0",
   "description": "Wura fork of the Polar SDK with Asaas sandbox checkout support",
   "keywords": [
     "api",

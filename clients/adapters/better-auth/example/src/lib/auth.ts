@@ -1,4 +1,4 @@
-import { checkout, polar, portal, webhooks } from '@polar-sh/better-auth'
+import { checkout, polar, portal, webhooks } from '@wura-io/polar-better-auth'
 import { betterAuth } from 'better-auth'
 import { organization } from 'better-auth/plugins'
 import Database from 'better-sqlite3'
