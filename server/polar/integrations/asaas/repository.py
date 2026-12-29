@@ -40,6 +40,15 @@ class AsaasConnectionRepository(
             )
         )
 
+    async def webhook_candidates(self, account_id: UUID) -> list[AsaasConnection]:
+        return list(
+            await self.get_all(
+                self.get_base_statement().where(
+                    AsaasConnection.account_id == account_id
+                )
+            )
+        )
+
     async def get_for_checkout(
         self, organization_id: UUID, connection_id: UUID, environment: AsaasEnvironment
     ) -> AsaasConnection | None:

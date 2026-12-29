@@ -1,13 +1,11 @@
-from typing import Literal
+from typing import Literal, overload
 from uuid import UUID, uuid4
 
-import httpx2
 from sqlalchemy.orm import joinedload
 
 from polar.checkout.repository import CheckoutRepository
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest, NotPermitted
-from polar.integrations.asaas.card import SandboxAccountKey
 from polar.kit.utils import utc_now
 from polar.models import (
     AsaasCardToken,
@@ -28,8 +26,8 @@ from polar.postgres import AsyncReadSession, AsyncSession
 from polar.subscription.repository import SubscriptionRepository
 from polar.worker import enqueue_job
 
-from .card import AsaasSandboxCards, valid_buyer_ip
-from .client import AsaasClientError
+from .capture import AsaasCapture, AsaasCardInput, seal_dispatch
+from .card import AsaasAccountKey, AsaasCards, valid_buyer_ip
 from .repository import AsaasCardTokenRepository, AsaasConnectionRepository
 from .service import asaas_connection as asaas_connection_service
 
@@ -47,6 +45,7 @@ class SubscriptionCardService:
         """The caller holds the order's payment lock until settlement."""
         order.payment_processor_metadata = {
             "processor": "asaas",
+            "environment": token.connection.environment.value,
             "intent_status": "processing",
         }
         reference = uuid4()
@@ -87,16 +86,22 @@ class SubscriptionCardService:
         *,
         organization_id: UUID,
         customer_id: UUID,
-        test_card: Literal["visa", "mastercard"],
+        test_card: Literal["visa", "mastercard"] | AsaasCardInput,
         buyer_ip: str,
     ) -> None:
         method = token.payment_method
+        if (token.connection.environment == AsaasEnvironment.production) != isinstance(
+            test_card, AsaasCardInput
+        ):
+            raise NotPermitted("Invalid replacement card environment.")
         if method.method_metadata["brand"] == test_card:
             return
-        cards = AsaasSandboxCards(
+        cards = AsaasCards(
             organization_id,
-            SandboxAccountKey(
-                token.connection.organization_id, await token.connection.get_api_key()
+            AsaasAccountKey(
+                token.connection.organization_id,
+                await token.connection.get_api_key(),
+                token.connection.environment,
             ),
         )
         expiry_year = utc_now().year + 2
@@ -106,28 +111,49 @@ class SubscriptionCardService:
                 != token.asaas_customer_id
             ):
                 raise NotPermitted("Asaas customer mismatch.")
-            card = await cards.tokenize(
-                customer_id=token.asaas_customer_id,
-                test_card=test_card,
-                ip_address=buyer_ip,
-                expiry_year=expiry_year,
+            card = (
+                await cards.tokenize_live(token.asaas_customer_id, test_card, buyer_ip)
+                if isinstance(test_card, AsaasCardInput)
+                else await cards.tokenize(
+                    customer_id=token.asaas_customer_id,
+                    test_card=test_card,
+                    ip_address=buyer_ip,
+                    expiry_year=expiry_year,
+                )
             )
         if card.creditCardToken == await token.get_token():
             raise NotPermitted("The replacement card could not be distinguished.")
         await token.set_token(card.creditCardToken)
         method.method_metadata = {
-            "brand": test_card,
+            "brand": card.creditCardBrand.lower(),
             "last4": card.creditCardNumber,
-            "exp_month": 12,
-            "exp_year": expiry_year,
+            "exp_month": int(test_card.expiry_month)
+            if isinstance(test_card, AsaasCardInput)
+            else 12,
+            "exp_year": int(test_card.expiry_year)
+            if isinstance(test_card, AsaasCardInput)
+            else expiry_year,
         }
 
+    @overload
     async def prepare(
         self,
         session: AsyncSession,
         checkout_id: UUID,
         test_card: Literal["visa", "visa_declined"],
-    ) -> PaymentMethod:
+    ) -> PaymentMethod: ...
+
+    @overload
+    async def prepare(
+        self, session: AsyncSession, checkout_id: UUID, test_card: AsaasCapture
+    ) -> PaymentMethod | None: ...
+
+    async def prepare(
+        self,
+        session: AsyncSession,
+        checkout_id: UUID,
+        test_card: Literal["visa", "visa_declined"] | AsaasCapture,
+    ) -> PaymentMethod | None:
         checkouts = CheckoutRepository.from_session(session)
         checkout = await checkouts.get_by_id(
             checkout_id, options=checkouts.get_eager_options(), for_update=True
@@ -144,8 +170,13 @@ class SubscriptionCardService:
             or checkout.payment_processor != PaymentProcessor.asaas
             or checkout.asaas_connection_id is None
             or checkout.currency != "brl"
-            or not checkout.should_save_payment_method
-            or not checkout.is_payment_setup_required
+            or not (
+                (
+                    checkout.should_save_payment_method
+                    and checkout.is_payment_setup_required
+                )
+                or (checkout.asaas_live and checkout.is_payment_required)
+            )
             or checkout.product_price is None
             or checkout.product_price.amount_type != ProductPriceAmountType.fixed
             or checkout.payment_method_type not in (None, "card")
@@ -164,11 +195,13 @@ class SubscriptionCardService:
             checkout.organization_id, checkout.asaas_connection_id, environment
         )
         if (
-            environment != AsaasEnvironment.sandbox
+            (environment == AsaasEnvironment.production)
+            != isinstance(test_card, AsaasCapture)
+            or checkout.asaas_live != isinstance(test_card, AsaasCapture)
             or connection is None
             or not connection.enabled
         ):
-            raise NotPermitted("Asaas sandbox connection unavailable.")
+            raise NotPermitted("Asaas connection unavailable.")
 
         methods = PaymentMethodRepository.from_session(session)
         tokens = AsaasCardTokenRepository.from_session(session)
@@ -182,26 +215,50 @@ class SubscriptionCardService:
         ip = (checkout.customer_signals or {}).get("ip_address")
         if not isinstance(ip, str) or not valid_buyer_ip(ip):
             raise BadRequest("Missing buyer IP address.")
-        cards = AsaasSandboxCards(
+        cards = AsaasCards(
             checkout.organization_id,
-            SandboxAccountKey(
-                connection.organization_id, await connection.get_api_key()
+            AsaasAccountKey(
+                connection.organization_id,
+                await connection.get_api_key(),
+                connection.environment,
             ),
         )
         expiry_year = utc_now().year + 2
+        expiry_month = 12
         async with cards.client:
-            try:
+            if isinstance(test_card, AsaasCapture):
+                details = test_card.asaas_card
+                customer_id = await cards.customer(checkout.customer.id, card=details)
+                card = await cards.tokenize_live(customer_id, details, ip)
+                expiry_year = int(details.expiry_year)
+                expiry_month = int(details.expiry_month)
+            else:
                 customer_id = await cards.customer(checkout.customer.id)
-            except httpx2.HTTPError, ValueError, KeyError, TypeError:
-                raise AsaasClientError(
-                    "Unable to verify Asaas customer.", 502
-                ) from None
-            card = await cards.tokenize(
-                customer_id=customer_id,
-                test_card=test_card,
-                ip_address=ip,
-                expiry_year=expiry_year,
-            )
+                card = await cards.tokenize(
+                    customer_id=customer_id,
+                    test_card=test_card,
+                    ip_address=ip,
+                    expiry_year=expiry_year,
+                )
+        checkout.payment_processor_metadata = {
+            **checkout.payment_processor_metadata,
+            "asaas_customer_id": customer_id,
+        }
+        if isinstance(test_card, AsaasCapture) and checkout.is_payment_required:
+            checkout.payment_processor_metadata = {
+                **checkout.payment_processor_metadata,
+                "asaas_last4": card.creditCardNumber,
+                "asaas_brand": card.creditCardBrand.lower(),
+                "asaas_dispatch": await seal_dispatch(
+                    checkout,
+                    test_card.device,
+                    None
+                    if checkout.should_save_payment_method
+                    else card.creditCardToken,
+                ),
+            }
+            if not checkout.should_save_payment_method:
+                return None
         method = await methods.create(
             PaymentMethod(
                 processor=PaymentProcessor.asaas,
@@ -211,7 +268,7 @@ class SubscriptionCardService:
                 method_metadata={
                     "last4": card.creditCardNumber,
                     "brand": card.creditCardBrand.lower(),
-                    "exp_month": 12,
+                    "exp_month": expiry_month,
                     "exp_year": expiry_year,
                 },
             ),
@@ -221,10 +278,6 @@ class SubscriptionCardService:
             payment_method=method, connection=connection, asaas_customer_id=customer_id
         )
         await saved.set_token(card.creditCardToken)
-        checkout.payment_processor_metadata = {
-            **checkout.payment_processor_metadata,
-            "asaas_customer_id": customer_id,
-        }
         await tokens.create(saved, flush=True)
         return method
 
@@ -236,11 +289,7 @@ class SubscriptionCardService:
         method: PaymentMethod | None,
     ) -> PaymentMethod:
         if (
-            await asaas_connection_service.environment_for(
-                session, checkout.organization_id
-            )
-            != AsaasEnvironment.sandbox
-            or checkout.currency != "brl"
+            checkout.currency != "brl"
             or checkout.is_payment_required != (payment is not None)
             or (
                 payment is not None
@@ -259,7 +308,11 @@ class SubscriptionCardService:
         ):
             raise NotPermitted("Asaas subscription payment mismatch.")
         saved = await AsaasCardTokenRepository.from_session(session).get_for_checkout(
-            checkout, AsaasEnvironment.sandbox, reconcile=payment is not None
+            checkout,
+            await asaas_connection_service.environment_for(
+                session, checkout.organization_id
+            ),
+            reconcile=payment is not None,
         )
         if saved is None or (method is not None and saved.id != method.id):
             raise NotPermitted("Asaas checkout card mismatch.")
@@ -303,14 +356,11 @@ class SubscriptionCardService:
             or subscription.checkout.payment_processor != PaymentProcessor.asaas
             or subscription.checkout.customer_id != subscription.customer_id
             or subscription.checkout.organization_id != subscription.organization_id
-            or await asaas_connection_service.environment_for(
-                session, subscription.organization_id
-            )
-            != AsaasEnvironment.sandbox
         ):
             raise NotPermitted("Subscription is not eligible for an Asaas card.")
         token = await AsaasCardTokenRepository.from_session(session).get_for_checkout(
-            subscription.checkout, AsaasEnvironment.sandbox
+            subscription.checkout,
+            await asaas_connection_service.environment_for(session, organization_id),
         )
         if token is None or token.id != subscription.payment_method_id:
             raise NotPermitted("Asaas subscription card unavailable.")

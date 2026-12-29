@@ -15,6 +15,7 @@ from polar.auth.models import AuthSubject
 from polar.checkout.schemas import (
     CheckoutConfirm,
     CheckoutConfirmAsaas,
+    CheckoutConfirmAsaasProduction,
     CheckoutConfirmStripe,
     CheckoutProductsCreate,
     CheckoutPublic,
@@ -27,7 +28,14 @@ from polar.config import Environment, settings
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.exceptions import NotPermitted
 from polar.external_event.service import external_event as external_event_service
-from polar.integrations.asaas.client import SANDBOX_API_BASE_URL, AsaasClientError
+from polar.integrations.asaas.capture import AsaasCardInput, AsaasDevice
+from polar.integrations.asaas.challenge import consume_renewal_challenge
+from polar.integrations.asaas.client import (
+    PRODUCTION_API_BASE_URL,
+    SANDBOX_API_BASE_URL,
+    AsaasClientError,
+)
+from polar.integrations.asaas.renewal import request_renewal
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
 from polar.integrations.asaas.tasks import initial_payment, payment_webhook, renewal
@@ -53,6 +61,27 @@ from polar.version import V2027_01
 from polar.worker import RedisMiddleware, SQLAlchemyMiddleware
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import create_checkout_link, create_product
+
+CARD = {
+    "holder_name": "Synthetic Holder",
+    "number": "4111111111111111",
+    "expiry_month": "07",
+    "expiry_year": "2035",
+    "ccv": "834",
+    "email": "synthetic-holder@example.invalid",
+    "cpf_cnpj": "12345678901",
+    "postal_code": "01234567",
+    "address_number": "44",
+    "phone": "11912345678",
+}
+DEVICE = {
+    "colorDepth": 24,
+    "screenHeight": 900,
+    "screenWidth": 1440,
+    "timeZoneOffset": -3,
+    "language": "pt-BR",
+    "userAgent": "Fictitious browser",
+}
 
 
 @pytest.mark.anyio
@@ -179,6 +208,15 @@ class TestAsaasCheckout:
         save_fixture: SaveFixture,
         http_mocks: dict[tuple[str, str], Mock],
     ) -> tuple[Checkout, CheckoutConfirmAsaas, dict[str, object]]:
+        live = scenario.startswith(("production", "automatic_production"))
+        url = PRODUCTION_API_BASE_URL if live else SANDBOX_API_BASE_URL
+        if live:
+            mocker.patch(
+                "polar.kit.encryption.get_key_provider", return_value=get_key_provider()
+            )
+            mocker.patch.object(settings, "ENV", Environment.production)
+            mocker.patch.object(settings, "BASE_URL", "https://api.example.invalid")
+            organization.default_presentment_currency = PresentmentCurrency.brl
         if scenario == "automatic_sandbox":
             mocker.patch(
                 "polar.kit.encryption.get_key_provider", return_value=get_key_provider()
@@ -190,20 +228,21 @@ class TestAsaasCheckout:
             assert sandbox is not None
             sandbox.default_presentment_currency = PresentmentCurrency.brl
             organization = sandbox
-        http_mocks["GET", f"{SANDBOX_API_BASE_URL}/myAccount/status"] = Mock(
+        http_mocks["GET", f"{url}/myAccount/status"] = Mock(
             return_value=httpx2.Response(200, json={"id": str(uuid4())})
         )
         await asaas_connection.update(
             session,
             organization,
             PaymentProviderUpdate(
-                processor=PaymentProcessor.asaas, api_key=SecretStr("$aact_hmlg_test")
+                processor=PaymentProcessor.asaas,
+                api_key=SecretStr("$aact_prod_fake" if live else "$aact_hmlg_test"),
             ),
         )
-        trial = scenario in {"trial", "automatic_trial"}
+        trial = scenario in {"trial", "automatic_trial", "automatic_production_trial"}
         automatic = scenario.startswith("automatic")
         manual = scenario.startswith("manual") or scenario == "trial"
-        if automatic:
+        if automatic and not live:
             mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
         elif manual:
             mocker.patch.object(settings, "ASAAS_LOCAL_MANUAL_RENEWALS", True)
@@ -219,7 +258,7 @@ class TestAsaasCheckout:
             trial_interval_count=7 if trial else None,
             prices=[(2990, "brl")],
         )
-        if scenario == "automatic_sandbox":
+        if scenario == "automatic_sandbox" or live:
             link = await create_checkout_link(save_fixture, products=[product])
             checkout = await checkout_service.checkout_link_create(session, link)
             session.expunge_all()
@@ -239,7 +278,9 @@ class TestAsaasCheckout:
         assert checkout.payment_method_types == (
             [] if scenario == "recurring" else ["card"]
         )
-        assert not checkout.payment_processor_metadata
+        assert checkout.payment_processor_metadata == (
+            {"environment": "production"} if live else {}
+        )
         confirm = CheckoutConfirmAsaas.model_validate(
             {
                 "customer_email": "buyer@example.com",
@@ -254,7 +295,6 @@ class TestAsaasCheckout:
                 "asaas_test_card": "visa_declined" if scenario == "decline" else "visa",
             }
         )
-        url = SANDBOX_API_BASE_URL
         http_mocks["GET", f"{url}/customers"] = Mock(
             return_value=httpx2.Response(200, json={"data": []})
         )
@@ -276,9 +316,210 @@ class TestAsaasCheckout:
             "externalReference": str(checkout.id),
             "customer": "cus_test",
             "billingType": "CREDIT_CARD",
-            "creditCard": {"creditCardNumber": "2220", "creditCardBrand": "VISA"},
+            "creditCard": {
+                "creditCardNumber": "1111" if live else "2220",
+                "creditCardBrand": "VISA",
+            },
         }
         return checkout, confirm, charge
+
+    @pytest.mark.api_version(V2027_01)
+    @pytest.mark.auth
+    @pytest.mark.parametrize(
+        "scenario",
+        [
+            "production",
+            "production_timeout",
+            "production_challenge",
+            "production_decline",
+            "production_denied",
+            "production_payment_denied",
+            "production_token_timeout",
+        ],
+    )
+    async def test_production_capture(
+        self,
+        scenario: str,
+        session: AsyncSession,
+        client: httpx2.AsyncClient,
+        card_checkout: tuple[Checkout, CheckoutConfirmAsaas, dict[str, object]],
+        http_mocks: dict[tuple[str, str], Mock],
+        mocker: MockerFixture,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        checkout, sandbox, charge = card_checkout
+        base = PRODUCTION_API_BASE_URL
+        path = f"https://test/v1/checkouts/client/{checkout.client_secret}"
+        body = {
+            **sandbox.model_dump(mode="json", exclude={"asaas_test_card"}),
+            "asaas_card": CARD,
+            "device": DEVICE,
+        }
+        assert (
+            await client.post(f"{path}/confirm", json=sandbox.model_dump(mode="json"))
+        ).status_code == 403
+        capture = f"{path}/confirm-asaas"
+        malformed = await client.post(
+            capture, content=CARD["number"], headers={"content-type": "text/plain"}
+        )
+        assert malformed.status_code in {400, 422}
+        assert CARD["number"] not in malformed.text
+        invalid_json = await client.post(
+            capture,
+            content='{"asaas_card": "sensitive"',
+            headers={"content-type": "application/json"},
+        )
+        assert invalid_json.status_code == 422
+        assert "sensitive" not in invalid_json.text
+        untrusted = await client.post(
+            capture, json=body, headers={"X-Forwarded-For": "8.8.8.8"}
+        )
+        assert untrusted.status_code == 400
+        mocker.patch(
+            "polar.integrations.asaas.capture.get_ip_address", return_value="8.8.8.8"
+        )
+        for invalid in (
+            {"ccv": "invalid-sensitive-value"},
+            {"number": "4539656048392220"},
+        ):
+            response = await client.post(
+                capture, json={**body, "asaas_card": {**CARD, **invalid}}
+            )
+            assert response.status_code == 400
+            assert CARD["number"] not in response.text
+            assert CARD["cpf_cnpj"] not in response.text
+            assert "invalid-sensitive-value" not in response.text
+        assert (
+            await client.post(capture.replace("https:", "http:"), json=body)
+        ).status_code == 400
+        http_mocks["POST", f"{base}/customers"].assert_not_called()
+        token = "sensitive-reusable-test-token"
+        tokenize = http_mocks["POST", f"{base}/creditCard/tokenizeCreditCard"] = Mock(
+            side_effect=httpx2.ReadTimeout(CARD["number"])
+            if scenario == "production_token_timeout"
+            else None,
+            return_value=httpx2.Response(
+                403 if scenario == "production_denied" else 200,
+                json={
+                    "creditCardNumber": "1111",
+                    "creditCardBrand": "VISA",
+                    "creditCardToken": token,
+                },
+            ),
+        )
+        lookup = http_mocks["GET", f"{base}/payments"] = Mock(
+            return_value=httpx2.Response(200, json={"totalCount": 0, "data": []})
+        )
+        challenge = "https://issuer.example.invalid/auth?secret=private"
+        result = (
+            {**charge, "status": "PENDING", "threeDSecureChallengeUrl": challenge}
+            if scenario == "production_challenge"
+            else charge
+        )
+        post = http_mocks["POST", f"{base}/payments"] = Mock(
+            return_value=httpx2.Response(
+                400
+                if scenario == "production_decline"
+                else 403
+                if scenario == "production_payment_denied"
+                else 200,
+                json=result,
+            ),
+            side_effect=httpx2.ReadTimeout("lost")
+            if scenario == "production_timeout"
+            else None,
+        )
+        enqueue = mocker.patch("polar.checkout.service.enqueue_job")
+        response = await client.post(capture, json=body)
+        assert response.status_code == (
+            400
+            if scenario in {"production_denied", "production_token_timeout"}
+            else 200
+        ), response.text
+        tokenize.assert_called_once()
+        request = tokenize.call_args.args[0]
+        assert request.headers["access_token"] == "$aact_prod_fake"
+        payload = json.loads(request.content)
+        assert payload["creditCard"]["number"] == CARD["number"]
+        assert payload["creditCardHolderInfo"]["cpfCnpj"] == CARD["cpf_cnpj"]
+        assert payload["remoteIp"] == "8.8.8.8"
+        for secret in (
+            token,
+            CARD["number"],
+            CARD["cpf_cnpj"],
+            CARD["holder_name"],
+            CARD["phone"],
+        ):
+            assert (
+                secret not in response.text + str(enqueue.call_args_list) + caplog.text
+            )
+        post.assert_not_called()
+        if scenario == "production_token_timeout":
+            assert "Unable to tokenize" in response.text
+            return
+        if scenario == "production_denied":
+            assert "permissions" in response.text
+            return
+        assert response.json()["payment_processor_metadata"] == {
+            "environment": "production"
+        }
+        checkout = await checkout_service.get_by_client_secret(
+            session, checkout.client_secret
+        )
+        for secret in (token, CARD["number"], CARD["cpf_cnpj"], CARD["holder_name"]):
+            assert secret not in str(checkout.payment_processor_metadata)
+        assert (await client.post(capture, json=body)).status_code != 200
+        tokenize.assert_called_once()
+        await initial_payment(checkout.id)
+        post.assert_called_once()
+        sent = json.loads(post.call_args.args[0].content)
+        assert sent["creditCardToken"] == token
+        assert "creditCard" not in sent
+        assert sent["deviceInfo"] == {**DEVICE, "remoteIp": "8.8.8.8"}
+        assert (
+            sent["threeDSecure"]["callbackUrl"]
+            == "https://api.example.invalid/v1/integrations/asaas/card-return"
+        )
+        assert sent["value"] == 29.9
+        orders = OrderRepository.from_session(session)
+        assert await orders.get_earliest_by_checkout_id(checkout.id) is None
+        if scenario in {"production_decline", "production_payment_denied"}:
+            await initial_payment(checkout.id)
+            post.assert_called_once()
+            failed = (await client.get(path)).json()
+            assert failed["status"] == "failed"
+            if scenario == "production_payment_denied":
+                assert (
+                    failed["payment_processor_metadata"]["payment_error"]
+                    == "provider_unavailable"
+                )
+            return
+        if scenario == "production_challenge":
+            redirect = await client.get(
+                f"{path}/card-challenge", follow_redirects=False
+            )
+            assert redirect.headers["location"] == challenge
+            assert (await client.get(f"{path}/card-challenge")).status_code == 404
+            assert (
+                await client.get("/v1/integrations/asaas/card-return")
+            ).status_code == 200
+            assert await orders.get_earliest_by_checkout_id(checkout.id) is None
+        lookup.return_value = httpx2.Response(
+            200, json={"totalCount": 1, "data": [charge]}
+        )
+        await initial_payment(checkout.id)
+        await initial_payment(checkout.id)
+        post.assert_called_once()
+        order = await orders.get_earliest_by_checkout_id(checkout.id)
+        assert order is not None
+        assert order.paid
+        assert order.invoice_number
+        assert (
+            len(
+                await PaymentRepository.from_session(session).get_all_by_order(order.id)
+            )
+            == 1
+        )
 
     @pytest.mark.auth
     @pytest.mark.parametrize(
@@ -411,6 +652,9 @@ class TestAsaasCheckout:
             "automatic",
             "automatic_trial",
             "automatic_sandbox",
+            "automatic_production",
+            "automatic_production_recovery",
+            "automatic_production_trial",
         ],
     )
     async def test_local_subscription(
@@ -423,13 +667,25 @@ class TestAsaasCheckout:
         http_mocks: dict[tuple[str, str], Mock],
         redis: Redis,
     ) -> None:
-        checkout, confirm, charge = card_checkout
+        checkout, fixture, charge = card_checkout
+        live = scenario.startswith("automatic_production")
+        confirm: CheckoutConfirmAsaasProduction | CheckoutConfirmAsaas = (
+            CheckoutConfirmAsaasProduction.model_validate(
+                {
+                    **fixture.model_dump(exclude={"asaas_test_card"}),
+                    "asaas_card": CARD,
+                    "device": DEVICE,
+                }
+            )
+            if live
+            else fixture
+        )
         automatic = scenario.startswith("automatic")
-        trial = scenario in {"trial", "automatic_trial"}
+        trial = scenario in {"trial", "automatic_trial", "automatic_production_trial"}
         if scenario == "automatic_sandbox":
             assert checkout.environment == "sandbox"
             assert checkout.supports_asaas_card
-        elif automatic:
+        elif automatic and not live:
             production = mocker.patch.object(settings, "ENV", Environment.production)
             assert not checkout.supports_asaas_card
             mocker.stop(production)
@@ -444,7 +700,7 @@ class TestAsaasCheckout:
                 )
             confirm.asaas_auto_renew = True
         orders = OrderRepository.from_session(session)
-        url = SANDBOX_API_BASE_URL
+        url = PRODUCTION_API_BASE_URL if live else SANDBOX_API_BASE_URL
         missing = {"totalCount": 0, "data": []}
         lookups = [
             httpx2.Response(200, json=missing),
@@ -460,7 +716,7 @@ class TestAsaasCheckout:
             return_value=httpx2.Response(
                 200,
                 json={
-                    "creditCardNumber": "2220",
+                    "creditCardNumber": "1111" if live else "2220",
                     "creditCardBrand": "VISA",
                     "creditCardToken": "fictitious-card",
                 },
@@ -476,7 +732,9 @@ class TestAsaasCheckout:
         assert (
             CheckoutPublic.model_validate(checkout).status == CheckoutStatus.confirmed
         )
-        assert not CheckoutPublic.model_validate(checkout).payment_processor_metadata
+        assert CheckoutPublic.model_validate(checkout).payment_processor_metadata == (
+            {"environment": "production"} if live else {}
+        )
         assert "fictitious-card" not in str(checkout.payment_processor_metadata)
         mocker.patch.object(
             SQLAlchemyMiddleware,
@@ -621,6 +879,17 @@ class TestAsaasCheckout:
         pay = http_mocks["POST", f"{url}/payments/pay_next/payWithCreditCard"] = Mock(
             return_value=httpx2.Response(200, json=settled)
         )
+        recovery = scenario == "automatic_production_recovery"
+        issuer = "https://issuer.example.invalid/auth?secret=one-use"
+        challenge = httpx2.Response(
+            200, json={**pending, "threeDSecureChallengeUrl": issuer}
+        )
+        if recovery:
+            pay.return_value = httpx2.Response(
+                400, json={"errors": [{"code": "invalid_creditCard"}]}
+            )
+        elif live and trial:
+            pay.return_value = challenge
         await renewal(attempt.id)
         lookup.return_value = httpx2.Response(
             200, json={"totalCount": 1, "data": [pending]}
@@ -629,6 +898,59 @@ class TestAsaasCheckout:
         assert json.loads(pay.call_args.args[0].content) == {
             "creditCardToken": "fictitious-card"
         }
+        if recovery:
+            await renewal(attempt.id)
+            await session.refresh(checkout, ["status", "payment_processor_metadata"])
+            await session.refresh(subscription)
+            orders = OrderRepository.from_session(session)
+            failed_invoice = await orders.get_by_id(
+                invoice.id, options=orders.get_eager_options()
+            )
+            assert failed_invoice is not None
+            await session.refresh(
+                failed_invoice,
+                ["status", "payment_lock_acquired_at", "payment_processor_metadata"],
+            )
+            assert not failed_invoice.paid
+            assert (
+                failed_invoice.payment_processor_metadata["environment"] == "production"
+            )
+            new_card = {"creditCardNumber": "4444", "creditCardBrand": "MASTERCARD"}
+            tokenize.return_value = httpx2.Response(
+                200, json={**new_card, "creditCardToken": "replaced-secret"}
+            )
+            attempt = await request_renewal(
+                session,
+                redis,
+                failed_invoice,
+                buyer_ip="192.0.2.9",
+                card=AsaasCardInput.model_validate(
+                    {**CARD, "number": "5555555555554444"}
+                ),
+                device=AsaasDevice.model_validate(DEVICE),
+            )
+            await session.flush()
+            assert attempt.asaas_payment_id == "pay_next"
+            pay.return_value = challenge
+            await renewal(attempt.id)
+            payment_body = json.loads(pay.call_args.args[0].content)
+            assert payment_body["deviceInfo"]["remoteIp"] == "192.0.2.9"
+            assert payment_body["creditCardToken"] == "replaced-secret"
+            settled["creditCard"] = new_card
+        if live and (trial or recovery):
+            await session.refresh(attempt)
+            await session.refresh(invoice)
+            assert (
+                invoice.payment_processor_metadata["intent_next_action_type"]
+                == "card_challenge"
+            )
+            assert issuer not in str(invoice.payment_processor_metadata)
+            assert issuer not in str(attempt.processor_metadata)
+            assert await consume_renewal_challenge(redis, invoice, attempt) == issuer
+            assert not invoice.paid
+            await session.flush()
+            with pytest.raises(Retry):
+                await renewal(attempt.id)
         lookup.return_value = httpx2.Response(
             200, json={"totalCount": 1, "data": [settled]}
         )
@@ -643,9 +965,12 @@ class TestAsaasCheckout:
         assert attempt.organization_id == checkout.organization_id
         assert subscription.status == SubscriptionStatus.active
         assert subscription.current_period_start == period_end
-        assert len(await payments.get_all_by_order(invoice.id)) == 1
+        await session.refresh(attempt)
+        attempts = await payments.get_all_by_order(invoice.id)
+        assert len(attempts) == (2 if recovery else 1)
+        assert sum(p.is_succeeded for p in attempts) == 1
         create.assert_called_once()
-        pay.assert_called_once()
+        assert pay.call_count == (2 if recovery else 1)
 
     @pytest.mark.auth
     @pytest.mark.parametrize(

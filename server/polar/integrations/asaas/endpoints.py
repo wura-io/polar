@@ -1,6 +1,7 @@
 from typing import Any
 
 from fastapi import Depends, Request
+from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 
 from polar.authz.dependencies import AuthorizeProviderRead, AuthorizeProviderWrite
@@ -83,6 +84,17 @@ async def update_payment_providers(
     session: AsyncSession = Depends(get_db_session),
 ) -> PaymentProviderSettings:
     return await asaas_connection_service.update(session, authz.organization, data)
+
+
+@webhook_router.get("/card-return", response_class=HTMLResponse)
+async def card_return() -> HTMLResponse:
+    # The original tab polls the verified payment. Never accept a result from the browser.
+    return HTMLResponse(
+        '<!doctype html><html lang="pt-BR"><meta charset="utf-8">'
+        "<title>Asaas</title><p>Volte à aba de pagamento para consultar o resultado.</p>"
+        "<script>window.close()</script></html>",
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
 
 
 @webhook_router.post(

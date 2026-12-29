@@ -19,7 +19,8 @@ _SANDBOX_PAYMENTS = """Paid checkout requires the organization's own sandbox pro
 connection. For supported BRL purchases use the Asaas test card selector. No real money moves."""
 
 _PRODUCTION_PAYMENTS = Template("""Your organization sells directly to its customers. A paid
-checkout requires a supported provider connected to the organization. Asaas cards are sandbox only.
+checkout requires a supported provider connected to the organization. For Asaas cards, send buyers
+to the native BRL checkout. Never collect card details in the application or agent.
 Check the organization's settings in `${dashboard_url}` before offering paid products.""")
 
 _GOING_LIVE = """## Step 6: Go live

@@ -8,8 +8,10 @@ from sqlalchemy.orm import joinedload
 from polar.config import settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import NotPermitted, PolarTaskError
+from polar.kit.encryption import EncryptedString
 from polar.kit.utils import utc_now
 from polar.models import Checkout, Order, Organization, Payment, Subscription
+from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.checkout import CheckoutStatus
 from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
@@ -28,13 +30,16 @@ from polar.subscription.service import SubscriptionUpdateContext
 from polar.subscription.service import subscription as subscription_service
 from polar.worker import SQLAlchemyMiddleware, enqueue_job
 
+from .capture import AsaasCardInput, AsaasDevice
 from .card import (
     CAPTURE_FAILURE_EVENTS,
+    AsaasAccessDenied,
     AsaasCardDeclined,
+    AsaasCards,
     AsaasPayment,
-    AsaasSandboxCards,
     valid_buyer_ip,
 )
+from .challenge import record_renewal_challenge
 from .reconciliation import (
     check_adjustment_visibility,
     reconcile_adjustments,
@@ -46,7 +51,7 @@ from .subscription_card import subscription_card as subscription_card_service
 
 
 async def verified_subscription_charge(
-    cards: AsaasSandboxCards,
+    cards: AsaasCards,
     attempt: Payment,
     customer_id: str,
     provider_id: str | None,
@@ -69,6 +74,8 @@ async def request_renewal(
     *,
     buyer_ip: str | None,
     replacement: Literal["visa", "mastercard"] | None = None,
+    card: AsaasCardInput | None = None,
+    device: AsaasDevice | None = None,
 ) -> Payment:
     if (
         not buyer_ip
@@ -118,7 +125,15 @@ async def request_renewal(
             organization_id=order.organization_id,
             customer_id=order.customer_id,
         )
-        if replacement is not None:
+        live = token.connection.environment == AsaasEnvironment.production
+        if (
+            live != (device is not None)
+            or (live and replacement)
+            or (not live and card)
+        ):
+            raise NotPermitted("Card details do not match the Asaas environment.")
+        new_card = card or replacement
+        if new_card is not None:
             if await payments.has_pending_asaas_subscription_payment(
                 order.subscription_id
             ):
@@ -127,7 +142,7 @@ async def request_renewal(
                 token,
                 organization_id=order.organization_id,
                 customer_id=order.customer_id,
-                test_card=replacement,
+                test_card=new_card,
                 buyer_ip=buyer_ip,
             )
         previous = await payments.get_latest_for_order(order.id)
@@ -153,7 +168,28 @@ async def request_renewal(
             }
         # Never put the device IP in the task payload or payment metadata.
         await redis.set(f"asaas:buyer:{attempt.id}", buyer_ip, ex=120)
+        if device:
+            encrypted = await EncryptedString.encrypt(
+                device.model_dump_json(), context=_device_context(attempt)
+            )
+            await redis.set(
+                f"asaas:device:{attempt.id}", encrypted.encrypted_value, ex=120
+            )
         return attempt
+
+
+def _device_context(attempt: Payment) -> dict[str, str]:
+    return {"table": "payments", "column": "asaas_device", "id": str(attempt.id)}
+
+
+async def _device(redis: Redis, attempt: Payment) -> AsaasDevice | None:
+    value = await redis.get(f"asaas:device:{attempt.id}")
+    if not value:
+        return None
+    encrypted = EncryptedString(
+        value.decode() if isinstance(value, bytes) else value, _device_context(attempt)
+    )
+    return AsaasDevice.model_validate_json(await encrypted.decrypt())
 
 
 async def _fail_renewal(
@@ -168,6 +204,7 @@ async def _fail_renewal(
     attempt.decline_reason = reason
     order.payment_processor_metadata = {
         "processor": "asaas",
+        "environment": order.payment_processor_metadata.get("environment", "sandbox"),
         "intent_status": "requires_payment_method",
     }
     if pending is not None:
@@ -235,11 +272,19 @@ async def _dispatch_two_step(
         ],
         with_for_update=True,
     )
+    authentication = None
     if attempt.trigger == PaymentTrigger.retry_customer:
         deadline = subscription.past_due_deadline
+        raw_ip = await redis.get(f"asaas:buyer:{attempt.id}")
+        ip = raw_ip.decode("ascii") if isinstance(raw_ip, bytes) else raw_ip
+        if checkout.asaas_live and ip:
+            device = await _device(redis, attempt)
+            if device is not None:
+                authentication = device.authentication(ip)
         authorized = (
             charge is not None
-            and bool(await redis.get(f"asaas:buyer:{attempt.id}"))
+            and valid_buyer_ip(ip)
+            and (not checkout.asaas_live or authentication is not None)
             and subscription.billable
             and (deadline is None or deadline > utc_now())
         )
@@ -279,7 +324,7 @@ async def _dispatch_two_step(
     ):
         raise PolarTaskError("Asaas renewal card changed")
     key = await asaas_connection_service.get_checkout_key(session, checkout)
-    cards = AsaasSandboxCards(order.organization_id, key)
+    cards = AsaasCards(order.organization_id, key)
     async with cards.client:
         if await cards.customer(order.customer_id, create=False) != customer_id:
             raise PolarTaskError("Asaas renewal customer mismatch")
@@ -295,13 +340,22 @@ async def _dispatch_two_step(
                 created = await cards.create_pending(
                     attempt.id, customer_id, attempt.amount
                 )
-            except AsaasCardDeclined:
-                await _fail_renewal(session, order, attempt, "asaas_creation_rejected")
+            except (AsaasCardDeclined, AsaasAccessDenied) as exc:
+                await _fail_renewal(
+                    session,
+                    order,
+                    attempt,
+                    "asaas_access_denied"
+                    if isinstance(exc, AsaasAccessDenied)
+                    else "asaas_creation_rejected",
+                )
                 return
             if created is not None:
                 attempt.processor_id = Payment.asaas_key(
                     checkout.asaas_connection_id, created.id
                 )
+                if cards.live and created.threeDSecureChallengeUrl is not None:
+                    await record_renewal_challenge(redis, order, attempt, created)
         else:
             secret = await token.get_token()
             # A pending charge after a lost debit response is not a new authorization.
@@ -311,12 +365,22 @@ async def _dispatch_two_step(
                 ):
                     raise Retry()
             try:
-                await cards.pay_pending(charge, secret)
-            except AsaasCardDeclined:
+                result = await cards.pay_pending(
+                    charge, secret, authentication=authentication
+                )
+                if (
+                    cards.live
+                    and result is not None
+                    and result.threeDSecureChallengeUrl is not None
+                ):
+                    await session.refresh(attempt)
+                    await record_renewal_challenge(redis, order, attempt, result)
+            except (AsaasCardDeclined, AsaasAccessDenied) as exc:
                 await session.refresh(attempt)
                 attempt.processor_metadata = {
                     **attempt.processor_metadata,
                     "debit_refused": True,
+                    "access_denied": isinstance(exc, AsaasAccessDenied),
                 }
     enqueue_job("asaas.renewal", attempt.id, delay=5000)
 
@@ -432,8 +496,10 @@ async def process_renewal(
     if requested:
         raw_ip = await redis.get(f"asaas:buyer:{reference}")
         buyer_ip = raw_ip.decode("ascii") if isinstance(raw_ip, bytes) else raw_ip
+        device = await _device(redis, attempt) if checkout.asaas_live else None
         if (
             not buyer_ip
+            or (checkout.asaas_live and device is None)
             or not order.organization.can_renew_subscriptions
             or not order.subscription.billable
             or order.subscription.ended_at is not None
@@ -451,7 +517,7 @@ async def process_renewal(
     key = await asaas_connection_service.get_checkout_key(
         session, checkout, reconcile=not requested
     )
-    cards = AsaasSandboxCards(order.organization_id, key)
+    cards = AsaasCards(order.organization_id, key)
     async with cards.client:
         if requested:
             assert buyer_ip
@@ -471,14 +537,24 @@ async def process_renewal(
                     amount=attempt.amount,
                     token=secret,
                     ip_address=buyer_ip,
+                    device=device,
                 )
-            except AsaasCardDeclined:
-                await _fail_renewal(session, order, attempt, "asaas_card_declined")
+            except (AsaasCardDeclined, AsaasAccessDenied) as exc:
+                await _fail_renewal(
+                    session,
+                    order,
+                    attempt,
+                    "asaas_access_denied"
+                    if isinstance(exc, AsaasAccessDenied)
+                    else "asaas_card_declined",
+                )
                 return
             if accepted is not None:
                 attempt.processor_id = Payment.asaas_key(
                     checkout.asaas_connection_id, accepted.id
                 )
+                if cards.live:
+                    await record_renewal_challenge(redis, order, attempt, accepted)
             enqueue_job("asaas.renewal", attempt.id, delay=5000)
             return
 
@@ -511,18 +587,36 @@ async def process_renewal(
         and (not automatic or attempt.processor_metadata.get("debit_submitted"))
         and charge.status in {"PENDING", "OVERDUE"}
     ):
-        await _fail_renewal(
-            session, order, attempt, "asaas_card_declined", pending=charge
+        reason = (
+            "asaas_authentication_failed"
+            if event_type == "PAYMENT_CREDIT_CARD_THREE_D_SECURE_CHALLENGE_FAILED"
+            else "asaas_card_declined"
         )
+        await _fail_renewal(session, order, attempt, reason, pending=charge)
         return
     if charge.threeDSecureChallengeUrl is not None:
         # A challenge is neither authorization to debit nor proof of capture.
+        if cards.live and not attempt.processor_metadata.get("challenge_issued"):
+            attempt.processor_id = Payment.asaas_key(
+                checkout.asaas_connection_id, charge.id
+            )
+            if await record_renewal_challenge(redis, order, attempt, charge):
+                enqueue_job("asaas.renewal", attempt.id, delay=5000)
+                return
         raise Retry()
     if (automatic or original) and charge.status in {"PENDING", "OVERDUE"}:
+        if attempt.processor_metadata.get("challenge_issued"):
+            raise Retry()
         if attempt.processor_metadata.get("debit_submitted"):
             if attempt.processor_metadata.get("debit_refused"):
                 await _fail_renewal(
-                    session, order, attempt, "asaas_card_declined", pending=charge
+                    session,
+                    order,
+                    attempt,
+                    "asaas_access_denied"
+                    if attempt.processor_metadata.get("access_denied")
+                    else "asaas_card_declined",
+                    pending=charge,
                 )
                 return
             raise Retry()
@@ -549,6 +643,7 @@ async def process_renewal(
         attempt.confirmed_at = occurred_at
     order.payment_processor_metadata = {
         "processor": "asaas",
+        "environment": order.payment_processor_metadata.get("environment", "sandbox"),
         "intent_status": "succeeded",
     }
     record_settlement(attempt, charge)

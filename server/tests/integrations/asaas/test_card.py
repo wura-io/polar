@@ -6,8 +6,9 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from polar.integrations.asaas.card import AsaasSandboxCards
+from polar.integrations.asaas.card import AsaasAccountKey, AsaasCards
 from polar.integrations.asaas.client import SANDBOX_API_BASE_URL, AsaasClientError
+from polar.models.asaas_connection import AsaasEnvironment
 
 
 @pytest.mark.anyio
@@ -19,7 +20,10 @@ class TestChargeToken:
         self, scenario: str, http_mocks: dict[tuple[str, str], Mock]
     ) -> None:
         reference = uuid4()
-        cards = AsaasSandboxCards(uuid4(), SecretStr("$aact_hmlg_test"))
+        org = uuid4()
+        cards = AsaasCards(
+            org, AsaasAccountKey(org, "$aact_hmlg_test", AsaasEnvironment.sandbox)
+        )
         payment = {
             "id": "pay_test",
             "externalReference": str(reference),

@@ -124,50 +124,50 @@ export default function PaymentProviders({
             {active && `Account ending in ${asaas.account_suffix}. `}
             {sandbox
               ? 'Use test cards for BRL payments. Recurring payments require server-side enablement. No money will move.'
-              : 'Asaas payments are not available in production yet.'}
+              : 'Accept real BRL card payments. Testing verifies the account without charging a card.'}
           </>
         }
       >
-        {sandbox &&
-          (editing ? (
-            <PaymentProviderForm
-              ref={form}
-              provider="Asaas"
+        {editing ? (
+          <PaymentProviderForm
+            ref={form}
+            provider="Asaas"
+            active={active}
+            pending={action.isPending ? action.variables : undefined}
+            onChange={() => action.reset()}
+            onSave={() => action.mutate('save')}
+            onTest={() => action.mutate('test')}
+            onCancel={cancel}
+          >
+            <AsaasCredentialFields
               active={active}
-              pending={action.isPending ? action.variables : undefined}
-              onChange={() => action.reset()}
-              onSave={() => action.mutate('save')}
-              onTest={() => action.mutate('test')}
-              onCancel={cancel}
-            >
-              <AsaasCredentialFields
-                active={active}
-                pending={action.isPending}
-              />
-            </PaymentProviderForm>
-          ) : (
-            <Box gap="s" flexWrap="wrap">
-              {active && (
-                <Button
-                  disabled={action.isPending}
-                  loading={action.isPending && action.variables === 'test'}
-                  onClick={() => action.mutate('test')}
-                >
-                  Test connection
-                </Button>
-              )}
+              sandbox={sandbox}
+              pending={action.isPending}
+            />
+          </PaymentProviderForm>
+        ) : (
+          <Box gap="s" flexWrap="wrap">
+            {active && (
               <Button
-                variant={active ? 'secondary' : 'default'}
                 disabled={action.isPending}
-                onClick={() => {
-                  action.reset()
-                  setEditing(true)
-                }}
+                loading={action.isPending && action.variables === 'test'}
+                onClick={() => action.mutate('test')}
               >
-                {active ? 'Rotate credentials' : 'Connect Asaas'}
+                Test connection
               </Button>
-            </Box>
-          ))}
+            )}
+            <Button
+              variant={active ? 'secondary' : 'default'}
+              disabled={action.isPending}
+              onClick={() => {
+                action.reset()
+                setEditing(true)
+              }}
+            >
+              {active ? 'Rotate credentials' : 'Connect Asaas'}
+            </Button>
+          </Box>
+        )}
       </PaymentProviderCard>
       <Box aria-live="polite" flexDirection="column">
         {action.isError && (
@@ -178,7 +178,7 @@ export default function PaymentProviders({
             variant="success"
             title={
               action.variables === 'test'
-                ? `Connected to Asaas account ending in ${action.data.account_suffix}.`
+                ? `Verified Asaas account ending in ${action.data.account_suffix}. No payment was made.`
                 : 'Asaas credentials saved.'
             }
           />

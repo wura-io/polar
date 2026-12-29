@@ -50,6 +50,22 @@ async def request_validation_exception_handler(
     request: Request, exc: Exception
 ) -> JSONResponse:
     assert isinstance(exc, (RequestValidationError, PolarRequestValidationError))
+    if request.url.path.endswith(("/confirm-asaas", "/pay-asaas")):
+        # Body parsing can fail before the card schema's redacting validator runs.
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": type(exc).__name__,
+                "detail": [
+                    {
+                        "type": "value_error",
+                        "loc": ["body"],
+                        "msg": "Invalid payment details.",
+                        "input": None,
+                    }
+                ],
+            },
+        )
     return JSONResponse(
         status_code=422,
         content={

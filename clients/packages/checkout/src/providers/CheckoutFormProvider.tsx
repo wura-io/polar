@@ -66,6 +66,7 @@ export interface CheckoutFormContextProps {
     data:
       | schemas['CheckoutConfirmStripe']
       | schemas['CheckoutConfirmAsaas']
+      | schemas['CheckoutConfirmAsaasProduction']
       | schemas['CheckoutConfirmAbacatePay']
       | schemas['CheckoutConfirmMercadoPago'],
     stripe: Stripe | null,
@@ -225,6 +226,7 @@ export const CheckoutFormProvider = ({
       confirmation:
         | schemas['CheckoutConfirmStripe']
         | schemas['CheckoutConfirmAsaas']
+        | schemas['CheckoutConfirmAsaasProduction']
         | schemas['CheckoutConfirmAbacatePay']
         | schemas['CheckoutConfirmMercadoPago'],
     ): Promise<schemas['CheckoutPublicConfirmed']> => {
@@ -270,6 +272,7 @@ export const CheckoutFormProvider = ({
       data:
         | schemas['CheckoutConfirmStripe']
         | schemas['CheckoutConfirmAsaas']
+        | schemas['CheckoutConfirmAsaasProduction']
         | schemas['CheckoutConfirmAbacatePay']
         | schemas['CheckoutConfirmMercadoPago'],
       stripe: Stripe | null,

@@ -4,6 +4,11 @@ from pydantic import UUID4, AfterValidator, AliasChoices, AliasPath, ConfigDict,
 from pydantic.json_schema import SkipJsonSchema
 
 from polar.enums import PaymentProcessor
+from polar.integrations.asaas.capture import (
+    AsaasCardInput,
+    AsaasDevice,
+    SensitiveCardRequest,
+)
 from polar.kit.http import get_safe_return_url
 from polar.kit.schemas import MultipleQueryFilter, Schema, SetSchemaReference
 from polar.kit.versioning import QuerySchema, Version
@@ -126,9 +131,9 @@ class CustomerOrderUpdate(OrderUpdateBase):
     """Schema to update an order."""
 
 
-class CustomerOrderPayAsaas(Schema):
-    model_config = ConfigDict(extra="forbid")
-
+class CustomerOrderPayAsaas(Schema, SensitiveCardRequest):
+    asaas_card: AsaasCardInput | None = Field(default=None, exclude=True, repr=False)
+    device: AsaasDevice | None = Field(default=None, exclude=True, repr=False)
     replacement: Literal["visa", "mastercard"] | None = None
 
 

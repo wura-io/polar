@@ -21,6 +21,7 @@ export type OrderPaymentState =
   | { status: 'idle' }
   | { status: 'paying' }
   | { status: 'confirming' }
+  | { status: 'challenge' }
   | { status: 'succeeded' }
   // Still not settled after polling: it may yet succeed, so it isn't a failure
   | { status: 'unconfirmed' }
@@ -43,6 +44,13 @@ const getConfirmedState = async (
   })
   if (order?.status === 'paid') {
     return { status: 'succeeded' }
+  }
+  if (
+    order?.payment_processor_metadata?.processor === 'asaas' &&
+    order.payment_processor_metadata.intent_next_action_type ===
+      'card_challenge'
+  ) {
+    return { status: 'challenge' }
   }
   if (
     (order?.payment_processor_metadata?.processor === 'asaas' ||
@@ -202,7 +210,7 @@ export const useOrderPayment = ({
 
   const paySubscriptionCard = async (
     processor: 'asaas' | 'abacatepay' | 'mercadopago',
-    replacement?: schemas['CustomerOrderPayAsaas']['replacement'],
+    asaas?: schemas['CustomerOrderPayAsaas'],
   ) => {
     setState({ status: 'paying' })
     try {
@@ -217,9 +225,15 @@ export const useOrderPayment = ({
               })
             : await api.POST('/v1/customer-portal/orders/{id}/pay-asaas', {
                 params: { path: { id: orderId } },
-                body: { replacement },
+                body: asaas ?? {},
+                redirect: 'error',
+                cache: 'no-store',
               })
       if (error && response.status !== 409 && response.status < 500) {
+        if (asaas?.device) {
+          fail(PAYMENT_FAILED)
+          return
+        }
         fail(extractApiErrorMessage(error, PAYMENT_FAILED))
         return
       }
@@ -229,15 +243,38 @@ export const useOrderPayment = ({
     setState({ status: 'confirming' })
   }
 
-  const payAsaas = (
-    replacement: schemas['CustomerOrderPayAsaas']['replacement'],
-  ) => paySubscriptionCard('asaas', replacement)
+  const payAsaas = (body: schemas['CustomerOrderPayAsaas']) =>
+    paySubscriptionCard('asaas', body)
+  const authenticateAsaas = async () => {
+    const tab = window.open('about:blank', '_blank')
+    if (!tab) return
+    tab.opener = null
+    try {
+      const { data } = await api.POST(
+        '/v1/customer-portal/orders/{id}/asaas-challenge',
+        {
+          params: { path: { id: orderId } },
+          cache: 'no-store',
+        },
+      )
+      if (!data) {
+        tab.close()
+        setState({ status: 'unconfirmed' })
+        return
+      }
+      tab.location.replace(data)
+    } catch {
+      tab.close()
+    }
+    setState({ status: 'confirming' })
+  }
   const payAbacatePay = () => paySubscriptionCard('abacatepay')
   const payMercadoPago = () => paySubscriptionCard('mercadopago')
   return {
     state,
     pay,
     payAsaas,
+    authenticateAsaas,
     payMercadoPago,
     payAbacatePay,
     confirmRedirect,

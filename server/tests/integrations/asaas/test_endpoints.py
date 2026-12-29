@@ -12,7 +12,10 @@ from polar.config import Environment, settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest
 from polar.external_event.repository import ExternalEventRepository
-from polar.integrations.asaas.client import SANDBOX_API_BASE_URL
+from polar.integrations.asaas.client import (
+    PRODUCTION_API_BASE_URL,
+    SANDBOX_API_BASE_URL,
+)
 from polar.integrations.asaas.repository import AsaasConnectionRepository
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import ConnectionConflict, asaas_connection
@@ -34,8 +37,10 @@ WEBHOOK_URL = "/v1/integrations/asaas/webhook"
 
 @pytest.mark.anyio
 class TestWebhook:
+    @pytest.mark.parametrize("live", [True, False])
     async def test_authentication_and_account_scoped_replay(
         self,
+        live: bool,
         client: AsyncClient,
         session: AsyncSession,
         organization: Organization,
@@ -43,6 +48,12 @@ class TestWebhook:
         http_mocks: dict[tuple[str, str], Mock],
         mocker: MockerFixture,
     ) -> None:
+        if live:
+            mocker.patch(
+                "polar.kit.encryption.get_key_provider", return_value=get_key_provider()
+            )
+            mocker.patch.object(settings, "ENV", Environment.production)
+        status = f"{PRODUCTION_API_BASE_URL}/myAccount/status" if live else STATUS
         enqueue = mocker.patch("polar.external_event.service.enqueue_job")
         events = ExternalEventRepository.from_session(session)
         checkout_id = str(uuid4())
@@ -50,7 +61,7 @@ class TestWebhook:
         for index, org in enumerate((organization, organization_second), start=1):
             account_id = uuid4()
             token = f"{TOKEN}{index}"
-            http_mocks["GET", STATUS] = Mock(
+            http_mocks["GET", status] = Mock(
                 return_value=httpx2.Response(200, json={"id": str(account_id)})
             )
             await asaas_connection.update(
@@ -58,7 +69,7 @@ class TestWebhook:
                 org,
                 PaymentProviderUpdate(
                     processor=PaymentProcessor.asaas,
-                    api_key=SecretStr(KEY),
+                    api_key=SecretStr(f"$aact_prod_fake{index}" if live else KEY),
                     webhook_secret=SecretStr(token),
                 ),
             )
@@ -198,6 +209,36 @@ class TestPaymentProviders:
             "mercadopago",
         }
         assert (await client.get(url)).json()["connections"] == []
+
+        live_key = "$aact_prod_fake"
+        live_url = f"{PRODUCTION_API_BASE_URL}/myAccount/status"
+        live_status = http_mocks["GET", live_url] = Mock(
+            return_value=httpx2.Response(200, json={"id": str(uuid4())})
+        )
+        test_url = f"{url}asaas/test"
+        assert (await client.post(test_url, json={"api_key": KEY})).status_code == 400
+        assert (
+            await client.post(test_url, headers=headers, json={"api_key": live_key})
+        ).status_code == 400
+        live_status.assert_not_called()
+        assert (
+            await client.post(test_url, json={"api_key": live_key})
+        ).status_code == 200
+        assert (await client.get(url)).json()["connections"] == []
+        for key in (live_key, live_key + "_rotated"):
+            saved = await client.put(url, json={**data, "api_key": key})
+            assert saved.status_code == 200
+            assert saved.json()["environment"] == "production"
+            assert key not in saved.text
+            assert live_status.call_args.args[0].headers["access_token"] == key
+        live_status.return_value = httpx2.Response(200, json={"id": str(uuid4())})
+        assert (
+            await client.put(url, json={**data, "api_key": live_key})
+        ).status_code == 409
+        assert (
+            await client.patch(url, json={"processor": "asaas", "action": "disconnect"})
+        ).status_code == 200
+        assert (await client.get(url, headers=headers)).json() == overview
 
         payload = {"products": [str(product.id)], "currency": "brl"}
         assert (await client.post("/v1/checkouts/", json=payload)).status_code == 422

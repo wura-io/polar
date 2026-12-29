@@ -30,6 +30,30 @@ def current_message() -> None:
 
 
 class TestBeforeSend:
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "checkouts/client/secret/confirm-asaas",
+            "customer-portal/orders/id/pay-asaas",
+            "integrations/asaas/webhook",
+            "organizations/id/payment-providers/",
+        ],
+    )
+    def test_asaas_capture(self, path: str) -> None:
+        event = {
+            "request": {
+                "url": f"https://api.example.invalid/v1/{path}",
+                "headers": {
+                    "Asaas-Access-Token": "sensitive-token",
+                    "access_token": "sensitive-key",
+                },
+                "data": "sensitive-body",
+            }
+        }
+        result = before_send(cast(Any, event), {})
+        assert result is not None
+        assert "sensitive" not in str(result)
+
     def test_removes_personal_fields_and_keeps_the_rest(self) -> None:
         event = {
             "request": {

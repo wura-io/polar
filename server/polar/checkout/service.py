@@ -4,7 +4,6 @@ import uuid
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from datetime import datetime
 
-import httpx2
 import sentry_sdk
 import structlog
 from polar_currency import (
@@ -25,6 +24,7 @@ from polar.checkout.schemas import (
     CheckoutConfirm,
     CheckoutConfirmAbacatePay,
     CheckoutConfirmAsaas,
+    CheckoutConfirmAsaasProduction,
     CheckoutConfirmBase,
     CheckoutConfirmMercadoPago,
     CheckoutConfirmSharedPaymentToken,
@@ -63,10 +63,10 @@ from polar.exceptions import (
 )
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.card import (
-    AsaasCardDeclined,
-    AsaasSandboxCards,
+    AsaasCards,
     valid_buyer_ip,
 )
+from polar.integrations.asaas.client import AsaasClientError
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
 )
@@ -699,6 +699,8 @@ class CheckoutService:
             ):
                 checkout.is_business_customer = True
 
+        if processor == PaymentProcessor.asaas and product.organization.live_payments:
+            checkout.payment_processor_metadata = {"environment": "production"}
         if processor == PaymentProcessor.mercadopago:
             checkout.payment_processor_metadata = (
                 await mercadopago_service.checkout_metadata(
@@ -1028,6 +1030,11 @@ class CheckoutService:
                     key: value,
                 }
 
+        if (
+            processor == PaymentProcessor.asaas
+            and checkout_link.organization.live_payments
+        ):
+            checkout.payment_processor_metadata = {"environment": "production"}
         if processor == PaymentProcessor.mercadopago:
             checkout.payment_processor_metadata = (
                 await mercadopago_service.checkout_metadata(
@@ -1092,13 +1099,22 @@ class CheckoutService:
         session: AsyncSession,
         auth_subject: AuthSubject[User | Anonymous],
         checkout: Checkout,
-        checkout_confirm: CheckoutConfirm,
+        checkout_confirm: CheckoutConfirm | CheckoutConfirmAsaasProduction,
         ip_geolocation_client: ip_geolocation.IPGeolocationClient | None = None,
         ip_address: str | None = None,
     ) -> Checkout:
+        if isinstance(checkout_confirm, CheckoutConfirmAsaasProduction):
+            if not checkout.asaas_live or not checkout.organization.live_payments:
+                raise NotPermitted(
+                    "A production Asaas checkout, card and device are required."
+                )
+        elif isinstance(checkout_confirm, CheckoutConfirmAsaas) and checkout.asaas_live:
+            raise NotPermitted("Test cards require a sandbox checkout.")
         checkout = await self._update_checkout(session, checkout, checkout_confirm)
         if (
-            isinstance(checkout_confirm, CheckoutConfirmAsaas)
+            isinstance(
+                checkout_confirm, CheckoutConfirmAsaas | CheckoutConfirmAsaasProduction
+            )
             and checkout.payment_processor == PaymentProcessor.asaas
             and checkout.is_payment_form_required
             and not valid_buyer_ip(ip_address)
@@ -1141,7 +1157,7 @@ class CheckoutService:
         session: AsyncSession,
         auth_subject: AuthSubject[User | Anonymous],
         checkout: Checkout,
-        checkout_confirm: CheckoutConfirm,
+        checkout_confirm: CheckoutConfirm | CheckoutConfirmAsaasProduction,
     ) -> Checkout:
         self._set_final_price(checkout)
         if checkout.is_payment_form_required:
@@ -1149,7 +1165,10 @@ class CheckoutService:
                 checkout.payment_processor == PaymentProcessor.asaas
                 and checkout.asaas_connection_id
             ):
-                matches = isinstance(checkout_confirm, CheckoutConfirmAsaas)
+                matches = isinstance(
+                    checkout_confirm,
+                    CheckoutConfirmAsaas | CheckoutConfirmAsaasProduction,
+                )
             elif (
                 checkout.payment_processor == PaymentProcessor.abacatepay
                 and checkout.abacatepay_connection_id
@@ -1244,6 +1263,7 @@ class CheckoutService:
                 checkout_confirm,
                 (
                     CheckoutConfirmAsaas,
+                    CheckoutConfirmAsaasProduction,
                     CheckoutConfirmAbacatePay,
                     CheckoutConfirmMercadoPago,
                 ),
@@ -1278,6 +1298,7 @@ class CheckoutService:
         auth_subject: AuthSubject[User | Anonymous],
         checkout: Checkout,
         confirmation: CheckoutConfirmAsaas
+        | CheckoutConfirmAsaasProduction
         | CheckoutConfirmAbacatePay
         | CheckoutConfirmMercadoPago
         | None,
@@ -1349,13 +1370,17 @@ class CheckoutService:
                 raise PaymentError(
                     checkout, None, "Review the Asaas renewal terms and confirm again."
                 )
-            if checkout.should_save_payment_method:
+            if checkout.should_save_payment_method or checkout.asaas_live:
                 await session.flush()
                 try:
                     method = await asaas_subscription_card_service.prepare(
-                        session, checkout.id, confirmation.asaas_test_card
+                        session,
+                        checkout.id,
+                        confirmation.asaas_test_card
+                        if isinstance(confirmation, CheckoutConfirmAsaas)
+                        else confirmation,
                     )
-                except AsaasCardDeclined as exc:
+                except AsaasClientError as exc:
                     raise PaymentError(checkout, None, exc.message) from None
                 checkout.payment_method_type = "card"
                 if auto_renew:
@@ -1364,18 +1389,20 @@ class CheckoutService:
                         "asaas_auto_renew": "true",
                     }
                 if not checkout.is_payment_required:
+                    assert method is not None
                     enqueue_job(
                         "checkout.success",
                         checkout_id=checkout.id,
                         payment_method_id=method.id,
                     )
             elif checkout.is_payment_required:
+                assert isinstance(confirmation, CheckoutConfirmAsaas)
                 key = await asaas_connection_service.get_checkout_key(session, checkout)
-                cards = AsaasSandboxCards(checkout.organization_id, key)
+                cards = AsaasCards(checkout.organization_id, key)
                 try:
                     async with cards.client:
                         customer_id = await cards.customer(customer.id)
-                except httpx2.HTTPError:
+                except AsaasClientError:
                     raise PaymentNotReady() from None
                 checkout.payment_method_type = "card"
                 checkout.payment_processor_metadata = {
@@ -3286,7 +3313,7 @@ class CheckoutService:
             )
 
     def _get_required_confirm_fields(
-        self, checkout: Checkout, checkout_confirm: CheckoutConfirm
+        self, checkout: Checkout, checkout_confirm: CheckoutConfirmBase
     ) -> set[tuple[str, ...]]:
         fields: set[tuple[str, ...]] = set()
         # Email is not required when the customer is already identified

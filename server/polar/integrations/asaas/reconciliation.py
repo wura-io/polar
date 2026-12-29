@@ -20,7 +20,7 @@ from polar.refund.repository import RefundRepository
 from polar.refund.service import refund as refund_service
 from polar.worker import enqueue_job
 
-from .card import CAPTURE_FAILURE_EVENTS, AsaasPayment, AsaasSandboxCards
+from .card import CAPTURE_FAILURE_EVENTS, AsaasCards, AsaasPayment
 from .challenge import record_challenge
 from .service import asaas_connection as asaas_connection_service
 
@@ -95,7 +95,8 @@ async def reconcile_adjustments(
         ]
         # Asaas can omit the description on a completed full card refund.
         if (
-            charge.status == "REFUNDED"
+            not order.organization.live_payments
+            and charge.status == "REFUNDED"
             and not charge.deleted
             and chargeback is None
             and charge.refunds
@@ -169,7 +170,7 @@ async def reconcile_adjustments(
 
 
 async def verified_charge(
-    cards: AsaasSandboxCards,
+    cards: AsaasCards,
     checkout: Checkout,
     payment_id: str | None,
     customer_id: str | None = None,
@@ -251,7 +252,7 @@ async def reconcile_card(
     key = await asaas_connection_service.get_checkout_key(
         session, checkout, reconcile=True
     )
-    cards = AsaasSandboxCards(checkout.organization_id, key)
+    cards = AsaasCards(checkout.organization_id, key)
     async with cards.client:
         charge = await verified_charge(cards, checkout, payment_id, customer_id)
 
@@ -293,6 +294,13 @@ async def reconcile_card(
         }
     ):
         # A persisted charge owns this reference, so a retry needs a new checkout.
+        if event_type in CAPTURE_FAILURE_EVENTS:
+            checkout.payment_processor_metadata = {
+                **metadata,
+                "payment_error": "authentication_failed"
+                if event_type == "PAYMENT_CREDIT_CARD_THREE_D_SECURE_CHALLENGE_FAILED"
+                else "card_declined",
+            }
         await checkout_service.handle_failure(session, checkout, reopen=False)
         return
     if charge.threeDSecureChallengeUrl is not None:
@@ -318,6 +326,11 @@ async def reconcile_card(
         raise PolarTaskError("Asaas charge disputed before fulfillment")
     if charge.status not in {"CONFIRMED", "RECEIVED"} or charge.creditCard is None:
         raise PolarTaskError("Asaas card payment not confirmed")
+    if checkout.asaas_live and (
+        charge.creditCard.creditCardNumber != metadata.get("asaas_last4")
+        or charge.creditCard.creditCardBrand.lower() != metadata.get("asaas_brand")
+    ):
+        raise PolarTaskError("Asaas checkout card mismatch")
 
     if not expected_id or "asaas_challenge" in metadata:
         checkout.payment_processor_metadata = {

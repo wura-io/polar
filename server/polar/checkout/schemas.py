@@ -40,6 +40,7 @@ from polar.discount.schemas import (
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest
 from polar.integrations.abacatepay.schemas import AbacatePayCard
+from polar.integrations.asaas.capture import AsaasCapture
 from polar.integrations.mercadopago.schemas import CardToken
 from polar.kit.address import Address, AddressInput
 from polar.kit.catalog_reference import CatalogReference
@@ -629,6 +630,10 @@ class CheckoutConfirmMercadoPago(CheckoutConfirmBase):
             raise BadRequest("Invalid Mercado Pago confirmation.") from None
 
 
+class CheckoutConfirmAsaasProduction(CheckoutConfirmBase, AsaasCapture):
+    asaas_auto_renew: bool = Field(default=False, strict=True)
+
+
 class CheckoutConfirmAsaas(CheckoutConfirmBase):
     """Confirm an Asaas sandbox checkout with a fictitious test card."""
 
@@ -673,6 +678,7 @@ def get_checkout_confirm_discriminator_value(v: Any) -> str:
         key.replace("_", "").lower()
         in {
             "creditcard",
+            "asaascard",
             "creditcardholderinfo",
             "creditcardtoken",
             "cardnumber",
@@ -1075,7 +1081,7 @@ class CheckoutPublic(CheckoutBase):
         bool,
         Version(starting_from=V2027_01),
         Field(
-            description="Whether confirmation requires consent to automatic Asaas sandbox renewals."
+            description="Whether confirmation requires consent to automatic Asaas renewals."
         ),
     ]
     attached_custom_fields: list[AttachedCustomField] | None

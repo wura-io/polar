@@ -4,6 +4,11 @@ import type { schemas } from '@polar-sh/client'
 import { enums } from '@polar-sh/client'
 import { useTranslations, type AcceptedLocale } from '@polar-sh/i18n'
 import { AbacatePayCard, type Tokenize } from './AbacatePayCard'
+import {
+  AsaasCardFields,
+  asaasDevice,
+  type ReadAsaasCard,
+} from './AsaasCardFields'
 import { MandateText } from './MandateText'
 import { useMercadoPagoFields } from './MercadoPagoFields'
 import { Button } from './ui/Button'
@@ -830,6 +835,7 @@ interface CheckoutFormProps {
     data:
       | schemas['CheckoutConfirmStripe']
       | schemas['CheckoutConfirmAsaas']
+      | schemas['CheckoutConfirmAsaasProduction']
       | schemas['CheckoutConfirmAbacatePay']
       | schemas['CheckoutConfirmMercadoPago'],
     stripe: Stripe | null,
@@ -979,19 +985,45 @@ const AsaasCheckoutForm = (props: CheckoutFormProps) => {
   const { checkout, confirm, locale } = props
   const t = useTranslations(locale || 'en')
   const [decline, setDecline] = useState(false)
+  const readCard = useRef<ReadAsaasCard>(null)
+  const live = checkout.payment_processor_metadata.environment === 'production'
   const [consented, setConsented] = useState(false)
   const recurring = checkout.product?.is_recurring
   const automatic = recurring && checkout.asaas_auto_renew_required
   const supported =
     checkout.currency === 'brl' &&
+    (!live || checkout.environment === 'production') &&
     (!recurring || checkout.payment_method_types.includes('card')) &&
     checkout.product_price?.amount_type === 'fixed'
 
   return (
     <BaseCheckoutForm
       {...props}
-      confirm={(data) =>
-        confirm(
+      webMCP={live ? false : props.webMCP}
+      confirm={async (data) => {
+        if (live) {
+          try {
+            if (!readCard.current || window.location.protocol !== 'https:') {
+              throw new Error('Secure capture unavailable')
+            }
+            return await confirm(
+              {
+                ...data,
+                asaas_card: readCard.current(),
+                device: asaasDevice(),
+                asaas_auto_renew: !!automatic && consented,
+              },
+              null,
+              null,
+            )
+          } catch (error) {
+            if (isShownToBuyer(error)) throw error
+            const message = t('checkout.form.asaasCardError')
+            props.form.setError('root', { message })
+            throw shownToBuyer(new Error(message))
+          }
+        }
+        return confirm(
           {
             ...data,
             asaas_test_card: decline ? 'visa_declined' : 'visa',
@@ -1000,7 +1032,7 @@ const AsaasCheckoutForm = (props: CheckoutFormProps) => {
           null,
           null,
         )
-      }
+      }}
       isPaymentFormReady={supported && (!automatic || consented)}
       isPaymentFormComplete={supported && (!automatic || consented)}
     >
@@ -1008,14 +1040,18 @@ const AsaasCheckoutForm = (props: CheckoutFormProps) => {
         <CheckoutBanner title={t('checkout.form.asaasUnsupported')} />
       ) : checkout.is_payment_form_required ? (
         <>
-          <CheckoutBanner
-            title={t('checkout.form.asaasSandbox')}
-            description={
-              recurring && !automatic
-                ? t('checkout.form.asaasManualRenewal')
-                : t('checkout.form.asaasTestCard')
-            }
-          />
+          {live ? (
+            <AsaasCardFields ref={readCard} locale={locale} />
+          ) : (
+            <CheckoutBanner
+              title={t('checkout.form.asaasSandbox')}
+              description={
+                recurring && !automatic
+                  ? t('checkout.form.asaasManualRenewal')
+                  : t('checkout.form.asaasTestCard')
+              }
+            />
+          )}
           {automatic && (
             <label>
               <Checkbox
@@ -1024,17 +1060,23 @@ const AsaasCheckoutForm = (props: CheckoutFormProps) => {
                 disabled={props.loading}
                 onCheckedChange={(value) => setConsented(value === true)}
               />{' '}
-              {t('checkout.form.asaasAutoRenew')}
+              {t(
+                live
+                  ? 'checkout.form.asaasConsent'
+                  : 'checkout.form.asaasAutoRenew',
+              )}
             </label>
           )}
-          <label>
-            <Checkbox
-              checked={decline}
-              disabled={props.loading}
-              onCheckedChange={(value) => setDecline(value === true)}
-            />{' '}
-            {t('checkout.form.asaasDecline')}
-          </label>
+          {!live && (
+            <label>
+              <Checkbox
+                checked={decline}
+                disabled={props.loading}
+                onCheckedChange={(value) => setDecline(value === true)}
+              />{' '}
+              {t('checkout.form.asaasDecline')}
+            </label>
+          )}
         </>
       ) : null}
     </BaseCheckoutForm>

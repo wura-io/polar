@@ -45,6 +45,20 @@ export const useCheckoutConfirmedRedirect = (
         )
       }
 
+      if (
+        checkout.payment_processor === 'asaas' &&
+        checkout.payment_processor_metadata.environment === 'production' &&
+        checkout.status === 'confirmed'
+      ) {
+        const query = new URLSearchParams()
+        if (embed) query.set('embed', 'true')
+        if (theme) query.set('theme', theme)
+        if (customerSessionToken)
+          query.set('customer_session_token', customerSessionToken)
+        router.push(`/checkout/${checkout.client_secret}/confirmation?${query}`)
+        return
+      }
+
       // Wait for actual payment fulfillment before declaring success when
       // either the redirect destination can't observe in flight state
       // (external success URL) or a merchant is listening on the parent

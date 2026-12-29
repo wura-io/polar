@@ -61,6 +61,26 @@ const successPostMessageCalls = () =>
   )
 
 describe('useCheckoutConfirmedRedirect', () => {
+  it('keeps a live Asaas embed on the confirmation page until settlement', async () => {
+    const checkout = baseCheckout({
+      payment_processor: 'asaas',
+      payment_processor_metadata: { environment: 'production' },
+      status: 'confirmed',
+      embed_origin: EMBED_ORIGIN,
+      success_url: `${EMBED_ORIGIN}/success`,
+    })
+    await callHook({ embed: true, checkout })
+    expect(successPostMessageCalls()).toHaveLength(0)
+    expect(pushMock).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/checkout\/cs_test\/confirmation\?embed=true/),
+    )
+    await callHook({
+      embed: true,
+      checkout: { ...checkout, status: 'succeeded' },
+    })
+    expect(successPostMessageCalls()).toHaveLength(1)
+  })
+
   it('waits for listenFulfillment when embed + internal success URL', async () => {
     let fulfillmentResolved = false
     const listenFulfillment = vi.fn(

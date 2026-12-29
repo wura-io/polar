@@ -11,7 +11,8 @@ from polar.auth.permission import OrganizationPermission
 from polar.authz.service import assert_resource_permission
 from polar.eventstream.endpoints import subscribe
 from polar.eventstream.service import Receivers
-from polar.exceptions import NotPermitted, PaymentNotReady, ResourceNotFound
+from polar.exceptions import BadRequest, NotPermitted, PaymentNotReady, ResourceNotFound
+from polar.integrations.asaas.capture import capture_ip
 from polar.integrations.asaas.challenge import consume_challenge
 from polar.kit.http import get_ip_address
 from polar.kit.pagination import ListResource, PaginationParamsQuery
@@ -41,6 +42,7 @@ from .repository import CheckoutRepository
 from .schemas import Checkout as CheckoutSchema
 from .schemas import (
     CheckoutConfirm,
+    CheckoutConfirmAsaasProduction,
     CheckoutCreate,
     CheckoutEmbedPolicy,
     CheckoutListParams,
@@ -460,6 +462,36 @@ async def client_confirm_v2027_01(
         checkout_confirm,
         ip_geolocation_client,
         get_ip_address(request),
+    )
+
+
+@inner_router.post(
+    "/client/{client_secret}/confirm-asaas",
+    tags=[APITag.private],
+    response_model=CheckoutPublicConfirmed,
+    responses={
+        400: {"model": PaymentError.schema() | BadRequest.schema()},
+        404: CheckoutNotFound,
+        403: CheckoutForbiddenError,
+        409: CheckoutLockedError,
+        410: CheckoutExpired,
+    },
+)
+@version(starting_from=V2027_01)
+async def client_confirm_asaas(
+    request: Request,
+    client_secret: CheckoutClientSecret,
+    checkout_confirm: CheckoutConfirmAsaasProduction,
+    auth_subject: auth.CheckoutWeb,
+    ip_geolocation_client: ip_geolocation.IPGeolocationClient,
+    session: AsyncSession = Depends(get_db_session),
+) -> Checkout:
+    ip = capture_ip(request)
+    checkout = await checkout_service.get_by_client_secret(
+        session, client_secret, for_update=True
+    )
+    return await checkout_service.confirm(
+        session, auth_subject, checkout, checkout_confirm, ip_geolocation_client, ip
     )
 
 

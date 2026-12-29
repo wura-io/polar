@@ -46,7 +46,6 @@ from polar.models import (
     Platform,
     User,
 )
-from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.dispute import DisputeStatus
 from polar.models.order import RefundAmountTooHigh
 from polar.models.refund import Refund, RefundFailureReason, RefundReason, RefundStatus
@@ -276,17 +275,21 @@ class RefundService:
             ):
                 raise RefundsBlocked(order)
             if payment.processor == PaymentProcessor.asaas:
-                connection = await AsaasConnectionRepository.from_session(
-                    session
-                ).get_active(order.organization_id, AsaasEnvironment.sandbox)
                 checkout = await asaas_connection_service.get_refund_checkout(
                     session, order, payment
                 )
-                if (
-                    connection is None
-                    or checkout is None
-                    or checkout.asaas_connection_id != connection.id
-                ):
+                if checkout is None or checkout.asaas_connection_id is None:
+                    raise RefundsBlocked(order)
+                connection = await AsaasConnectionRepository.from_session(
+                    session
+                ).get_for_checkout(
+                    order.organization_id,
+                    checkout.asaas_connection_id,
+                    await asaas_connection_service.environment_for(
+                        session, order.organization_id
+                    ),
+                )
+                if connection is None or not connection.enabled:
                     raise RefundsBlocked(order)
             elif payment.processor == PaymentProcessor.mercadopago:
                 charge = await MercadoPagoChargeRepository.from_session(
@@ -318,9 +321,13 @@ class RefundService:
                 raise RefundDisputedPayment(order)
             if not 0 < amount <= order.refundable_amount:
                 raise RefundAmountTooHigh(order)
-            if payment.processor != PaymentProcessor.mercadopago and (
-                amount != order.refundable_amount or amount != payment.amount
-            ):
+            if (
+                payment.processor == PaymentProcessor.abacatepay
+                or (
+                    payment.processor == PaymentProcessor.asaas
+                    and not order.organization.live_payments
+                )
+            ) and (amount != order.refundable_amount or amount != payment.amount):
                 provider = (
                     "Asaas"
                     if payment.processor == PaymentProcessor.asaas

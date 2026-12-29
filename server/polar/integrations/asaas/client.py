@@ -8,15 +8,15 @@ from polar.kit.http import TLS13_CONTEXT
 from polar.models.asaas_connection import AsaasEnvironment
 
 SANDBOX_API_BASE_URL = "https://api-sandbox.asaas.com/v3"
+PRODUCTION_API_BASE_URL = "https://api.asaas.com/v3"
 
 
 class AsaasClientError(PolarError):
     pass
 
 
-async def verify_account(api_key: SecretStr, environment: AsaasEnvironment) -> UUID:
+def api_base_url(key: str, environment: AsaasEnvironment) -> str:
     sandbox = environment == AsaasEnvironment.sandbox
-    key = api_key.get_secret_value()
     if (
         not key.startswith("$aact_hmlg_" if sandbox else "$aact_prod_")
         or not key.isascii()
@@ -24,9 +24,14 @@ async def verify_account(api_key: SecretStr, environment: AsaasEnvironment) -> U
         or " " in key
     ):
         raise BadRequest(f"Enter a valid Asaas {environment.value} API key.")
+    return SANDBOX_API_BASE_URL if sandbox else PRODUCTION_API_BASE_URL
+
+
+async def verify_account(api_key: SecretStr, environment: AsaasEnvironment) -> UUID:
+    key = api_key.get_secret_value()
     try:
         async with httpx2.AsyncClient(
-            base_url=SANDBOX_API_BASE_URL if sandbox else "https://api.asaas.com/v3",
+            base_url=api_base_url(key, environment),
             verify=TLS13_CONTEXT,
             headers={"access_token": key, "User-Agent": "Polar"},
             timeout=10,

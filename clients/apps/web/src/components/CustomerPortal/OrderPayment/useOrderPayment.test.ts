@@ -81,13 +81,15 @@ describe('useOrderPayment', () => {
       .mockResolvedValueOnce(orderWithStatus('pending'))
       .mockResolvedValue(orderWithStatus('paid'))
     const { result } = renderPayment()
-    await act(() => result.current.payAsaas('mastercard'))
+    await act(() => result.current.payAsaas({ replacement: 'mastercard' }))
     await advancePolls(2)
     expect(payAsaas).toHaveBeenCalledExactlyOnceWith(
       '/v1/customer-portal/orders/{id}/pay-asaas',
       {
         params: { path: { id: 'order-1' } },
         body: { replacement: 'mastercard' },
+        redirect: 'error',
+        cache: 'no-store',
       },
     )
     expect(mutateAsync).not.toHaveBeenCalled()
