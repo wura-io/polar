@@ -28,12 +28,11 @@ cobranças sem autorização.
   Asaas para cartões em sandbox. Não altere o ambiente existente para sandbox
   sem planejar isolamento de banco, fila, credenciais e impacto operacional.
 - O SDK TypeScript `@wura-io/polar-sdk@1.0.0` e o plugin
-  `@wura-io/polar-better-auth@1.0.0` foram compilados e testados juntos.
-  Confirme sua disponibilidade no GitHub Packages antes da instalação.
-  O plugin usa o SDK do fork como peer dependency e não é intercambiável com
-  `@polar-sh/better-auth`.
+  `@wura-io/polar-better-auth@1.0.0` estão publicados como pacotes privados
+  no GitHub Packages e foram instalados e testados juntos. O plugin usa o SDK
+  do fork como peer dependency e não é intercambiável com `@polar-sh/better-auth`.
 - O SDK Python `wura-polar-sdk@1.0.0` também foi compilado. GitHub Packages
-  não oferece registro PyPI; confira os arquivos wheel e sdist na
+  não oferece registro PyPI; o wheel e o sdist estão disponíveis na
   [release sdk/1.0.0](https://github.com/wura-io/polar/releases/tag/sdk%2F1.0.0).
   O módulo Python continua se chamando `polar` e conflita com o SDK upstream se
   ambos forem instalados no mesmo ambiente.
@@ -83,11 +82,28 @@ Não solicite nem registre os valores de segredos no chat. Informe bloqueios,
 versões e URLs efetivamente verificadas. Não assuma compatibilidade de
 produção, contas, banco, filas ou credenciais entre os ambientes.
 
-Após a publicação, configure `@wura-io:registry=https://npm.pkg.github.com` no
-`.npmrc` do projeto e autentique o registro com um token GitHub com permissão
-de leitura dos pacotes. Não inclua o token no repositório. Instale
-`@wura-io/polar-sdk@1.0.0`, `@wura-io/polar-better-auth@1.0.0`, `better-auth`
-e `zod`. Os pacotes usam Node.js 24 ou superior.
+Configure o `.npmrc` do projeto:
+
+```ini
+@wura-io:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+Defina `NODE_AUTH_TOKEN` fora do repositório com um token GitHub que tenha
+`read:packages` e acesso aos dois pacotes privados. Depois, com Node.js 24 ou
+superior:
+
+```bash
+npm install @wura-io/polar-sdk@1.0.0 @wura-io/polar-better-auth@1.0.0 better-auth zod
+```
+
+Para Python, instale o wheel publicado na release em um ambiente separado do
+SDK upstream:
+
+```bash
+python -m pip install https://github.com/wura-io/polar/releases/download/sdk/1.0.0/wura_polar_sdk-1.0.0-py3-none-any.whl
+```
+
 Para checar também as declarações das dependências sem `skipLibCheck`, o teste
 isolado precisou de `ioredis`, `@types/node` e `@types/bun`, com os tipos
 `node` e `bun` habilitados no TypeScript.
