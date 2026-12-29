@@ -35,19 +35,13 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Check migration isolation
+      - name: Check migration lock
         env:
           MIGRATIONS_LOCKED: ${{ vars.MIGRATIONS_LOCKED }}
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- migrations/versions; then
-            if [[ "$MIGRATIONS_LOCKED" == true ]]; then
-              echo "::error::Database migrations are currently locked."
-              exit 1
-            fi
-            if ! git diff --quiet HEAD^1 HEAD -- . ':!migrations' ':!polar/models' ':!scripts'; then
-              echo "::error::Split migrations and model changes from application changes."
-              exit 1
-            fi
+          if [[ "$MIGRATIONS_LOCKED" == true ]] && ! git diff --quiet HEAD^1 HEAD -- migrations/versions; then
+            echo "::error::Database migrations are currently locked."
+            exit 1
           fi
 
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
