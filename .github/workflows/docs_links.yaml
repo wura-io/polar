@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - "docs/**"
-      - ".github/workflows/docs_links.yaml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -17,7 +16,7 @@ jobs:
   broken-links:
     name: "Broken links: docs"
     timeout-minutes: 10
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: docs

@@ -2,15 +2,16 @@ name: Env Var Check
 
 on:
   pull_request:
-    types: [opened, synchronize, edited]
     paths:
       - ".env.template"
-      - "server/**"
-      - "clients/**"
+      - "server/.env.template"
+      - "server/polar/config.py"
+      - "server/scripts/check_env_vars.py"
+      - "clients/apps/web/.env.template"
       - ".github/workflows/env_vars_check.yaml"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -19,7 +20,7 @@ permissions:
 jobs:
   env-vars-check:
     name: "Server: Env Var Check 🔑"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4

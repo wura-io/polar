@@ -1,46 +1,22 @@
 name: Dev CLI
 
 on:
-  push:
-    branches: ["main"]
   pull_request:
-    types: [opened, synchronize, edited]
-  merge_group:
+    paths:
+      - "dev/cli/**"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  changes:
-    name: "Detect changes"
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    outputs:
-      dev_cli: ${{ steps.filter.outputs.dev_cli }}
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        with:
-          filters: |
-            dev_cli:
-              - 'dev/cli/**'
-              - '.github/workflows/test_dev_cli.yaml'
-
   lint:
     name: "Dev CLI: Lint 📝"
-    needs: changes
-    if: needs.changes.outputs.dev_cli == 'true'
     timeout-minutes: 5
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -54,4 +30,4 @@ jobs:
 
       - name: 🐶 Lint (ruff)
         working-directory: ./dev/cli
-        run: uv run --with ruff ruff check .
+        run: uv run --no-project --with ruff ruff check .

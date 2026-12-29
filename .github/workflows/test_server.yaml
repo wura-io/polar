@@ -1,35 +1,30 @@
 name: Server
 
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "server/**"
-      - ".github/workflows/test_server.yaml"
   pull_request:
-    types: [opened, synchronize, edited]
     paths:
       - "server/**"
-      - ".github/workflows/test_server.yaml"
-  merge_group:
+      - "!server/**/*.md"
+      - "!server/.env.template"
+      - ".nvmrc"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  pull-requests: write
+
+defaults:
+  run:
+    working-directory: server
 
 jobs:
-  changes:
-    name: "Detect changes"
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    outputs:
-      emails: ${{ steps.filter.outputs.emails }}
-      migrations: ${{ steps.filter.outputs.migrations }}
-      migration_heads: ${{ steps.filter.outputs.migration_heads }}
-      server_files: ${{ steps.filter.outputs.server_files }}
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      POLAR_EMAIL_RENDERER_BINARY_PATH: /tmp/email-renderer
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -37,306 +32,51 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name != 'pull_request'
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
         with:
-          list-files: json
-          filters: |
-            server:
-              - 'server/**'
-              - '.github/workflows/test_server.yaml'
-            emails:
-              - 'server/emails/**'
-              - '.github/workflows/test_server.yaml'
-            migrations:
-              - 'server/migrations/versions/**'
-            migration_heads:
-              - 'server/migrations/versions/**'
-              - 'server/migrations/env.py'
-              - 'server/polar/models/**'
-              - 'server/polar/kit/db/models/**'
-              - 'server/scripts/check_migrations.py'
-              - 'server/tests/scripts/test_check_migrations.py'
-              - '.github/workflows/test_server.yaml'
+          fetch-depth: 2
 
-  linters:
-    name: "Server: Linters 📝"
-    timeout-minutes: 15
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Check if server changed
-        id: merge-check
-        if: github.event_name == 'merge_group'
+      - name: Check migration isolation
         env:
-          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MIGRATIONS_LOCKED: ${{ vars.MIGRATIONS_LOCKED }}
         run: |
-          if [ -n "$BASE_SHA" ] && git fetch --depth=1 origin "$BASE_SHA" && [ -z "$(git diff --name-only "$BASE_SHA" HEAD -- server/ .github/workflows/test_server.yaml)" ]; then
-            echo "should_run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          if ! git diff --quiet HEAD^1 HEAD -- migrations/versions; then
+            if [[ "$MIGRATIONS_LOCKED" == true ]]; then
+              echo "::error::Database migrations are currently locked."
+              exit 1
+            fi
+            if ! git diff --quiet HEAD^1 HEAD -- . ':!migrations' ':!polar/models' ':!scripts'; then
+              echo "::error::Split migrations and model changes from application changes."
+              exit 1
+            fi
           fi
 
-      - name: 🛟 Cache mypy
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          path: server/.mypy_cache
-          key: mypy-v2-${{ runner.os }}-${{ hashFiles('server/pyproject.toml', 'server/uv.lock') }}-${{ github.sha }}
-          restore-keys: |
-            mypy-v2-${{ runner.os }}-${{ hashFiles('server/pyproject.toml', 'server/uv.lock') }}-
+          python-version-file: server/pyproject.toml
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
 
-      - name: Install uv
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          enable-cache: true
+      - run: |
+          touch "$POLAR_EMAIL_RENDERER_BINARY_PATH"
+          uv sync --dev --frozen
 
-      - name: Set up Python
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: "server/pyproject.toml"
+      - name: Check Alembic heads, migration filenames and column drops
+        run: uv run --locked python -m scripts.check_migrations --base HEAD^1
 
-      - name: 🔧 uv install
-        if: steps.merge-check.outputs.should_run != 'false'
-        working-directory: ./server
-        run: uv sync --dev --frozen
-
-      - name: Install just
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-
-      - name: 🐶 Lint Server (ruff)
-        if: steps.merge-check.outputs.should_run != 'false'
-        working-directory: ./server
-        run: just lint
-
-      - name: 🛟 Type Check Server (mypy and ty)
-        if: steps.merge-check.outputs.should_run != 'false'
-        working-directory: ./server
-        run: just typecheck
-
+      - run: just lint
+      - run: just typecheck
       - name: Test currency package
-        if: steps.merge-check.outputs.should_run != 'false'
         working-directory: server/packages/currency
         run: uv run --locked --isolated --package polar-currency pytest tests
 
-  emails:
-    name: "Server: Emails 📬"
-    needs: changes
-    if: needs.changes.outputs.emails == 'true'
-    timeout-minutes: 10
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        with:
-          package_json_file: server/emails/package.json
-
-      - name: 📬 Setup Node.js environment for server/emails
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: "pnpm"
-          cache-dependency-path: "server/emails/pnpm-lock.yaml"
-
-      - name: 🔧 pnpm install
-        working-directory: server/emails
-        run: pnpm install --frozen-lockfile
-
-      - name: 📝 Lint
-        working-directory: server/emails
-        run: pnpm lint
-
-      - name: 🛟 Type Check
-        working-directory: server/emails
-        run: pnpm typecheck
-
-  no-migrations:
-    name: "Server: No migrations"
-    needs: changes
-    if: >-
-      vars.MIGRATIONS_LOCKED == 'true' &&
-      (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - name: Fail if migrations changed
-        if: needs.changes.outputs.migrations == 'true'
-        run: |
-          echo "::error::This change contains database migrations, which are currently locked."
-          exit 1
-
-  migration-check:
-    name: "Server: Migration Check 📚"
-    needs: changes
-    if: needs.changes.outputs.migrations == 'true' && github.event_name == 'pull_request'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - name: Check for disallowed files
-        id: check
-        env:
-          SERVER_FILES: ${{ needs.changes.outputs.server_files }}
-        run: |
-          DISALLOWED=""
-          for file in $(echo "$SERVER_FILES" | jq -r '.[]'); do
-            # Allow: migrations, models, scripts, and the workflow file itself
-            if [[ "$file" == server/migrations/* ]]; then
-              continue
-            fi
-            if [[ "$file" == server/polar/models/* ]]; then
-              continue
-            fi
-            if [[ "$file" == server/scripts/* ]]; then
-              continue
-            fi
-            if [[ "$file" == .github/* ]]; then
-              continue
-            fi
-            DISALLOWED="$DISALLOWED$file\n"
-          done
-
-          if [ -n "$DISALLOWED" ]; then
-            echo "has_disallowed=true" >> $GITHUB_OUTPUT
-            FILES_LIST=$(echo -e "$DISALLOWED" | sed '/^$/d' | sed 's/^/- `/' | sed 's/$/`/')
-            echo "files_list<<EOF" >> $GITHUB_OUTPUT
-            echo "$FILES_LIST" >> $GITHUB_OUTPUT
-            echo "EOF" >> $GITHUB_OUTPUT
-          else
-            echo "has_disallowed=false" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Find existing comment
-        uses: peter-evans/find-comment@b30e6a3c0ed37e7c023ccd3f1db5c6c0b0c23aad # v4.0.0
-        id: fc
-        with:
-          issue-number: ${{ github.event.number }}
-          body-includes: "<!-- __MIGRATION_CHECK -->"
-
-      - name: Create or update failure comment
-        if: steps.check.outputs.has_disallowed == 'true'
-        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5.0.0
-        with:
-          issue-number: ${{ github.event.number }}
-          comment-id: ${{ steps.fc.outputs.comment-id }}
-          edit-mode: replace
-          body: |
-            <!-- __MIGRATION_CHECK -->
-            ## ⚠️ Migration Isolation Check Failed
-
-            This PR contains database migrations along with other code changes. To ensure safe deployments, please split this into separate PRs,
-            or verify that your changes will not break. Keep in mind that the API is deployed before the workers.
-
-            1. **Migration PR**: Only model changes and the migration file
-            2. **Code PR**: All other changes (can be merged after migration PR)
-
-            ### Files that should be in a separate PR:
-            ${{ steps.check.outputs.files_list }}
-
-            ### Why?
-            Migrations are deployed separately and run before code changes. Mixing them can cause deployment issues if the new code depends on the migration.
-
-      - name: Delete resolved comment
-        if: steps.check.outputs.has_disallowed == 'false' && steps.fc.outputs.comment-id != ''
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            github.rest.issues.deleteComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              comment_id: ${{ steps.fc.outputs.comment-id }}
-            })
-
-      - name: Fail check
-        if: steps.check.outputs.has_disallowed == 'true'
-        run: exit 1
-
-  migration-heads:
-    name: "Server: Migration heads"
-    needs: changes
-    if: >-
-      needs.changes.outputs.migration_heads == 'true' &&
-      (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    env:
-      POLAR_EMAIL_RENDERER_BINARY_PATH: "/tmp/email-renderer"
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Create mock email renderer binary
-        run: touch /tmp/email-renderer
-
-      - name: Fetch base commit
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-        run: git fetch --depth=1 origin "$BASE_SHA"
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: "server/pyproject.toml"
-
-      - name: 🔧 uv install
-        working-directory: ./server
-        run: uv sync --frozen --no-dev
-
-      - name: Check Alembic heads, migration filenames, and column drops
-        working-directory: ./server
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-        run: uv run python -m scripts.check_migrations --base "$BASE_SHA"
-
   test:
-    name: "Server: Tests 🐍 (${{ format('{0}/4', matrix.shard) }})"
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ["1", "2", "3", "4"]
-    runs-on: blacksmith-8vcpu-ubuntu-2404
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
       POLAR_ENV: testing
-      POLAR_EMAIL_RENDERER_BINARY_PATH: ${{ format('{0}/server/emails/bin/react-email-pkg', github.workspace) }}
+      POLAR_EMAIL_RENDERER_BINARY_PATH: ${{ github.workspace }}/server/emails/bin/react-email-pkg
       POLAR_TEST_DATABASE_TEMPLATE: polar_test
       POLAR_TEST_SKIP_DB_DROP: "true"
-      POLAR_TEST_XDIST: "true"
-
     services:
       postgres:
         image: postgres:18.6-bookworm
@@ -344,7 +84,6 @@ jobs:
           POSTGRES_USER: polar
           POSTGRES_PASSWORD: polar
           POSTGRES_DB: polar_test
-          POSTGRES_PORT: 5432
         options: >-
           --health-cmd pg_isready
           --health-interval 1s
@@ -361,324 +100,44 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Check if server changed
-        id: merge-check
-        if: github.event_name == 'merge_group'
-        env:
-          BASE_SHA: ${{ github.event.merge_group.base_sha }}
-        run: |
-          if [ -n "$BASE_SHA" ] && git fetch --depth=1 origin "$BASE_SHA" && [ -z "$(git diff --name-only "$BASE_SHA" HEAD -- server/ .github/workflows/test_server.yaml)" ]; then
-            echo "should_run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_run=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: 📬 Restore emails renderer
-        id: emails
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: server/emails/bin
-          key: emails-renderer-${{ runner.os }}-${{ hashFiles('server/emails/src/**', 'server/emails/package.json', 'server/emails/pnpm-lock.yaml', 'server/emails/tsdown.config.mjs', '.nvmrc') }}
-
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        if: steps.merge-check.outputs.should_run != 'false' && steps.emails.outputs.cache-hit != 'true'
-        with:
-          package_json_file: server/emails/package.json
-
-      - name: 📬 Setup Node.js environment for server/emails
-        if: steps.merge-check.outputs.should_run != 'false' && steps.emails.outputs.cache-hit != 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: "pnpm"
-          cache-dependency-path: "server/emails/pnpm-lock.yaml"
-
-      - name: 📬 Build server/emails
-        if: steps.merge-check.outputs.should_run != 'false' && steps.emails.outputs.cache-hit != 'true'
-        working-directory: server/emails
-        run: pnpm install --frozen-lockfile && pnpm build
-
-      - name: 📬 Save emails renderer cache
-        if: steps.merge-check.outputs.should_run != 'false' && matrix.shard == '1' && steps.emails.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: server/emails/bin
-          key: emails-renderer-${{ runner.os }}-${{ hashFiles('server/emails/src/**', 'server/emails/package.json', 'server/emails/pnpm-lock.yaml', 'server/emails/tsdown.config.mjs', '.nvmrc') }}
-
-      - name: Install uv
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        id: python
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: "server/pyproject.toml"
-
-      - name: Restore CJK fonts
-        id: cjk-fonts-cache
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: /usr/share/fonts/opentype/noto
-          key: cjk-fonts-${{ runner.os }}-noto-cjk-v1
-
-      - name: Install CJK fonts
-        if: steps.merge-check.outputs.should_run != 'false' && steps.cjk-fonts-cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
-
-      - name: Save CJK fonts cache
-        if: steps.merge-check.outputs.should_run != 'false' && matrix.shard == '1' && steps.cjk-fonts-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: /usr/share/fonts/opentype/noto
-          key: cjk-fonts-${{ runner.os }}-noto-cjk-v1
-
-      - name: 💾 Mount server/.venv sticky disk
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: useblacksmith/stickydisk@61dac6a8aa5927f7d3343d9dbdc8153787d08a1c # v1.8.0
-        with:
-          key: ${{ github.repository }}-server-venv-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('server/uv.lock') }}
-          path: server/.venv
-          commit: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.shard == '1' && 'on-change' || 'false' }}
-
-      - name: 🔧 uv install
-        if: steps.merge-check.outputs.should_run != 'false'
-        working-directory: ./server
-        run: |
-          # A new sticky disk is a root-owned ext4 volume; uv won't create a venv in a non-empty directory
-          if [ -d .venv/lost+found ]; then
-            sudo rmdir .venv/lost+found
-            sudo chown "$(id -u):$(id -g)" .venv
-          fi
-          uv sync --dev --frozen --compile-bytecode
-
-      - name: 🔧 Compile Python bytecode
-        if: steps.merge-check.outputs.should_run != 'false'
-        working-directory: ./server
-        run: uv run python -m compileall -j 0 -q polar tests
-
-      - name: ⚗️ Restore migrated Postgres schema
-        id: schema-cache
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/pg-schema
-          key: pg-schema-v1-pg18-${{ hashFiles('server/migrations/**/*.py') }}
-
-      - name: ⚗️ Prepare Postgres database
-        if: steps.merge-check.outputs.should_run != 'false'
-        run: |
-          PG_CONTAINER=$(docker ps -q --filter ancestor=postgres:18.6-bookworm | head -n 1)
-          if [ -n "$PG_CONTAINER" ]; then
-            docker exec "$PG_CONTAINER" psql -U polar -d postgres -v ON_ERROR_STOP=1 -q \
-              -c "ALTER SYSTEM SET synchronous_commit = off" \
-              -c "ALTER SYSTEM SET autovacuum = off" \
-              -c "ALTER SYSTEM SET work_mem = '16MB'" \
-              -c "SELECT pg_reload_conf()"
-          fi
-          if [ "${{ steps.schema-cache.outputs.cache-hit }}" = "true" ] && [ -n "$PG_CONTAINER" ] && [ -f "$RUNNER_TEMP/pg-schema/schema.sql" ]; then
-            docker exec -i "$PG_CONTAINER" psql -U polar -d polar_test -v ON_ERROR_STOP=1 -q < "$RUNNER_TEMP/pg-schema/schema.sql"
-          else
-            (cd server && uv run task db_migrate)
-            if [ "${{ matrix.shard }}" = "1" ] && [ -n "$PG_CONTAINER" ]; then
-              mkdir -p "$RUNNER_TEMP/pg-schema"
-              docker exec "$PG_CONTAINER" pg_dump -U polar -d polar_test --no-owner --no-privileges > "$RUNNER_TEMP/pg-schema/schema.sql"
-            fi
-          fi
-
-      - name: ⚗️ Save migrated Postgres schema cache
-        if: steps.merge-check.outputs.should_run != 'false' && matrix.shard == '1' && steps.schema-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/pg-schema
-          key: pg-schema-v1-pg18-${{ hashFiles('server/migrations/**/*.py') }}
-
-      - name: 📊 Restore test durations
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: server/.test_durations
-          key: test-durations-${{ github.sha }}
-          restore-keys: test-durations-
-
-      - name: 🐍 Run tests (pytest)
-        if: steps.merge-check.outputs.should_run != 'false'
-        working-directory: ./server
-        run: |
-          pids=()
-          for i in $(seq 0 7); do
-            sub_shard=$(( ${{ matrix.shard }} + i * 4 ))
-            files_out=$(uv run python -m scripts.pytest_shards --shards 32 --shard "$sub_shard")
-            mapfile -t files <<< "$files_out"
-            split_args=(-p no:split)
-            if [ "${{ github.event_name }}" = "push" ]; then
-              split_args=(--store-durations --clean-durations --durations-path "$RUNNER_TEMP/dur-$i.json")
-            fi
-            POLAR_TEST_WORKER_ID="gw$i" uv run pytest -p no:xdist "${split_args[@]}" -m "not benchmark" -p no:sugar -p no:cov -p no:codspeed -p no:locust --durations=10 "${files[@]}" > "$RUNNER_TEMP/gw$i.log" 2>&1 &
-            pids+=($!)
-          done
-          failed=0
-          passed=0
-          for i in "${!pids[@]}"; do
-            rc=0
-            wait "${pids[$i]}" || rc=$?
-            summary=$(grep -E '^=.*=$' "$RUNNER_TEMP/gw$i.log" | tail -n 1 || true)
-            echo "[gw$i] rc=$rc — $summary"
-            if [ "$rc" -eq 0 ]; then
-              passed=$((passed + 1))
-            elif [ "$rc" -ne 5 ]; then
-              failed=1
-              cat "$RUNNER_TEMP/gw$i.log"
-            fi
-          done
-          if [ "$failed" -ne 0 ] || [ "$passed" -eq 0 ]; then
-            exit 1
-          fi
-          if [ "${{ github.event_name }}" = "push" ]; then
-            shopt -s nullglob
-            dur_files=("$RUNNER_TEMP"/dur-*.json)
-            uv run python -m scripts.merge_test_durations --expected-shards "${#dur_files[@]}" --output .test_durations "${dur_files[@]}"
-          fi
-
-      - name: 📊 Upload shard test durations
-        if: steps.merge-check.outputs.should_run != 'false' && github.event_name == 'push'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-durations-${{ matrix.shard }}
-          path: server/.test_durations
-          include-hidden-files: true
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 1
-
-  alembic-check:
-    name: "Server: Alembic Check ⚗️"
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 10
-    env:
-      POLAR_ENV: testing
-      POLAR_EMAIL_RENDERER_BINARY_PATH: /tmp/email-renderer
-    services:
-      postgres:
-        image: postgres:18.6-bookworm
-        env:
-          POSTGRES_USER: polar
-          POSTGRES_PASSWORD: polar
-          POSTGRES_DB: polar_test
-          POSTGRES_PORT: 5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 1s
-          --health-timeout 2s
-          --health-retries 30
-          --tmpfs /var/lib/postgresql/18/docker:rw,size=1g
-        ports:
-          - 5432:5432
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Check if server changed
-        id: merge-check
-        if: github.event_name == 'merge_group'
-        env:
-          BASE_SHA: ${{ github.event.merge_group.base_sha }}
-        run: |
-          if [ -n "$BASE_SHA" ] && git fetch --depth=1 origin "$BASE_SHA" && [ -z "$(git diff --name-only "$BASE_SHA" HEAD -- server/ .github/workflows/test_server.yaml)" ]; then
-            echo "should_run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_run=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Create mock email renderer binary
-        if: steps.merge-check.outputs.should_run != 'false'
-        run: touch /tmp/email-renderer
-
-      - name: Install uv
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: "server/pyproject.toml"
-
-      - name: 🔧 uv install
-        if: steps.merge-check.outputs.should_run != 'false'
-        working-directory: ./server
-        run: uv sync --frozen --no-dev
-
-      - name: ⚗️ Restore migrated Postgres schema
-        id: schema-cache
-        if: steps.merge-check.outputs.should_run != 'false'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/pg-schema
-          key: pg-schema-v1-pg18-${{ hashFiles('server/migrations/**/*.py') }}
-
-      - name: ⚗️ Prepare Postgres database
-        if: steps.merge-check.outputs.should_run != 'false'
-        run: |
-          PG_CONTAINER=$(docker ps -q --filter ancestor=postgres:18.6-bookworm | head -n 1)
-          if [ "${{ steps.schema-cache.outputs.cache-hit }}" = "true" ] && [ -n "$PG_CONTAINER" ] && [ -f "$RUNNER_TEMP/pg-schema/schema.sql" ]; then
-            docker exec -i "$PG_CONTAINER" psql -U polar -d polar_test -v ON_ERROR_STOP=1 -q < "$RUNNER_TEMP/pg-schema/schema.sql"
-          else
-            (cd server && uv run task db_migrate)
-          fi
-
-      - name: ⚗️ alembic check
-        if: steps.merge-check.outputs.should_run != 'false'
-        working-directory: ./server
-        run: uv run alembic check
-
-  merge-durations:
-    name: "Server: Save Test Durations 📊"
-    needs: [test]
-    if: github.event_name == 'push' && needs.test.result == 'success'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
+          fetch-depth: 2
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          enable-cache: false
-
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: server/pyproject.toml
-
-      - name: 📊 Download shard test durations
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
-          pattern: test-durations-*
-          path: ${{ runner.temp }}/test-durations
-
-      - name: 📊 Merge shard test durations
-        run: uv run --no-project --python 3.14 server/scripts/merge_test_durations.py --expected-shards 4 --output server/.test_durations "$RUNNER_TEMP"/test-durations/*/.test_durations
-
-      - name: 💾 Save merged test durations
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          package_json_file: server/emails/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          path: server/.test_durations
-          key: test-durations-${{ github.sha }}
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: server/emails/pnpm-lock.yaml
+
+      - name: Install CJK fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+
+      - name: Build email renderer
+        working-directory: server/emails
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      - name: Check emails
+        working-directory: server/emails
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- .; then
+            pnpm lint
+            pnpm typecheck
+          fi
+
+      - name: Prepare test database
+        run: |
+          uv sync --dev --frozen
+          uv run --locked task db_migrate
+
+      - name: Check database schema
+        run: uv run --locked alembic check
+
+      - name: Run tests
+        run: just test tests services/*/tests
