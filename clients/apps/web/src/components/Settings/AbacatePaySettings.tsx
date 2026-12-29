@@ -3,10 +3,15 @@
 import { extractApiErrorMessage } from '@/utils/api/errors'
 import { api } from '@/utils/client'
 import { unwrap } from '@polar-sh/client'
-import { Alert, Button, Input, Text } from '@polar-sh/orbit'
+import { Alert, Button, Checkbox, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import {
+  CredentialField,
+  PaymentProviderCard,
+  PaymentProviderForm,
+} from './PaymentProviderForm'
 
 const endpoint = '/v1/organizations/{id}/payment-providers/abacatepay'
 
@@ -22,7 +27,7 @@ export default function AbacatePaySettings({
   sandbox: boolean
 }) {
   const form = useRef<HTMLFormElement>(null)
-  const renewals = useRef<HTMLInputElement>(null)
+  const [renewals, setRenewals] = useState(false)
   const [editing, setEditing] = useState(false)
   const queryClient = useQueryClient()
   const queryKey = ['payment-providers', organizationId]
@@ -40,7 +45,7 @@ export default function AbacatePaySettings({
             api_key: String(fields.get('api_key')).trim(),
             public_key: String(fields.get('public_key')).trim(),
             webhook_secret: String(fields.get('webhook_secret')).trim(),
-            off_session: renewals.current?.checked ?? false,
+            off_session: renewals,
           }
         : undefined
       const result =
@@ -63,31 +68,21 @@ export default function AbacatePaySettings({
   })
   const busy = disabled || action.isPending || (active && !settings.data)
   return (
-    <Box
-      flexDirection="column"
-      gap="l"
-      borderRadius="l"
-      borderWidth={1}
-      borderStyle="solid"
-      borderColor="border-primary"
-      padding="xl"
+    <PaymentProviderCard
+      provider="AbacatePay"
+      active={active}
+      sandbox={sandbox}
+      description={
+        <>
+          {active &&
+            settings.data &&
+            `Store ending in ${settings.data.account_suffix}. ${settings.data.off_session ? 'Monthly and yearly card renewals enabled.' : 'One-time card payments only.'} `}
+          {sandbox
+            ? 'Use both keys from the same test store with transparent card payments enabled. No money will move.'
+            : 'Use both live keys from the same store with transparent card payments enabled. Saving enables real card charges.'}
+        </>
+      }
     >
-      <Box alignItems="center" justifyContent="between" gap="m">
-        <Text variant="heading-xs" as="h3">
-          AbacatePay
-        </Text>
-        <Text variant="caption">
-          {sandbox ? 'Sandbox' : 'Production'}
-          {active && ' / Default for BRL'}
-        </Text>
-      </Box>
-      <Text color="muted" variant="caption">
-        {active && settings.data
-          ? `Store ending in ${settings.data.account_suffix}. ${settings.data.off_session ? 'Monthly and yearly card renewals enabled.' : 'One-time card payments only.'}`
-          : sandbox
-            ? 'Accept BRL card payments directly in your test store. No real money will move.'
-            : 'Receive BRL card payments directly in your AbacatePay store.'}
-      </Text>
       {active && settings.isError && (
         <Alert
           variant="danger"
@@ -97,119 +92,80 @@ export default function AbacatePaySettings({
       )}
       {active && settings.data?.webhook_url && (
         <Box flexDirection="column" gap="s">
-          <Text variant="caption">
-            Send transparent card events to this URL using the same webhook
-            secret.
-          </Text>
-          <Input
-            aria-label="Webhook URL"
+          <CredentialField
+            label="Webhook URL"
             readOnly
             value={settings.data.webhook_url}
             onFocus={(e) => e.target.select()}
           />
+          <Text variant="caption" color="muted">
+            Send transparent card events to this URL using the same webhook
+            secret.
+          </Text>
         </Box>
       )}
       {editing ? (
-        <Box
-          as="form"
+        <PaymentProviderForm
           ref={form}
-          flexDirection="column"
-          gap="m"
+          provider="AbacatePay"
+          active={active}
+          disabled={busy}
+          pending={action.isPending ? action.variables : undefined}
           onChange={() => action.reset()}
-          onSubmit={(event) => {
-            event.preventDefault()
-            action.mutate('save')
+          onSave={() => action.mutate('save')}
+          onTest={() => action.mutate('test')}
+          onCancel={() => {
+            action.reset()
+            setEditing(false)
           }}
         >
-          {sandbox ? (
-            <Text variant="caption">
-              Use both keys from the same test store with transparent card
-              payments enabled.
-            </Text>
-          ) : (
-            <Alert
-              variant="warning"
-              title="Production payments"
-              description="Saving enables real charges. Use both live keys from the same store with transparent card payments enabled."
-            />
-          )}
-          <Box as="label" display="flex" flexDirection="column" gap="s">
-            {sandbox ? 'Sandbox API key' : 'Production API key'}
-            <Input
-              name="api_key"
-              type="password"
-              autoComplete="new-password"
-              required
-              readOnly={busy}
-            />
-          </Box>
-          <Box as="label" display="flex" flexDirection="column" gap="s">
-            Public key
-            <Input
-              name="public_key"
-              autoComplete="off"
-              required
-              readOnly={busy}
-            />
-          </Box>
-          <Box as="label" display="flex" flexDirection="column" gap="s">
-            Webhook secret (32 to 255 characters)
-            <Input
-              name="webhook_secret"
-              type="password"
-              autoComplete="new-password"
-              minLength={32}
-              maxLength={255}
-              required
-              readOnly={busy}
-            />
-          </Box>
-          <Box as="label">
-            <input
-              ref={renewals}
-              type="checkbox"
-              disabled={busy}
-              defaultChecked={active && settings.data?.off_session}
-            />{' '}
-            {sandbox
-              ? "Enable test renewals with the buyer's saved card"
-              : 'AbacatePay has authorized this store to charge saved cards for automatic renewals. Enable renewals with buyer consent.'}
-          </Box>
-          <Box flexWrap="wrap" gap="s">
-            <Button
-              type="submit"
-              disabled={busy}
-              loading={action.isPending && action.variables === 'save'}
-            >
-              {active
-                ? 'Save credentials'
-                : sandbox
-                  ? 'Use AbacatePay for BRL'
-                  : 'Enable live BRL payments'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                if (form.current?.reportValidity()) action.mutate('test')
-              }}
-            >
-              Test API key
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={action.isPending}
-              onClick={() => {
+          <CredentialField
+            label={sandbox ? 'Sandbox API key' : 'Production API key'}
+            name="api_key"
+            type="password"
+            autoComplete="new-password"
+            required
+            readOnly={busy}
+          />
+          <CredentialField
+            label="Public key"
+            name="public_key"
+            autoComplete="off"
+            required
+            readOnly={busy}
+          />
+          <CredentialField
+            label="Webhook secret"
+            name="webhook_secret"
+            type="password"
+            autoComplete="new-password"
+            minLength={32}
+            maxLength={255}
+            required
+            readOnly={busy}
+            aria-describedby="abacatepay-webhook-hint"
+          />
+          <Text id="abacatepay-webhook-hint" variant="caption" color="muted">
+            Use the same secret (32 to 255 characters) in AbacatePay for
+            transparent card events.
+            {!active && ' The webhook URL appears after saving.'}
+          </Text>
+          <Box as="label" display="flex" alignItems="start" gap="s">
+            <Checkbox
+              checked={renewals}
+              onCheckedChange={(checked) => {
                 action.reset()
-                setEditing(false)
+                setRenewals(checked === true)
               }}
-            >
-              Cancel
-            </Button>
+              disabled={busy}
+            />
+            <Text as="span" variant="caption">
+              {sandbox
+                ? "Enable test renewals with the buyer's saved card."
+                : 'AbacatePay has authorized this store to charge saved cards for automatic renewals. Enable renewals with buyer consent.'}
+            </Text>
           </Box>
-        </Box>
+        </PaymentProviderForm>
       ) : (
         <Box gap="s" flexWrap="wrap">
           {active && (
@@ -222,6 +178,7 @@ export default function AbacatePaySettings({
             variant={active ? 'secondary' : 'default'}
             onClick={() => {
               action.reset()
+              setRenewals(active && !!settings.data?.off_session)
               setEditing(true)
             }}
           >
@@ -232,12 +189,16 @@ export default function AbacatePaySettings({
       {action.isError && (
         <Alert variant="danger" title={action.error.message} />
       )}
-      {action.isSuccess && action.variables === 'test' && (
+      {action.isSuccess && (
         <Alert
           variant="success"
-          title={`API access verified for store ending in ${action.data.account_suffix}.`}
+          title={
+            action.variables === 'test'
+              ? `API access verified for store ending in ${action.data.account_suffix}.`
+              : 'AbacatePay credentials saved.'
+          }
         />
       )}
-    </Box>
+    </PaymentProviderCard>
   )
 }
