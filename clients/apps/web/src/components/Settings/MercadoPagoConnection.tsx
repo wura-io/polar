@@ -157,16 +157,18 @@ export default function MercadoPagoConnection({
           </Box>
         </Box>
       ) : (
-        <Button
-          disabled={disabled}
-          variant={accountSuffix ? 'secondary' : 'default'}
-          onClick={() => {
-            action.reset()
-            setEditing(true)
-          }}
-        >
-          {accountSuffix ? 'Rotate credentials' : 'Connect Mercado Pago'}
-        </Button>
+        <Box gap="s" flexWrap="wrap">
+          <Button
+            disabled={disabled}
+            variant={accountSuffix ? 'secondary' : 'default'}
+            onClick={() => {
+              action.reset()
+              setEditing(true)
+            }}
+          >
+            {accountSuffix ? 'Rotate credentials' : 'Connect Mercado Pago'}
+          </Button>
+        </Box>
       )}
       {action.isError && (
         <Alert variant="danger" title={action.error.message} />
