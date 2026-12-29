@@ -7,7 +7,7 @@ import type {
   OrganizationOptions,
 } from 'better-auth/plugins/organization'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { errors, type models } from '@polar-sh/sdk/2026-10'
+import { errors, type models } from '@wura-io/polar-sdk/2026-10'
 import { installOrganizationHooks } from '../../organization/hooks'
 import { createTestPolarOptions } from '../utils/helpers'
 import { createMockPolarClient, createMockUser } from '../utils/mocks'
@@ -49,7 +49,6 @@ const teamCustomer: models.CustomerTeam = {
   name: organization.name,
   billing_name: null,
   billing_address: null,
-  tax_id: null,
   organization_id: 'polar-organization-123',
   deleted_at: null,
   first_user_event_at: null,

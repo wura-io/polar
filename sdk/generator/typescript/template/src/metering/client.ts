@@ -52,7 +52,7 @@ const GRANTS_PAGE_SIZE = 100;
 export interface PolarEventOptions {
   /** Queue used to deliver events. Defaults to a memory queue. Pass null to disable delivery. */
   eventQueue?: EventQueue | null;
-  /** Configure local meter state with `outpost()` from `@polar-sh/sdk/outpost`. */
+  /** Configure local meter state with `outpost()` from `@wura-io/polar-sdk/outpost`. */
   outpost?: OutpostFactory;
   onEventAck?: EventQueueHooks["onAck"];
   onEventRejected?: EventQueueHooks["onRejected"];

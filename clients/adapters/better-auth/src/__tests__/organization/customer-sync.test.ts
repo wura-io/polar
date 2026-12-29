@@ -1,6 +1,6 @@
 import type { Organization } from 'better-auth/plugins/organization'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { errors, type models } from '@polar-sh/sdk/2026-10'
+import { errors, type models } from '@wura-io/polar-sdk/2026-10'
 import {
   PolarOrganizationCustomerTypeError,
   ensureTeamCustomer,
@@ -34,7 +34,6 @@ const createTeamCustomer = (
   name: organization.name,
   billing_name: null,
   billing_address: null,
-  tax_id: null,
   organization_id: 'polar-organization-123',
   deleted_at: null,
   first_user_event_at: null,
@@ -54,7 +53,6 @@ const createIndividualCustomer = (): CustomerIndividual => ({
   name: 'Owner',
   billing_name: null,
   billing_address: null,
-  tax_id: null,
   organization_id: 'polar-organization-123',
   deleted_at: null,
   first_user_event_at: null,

@@ -1,4 +1,4 @@
-import { polarClient } from '@polar-sh/better-auth'
+import { polarClient } from '@wura-io/polar-better-auth'
 import { organizationClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 

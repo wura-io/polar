@@ -15,7 +15,7 @@ def test_renders_code_samples(
     }
 
     assert sources['$["paths"]["/health"]["get"]'] == (
-        'import { createPolar } from "@polar-sh/sdk/2026-04";\n'
+        'import { createPolar } from "@wura-io/polar-sdk/2026-04";\n'
         "\n"
         "const polar = createPolar({\n"
         '  accessToken: "polar_oat_xxx",\n'

@@ -1267,8 +1267,8 @@ it("lets one instance of the fleet ask Polar for a cold customer", async () => {
 });
 
 it("ships the Outpost entrypoint for both ESM and CommonJS", async () => {
-  const esm = await import(import.meta.resolve("@polar-sh/sdk/outpost"));
-  const cjs = createRequire(import.meta.url)("@polar-sh/sdk/outpost");
+  const esm = await import(import.meta.resolve("@wura-io/polar-sdk/outpost"));
+  const cjs = createRequire(import.meta.url)("@wura-io/polar-sdk/outpost");
   expect(esm.Outpost).toBeTypeOf("function");
   expect(cjs.Outpost).toBeTypeOf("function");
 });

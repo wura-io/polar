@@ -1,4 +1,4 @@
-import type { models } from '@polar-sh/sdk/2026-10'
+import type { models } from '@wura-io/polar-sdk/2026-10'
 import { betterAuth } from 'better-auth'
 import { type MemoryDB, memoryAdapter } from 'better-auth/adapters/memory'
 import { organization } from 'better-auth/plugins'

@@ -1,6 +1,6 @@
 // Type-checked with `strictNullChecks` off by `tsconfig.loose.json`, as callers
 // without strict mode compile it, against the built types. Never run.
-import { createPolar, type ExternalId } from "@polar-sh/sdk/{{ ir.versions[-1].version }}";
+import { createPolar, type ExternalId } from "@wura-io/polar-sdk/{{ ir.versions[-1].version }}";
 
 const withoutConfig = createPolar({ accessToken: "token" });
 

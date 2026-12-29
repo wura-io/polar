@@ -1,8 +1,7 @@
 # Polar TypeScript SDK (Wura fork)
 
 This is the [Wura fork](https://github.com/wura-io/polar) of the Polar client.
-Install the tarball from [GitHub Releases](https://github.com/wura-io/polar/releases),
-not the upstream npm package. Both use the same import path.
+Install `@wura-io/polar-sdk` from GitHub Packages, not the upstream npm package.
 The Asaas integration is for sandbox cards only.
 
 ## Wura checkout
@@ -13,7 +12,7 @@ Without `baseUrl`, the SDK targets Polar's hosted API. Never pass an Asaas key
 to this client.
 
 ```typescript
-import { createPolar } from "@polar-sh/sdk/2027-01";
+import { createPolar } from "@wura-io/polar-sdk/2027-01";
 
 const { POLAR_API_URL, POLAR_ACCESS_TOKEN, POLAR_PRODUCT_ID } = process.env;
 if (!POLAR_API_URL || !POLAR_ACCESS_TOKEN || !POLAR_PRODUCT_ID) {
@@ -37,16 +36,13 @@ polar agent setup
 
 Or read them at [polarsource/agent-toolkit](https://github.com/polarsource/agent-toolkit).
 
-## Installation from a release
+## Installation
+
+Configure the `@wura-io` scope to use `https://npm.pkg.github.com` and
+authenticate to GitHub Packages with a token that can read the package.
 
 ```bash
-pnpm add ./polar-sh-sdk-{{ version }}.tgz
-```
-
-or, with `npm`:
-
-```bash
-npm install ./polar-sh-sdk-{{ version }}.tgz
+npm install @wura-io/polar-sdk@{{ version }}
 ```
 
 ## Upstream Polar examples
@@ -55,7 +51,7 @@ Create an [organization access token](https://polar.sh/docs/integrate/oat) and u
 the current API version:
 
 ```typescript
-import { createPolar } from "@polar-sh/sdk/{{ (ir.versions[-2] | default({})).version }}";
+import { createPolar } from "@wura-io/polar-sdk/{{ (ir.versions[-2] | default({})).version }}";
 
 const polar = createPolar({
   accessToken: "polar_oat_xxx",
@@ -88,9 +84,9 @@ For example, to list products from GitHub Actions, grant the workflow job `id-to
 and allow `products:read` in the federation policy.
 
 ```typescript
-import { createPolar } from "@polar-sh/sdk/{{ (ir.versions[-2] | default({})).version }}";
-import { workloadIdentity } from "@polar-sh/sdk/auth";
-import { githubActions } from "@polar-sh/sdk/auth/github-actions";
+import { createPolar } from "@wura-io/polar-sdk/{{ (ir.versions[-2] | default({})).version }}";
+import { workloadIdentity } from "@wura-io/polar-sdk/auth";
+import { githubActions } from "@wura-io/polar-sdk/auth/github-actions";
 
 const polar = createPolar({
   accessToken: workloadIdentity({
@@ -107,11 +103,11 @@ Import the provider you use and install its optional dependency.
 
 | Provider | Import from | Installation |
 | --- | --- | --- |
-| `polarCLI()` | `@polar-sh/sdk/auth/polar-cli` | [Install the Polar CLI](https://polar.sh/docs/integrate/cli/introduction) |
-| `githubActions()` | `@polar-sh/sdk/auth/github-actions` | Included in `@polar-sh/sdk` |
-| `aws()` | `@polar-sh/sdk/auth/aws` | `pnpm add @aws-sdk/client-sts` |
-| `gcp()` | `@polar-sh/sdk/auth/gcp` | `pnpm add google-auth-library` |
-| `vercel()` | `@polar-sh/sdk/auth/vercel` | `pnpm add @vercel/oidc` |
+| `polarCLI()` | `@wura-io/polar-sdk/auth/polar-cli` | [Install the Polar CLI](https://polar.sh/docs/integrate/cli/introduction) |
+| `githubActions()` | `@wura-io/polar-sdk/auth/github-actions` | Included in `@wura-io/polar-sdk` |
+| `aws()` | `@wura-io/polar-sdk/auth/aws` | `pnpm add @aws-sdk/client-sts` |
+| `gcp()` | `@wura-io/polar-sdk/auth/gcp` | `pnpm add google-auth-library` |
+| `vercel()` | `@wura-io/polar-sdk/auth/vercel` | `pnpm add @vercel/oidc` |
 
 For a custom provider, pass a sync or async function that takes the audience and returns
 a fresh OIDC ID token with a unique `jti` claim.
@@ -183,8 +179,8 @@ To import individual API functions for tree-shaking, create a core client and pa
 function:
 
 ```typescript
-import { createPolarCore } from "@polar-sh/sdk/{{ (ir.versions[-2] | default({})).version }}";
-import { getStateExternalCustomers } from "@polar-sh/sdk/{{ (ir.versions[-2] | default({})).version }}/services/customers";
+import { createPolarCore } from "@wura-io/polar-sdk/{{ (ir.versions[-2] | default({})).version }}";
+import { getStateExternalCustomers } from "@wura-io/polar-sdk/{{ (ir.versions[-2] | default({})).version }}/services/customers";
 
 const polar = createPolarCore({
   accessToken: "polar_oat_xxx",
@@ -200,7 +196,7 @@ Create one shared client outside your request handler. Bind a customer and optio
 with `polar.actor()`.
 
 ```typescript
-import { createPolar } from "@polar-sh/sdk/{{ (ir.versions[-2] | default(ir.versions[0])).version }}";
+import { createPolar } from "@wura-io/polar-sdk/{{ (ir.versions[-2] | default(ir.versions[0])).version }}";
 
 const polar = createPolar({ accessToken: "polar_oat_xxx" });
 
@@ -275,7 +271,7 @@ acknowledge failures, so a later flush can observe the eventual outcome. Shutdow
 unfinished buffered delivery at its deadline. Timeouts do not confirm that an event is absent
 from Polar: the API may have accepted it before the connection failed.
 
-Delivery failures reject with `MeteringDeliveryError` from `@polar-sh/sdk/metering`. Its `events`
+Delivery failures reject with `MeteringDeliveryError` from `@wura-io/polar-sdk/metering`. Its `events`
 and `failures` describe unconfirmed events, reasons, and original causes. Lifecycle timeouts
 reject with `MeteringTimeoutError`; a flush waiting on pending events can instead report a
 `MeteringDeliveryError` with reason `flush_timeout`. Unexpected worker errors also reject. The memory queue logs delivery hook failures and continues delivering events.
@@ -304,7 +300,7 @@ if (meter !== null) console.log(meter.consumed_units, meter.credited_units, mete
 From API version 2027-01, name the meter by `meter_id` or `external_meter_id`:
 
 ```typescript
-import { createPolar } from "@polar-sh/sdk/{{ ir.versions[-1].version }}";
+import { createPolar } from "@wura-io/polar-sdk/{{ ir.versions[-1].version }}";
 
 const polar = createPolar({ accessToken: "polar_oat_xxx" });
 
@@ -319,7 +315,7 @@ const meter = await polar
 by `benefit_id` or `external_benefit_id`:
 
 ```typescript
-import { createPolar } from "@polar-sh/sdk/{{ ir.versions[-1].version }}";
+import { createPolar } from "@wura-io/polar-sdk/{{ ir.versions[-1].version }}";
 
 const polar = createPolar({ accessToken: "polar_oat_xxx" });
 
@@ -334,7 +330,7 @@ counts. Without one, any grant of the benefit counts.
 
 ### Local reads with Outpost
 
-Pass `outpost()` from `@polar-sh/sdk/outpost` to `createPolar` to enable Redis-backed local meter
+Pass `outpost()` from `@wura-io/polar-sdk/outpost` to `createPolar` to enable Redis-backed local meter
 reads and benefit checks. The client opens Outpost on first use and shares its authenticated HTTP
 transport. Outpost requires the optional `ioredis` peer dependency, and the `@opentelemetry/*`
 ones unless telemetry is off.
@@ -351,7 +347,7 @@ received it. On an `ioredis` client you pass yourself, set `reconnectOnError` to
 `READONLY`.
 
 ```typescript
-import { outpost } from "@polar-sh/sdk/outpost";
+import { outpost } from "@wura-io/polar-sdk/outpost";
 
 const polar = createPolar({
   accessToken: "polar_oat_xxx",
@@ -385,7 +381,7 @@ The client uses a `MemoryEventQueue` by default and opens it on the first `track
 `flush()`. Pass `eventQueue` to customize delivery or `eventQueue: null` to disable it.
 
 ```typescript
-import { MemoryEventQueue } from "@polar-sh/sdk/metering";
+import { MemoryEventQueue } from "@wura-io/polar-sdk/metering";
 
 const polar = createPolar({
   accessToken: "polar_oat_xxx",
@@ -393,14 +389,14 @@ const polar = createPolar({
 });
 ```
 
-`RedisEventQueue` from `@polar-sh/sdk/metering/queue/redis` uses a Redis stream for persistent
+`RedisEventQueue` from `@wura-io/polar-sdk/metering/queue/redis` uses a Redis stream for persistent
 delivery. Use it with Outpost: an event Outpost counted must survive until Polar has it, which
 the memory queue does not guarantee. Use a different queue stream for each Polar environment and
 organization.
 
 ```typescript
-import { RedisEventQueue } from "@polar-sh/sdk/metering/queue/redis";
-import { outpost } from "@polar-sh/sdk/outpost";
+import { RedisEventQueue } from "@wura-io/polar-sdk/metering/queue/redis";
+import { outpost } from "@wura-io/polar-sdk/outpost";
 
 const redis = "redis://localhost:6379";
 const polar = createPolar({
@@ -445,7 +441,7 @@ webhook signing secret:
 
 ```typescript
 import express from "express";
-import { webhooks } from "@polar-sh/sdk/{{ (ir.versions[-2] | default({})).version }}";
+import { webhooks } from "@wura-io/polar-sdk/{{ (ir.versions[-2] | default({})).version }}";
 
 const app = express();
 const webhookSecret = process.env.POLAR_WEBHOOK_SECRET;

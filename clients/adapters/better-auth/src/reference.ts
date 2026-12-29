@@ -1,4 +1,4 @@
-import type { models } from '@polar-sh/sdk/2026-10'
+import type { models } from '@wura-io/polar-sdk/2026-10'
 import type { AuthContext, Session, User } from 'better-auth'
 import type { Member } from 'better-auth/plugins/organization'
 import {

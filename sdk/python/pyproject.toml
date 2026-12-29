@@ -1,5 +1,5 @@
 [project]
-name = "polar-sdk"
+name = "wura-polar-sdk"
 authors = [{ name = "Polar", email = "contact@polar.sh" }]
 license = "MIT"
 license-files = ["LICENSE"]
