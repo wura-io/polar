@@ -15,7 +15,8 @@ permissions:
 
 jobs:
   translate:
-    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
 
     defaults:
       run:
@@ -25,6 +26,16 @@ jobs:
       contents: write
 
     steps:
+      - name: Check translation credentials
+        env:
+          API_KEY: ${{ secrets.PYDANTIC_AI_GATEWAY_API_KEY }}
+        run: |
+          if [[ -z "$API_KEY" ]]; then
+            echo "::error::Set PYDANTIC_AI_GATEWAY_API_KEY to translate new strings."
+            exit 1
+          fi
+        working-directory: .
+
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
         with:

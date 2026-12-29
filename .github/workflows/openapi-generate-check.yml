@@ -2,25 +2,30 @@ name: OpenAPI Client Regeneration Check
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
-  merge_group:
+    paths:
+      - "server/polar/**"
+      - "!server/polar/**/*.md"
+      - "server/emails/src/types/openapi.ts"
+      - "server/emails/package.json"
+      - "server/emails/pnpm-lock.yaml"
+      - "clients/packages/client/src/v1.ts"
+      - "clients/packages/client/package.json"
 
 concurrency:
-  group: openapi-generate-check-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  changes:
-    name: "Detect changes"
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      relevant: ${{ steps.filter.outputs.relevant }}
+  check:
+    name: Check generated client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      POLAR_EMAIL_RENDERER_BINARY_PATH: /tmp/email-renderer
+      POLAR_PYDANTIC_AI_GATEWAY_API_KEY: "POLAR_PYDANTIC_AI_GATEWAY_API_KEY"
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -28,200 +33,38 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          filters: |
-            relevant:
-              - 'server/polar/**'
-              - 'server/emails/src/types/openapi.ts'
-              - 'server/emails/package.json'
-              - 'server/emails/pnpm-lock.yaml'
-              - 'clients/packages/client/src/v1.ts'
-              - 'clients/packages/client/package.json'
-              - '.github/workflows/openapi-generate-check.yml'
-
-  check:
-    name: "Check generated client"
-    needs: changes
-    if: needs.changes.outputs.relevant == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    permissions:
-      contents: read
-      pull-requests: write
-
-    env:
-      POLAR_EMAIL_RENDERER_BINARY_PATH: "/tmp/email-renderer"
-      POLAR_PYDANTIC_AI_GATEWAY_API_KEY: "POLAR_PYDANTIC_AI_GATEWAY_API_KEY"
-
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 100
-          filter: blob:none
-
-      - name: Merge base branch
-        if: github.event_name == 'pull_request'
-        run: |
-          git config user.email "actions@github.com"
-          git config user.name "github-actions"
-          git fetch --depth=100 origin ${{ github.event.pull_request.base.ref }}
-          if ! git merge --no-edit origin/${{ github.event.pull_request.base.ref }}; then
-            git merge --abort
-            echo "::error::Could not merge ${{ github.event.pull_request.base.ref }} into the PR cleanly. Please update your branch locally and push."
-            exit 1
-          fi
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: "server/pyproject.toml"
-
+          python-version-file: server/pyproject.toml
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           package_json_file: clients/package.json
-
-      - name: Setup Node.js environment
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: "pnpm"
+          cache: pnpm
           cache-dependency-path: |
             clients/pnpm-lock.yaml
             server/emails/pnpm-lock.yaml
 
-      - name: Create mock email renderer binary
-        run: touch /tmp/email-renderer
-
-      - name: Install server dependencies
-        working-directory: ./server
+      - name: Set up server
+        working-directory: server
         run: |
+          touch "$POLAR_EMAIL_RENDERER_BINARY_PATH"
           uv sync --frozen
 
-      - name: Install client dependencies
-        working-directory: ./clients
-        run: pnpm install --ignore-scripts
-
       - name: Regenerate OpenAPI client
-        working-directory: ./clients
-        run: pnpm generate
-
-      - name: Install emails dependencies
-        working-directory: ./server/emails
-        run: pnpm install --frozen-lockfile
-
-      - name: Regenerate emails OpenAPI types
-        working-directory: ./server/emails
-        run: pnpm run types
-
-      - name: Build PR comment body
-        id: body
+        working-directory: clients
         run: |
-          stale=false
-          client_stale=false
-          emails_stale=false
-          if [[ -n "$(git status --porcelain clients/packages/client/src/v1.ts)" ]]; then
-            client_stale=true
-            stale=true
-            echo "::warning::Generated client (clients/packages/client/src/v1.ts) is out of date. Run 'pnpm generate' in clients/."
-          fi
-          if [[ -n "$(git status --porcelain server/emails/src/types/openapi.ts)" ]]; then
-            emails_stale=true
-            stale=true
-            echo "::warning::Generated email types (server/emails/src/types/openapi.ts) are out of date. Run 'pnpm run types' in server/emails/."
-          fi
-          echo "stale=$stale" >> "$GITHUB_OUTPUT"
-          if [[ "$stale" == "true" ]]; then
-            {
-              echo 'body<<COMMENT_EOF'
-              echo '<!-- __OPENAPI_CLIENT_REGEN -->'
-              echo '## Generated OpenAPI Client'
-              if [[ "$client_stale" == "true" ]]; then
-                echo ''
-                echo '⚠️ **`clients/packages/client/src/v1.ts` is out of date.**'
-                echo ''
-                echo 'The OpenAPI schema has changed but the generated client has not been regenerated. Please run:'
-                echo ''
-                echo '```bash'
-                echo 'cd clients && pnpm generate'
-                echo '```'
-                echo ''
-                echo 'and commit the updated `clients/packages/client/src/v1.ts`.'
-                echo ''
-                echo '<details><summary>Diff stat</summary>'
-                echo ''
-                echo '```'
-                git diff -- clients/packages/client/src/v1.ts
-                echo '```'
-                echo ''
-                echo '</details>'
-              fi
-              if [[ "$emails_stale" == "true" ]]; then
-                echo ''
-                echo '⚠️ **`server/emails/src/types/openapi.ts` is out of date.**'
-                echo ''
-                echo 'The email schemas have changed but the generated types have not been regenerated. Please run:'
-                echo ''
-                echo '```bash'
-                echo 'cd server/emails && pnpm run types'
-                echo '```'
-                echo ''
-                echo 'and commit the updated `server/emails/src/types/openapi.ts`.'
-                echo ''
-                echo '<details><summary>Diff stat</summary>'
-                echo ''
-                echo '```'
-                git diff -- server/emails/src/types/openapi.ts
-                echo '```'
-                echo ''
-                echo '</details>'
-              fi
-              echo 'COMMENT_EOF'
-            } >> "$GITHUB_OUTPUT"
-          fi
+          pnpm install --frozen-lockfile --ignore-scripts --filter @polar-sh/client... --filter polar
+          pnpm generate
 
-      - name: Find existing comment
-        if: github.event_name == 'pull_request'
-        uses: peter-evans/find-comment@b30e6a3c0ed37e7c023ccd3f1db5c6c0b0c23aad # v4.0.0
-        id: fc
-        with:
-          issue-number: ${{ github.event.pull_request.number }}
-          body-includes: "<!-- __OPENAPI_CLIENT_REGEN -->"
-
-      - name: Create or update PR comment
-        if: github.event_name == 'pull_request' && steps.body.outputs.stale == 'true'
-        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5.0.0
-        with:
-          comment-id: ${{ steps.fc.outputs.comment-id }}
-          issue-number: ${{ github.event.pull_request.number }}
-          edit-mode: replace
-          body: ${{ steps.body.outputs.body }}
-
-      - name: Delete stale comment
-        if: steps.body.outputs.stale == 'false' && steps.fc.outputs.comment-id != ''
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            await github.rest.issues.deleteComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              comment_id: ${{ steps.fc.outputs.comment-id }},
-            });
-
-      - name: Fail if generated files are out of date
-        if: steps.body.outputs.stale == 'true'
+      - name: Regenerate email types
+        working-directory: server/emails
         run: |
-          echo "Generated OpenAPI files are out of date. Run 'pnpm generate' in clients/ and/or 'pnpm run types' in server/emails/ and commit the result."
-          exit 1
+          pnpm install --frozen-lockfile
+          pnpm run types
+
+      - name: Check generated files
+        run: git diff --exit-code --stat -- clients/packages/client/src/v1.ts server/emails/src/types/openapi.ts

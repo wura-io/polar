@@ -15,13 +15,7 @@ runs:
         cache: "pnpm"
         cache-dependency-path: "clients/pnpm-lock.yaml"
 
-    - name: Set up Turborepo Remote Cache
-      uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
-      continue-on-error: true
-      with:
-        team: ${{ env.TURBO_TEAM }}
-
     - name: 📦 Install dependencies
       shell: bash
       working-directory: ./clients
-      run: pnpm install
+      run: pnpm install --frozen-lockfile
