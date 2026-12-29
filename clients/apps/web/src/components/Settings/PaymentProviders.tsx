@@ -10,10 +10,11 @@ import { useRef, useState } from 'react'
 import AbacatePaySettings from './AbacatePaySettings'
 import AsaasCredentialFields from './AsaasCredentialFields'
 import MercadoPagoConnection from './MercadoPagoConnection'
+import { PaymentProviderCard, PaymentProviderForm } from './PaymentProviderForm'
 import { SettingsSection } from './SettingsGroup'
 
 const endpoint = '/v1/organizations/{id}/payment-providers/'
-type Action = 'test' | 'asaas' | 'disconnect'
+type Action = 'test' | 'save' | 'disconnect'
 
 export default function PaymentProviders({
   organization,
@@ -165,74 +166,41 @@ export default function PaymentProviders({
           disabled={action.isPending || switching || editing}
         />
       )}
-      <Box
-        flexDirection="column"
-        gap="l"
-        borderRadius="l"
-        borderWidth={1}
-        borderStyle="solid"
-        borderColor="border-primary"
-        padding="xl"
+      <PaymentProviderCard
+        provider="Asaas"
+        active={active}
+        sandbox={sandbox}
+        description={
+          <>
+            {active && `Account ending in ${account_suffix}. `}
+            {sandbox
+              ? 'Use test cards for BRL payments. Recurring payments require server-side enablement. No money will move.'
+              : 'Asaas payments are not available in production yet.'}
+          </>
+        }
       >
-        <Box alignItems="center" justifyContent="between" gap="m">
-          <Text variant="heading-xs" as="h3">
-            Asaas
-          </Text>
-          <Text variant="caption">
-            {sandbox ? 'Sandbox' : 'Production'}
-            {active && ' / Default for BRL'}
-          </Text>
-        </Box>
-        <Text color="muted" variant="caption">
-          {active && `Account ending in ${account_suffix}. `}
-          {sandbox
-            ? 'Use test cards for BRL payments. Recurring payments require server-side enablement. No money will move.'
-            : 'Asaas payments are not available in production yet.'}
-        </Text>
         {sandbox &&
           !mercadoPago &&
           (editing ? (
-            <Box
-              as="form"
+            <PaymentProviderForm
               ref={form}
-              flexDirection="column"
-              gap="l"
+              provider="Asaas"
+              active={active}
+              pending={
+                action.isPending && action.variables !== 'disconnect'
+                  ? action.variables
+                  : undefined
+              }
               onChange={() => action.reset()}
-              onSubmit={(event) => {
-                event.preventDefault()
-                action.mutate('asaas')
-              }}
+              onSave={() => action.mutate('save')}
+              onTest={() => action.mutate('test')}
+              onCancel={cancel}
             >
               <AsaasCredentialFields
                 active={active}
                 pending={action.isPending}
               />
-              <Box flexWrap="wrap" gap="s">
-                <Button
-                  type="submit"
-                  disabled={action.isPending}
-                  loading={action.isPending && action.variables === 'asaas'}
-                >
-                  {active ? 'Save credentials' : 'Use Asaas for BRL'}
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={action.isPending}
-                  onClick={() => {
-                    if (form.current?.reportValidity()) action.mutate('test')
-                  }}
-                >
-                  Test connection
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={action.isPending}
-                  onClick={cancel}
-                >
-                  Cancel
-                </Button>
-              </Box>
-            </Box>
+            </PaymentProviderForm>
           ) : (
             <Box gap="s" flexWrap="wrap">
               {active && (
@@ -256,7 +224,7 @@ export default function PaymentProviders({
               </Button>
             </Box>
           ))}
-      </Box>
+      </PaymentProviderCard>
       <Box aria-live="polite" flexDirection="column">
         {action.isError && (
           <Alert variant="danger" title={action.error.message} />

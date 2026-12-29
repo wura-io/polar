@@ -1,5 +1,6 @@
-import { Input, Text } from '@polar-sh/orbit'
+import { Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
+import { CredentialField } from './PaymentProviderForm'
 
 export default function AsaasCredentialFields({
   active,
@@ -11,10 +12,8 @@ export default function AsaasCredentialFields({
   return (
     <>
       <Box flexDirection="column" gap="s">
-        <Box as="label" htmlFor="asaas-key">
-          <Text variant="caption">Sandbox API key</Text>
-        </Box>
-        <Input
+        <CredentialField
+          label="Sandbox API key"
           id="asaas-key"
           name="api_key"
           type="password"
@@ -29,10 +28,8 @@ export default function AsaasCredentialFields({
         )}
       </Box>
       <Box flexDirection="column" gap="s">
-        <Box as="label" htmlFor="asaas-token">
-          <Text variant="caption">Webhook token (optional)</Text>
-        </Box>
-        <Input
+        <CredentialField
+          label="Webhook token (optional)"
           id="asaas-token"
           name="webhook_secret"
           type="password"
