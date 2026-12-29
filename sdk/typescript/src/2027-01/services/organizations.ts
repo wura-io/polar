@@ -13,11 +13,13 @@ import {
   AmbiguousExternalOrganizationID,
   CannotCreateOrganizationError,
   HTTPValidationError,
+  InvalidRequestedEnvironment,
   OrganizationsUpdate403Error,
   OrganizationsUpdate409Error,
   OrganizationsUpdateExternal403Error,
   OrganizationsUpdateExternal409Error,
   ResourceNotFound,
+  SandboxUnavailable,
 } from "../errors";
 
 export const listOrganizations = (client: ClientBase) => {
@@ -145,15 +147,15 @@ export const getOrganizations = (client: ClientBase) => {
   /**
    * Get an organization by ID.
    *
-   * **Scopes**: `organizations:read` `organizations:write`
-   *
    * @param id
    * @param requestOptions - Request options
    * @returns {Organization}
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Organization not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<Organization> => {
@@ -170,7 +172,9 @@ export const getOrganizations = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Organization>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -179,8 +183,6 @@ export const updateOrganizations = (client: ClientBase) => {
   /**
    * Update an organization.
    *
-   * **Scopes**: `organizations:write`
-   *
    * @param id
    * @param body - Request body
    * @param requestOptions - Request options
@@ -188,6 +190,7 @@ export const updateOrganizations = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {OrganizationsUpdate403Error} You don't have the permission to update this organization, or dispute auto-accept isn't enabled for it.
    * @throws {ResourceNotFound} Organization not found.
    * @throws {OrganizationsUpdate409Error} Cannot enforce SSO without an enabled connection and a verified domain.
@@ -211,6 +214,7 @@ export const updateOrganizations = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Organization>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: OrganizationsUpdate403Error,
       404: ResourceNotFound,
       409: OrganizationsUpdate409Error,
@@ -222,14 +226,13 @@ export const getExternalOrganizations = (client: ClientBase) => {
   /**
    * Get an organization by external ID.
    *
-   * **Scopes**: `organizations:read` `organizations:write`
-   *
    * @param external_id
    * @param requestOptions - Request options
    * @returns {Organization}
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Organization not found.
    * @throws {AmbiguousExternalOrganizationID} Several accessible organizations share this external ID.
    * @throws {HTTPValidationError} Validation Error
@@ -248,6 +251,7 @@ export const getExternalOrganizations = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Organization>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
       409: AmbiguousExternalOrganizationID,
       422: HTTPValidationError,
@@ -258,8 +262,6 @@ export const updateExternalOrganizations = (client: ClientBase) => {
   /**
    * Update an organization by external ID.
    *
-   * **Scopes**: `organizations:write`
-   *
    * @param external_id
    * @param body - Request body
    * @param requestOptions - Request options
@@ -267,6 +269,7 @@ export const updateExternalOrganizations = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {OrganizationsUpdateExternal403Error} You don't have the permission to update this organization, or dispute auto-accept isn't enabled for it.
    * @throws {ResourceNotFound} Organization not found.
    * @throws {OrganizationsUpdateExternal409Error} Several accessible organizations share this external ID, or SSO cannot be enforced without an enabled connection and a verified domain.
@@ -290,6 +293,7 @@ export const updateExternalOrganizations = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Organization>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: OrganizationsUpdateExternal403Error,
       404: ResourceNotFound,
       409: OrganizationsUpdateExternal409Error,

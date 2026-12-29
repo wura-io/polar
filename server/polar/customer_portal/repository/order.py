@@ -15,6 +15,7 @@ from polar.kit.repository import (
 from polar.models import (
     Order,
     OrderItem,
+    Organization,
     PaymentMethod,
     PaymentRecoverySession,
     Product,
@@ -84,7 +85,7 @@ class CustomerOrderRepository(
             product_load = joinedload(Order.product)
         return (
             joinedload(Order.customer),
-            joinedload(Order.organization),
+            joinedload(Order.organization).joinedload(Organization.sandbox_of),
             joinedload(Order.discount),
             joinedload(Order.subscription).options(
                 joinedload(Subscription.customer),
@@ -92,7 +93,7 @@ class CustomerOrderRepository(
             ),
             product_load.options(
                 selectinload(Product.product_medias),
-                joinedload(Product.organization),
+                joinedload(Product.organization).joinedload(Organization.sandbox_of),
             ),
             selectinload(Order.items)
             .joinedload(OrderItem.product_price)

@@ -5,6 +5,7 @@ import typing
 
 from polar_sdk.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -35,6 +36,7 @@ class DisputesSync(SyncServiceBase):
         sorting: builtins.list[DisputeSortProperty] | None = ["-created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceDispute:
         """
         List disputes.
@@ -50,6 +52,7 @@ class DisputesSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -72,6 +75,7 @@ class DisputesSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -90,6 +94,7 @@ class DisputesSync(SyncServiceBase):
         sorting: builtins.list[DisputeSortProperty] | None = ["-created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[Dispute, None, None]:
         """
         List disputes.
@@ -105,6 +110,7 @@ class DisputesSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -126,6 +132,7 @@ class DisputesSync(SyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -138,6 +145,7 @@ class DisputesSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Dispute:
         """
         Get a dispute by ID.
@@ -148,6 +156,7 @@ class DisputesSync(SyncServiceBase):
             id: The dispute ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -166,6 +175,7 @@ class DisputesSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -187,6 +197,7 @@ class DisputesAsync(AsyncServiceBase):
         sorting: builtins.list[DisputeSortProperty] | None = ["-created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceDispute:
         """
         List disputes.
@@ -202,6 +213,7 @@ class DisputesAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -224,6 +236,7 @@ class DisputesAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -242,6 +255,7 @@ class DisputesAsync(AsyncServiceBase):
         sorting: builtins.list[DisputeSortProperty] | None = ["-created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[Dispute, None]:
         """
         List disputes.
@@ -257,6 +271,7 @@ class DisputesAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -278,6 +293,7 @@ class DisputesAsync(AsyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -291,6 +307,7 @@ class DisputesAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Dispute:
         """
         Get a dispute by ID.
@@ -301,6 +318,7 @@ class DisputesAsync(AsyncServiceBase):
             id: The dispute ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -319,6 +337,7 @@ class DisputesAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {

@@ -754,7 +754,7 @@ DisputeStatus: typing.TypeAlias = typing.Annotated[
     _OPEN_ENUM,
 ]
 Environment: typing.TypeAlias = typing.Annotated[
-    typing.Literal["testmode", "livemode"], _OPEN_ENUM
+    typing.Literal["production", "sandbox"], _OPEN_ENUM
 ]
 EventNamesSortProperty: typing.TypeAlias = typing.Annotated[
     typing.Literal[

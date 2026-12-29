@@ -131,12 +131,6 @@ export const CatalogMigrationStatus = ({
                 ? 'Contact support to finish it.'
                 : 'Nothing has moved yet. Contact support to finish it.'
           }
-          actions={[
-            {
-              text: 'Contact support',
-              onClick: () => window.open('mailto:support@polar.sh'),
-            },
-          ]}
         />
       )
     case 'done': {

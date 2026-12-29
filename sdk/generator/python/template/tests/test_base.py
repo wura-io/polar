@@ -410,6 +410,46 @@ class TestBuildRequest:
         assert str(request.url) == "https://api.polar.sh/v1/items/?metadata%5Bkept%5D=value"
 
 
+def test_environment_override_keeps_api_prefix_and_pagination(monkeypatch: pytest.MonkeyPatch) -> None:
+    send = MagicMock(side_effect=lambda request: httpx2.Response(
+        200, json={"items": [], "pagination": {"total_count": 0, "max_page": 2}}
+    ))
+    with Polar("token", base_url="https://custom.test/api", environment="sandbox", organization_external_id="acme") as client:
+        monkeypatch.setattr(client._client._client, "send", send)
+        assert list(client.discounts.iter_list(request_environment="production")) == []
+        client.discounts.list()
+        requests = [call.args[0] for call in send.call_args_list]
+        assert [r.headers["Polar-Environment"] for r in requests] == ["production", "production", "sandbox"]
+        for request in requests:
+            assert str(request.url).split("?")[0] == "https://custom.test/api/v1/discounts/"
+            assert request.headers["Authorization"] == "Bearer token"
+            assert request.headers["Polar-Organization"] == "external/acme"
+            assert request.headers["Polar-Version"] == client.version
+
+
+@pytest.mark.anyio
+async def test_parallel_environments(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+
+    async def send(request: httpx2.Request) -> httpx2.Response:
+        await anyio.lowlevel.checkpoint()
+        assert request.url.path == "/api/v1/discounts/"
+        seen.append(request.headers["Polar-Environment"])
+        return httpx2.Response(200, json={"items": [], "pagination": {"total_count": 0, "max_page": 1}})
+
+    url = "https://custom.test/api"
+    async with PolarAsync("token", base_url=url) as live, PolarAsync("token", base_url=url, environment="sandbox") as sandbox:
+        for client in (live, sandbox):
+            monkeypatch.setattr(client._client._client, "send", send)
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(live.discounts.list)
+            tasks.start_soon(sandbox.discounts.list)
+        assert sorted(seen) == ["production", "sandbox"]
+        await live.discounts.list(request_environment="sandbox")
+        await live.discounts.list()
+        assert seen[-2:] == ["sandbox", "production"]
+
+
 class TestOrganization:
     def test_omitted_by_default(self, client: SyncClientBase | AsyncClientBase) -> None:
         request = client.build_request(method="GET", url="/v1/items/")

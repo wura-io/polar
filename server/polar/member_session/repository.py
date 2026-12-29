@@ -11,7 +11,7 @@ from polar.kit.repository import (
     RepositoryTokenHashMixin,
 )
 from polar.kit.utils import utc_now
-from polar.models import Member, MemberSession
+from polar.models import Member, MemberSession, Organization
 from polar.models.customer import Customer
 
 
@@ -42,6 +42,7 @@ class MemberSessionRepository(
                 contains_eager(MemberSession.member)
                 .contains_eager(Member.customer)
                 .joinedload(Customer.organization)
+                .joinedload(Organization.sandbox_of)
             )
         )
         if not expired:

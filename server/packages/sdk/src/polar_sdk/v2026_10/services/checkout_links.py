@@ -5,6 +5,7 @@ import typing
 
 from polar_sdk.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -40,6 +41,7 @@ class CheckoutLinksSync(SyncServiceBase):
         sorting: builtins.list[CheckoutLinkSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceCheckoutLink:
         """
         List checkout links.
@@ -54,6 +56,7 @@ class CheckoutLinksSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -75,6 +78,7 @@ class CheckoutLinksSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -92,6 +96,7 @@ class CheckoutLinksSync(SyncServiceBase):
         sorting: builtins.list[CheckoutLinkSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[CheckoutLink, None, None]:
         """
         List checkout links.
@@ -106,6 +111,7 @@ class CheckoutLinksSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -126,6 +132,7 @@ class CheckoutLinksSync(SyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -138,6 +145,7 @@ class CheckoutLinksSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CheckoutLinkCreateProductPrice],
     ) -> CheckoutLink: ...
 
@@ -147,6 +155,7 @@ class CheckoutLinksSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CheckoutLinkCreateProduct],
     ) -> CheckoutLink: ...
 
@@ -156,6 +165,7 @@ class CheckoutLinksSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CheckoutLinkCreateProducts],
     ) -> CheckoutLink: ...
 
@@ -164,6 +174,7 @@ class CheckoutLinksSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> CheckoutLink:
         """
@@ -174,6 +185,7 @@ class CheckoutLinksSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -190,6 +202,7 @@ class CheckoutLinksSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -204,6 +217,7 @@ class CheckoutLinksSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CheckoutLink:
         """
         Get a checkout link by ID.
@@ -214,6 +228,7 @@ class CheckoutLinksSync(SyncServiceBase):
             id: The checkout link ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -232,6 +247,7 @@ class CheckoutLinksSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -246,6 +262,7 @@ class CheckoutLinksSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> None:
         """
         Delete a checkout link.
@@ -256,6 +273,7 @@ class CheckoutLinksSync(SyncServiceBase):
             id: The checkout link ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -274,6 +292,7 @@ class CheckoutLinksSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -288,6 +307,7 @@ class CheckoutLinksSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CheckoutLinkUpdate],
     ) -> CheckoutLink:
         """
@@ -299,6 +319,7 @@ class CheckoutLinksSync(SyncServiceBase):
             id: The checkout link ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -318,6 +339,7 @@ class CheckoutLinksSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -339,6 +361,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         sorting: builtins.list[CheckoutLinkSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceCheckoutLink:
         """
         List checkout links.
@@ -353,6 +376,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -374,6 +398,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -391,6 +416,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         sorting: builtins.list[CheckoutLinkSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[CheckoutLink, None]:
         """
         List checkout links.
@@ -405,6 +431,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -425,6 +452,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -438,6 +466,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CheckoutLinkCreateProductPrice],
     ) -> CheckoutLink: ...
 
@@ -447,6 +476,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CheckoutLinkCreateProduct],
     ) -> CheckoutLink: ...
 
@@ -456,6 +486,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CheckoutLinkCreateProducts],
     ) -> CheckoutLink: ...
 
@@ -464,6 +495,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> CheckoutLink:
         """
@@ -474,6 +506,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -490,6 +523,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
@@ -504,6 +538,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CheckoutLink:
         """
         Get a checkout link by ID.
@@ -514,6 +549,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             id: The checkout link ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -532,6 +568,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -546,6 +583,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> None:
         """
         Delete a checkout link.
@@ -556,6 +594,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             id: The checkout link ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -574,6 +613,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -588,6 +628,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CheckoutLinkUpdate],
     ) -> CheckoutLink:
         """
@@ -599,6 +640,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             id: The checkout link ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -618,6 +660,7 @@ class CheckoutLinksAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)

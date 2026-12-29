@@ -49,8 +49,11 @@ class InvoiceService:
         invoice_bytes = await render_invoice_pdf(invoice)
 
         s3 = S3Service(settings.S3_CUSTOMER_INVOICES_BUCKET_NAME)
+        path = order.invoice_filename
+        if order.organization.sandbox_of_id is not None:
+            path = f"sandbox/{order.id}/{path}"
         return await asyncio.to_thread(
-            s3.upload, bytes(invoice_bytes), order.invoice_filename, "application/pdf"
+            s3.upload, bytes(invoice_bytes), path, "application/pdf"
         )
 
     async def get_order_invoice_url(self, order: Order) -> tuple[str, datetime]:

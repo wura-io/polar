@@ -8,7 +8,7 @@ from redis.exceptions import ConnectionError
 from sse_starlette.sse import EventSourceResponse
 
 from polar.auth.models import is_user
-from polar.authz.dependencies import AuthorizeOrgAccess, AuthorizeWebUserRead
+from polar.authz.dependencies import AuthorizeBusinessOrgAccess, AuthorizeWebUserRead
 from polar.observability import HTTP_SSE_CONNECTIONS_OPENED
 from polar.observability.utils import get_path_template
 from polar.postgres import AsyncSession, get_db_session
@@ -97,12 +97,16 @@ async def user_stream(
 @router.get("/organizations/{id}")
 async def org_stream(
     request: Request,
-    authz: AuthorizeOrgAccess,
+    authz: AuthorizeBusinessOrgAccess,
     redis: Redis = Depends(get_redis),
     session: AsyncSession = Depends(get_db_session),
 ) -> EventSourceResponse:
     await session.commit()
 
-    user_id = authz.auth_subject.subject.id if is_user(authz.auth_subject) else None
+    user_id = (
+        authz.auth_subject.subject.id
+        if is_user(authz.auth_subject) and authz.organization.sandbox_of_id is None
+        else None
+    )
     receivers = Receivers(user_id=user_id, organization_id=authz.organization.id)
     return EventSourceResponse(subscribe(redis, receivers.get_channels(), request))

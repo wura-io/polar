@@ -20,6 +20,7 @@ import type {
   HTTPValidationError as HTTPValidationErrorModel,
   HostedPortalUnavailable as HostedPortalUnavailableModel,
   InactiveSubscription as InactiveSubscriptionModel,
+  InvalidRequestedEnvironment as InvalidRequestedEnvironmentModel,
   ManualRetryLimitExceeded as ManualRetryLimitExceededModel,
   MissingInvoiceBillingDetails as MissingInvoiceBillingDetailsModel,
   NotPermitted as NotPermittedModel,
@@ -48,6 +49,7 @@ import type {
   RotateNotPermitted as RotateNotPermittedModel,
   SSOEnforcementRequiresConnection as SSOEnforcementRequiresConnectionModel,
   SSORequiresVerifiedDomain as SSORequiresVerifiedDomainModel,
+  SandboxUnavailable as SandboxUnavailableModel,
   SubscriptionLocked as SubscriptionLockedModel,
   SubscriptionNotScheduledToCancel as SubscriptionNotScheduledToCancelModel,
   TrialAlreadyRedeemed as TrialAlreadyRedeemedModel,
@@ -58,6 +60,30 @@ import type {
 } from "./models";
 
 import { PolarClientError } from "../base";
+/**
+ * Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ */
+export class InvalidRequestedEnvironment extends PolarClientError<InvalidRequestedEnvironmentModel> {
+  constructor(
+    public readonly statusCode: 400,
+    public readonly error: InvalidRequestedEnvironmentModel,
+  ) {
+    super(statusCode, error);
+    this.name = "InvalidRequestedEnvironment";
+  }
+}
+/**
+ * Sandbox is unavailable for this operation.
+ */
+export class SandboxUnavailable extends PolarClientError<SandboxUnavailableModel> {
+  constructor(
+    public readonly statusCode: 409,
+    public readonly error: SandboxUnavailableModel,
+  ) {
+    super(statusCode, error);
+    this.name = "SandboxUnavailable";
+  }
+}
 /**
  * Validation Error
  */

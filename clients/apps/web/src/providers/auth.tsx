@@ -6,3 +6,5 @@ import { createContext } from 'react'
 export const AuthContext = createContext<schemas['UserRead'] | undefined>(
   undefined,
 )
+
+export const AuthProvider = AuthContext.Provider

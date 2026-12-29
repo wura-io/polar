@@ -118,6 +118,7 @@ def test_versioned_raw_payload() -> None:
 
     current_payload = VersionedWebhookPayload(
         organization_id=uuid4(),
+        environment="production",
         external_organization_id=None,
         type=WebhookEventType.product_created,
         timestamp=utc_now(),
@@ -131,6 +132,7 @@ def test_versioned_raw_payload() -> None:
 
     next_payload = VersionedWebhookPayload(
         organization_id=uuid4(),
+        environment="production",
         external_organization_id=None,
         type=WebhookEventType.product_created,
         timestamp=utc_now(),
@@ -149,6 +151,7 @@ def test_versioned_raw_payload() -> None:
 def test_raw_payload_identifiers(api_version: APIVersion, included: bool) -> None:
     payload = BaseWebhookPayload(
         organization_id=uuid4(),
+        environment="production",
         external_organization_id=None,
         type=WebhookEventType.product_created,
         timestamp=utc_now(),
@@ -160,6 +163,7 @@ def test_raw_payload_identifiers(api_version: APIVersion, included: bool) -> Non
 
     assert ("organization_id" in payload_data) is included
     assert ("external_organization_id" in payload_data) is included
+    assert ("environment" in payload_data) is included
     assert ("event_id" in payload_data) is included
     if included:
         assert payload_data["event_id"] == str(payload.event_id)
@@ -767,6 +771,7 @@ class TestSlackSubscriptionPayload:
         now = utc_now()
         payload = WebhookSubscriptionCanceledPayload(
             organization_id=organization.id,
+            environment="production",
             external_organization_id=organization.external_id,
             type=WebhookEventType.subscription_canceled,
             timestamp=now,
@@ -793,6 +798,7 @@ class TestSlackSubscriptionPayload:
         applies_at = now + timedelta(days=10)
         payload = WebhookSubscriptionUpdatedPayload(
             organization_id=organization.id,
+            environment="production",
             external_organization_id=organization.external_id,
             type=WebhookEventType.subscription_updated,
             timestamp=now,
@@ -830,6 +836,7 @@ class TestSlackSubscriptionPayload:
         now = utc_now()
         payload = WebhookSubscriptionUpdatedPayload(
             organization_id=organization.id,
+            environment="production",
             external_organization_id=organization.external_id,
             type=WebhookEventType.subscription_updated,
             timestamp=now,
@@ -860,6 +867,7 @@ class TestSlackSubscriptionPayload:
     ) -> None:
         payload = WebhookSubscriptionUpdatedPayload(
             organization_id=organization.id,
+            environment="production",
             external_organization_id=organization.external_id,
             type=WebhookEventType.subscription_updated,
             timestamp=utc_now(),
@@ -885,6 +893,7 @@ class TestDiscordSubscriptionPayload:
         now = utc_now()
         payload = WebhookSubscriptionCanceledPayload(
             organization_id=organization.id,
+            environment="production",
             external_organization_id=organization.external_id,
             type=WebhookEventType.subscription_canceled,
             timestamp=now,
@@ -912,6 +921,7 @@ class TestDiscordSubscriptionPayload:
         new_product_id = uuid4()
         payload = WebhookSubscriptionUpdatedPayload(
             organization_id=organization.id,
+            environment="production",
             external_organization_id=organization.external_id,
             type=WebhookEventType.subscription_updated,
             timestamp=now,
@@ -949,6 +959,7 @@ class TestDiscordSubscriptionPayload:
         now = utc_now()
         payload = WebhookSubscriptionUpdatedPayload(
             organization_id=organization.id,
+            environment="production",
             external_organization_id=organization.external_id,
             type=WebhookEventType.subscription_updated,
             timestamp=now,
@@ -979,6 +990,7 @@ class TestDiscordSubscriptionPayload:
     ) -> None:
         payload = WebhookSubscriptionUpdatedPayload(
             organization_id=organization.id,
+            environment="production",
             external_organization_id=organization.external_id,
             type=WebhookEventType.subscription_updated,
             timestamp=utc_now(),

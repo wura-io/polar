@@ -302,6 +302,7 @@ class TestOnEventSuccess:
             payload=WebhookCheckoutUpdatedPayload.model_validate(
                 {
                     "type": "checkout.updated",
+                    "environment": "production",
                     "organization_id": webhook_endpoint_organization.organization_id,
                     "external_organization_id": None,
                     "timestamp": timestamp,

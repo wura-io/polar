@@ -203,7 +203,9 @@ class SeatService:
     ) -> None:
         """Send webhook for seat claimed."""
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(organization_id)
+        organization = await organization_repository.get_operational_by_id(
+            organization_id
+        )
         if organization:
             await webhook_service.send(
                 session,
@@ -287,7 +289,9 @@ class SeatService:
             raise SeatNotAvailable(source_id)
 
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(organization_id)
+        organization = await organization_repository.get_operational_by_id(
+            organization_id
+        )
 
         target = await self._resolve_member_model_target(
             session,

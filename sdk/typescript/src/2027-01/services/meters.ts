@@ -13,7 +13,13 @@ import type {
   Timezone,
 } from "../models";
 
-import { AmbiguousExternalMeterID, HTTPValidationError, ResourceNotFound } from "../errors";
+import {
+  AmbiguousExternalMeterID,
+  HTTPValidationError,
+  InvalidRequestedEnvironment,
+  ResourceNotFound,
+  SandboxUnavailable,
+} from "../errors";
 
 export const listMeters = (client: ClientBase) => {
   /**
@@ -27,6 +33,8 @@ export const listMeters = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -60,6 +68,8 @@ export const listMeters = (client: ClientBase) => {
     const request = client.buildRequest("GET", "/v1/meters/", pathParams, queryParams, undefined);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceMeter>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -75,6 +85,8 @@ export const listMeters = (client: ClientBase) => {
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListMeters = (client: ClientBase) => {
@@ -122,6 +134,8 @@ export const createMeters = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (body: MeterCreate, requestOptions?: RequestOptions): Promise<Meter> => {
@@ -130,6 +144,8 @@ export const createMeters = (client: ClientBase) => {
     const request = client.buildRequest("POST", "/v1/meters/", pathParams, queryParams, body);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Meter>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -146,6 +162,7 @@ export const getExternalMeters = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Meter not found.
    * @throws {AmbiguousExternalMeterID} The external ID matches meters in several accessible organizations.
    * @throws {HTTPValidationError} Validation Error
@@ -164,6 +181,7 @@ export const getExternalMeters = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Meter>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
       409: AmbiguousExternalMeterID,
       422: HTTPValidationError,
@@ -182,7 +200,9 @@ export const getMeters = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Meter not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<Meter> => {
@@ -199,7 +219,9 @@ export const getMeters = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Meter>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -217,7 +239,9 @@ export const updateMeters = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Meter not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, body: MeterUpdate, requestOptions?: RequestOptions): Promise<Meter> => {
@@ -228,7 +252,9 @@ export const updateMeters = (client: ClientBase) => {
     const request = client.buildRequest("PATCH", "/v1/meters/{id}", pathParams, queryParams, body);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Meter>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -246,7 +272,9 @@ export const quantitiesMeters = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Meter not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -285,7 +313,9 @@ export const quantitiesMeters = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<MeterQuantities>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

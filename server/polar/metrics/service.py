@@ -122,6 +122,11 @@ class MetricsService:
         auth_subject: AuthSubject[Platform | User | Organization],
         filters: NetSalesParams,
     ) -> AsyncMappingResult:
+        filters = filters.model_copy(
+            update={
+                "organization_id": auth_subject.operational_id(filters.organization_id)
+            }
+        )
         await assert_organization_permission(
             session,
             auth_subject,
@@ -130,7 +135,10 @@ class MetricsService:
         )
         return await MetricDashboardRepository.from_session(
             session
-        ).stream_net_sales_activity(filters, asaas_connection.environment)
+        ).stream_net_sales_activity(
+            filters,
+            await asaas_connection.environment_for(session, filters.organization_id),
+        )
 
     async def net_sales(
         self,
@@ -138,6 +146,11 @@ class MetricsService:
         auth_subject: AuthSubject[Platform | User | Organization],
         filters: NetSalesParams,
     ) -> NetSalesReport:
+        filters = filters.model_copy(
+            update={
+                "organization_id": auth_subject.operational_id(filters.organization_id)
+            }
+        )
         await assert_organization_permission(
             session,
             auth_subject,
@@ -145,7 +158,8 @@ class MetricsService:
             OrganizationPermission.sales_read,
         )
         rows = await MetricDashboardRepository.from_session(session).net_sales(
-            filters, asaas_connection.environment
+            filters,
+            await asaas_connection.environment_for(session, filters.organization_id),
         )
         return NetSalesReport(
             start=filters.start,
@@ -169,7 +183,9 @@ class MetricsService:
         statement = repository.get_statement_by_org_ids(org_ids)
         if organization_id is not None:
             statement = statement.where(
-                MetricDashboard.organization_id.in_(organization_id)
+                MetricDashboard.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
             )
         return await repository.get_all(statement)
 
@@ -544,7 +560,7 @@ class MetricsService:
         if organization_id is not None and len(organization_id) > 0:
             return [
                 AccessibleOrganizationID(oid)
-                for oid in organization_id
+                for oid in auth_subject.operational_ids(organization_id)
                 if oid in org_ids
             ]
         return list(org_ids)
@@ -642,7 +658,7 @@ class MetricsService:
             filters.org_ids,
             filters.product_id,
             filters.customer_ids,
-            asaas_connection.environment,
+            await asaas_connection.environment_for(session, filters.org_ids[0]),
             interval,
             start,
             end,

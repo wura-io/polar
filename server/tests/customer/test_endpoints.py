@@ -4,6 +4,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from httpx2 import AsyncClient
 
+from polar.auth.scope import Scope
+from polar.config import Environment, settings
+from polar.customer.service import customer as customer_service
 from polar.enums import SubscriptionRecurringInterval
 from polar.kit.utils import utc_now
 from polar.kit.versioning import VERSION_HEADER, APIVersion
@@ -24,6 +27,7 @@ from polar.models.customer import CustomerType, _avatar_url_for_email
 from polar.models.payment_method import SHARED_PAYMENT_TOKEN_TYPE
 from polar.models.subscription import SubscriptionStatus
 from polar.models.user_organization import OrganizationRole
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
 from polar.version import V2026_10, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
@@ -41,6 +45,70 @@ from tests.fixtures.random_objects import (
     create_product,
     create_subscription,
 )
+
+
+@pytest.mark.anyio
+@pytest.mark.auth(
+    AuthSubjectFixture(subject="organization", scopes={Scope.customers_write})
+)
+class TestCustomerEnvironments:
+    async def test_identity_export_and_mail(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        organization: Organization,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(settings, "ENV", Environment.production)
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        child = await repository.get_sandbox(organization.id)
+        assert child is not None
+        sandbox = {"Polar-Environment": "sandbox"}
+        email = "same@example.com"
+        ids = {}
+        for name, headers in (("Original", {}), ("Simulation", sandbox)):
+            response = await client.post(
+                "/v1/customers/",
+                headers=headers,
+                json={"name": name, "external_id": "buyer", "email": email},
+            )
+            assert response.status_code == 201, response.text
+            assert response.json()["organization_id"] == str(organization.id)
+            ids[name] = response.json()["id"]
+        assert ids["Original"] != ids["Simulation"]
+        for name, other, headers in (
+            ("Original", "Simulation", {}),
+            ("Simulation", "Original", sandbox),
+        ):
+            response = await client.get("/v1/customers/external/buyer", headers=headers)
+            assert response.json()["id"] == ids[name]
+            assert str(child.id) not in response.text
+            query = {"organization_id": str(organization.id)}
+            listing = await client.get(
+                "/v1/customers/", params={**query, "query": email}, headers=headers
+            )
+            assert listing.json()["pagination"]["total_count"] == 1
+            assert listing.json()["items"][0]["name"] == name
+            export = await client.get(
+                "/v1/customers/export", params=query, headers=headers
+            )
+            assert ids[name] in export.text
+            assert ids[other] not in export.text
+            wrong = await client.patch(
+                f"/v1/customers/{ids[other]}", headers=headers, json={"name": "Wrong"}
+            )
+            assert wrong.status_code == 404
+            customer = await session.get(Customer, uuid.UUID(ids[name]))
+            assert customer is not None
+            assert await customer_service.get_email_recipients(session, customer) == (
+                [] if headers else [email]
+            )
+        deleted = await client.delete("/v1/customers/external/buyer", headers=sandbox)
+        assert deleted.status_code == 204
+        assert (await client.get("/v1/customers/external/buyer")).json()["id"] == ids[
+            "Original"
+        ]
 
 
 @pytest.mark.anyio

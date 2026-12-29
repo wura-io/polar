@@ -5,6 +5,7 @@ from fastapi import Path
 from polar_currency import format_currency
 from pydantic import UUID4, Field
 
+from polar.auth.environment import PublicOrganizationID
 from polar.customer.schemas.customer import CustomerID, ExternalCustomerID
 from polar.dispute.schemas import DisputeBase
 from polar.kit.metadata import (
@@ -39,7 +40,7 @@ class Refund(MetadataOutputMixin, IDSchema, TimestampedSchema):
     reason: RefundReason
     amount: int
     currency: str
-    organization_id: UUID4
+    organization_id: PublicOrganizationID[UUID4]
     order_id: UUID4
     subscription_id: UUID4 | None
     customer_id: UUID4

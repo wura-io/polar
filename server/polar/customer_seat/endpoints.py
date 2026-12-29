@@ -277,7 +277,9 @@ async def get_claim_info(
         raise ResourceNotFound("Seat has no subscription or order")
 
     organization_repository = OrganizationRepository.from_session(session)
-    organization = await organization_repository.get_by_id(product.organization_id)
+    organization = await organization_repository.get_operational_by_id(
+        product.organization_id
+    )
     if not organization:
         raise ResourceNotFound("Organization not found")
 

@@ -1,6 +1,7 @@
 import { promptSessionRefresh } from '@/components/SessionRefresh/store'
 import { toast } from '@/components/Toast/use-toast'
 import { isSessionNotFreshError } from '@/utils/api/errors'
+import { dashboardHeaders } from '@/utils/dashboardEnvironment'
 import {
   API_VERSION,
   createClient as baseCreateClient,
@@ -47,6 +48,17 @@ export const createClientSideAPI = (token?: string): Client => {
   )
   api.use(errorMiddleware)
   api.use(sessionFreshnessMiddleware)
+  if (!token) {
+    api.use({
+      onRequest({ request, schemaPath }) {
+        if (schemaPath.startsWith('/v1/auth/') || schemaPath === '/v1/users/me')
+          return
+        for (const [name, value] of Object.entries(dashboardHeaders())) {
+          request.headers.set(name, value)
+        }
+      },
+    })
+  }
   return api
 }
 
@@ -60,8 +72,12 @@ export const createServerSideAPI = async (
   headers: NextRequest['headers'],
   cookies: ReadonlyRequestCookies,
   token?: string,
+  environmentHeaders?: Record<string, string>,
 ): Promise<Client> => {
-  let apiHeaders: Record<string, string> = { ...CLIENT_VERSION_HEADERS }
+  let apiHeaders: Record<string, string> = {
+    ...CLIENT_VERSION_HEADERS,
+    ...environmentHeaders,
+  }
 
   const xForwardedFor = headers.get('X-Forwarded-For')
 

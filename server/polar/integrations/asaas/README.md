@@ -7,12 +7,13 @@ access. Do not also schedule a subscription in Asaas.
 
 ## Prepare the environment
 
-1. Use a dedicated sandbox database and queue. Apply all migrations from
-   `server/` with `uv run alembic upgrade head` before deploying workers, API
-   and web, in that order. Verify that workers recognize `asaas.initial_payment`,
+1. Follow the [environment rollout](../../../../adr/0018-organization-environments.md#rollout-and-rollback).
+   Open **Go to Sandbox** and check the yellow banner. You don't need a second
+   installation. Verify that workers recognize `asaas.initial_payment`,
    `checkout.verify_asaas_card`, `asaas.webhook.payment`, `asaas.renewal` and
    `asaas.refund` before connecting a merchant.
-2. Set `POLAR_ENV=sandbox` and `POLAR_AWS_KMS_KEY_ID` on the API and workers.
+2. Keep `POLAR_ENV` unchanged. A production deployment can run Sandbox
+   checkouts without enabling real Asaas cards. Set `POLAR_AWS_KMS_KEY_ID` on the API and workers.
    Both need access to the same KMS key to encrypt and decrypt credentials
    and card tokens. Local development uses `POLAR_ENCRYPTION_LOCAL_KEY` instead.
    Do not change or discard the key while encrypted records depend on it.
@@ -55,10 +56,12 @@ without consent does not authorize an automatic renewal.
 ## Run the acceptance checks
 
 Use a fixed BRL price. For subscriptions, use a monthly or yearly plan with
-card setup required and no metered prices. Use the [TypeScript](../../../../sdk/typescript/README.md#wura-checkout)
-or [Python](../../../../sdk/python/README.md#wura-checkout) client with a **Polar**
+card setup required and no metered prices. Use the [TypeScript](../../../../sdk/typescript/README.md#test-a-wura-checkout)
+or [Python](../../../../sdk/python/README.md#test-a-wura-checkout) client with a **Polar**
 organization token and the API base URL, without `/v1` or a trailing slash.
-Use `baseUrl` or `base_url` respectively. Open `checkout.url`, not an Asaas
+Use `baseUrl` or `base_url` respectively. Set `environment` to `sandbox` on
+the client. Use a Sandbox product ID and request `payment_provider` `asaas`
+if another provider is the default. Open `checkout.url`, not an Asaas
 invoice. For a multi-currency checkout link, select BRL with `?currency=brl`.
 
 - Check the processor on the new session. Other currencies and organizations
@@ -87,7 +90,8 @@ processed event. A missing result is not a decline. Retry reads and inspect
 the worker queue before intervening. See the [pending payment runbook](../EXTENDING.md#when-a-payment-is-stuck).
 
 To stop automatic dispatch, disable the automatic flag on both services.
-Disconnecting Asaas leaves new sessions without a paid route. It also blocks new charges
+If Asaas is the default and other providers are connected, select another
+default before disconnecting it. Disconnecting Asaas blocks new charges
 and refund requests on the disabled connection. Keep its credentials, webhook,
 workers and encryption key available for reconciliation. Do not drop the
 tables or redirect existing subscriptions to another account.

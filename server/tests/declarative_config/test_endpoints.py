@@ -15,7 +15,7 @@ from polar.models.benefit import BenefitType
 from polar.models.user_organization import OrganizationRole
 from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
-from polar.version import CURRENT_API_VERSION
+from polar.version import CURRENT_API_VERSION, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
@@ -102,6 +102,59 @@ class TestFileSchema:
 
 @pytest.mark.anyio
 class TestDraft:
+    @pytest.mark.auth
+    @pytest.mark.api_version(V2027_01)
+    async def test_sandbox_catalog_export(
+        self,
+        session: AsyncSession,
+        client: AsyncClient,
+        organization: Organization,
+        user_organization: UserOrganization,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        target = {"organization_id": str(organization.id)}
+        headers = {"Polar-Environment": "sandbox"}
+        init = await client.post("/v1/config/init", headers=headers, json=target)
+        assert init.status_code == 204
+        draft = await client.post(
+            "/v1/config/draft",
+            headers=headers,
+            json={
+                **target,
+                "benefits": [
+                    {
+                        "type": "custom",
+                        "external_id": "support",
+                        "description": "Support",
+                    }
+                ],
+                "products": [
+                    {
+                        "external_id": "pro",
+                        "name": "Test Pro",
+                        "prices": [{"amount_type": "fixed", "price_amount": 2000}],
+                        "benefits": ["support"],
+                    }
+                ],
+            },
+        )
+        assert draft.status_code == 200, draft.text
+        assert str(sandbox.id) not in draft.text
+        params = {**target, "catalog_id": draft.json()["catalog"]["after"]["id"]}
+        export = await client.get("/v1/config/", headers=headers, params=params)
+        assert export.status_code == 200, export.text
+        assert str(sandbox.id) not in export.text
+        (product,) = export.json()["config"]["products"]
+        assert product["name"] == "Test Pro"
+        assert product["benefits"] == ["support"]
+        assert (await client.get("/v1/config/", params=params)).status_code == 404
+        live = await client.get("/v1/config/", params=target)
+        assert live.json()["enabled"] is False
+        assert live.json()["config"]["products"] == []
+
     async def test_anonymous(self, client: AsyncClient) -> None:
         response = await client.post("/v1/config/draft", json={"meters": [METER]})
 

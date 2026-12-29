@@ -1,6 +1,5 @@
 import '../../styles/globals.css'
 
-import SandboxBanner from '@/components/Sandbox/SandboxBanner'
 import { CONFIG } from '@/utils/config'
 import { isDarkEmbedRequestPath } from '@/utils/embed'
 import { POLAR_REQUEST_PATH_HEADER } from '@/utils/login'
@@ -52,10 +51,7 @@ export default async function CheckoutRootLayout({
       </head>
       <body style={{ textRendering: 'optimizeLegibility' }}>
         <PolarPostHogProvider>
-          <PolarQueryClientProvider>
-            {CONFIG.IS_SANDBOX && <SandboxBanner />}
-            {children}
-          </PolarQueryClientProvider>
+          <PolarQueryClientProvider>{children}</PolarQueryClientProvider>
         </PolarPostHogProvider>
       </body>
     </html>

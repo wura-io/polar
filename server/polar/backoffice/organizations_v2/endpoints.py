@@ -289,7 +289,7 @@ async def list_organizations(
     selected_open_cases = status == "open_cases"
 
     # Build query
-    stmt = select(Organization)
+    stmt = select(Organization).where(Organization.sandbox_of_id.is_(None))
 
     # Apply filters
     if platform_id is not None:
@@ -483,7 +483,9 @@ async def get_organization_detail(
     repository = OrganizationRepository(session)
 
     # Fetch organization with relationships
-    stmt = select(Organization).where(Organization.id == organization_id)
+    stmt = select(Organization).where(
+        Organization.id == organization_id, Organization.sandbox_of_id.is_(None)
+    )
 
     result = await session.execute(stmt)
     organization = result.scalars().unique().one_or_none()

@@ -22,6 +22,7 @@ from polar.customer.repository import CustomerRepository
 from polar.declarative_config.guard import DeclarativeConfigManaged
 from polar.enums import InvoiceNumbering, SubscriptionProrationBehavior
 from polar.exceptions import (
+    NotPermitted,
     PolarError,
     PolarRequestValidationError,
     ValidationError,
@@ -80,6 +81,7 @@ from .repository import (
     OrganizationRepository,
 )
 from .schemas import (
+    BUSINESS_SETTINGS,
     OrganizationCreate,
     OrganizationDeletionBlockedReason,
     OrganizationSlugAvailability,
@@ -468,10 +470,13 @@ class OrganizationService:
                     )
                 )
                 await session.flush()
+                await repository.provision_sandboxes([organization.id])
         except IntegrityError as e:
             if "external_id" in str(e.orig):
                 raise _organization_exists_error("external_id", external_id) from e
-            raise _organization_exists_error("slug", slug) from e
+            if "ix_organizations_platform_id_slug" in str(e.orig):
+                raise _organization_exists_error("slug", slug) from e
+            raise
 
         enqueue_job("organization.created", organization_id=organization.id)
 
@@ -587,6 +592,13 @@ class OrganizationService:
         update_schema: OrganizationUpdate,
     ) -> Organization:
         repository = OrganizationRepository.from_session(session)
+        if (
+            organization.sandbox_of_id is not None
+            and update_schema.model_fields_set - BUSINESS_SETTINGS
+        ):
+            raise NotPermitted(
+                "Shared organization settings must be changed in Production."
+            )
         config_settings = None
         if organization.is_config_as_code_enabled:
             await session.refresh(organization, with_for_update=True)

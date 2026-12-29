@@ -127,6 +127,9 @@ class TriggerFixtures:
     def build(self, event: WebhookEventType) -> BaseWebhookPayload:
         payload: dict[str, Any] = {
             "type": event,
+            "environment": "sandbox"
+            if self.organization.sandbox_of_id is not None
+            else "production",
             "timestamp": self.now,
             "organization_id": self.organization.id,
             "external_organization_id": self.organization.external_id,

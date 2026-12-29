@@ -14,6 +14,7 @@ from polar.models.support_case import (
     SupportCaseMessageAuthorKind,
 )
 from polar.models.user_organization import OrganizationRole, UserOrganization
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
 from polar.support_case.service import support_case as support_case_service
 from tests.fixtures.auth import AuthSubjectFixture
@@ -28,6 +29,46 @@ from tests.fixtures.random_objects import (
 
 @pytest.mark.anyio
 class TestGetSupportCase:
+    @pytest.mark.auth(AuthSubjectFixture(subject="organization"))
+    async def test_sandbox_dispute_thread(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        organization: Organization,
+        customer: Customer,
+        product: Product,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        live = await create_dispute_case(save_fixture, organization, customer, product)
+        test = await create_dispute_case(
+            save_fixture,
+            sandbox,
+            await create_customer(save_fixture, organization=sandbox),
+            await create_product(
+                save_fixture, organization=sandbox, recurring_interval=None
+            ),
+            payment_processor_id="sandbox-dispute",
+        )
+        path = "/v1/support-cases/"
+        headers = {"Polar-Environment": "sandbox", "Polar-Version": "2027-01"}
+        result = await client.get(
+            path, headers=headers, params={"organization_id": str(organization.id)}
+        )
+        assert result.status_code == 200, result.text
+        assert [case["id"] for case in result.json()["items"]] == [str(test.id)]
+        assert str(sandbox.id) not in result.text
+        assert (
+            await client.get(f"{path}{live.id}", headers=headers)
+        ).status_code == 404
+        assert (await client.get(f"{path}{test.id}")).status_code == 404
+        assert (
+            await client.get(f"{path}{test.id}", headers=headers)
+        ).status_code == 200
+
     async def test_anonymous(
         self,
         client: AsyncClient,

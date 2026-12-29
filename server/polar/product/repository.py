@@ -35,6 +35,7 @@ from polar.kit.repository import (
     RepositorySortingMixin,
     SortingClause,
 )
+from polar.kit.visibility import Visibility
 from polar.models import (
     Benefit,
     Catalog,
@@ -42,6 +43,7 @@ from polar.models import (
     CheckoutProduct,
     CustomField,
     Meter,
+    Organization,
     Product,
     ProductBenefit,
     ProductCustomField,
@@ -444,6 +446,14 @@ class ProductRepository(
             .order_by(Product.created_at, Product.id)
         )
 
+    async def get_portal_products(self, organization_id: UUID) -> Sequence[Product]:
+        statement = (
+            self.get_organization_statement(organization_id)
+            .where(~Product.is_archived, Product.visibility == Visibility.public)
+            .options(selectinload(Product.product_medias))
+        )
+        return await self.get_all(statement)
+
     async def lock_metadata_reference(self, key: str, value: str) -> None:
         """Serialize writers finding or creating a product by this metadata."""
         await pg_advisory_xact_lock(self.session, f"product.metadata.{key}", value)
@@ -554,7 +564,7 @@ class ProductRepository(
 
     def get_eager_options(self) -> Options:
         return (
-            joinedload(Product.organization),
+            joinedload(Product.organization).joinedload(Organization.sandbox_of),
             selectinload(Product.product_medias),
             selectinload(Product.attached_custom_fields),
             selectinload(

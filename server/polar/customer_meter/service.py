@@ -120,7 +120,11 @@ class CustomerMeterService:
         )
 
         if organization_id is not None:
-            statement = statement.where(Customer.organization_id.in_(organization_id))
+            statement = statement.where(
+                Customer.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if customer_id is not None:
             statement = statement.where(Customer.id.in_(customer_id))

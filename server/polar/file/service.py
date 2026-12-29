@@ -66,7 +66,9 @@ class FileService:
         )
 
         if organization_id is not None:
-            statement = statement.where(File.organization_id.in_(organization_id))
+            statement = statement.where(
+                File.organization_id.in_(auth_subject.operational_ids(organization_id))
+            )
 
         if ids is not None:
             statement = statement.where(File.id.in_(ids))
@@ -119,9 +121,10 @@ class FileService:
         create_schema: FileCreate,
     ) -> FileUpload:
         s3_service = S3_SERVICES[create_schema.service]
-        upload = s3_service.create_multipart_upload(
-            create_schema, namespace=create_schema.service.value
-        )
+        namespace = create_schema.service.value
+        if organization.sandbox_of_id is not None:
+            namespace = f"sandbox/{namespace}"
+        upload = s3_service.create_multipart_upload(create_schema, namespace=namespace)
 
         instance = File(
             organization=organization,
@@ -260,6 +263,8 @@ class FileService:
             scan_result_details=scan_result_details,
         )
         organization = file.organization
+        if organization.sandbox_of_id is not None:
+            return file
         await notifications_service.send_to_org_members(
             session,
             org_id=file.organization_id,

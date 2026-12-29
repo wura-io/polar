@@ -2,7 +2,6 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from polar.auth.dependencies import Authenticator
 from polar.auth.models import (
     Agent,
     AuthSubject,
@@ -11,12 +10,13 @@ from polar.auth.models import (
     is_single_organization_credential,
 )
 from polar.auth.scope import Scope
+from polar.authz.dependencies import BusinessAuthenticator
 from polar.exceptions import NotPermitted
 from polar.models import Platform
 from polar.models.organization import Organization
 
 # Not for unclaimed agents: events embed the customer they belong to.
-_EventRead = Authenticator(
+_EventRead = BusinessAuthenticator(
     required_scopes={
         Scope.events_read,
         Scope.events_write,
@@ -25,7 +25,7 @@ _EventRead = Authenticator(
 )
 EventRead = Annotated[AuthSubject[Platform | User | Organization], Depends(_EventRead)]
 
-_EventNamesRead = Authenticator(
+_EventNamesRead = BusinessAuthenticator(
     required_scopes={
         Scope.events_read,
         Scope.events_write,
@@ -36,7 +36,7 @@ EventNamesRead = Annotated[
     AuthSubject[Platform | User | Organization | Agent], Depends(_EventNamesRead)
 ]
 
-_EventWrite = Authenticator(
+_EventWrite = BusinessAuthenticator(
     required_scopes={
         Scope.events_write,
     },

@@ -395,7 +395,8 @@ class CatalogService:
     ) -> tuple[Sequence[Catalog], int]:
         org_ids = await self._get_readable_org_ids(session, auth_subject)
         if organization_id is not None:
-            org_ids = {oid for oid in org_ids if oid in set(organization_id)}
+            selected = auth_subject.operational_ids(organization_id)
+            org_ids = {oid for oid in org_ids if oid in selected}
 
         repository = CatalogRepository.from_session(session)
         statement = repository.get_statement_by_org_ids(org_ids)
@@ -472,6 +473,7 @@ class CatalogService:
         auth_subject: AuthSubject[Platform | User | Organization | Agent],
         organization_id: uuid.UUID,
     ) -> builtins.list[RemovedCatalogItem]:
+        organization_id = auth_subject.operational_id(organization_id)
         if organization_id not in await self._get_readable_org_ids(
             session, auth_subject
         ):

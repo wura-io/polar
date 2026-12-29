@@ -4,9 +4,7 @@ import { useDeleteUser } from '@/hooks/polar/users'
 import { capture } from '@/utils/posthog'
 import { schemas } from '@polar-sh/client'
 import { useCallback, useState } from 'react'
-import { Alert, Linking } from 'react-native'
-
-const SUPPORT_URL = 'https://polar.sh/docs/support'
+import { Alert } from 'react-native'
 
 interface UseSettingsActionsOptions {
   selectedOrganization: schemas['Organization'] | undefined
@@ -28,13 +26,7 @@ export const useSettingsActions = ({
   const [isDeletingAccount, setIsDeletingAccount] = useState(false)
 
   const showSupportAlert = useCallback((title: string, message: string) => {
-    Alert.alert(title, message, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Contact Support',
-        onPress: () => Linking.openURL(SUPPORT_URL),
-      },
-    ])
+    Alert.alert(title, message)
   }, [])
 
   const performDeleteAccount = useCallback(async () => {

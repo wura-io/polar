@@ -79,6 +79,7 @@ export interface RedisEventQueueOptions {
 }
 
 export class RedisEventQueue implements EventQueue {
+  private stream: string;
   private session?: EventQueueStartOptions;
   private ownsRedis = false;
 
@@ -93,7 +94,9 @@ export class RedisEventQueue implements EventQueue {
   constructor(
     private readonly redisSource: string | Redis,
     private readonly options: RedisEventQueueOptions,
-  ) {}
+  ) {
+    this.stream = options.stream;
+  }
 
   get redisUrl(): string | undefined {
     return typeof this.redisSource === "string" ? this.redisSource : undefined;
@@ -132,8 +135,8 @@ export class RedisEventQueue implements EventQueue {
     const append = async () => {
       const results = await redis
         .pipeline()
-        .xadd(this.options.stream, "*", "event", queued)
-        .exists(`${this.options.stream}:flusher:0`)
+        .xadd(this.stream, "*", "event", queued)
+        .exists(`${this.stream}:flusher:0`)
         .exec();
       const failed = results?.find(([error]) => error)?.[0];
       if (failed) throw failed;
@@ -176,6 +179,7 @@ export class RedisEventQueue implements EventQueue {
 
   private async open(source: string | Redis, options: EventQueueStartOptions): Promise<this> {
     if (this.redis) throw new Error("Redis queue is already connected");
+    this.stream = options.environment === "sandbox" ? `${this.options.stream}:sandbox` : this.options.stream;
     const redis = typeof source === "string" ? createRedis(source) : source;
     this.ownsRedis = typeof source === "string";
     this.redis = redis as QueueRedis;
@@ -202,13 +206,13 @@ export class RedisEventQueue implements EventQueue {
   }
 
   private get backoffKey(): string {
-    return `${this.options.stream}:backoff`;
+    return `${this.stream}:backoff`;
   }
 
   // A flusher reads the queue through the group, which tracks each batch until Polar has it.
   private async createQueueGroup(): Promise<void> {
     await this.requireRedis()
-      .xgroup("CREATE", this.options.stream, QUEUE_GROUP, "0", "MKSTREAM")
+      .xgroup("CREATE", this.stream, QUEUE_GROUP, "0", "MKSTREAM")
       .catch((error: unknown) => {
         if (!String(error).includes("BUSYGROUP")) throw error;
       });
@@ -257,7 +261,7 @@ export class RedisEventQueue implements EventQueue {
           return;
         }
         const [length, delivering, retryAt] = await redis.queueBacklog(
-          this.options.stream,
+          this.stream,
           this.backoffKey,
           QUEUE_GROUP,
           ...ended,
@@ -293,20 +297,20 @@ export class RedisEventQueue implements EventQueue {
   // as Polar failed, goes before the new events.
   private async flushSlot(slot: number): Promise<"busy" | "failed" | "drained"> {
     const redis = this.requireRedis();
-    const lockKey = `${this.options.stream}:flusher:${slot}`;
+    const lockKey = `${this.stream}:flusher:${slot}`;
     const consumer = `flusher-${slot}`;
     const token = await takeLock(redis, lockKey, FLUSHER_LOCK_TTL);
     if (!token) return "busy";
     try {
       if (slot === 0)
-        await redis.xautoclaim(this.options.stream, QUEUE_GROUP, consumer, QUEUE_CLAIM_IDLE, "0-0", "COUNT", QUEUE_BATCH, "JUSTID");
+        await redis.xautoclaim(this.stream, QUEUE_GROUP, consumer, QUEUE_CLAIM_IDLE, "0-0", "COUNT", QUEUE_BATCH, "JUSTID");
       for (let from = "0"; ; ) {
         if (from === ">") {
           if (Date.now() >= this.drainUntil) {
             this.undrained = true;
             return "drained";
           }
-          const [length, delivering] = await redis.queueBacklog(this.options.stream, this.backoffKey, QUEUE_GROUP);
+          const [length, delivering] = await redis.queueBacklog(this.stream, this.backoffKey, QUEUE_GROUP);
           if (length === delivering) return "drained";
           // The flusher still in flight takes a partial batch; if it let go meanwhile, the next
           // drain does.
@@ -315,7 +319,7 @@ export class RedisEventQueue implements EventQueue {
             return "drained";
           }
         }
-        const read = (await redis.xreadgroup("GROUP", QUEUE_GROUP, consumer, "COUNT", QUEUE_BATCH, "STREAMS", this.options.stream, from)) as
+        const read = (await redis.xreadgroup("GROUP", QUEUE_GROUP, consumer, "COUNT", QUEUE_BATCH, "STREAMS", this.stream, from)) as
           | [string, [string, string[] | null][]][]
           | null;
         const entries = read?.[0]?.[1] ?? [];
@@ -325,7 +329,7 @@ export class RedisEventQueue implements EventQueue {
             // Slot 0 starts every drain and sends what it holds first: the batch goes to it, and
             // does not wait for a drain large enough to start this slot again.
             if (slot)
-              await redis.xclaim(this.options.stream, QUEUE_GROUP, "flusher-0", 0, ...ids, "JUSTID").catch(() => {});
+              await redis.xclaim(this.stream, QUEUE_GROUP, "flusher-0", 0, ...ids, "JUSTID").catch(() => {});
             return "failed";
           }
         } else if (from === "0") from = ">";
@@ -389,7 +393,7 @@ export class RedisEventQueue implements EventQueue {
     if (refused.length) await this.session?.onRejected?.(refused, "permanent_error");
     if (events.length) await this.session?.onAck?.(events);
     await this.requireRedis().queueAcknowledge(
-      this.options.stream,
+      this.stream,
       delivery.lockKey,
       QUEUE_GROUP,
       delivery.token,

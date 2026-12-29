@@ -9,6 +9,7 @@ import {
   AmbiguousExternalCustomerID,
   HTTPValidationError,
   HostedPortalUnavailable,
+  InvalidRequestedEnvironment,
 } from "../errors";
 
 export const createCustomerSessions = (client: ClientBase) => {
@@ -27,6 +28,7 @@ export const createCustomerSessions = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {HostedPortalUnavailable} Hosted portal unavailable.
    * @throws {AmbiguousExternalCustomerID} The external customer ID matches customers in several accessible organizations.
    * @throws {HTTPValidationError} Validation Error
@@ -46,6 +48,7 @@ export const createCustomerSessions = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<CustomerSession>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: HostedPortalUnavailable,
       409: AmbiguousExternalCustomerID,
       422: HTTPValidationError,

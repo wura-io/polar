@@ -5,6 +5,7 @@ import typing
 
 from polar_sdk.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -13,9 +14,11 @@ from polar_sdk.base import (
 from polar_sdk.v2027_01.errors import (
     BadRequest,
     HTTPValidationError,
+    InvalidRequestedEnvironment,
     NotPermitted,
     ResourceNotFound,
     RotateNotPermitted,
+    SandboxUnavailable,
     Unauthorized,
 )
 from polar_sdk.v2027_01.inputs import (
@@ -49,6 +52,7 @@ class LicenseKeysSync(SyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceLicenseKeyRead:
         """
         Get license keys connected to the given organization & filters.
@@ -63,11 +67,14 @@ class LicenseKeysSync(SyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -86,11 +93,14 @@ class LicenseKeysSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: Unauthorized,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourceLicenseKeyRead, method_errors)
@@ -105,6 +115,7 @@ class LicenseKeysSync(SyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[LicenseKeyRead, None, None]:
         """
         Get license keys connected to the given organization & filters.
@@ -119,14 +130,17 @@ class LicenseKeysSync(SyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             A generator that yields items of type LicenseKeyRead.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -141,6 +155,7 @@ class LicenseKeysSync(SyncServiceBase):
                 limit=limit,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -153,6 +168,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> LicenseKeyWithActivations:
         """
         Get a license key.
@@ -163,11 +179,14 @@ class LicenseKeysSync(SyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -182,11 +201,14 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: Unauthorized,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, LicenseKeyWithActivations, method_errors)
@@ -197,6 +219,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyUpdate],
     ) -> LicenseKeyRead:
         """
@@ -208,13 +231,16 @@ class LicenseKeysSync(SyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             NotPermitted: Cannot reactivate a license key for a manually revoked benefit grant.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -229,13 +255,16 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: Unauthorized,
             403: NotPermitted,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, LicenseKeyRead, method_errors)
@@ -246,6 +275,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> RotatedLicenseKey:
         """
         Rotate a license key.
@@ -260,12 +290,14 @@ class LicenseKeysSync(SyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
             RotateNotPermitted: License key cannot be rotated in its current status. Allowed statuses: disabled, granted.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -280,12 +312,14 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
             400: RotateNotPermitted,
             401: Unauthorized,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, RotatedLicenseKey, method_errors)
@@ -297,6 +331,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> LicenseKeyActivationRead:
         """
         Get a license key activation.
@@ -308,11 +343,14 @@ class LicenseKeysSync(SyncServiceBase):
             activation_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key or activation not found, or activation does not belong to the license key.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -328,11 +366,14 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: Unauthorized,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, LicenseKeyActivationRead, method_errors)
@@ -342,6 +383,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyValidate],
     ) -> ValidatedLicenseKey:
         """
@@ -352,12 +394,14 @@ class LicenseKeysSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
             BadRequest: The requested usage increment exceeds the license key's remaining usage allowance.
             ResourceNotFound: License key not found, revoked, disabled, or expired, or the supplied activation is missing or does not match, or the conditions, benefit, or customer do not match.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -370,12 +414,14 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
             400: BadRequest,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ValidatedLicenseKey, method_errors)
@@ -385,6 +431,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyActivate],
     ) -> LicenseKeyActivationCreated:
         """
@@ -395,12 +442,15 @@ class LicenseKeysSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             NotPermitted: License key is revoked, disabled, or expired, does not support activations, or has reached its activation limit. Use /validate for licenses without activations.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -413,12 +463,15 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: NotPermitted,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, LicenseKeyActivationCreated, method_errors)
@@ -428,6 +481,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyDeactivate],
     ) -> None:
         """
@@ -438,11 +492,14 @@ class LicenseKeysSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: License key or activation not found, or activation does not belong to the license key.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -455,11 +512,14 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_none(response, method_errors)
@@ -476,6 +536,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceLicenseKeyRead:
         """
         Get license keys connected to the given organization & filters.
@@ -490,11 +551,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -513,11 +577,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: Unauthorized,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourceLicenseKeyRead, method_errors)
@@ -532,6 +599,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[LicenseKeyRead, None]:
         """
         Get license keys connected to the given organization & filters.
@@ -546,14 +614,17 @@ class LicenseKeysAsync(AsyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             An async generator that yields items of type LicenseKeyRead.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -568,6 +639,7 @@ class LicenseKeysAsync(AsyncServiceBase):
                 limit=limit,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -581,6 +653,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> LicenseKeyWithActivations:
         """
         Get a license key.
@@ -591,11 +664,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -610,11 +686,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: Unauthorized,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, LicenseKeyWithActivations, method_errors)
@@ -625,6 +704,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyUpdate],
     ) -> LicenseKeyRead:
         """
@@ -636,13 +716,16 @@ class LicenseKeysAsync(AsyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             NotPermitted: Cannot reactivate a license key for a manually revoked benefit grant.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -657,13 +740,16 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: Unauthorized,
             403: NotPermitted,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, LicenseKeyRead, method_errors)
@@ -674,6 +760,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> RotatedLicenseKey:
         """
         Rotate a license key.
@@ -688,12 +775,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
             RotateNotPermitted: License key cannot be rotated in its current status. Allowed statuses: disabled, granted.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -708,12 +797,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
             400: RotateNotPermitted,
             401: Unauthorized,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, RotatedLicenseKey, method_errors)
@@ -725,6 +816,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> LicenseKeyActivationRead:
         """
         Get a license key activation.
@@ -736,11 +828,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             activation_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             Unauthorized: Not authorized to manage license key.
             ResourceNotFound: License key or activation not found, or activation does not belong to the license key.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -756,11 +851,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: Unauthorized,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, LicenseKeyActivationRead, method_errors)
@@ -770,6 +868,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyValidate],
     ) -> ValidatedLicenseKey:
         """
@@ -780,12 +879,14 @@ class LicenseKeysAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
             BadRequest: The requested usage increment exceeds the license key's remaining usage allowance.
             ResourceNotFound: License key not found, revoked, disabled, or expired, or the supplied activation is missing or does not match, or the conditions, benefit, or customer do not match.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -798,12 +899,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
             400: BadRequest,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ValidatedLicenseKey, method_errors)
@@ -813,6 +916,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyActivate],
     ) -> LicenseKeyActivationCreated:
         """
@@ -823,12 +927,15 @@ class LicenseKeysAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             NotPermitted: License key is revoked, disabled, or expired, does not support activations, or has reached its activation limit. Use /validate for licenses without activations.
             ResourceNotFound: License key not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -841,12 +948,15 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: NotPermitted,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, LicenseKeyActivationCreated, method_errors)
@@ -856,6 +966,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyDeactivate],
     ) -> None:
         """
@@ -866,11 +977,14 @@ class LicenseKeysAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: License key or activation not found, or activation does not belong to the license key.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -883,11 +997,14 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_none(response, method_errors)

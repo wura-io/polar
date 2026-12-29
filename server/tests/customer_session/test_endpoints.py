@@ -16,6 +16,8 @@ from polar.models.customer import CustomerType
 from polar.models.member import MemberRole
 from polar.models.member_session import MEMBER_SESSION_TOKEN_PREFIX
 from polar.models.user_organization import OrganizationRole
+from polar.organization.repository import OrganizationRepository
+from polar.postgres import AsyncSession
 from polar.version import V2026_10, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
@@ -27,6 +29,51 @@ from tests.fixtures.random_objects import (
 
 @pytest.mark.anyio
 class TestCreate:
+    @pytest.mark.auth(AuthSubjectFixture(subject="organization"))
+    async def test_same_email_and_external_id(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        organization: Organization,
+        save_fixture: SaveFixture,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        live = await create_customer(
+            save_fixture, organization=organization, external_id="buyer"
+        )
+        test = await create_customer(
+            save_fixture,
+            organization=sandbox,
+            external_id="buyer",
+            stripe_customer_id=None,
+        )
+        assert live.email == test.email
+        for headers, expected, hidden in (
+            ({}, live, test),
+            ({"Polar-Environment": "sandbox"}, test, live),
+        ):
+            response = await client.post(
+                "/v1/customer-sessions/",
+                headers=headers,
+                json={"external_customer_id": "buyer"},
+            )
+            assert response.status_code == 201, response.text
+            assert response.json()["customer_id"] == str(expected.id)
+            assert response.json()["customer"]["organization_id"] == str(
+                organization.id
+            )
+            assert str(sandbox.id) not in response.text
+            assert organization.slug in response.json()["customer_portal_url"]
+            wrong = await client.post(
+                "/v1/customer-sessions/",
+                headers=headers,
+                json={"customer_id": str(hidden.id)},
+            )
+            assert wrong.status_code == 422
+
     @pytest.mark.auth
     async def test_hosted_portal_unavailable(
         self,

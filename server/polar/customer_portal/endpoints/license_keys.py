@@ -1,7 +1,7 @@
 from textwrap import dedent
 from typing import Annotated, cast
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
 from pydantic import UUID4
 
 from polar.benefit.strategies.license_keys.properties import (
@@ -28,8 +28,14 @@ from polar.license_key.schemas import (
 )
 from polar.license_key.service import ROTATABLE_STATUSES, RotateNotPermitted
 from polar.license_key.service import license_key as license_key_service
-from polar.models import LicenseKey, LicenseKeyActivation
+from polar.models import (
+    CustomerSession,
+    LicenseKey,
+    LicenseKeyActivation,
+    MemberSession,
+)
 from polar.openapi import APITag
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import get_db_session
 from polar.routing import APIRouter
 
@@ -39,6 +45,24 @@ from ..schemas.license_key import (
 )
 
 router = APIRouter(prefix="/license-keys", tags=["license_keys", APITag.public])
+
+
+async def _license_owner(
+    request: Request, session: AsyncSession, organization_id: UUID4
+) -> UUID4:
+    credential = request.state.auth_subject.session
+    if isinstance(credential, (CustomerSession, MemberSession)):
+        organization = credential.customer.organization
+        if organization.public_id != organization_id:
+            raise ResourceNotFound()
+        return organization.id
+    principal = await OrganizationRepository.from_session(session).get_by_id(
+        organization_id
+    )
+    if principal is None:
+        raise ResourceNotFound()
+    return principal.id
+
 
 RotateNotPermittedResponse = {
     "description": (
@@ -151,6 +175,7 @@ async def rotate(
     },
 )
 async def validate(
+    request: Request,
     validate: LicenseKeyValidate,
     session: AsyncSession = Depends(get_db_session),
 ) -> LicenseKey:
@@ -164,7 +189,9 @@ async def validate(
     """
     license_key = await license_key_service.get_or_raise_by_key(
         session,
-        organization_id=validate.organization_id,
+        organization_id=await _license_owner(
+            request, session, validate.organization_id
+        ),
         key=validate.key,
     )
     return await license_key_service.validate(
@@ -183,6 +210,7 @@ async def validate(
     openapi_extra={"x-mint": {"content": ACTIVATE_LICENSE_KEY_MINTLIFY_CONTENT}},
 )
 async def activate(
+    request: Request,
     activate: LicenseKeyActivate,
     session: AsyncSession = Depends(get_db_session),
 ) -> LicenseKeyActivation:
@@ -196,7 +224,9 @@ async def activate(
     """
     lk = await license_key_service.get_or_raise_by_key(
         session,
-        organization_id=activate.organization_id,
+        organization_id=await _license_owner(
+            request, session, activate.organization_id
+        ),
         key=activate.key,
     )
     return await license_key_service.activate(
@@ -214,6 +244,7 @@ async def activate(
     },
 )
 async def deactivate(
+    request: Request,
     deactivate: LicenseKeyDeactivate,
     session: AsyncSession = Depends(get_db_session),
 ) -> None:
@@ -227,7 +258,9 @@ async def deactivate(
     """
     lk = await license_key_service.get_or_raise_by_key(
         session,
-        organization_id=deactivate.organization_id,
+        organization_id=await _license_owner(
+            request, session, deactivate.organization_id
+        ),
         key=deactivate.key,
     )
     await license_key_service.deactivate(session, license_key=lk, deactivate=deactivate)

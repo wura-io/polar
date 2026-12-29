@@ -2,6 +2,7 @@
   "event": {
     "event_id": "event-1",
     "type": "customer.state_changed",
+    "environment": "production",
     "timestamp": "2026-12-10T12:00:00Z",
     "api_version": "2027-01",
     "organization_id": "org-1",

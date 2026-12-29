@@ -4,12 +4,12 @@ This is the [Wura fork](https://github.com/wura-io/polar) of the Polar client.
 Install `@wura-io/polar-sdk` from GitHub Packages, not the upstream npm package.
 The Asaas integration is for sandbox cards only.
 
-## Wura checkout
+## Test a Wura checkout
 
 Use a server-side organization token from your fork and set `POLAR_API_URL` to
-its API URL without `/v1` or a trailing slash. `baseUrl` overrides `environment`.
+its API URL without `/v1` or a trailing slash. Include `/api` if your installation uses it.
 Without `baseUrl`, the SDK targets Polar's hosted API. Never pass an Asaas key
-to this client.
+to this client. Use the ID of a product you created in Sandbox.
 
 ```typescript
 import { createPolar } from "@wura-io/polar-sdk/2027-01";
@@ -18,13 +18,22 @@ const { POLAR_API_URL, POLAR_ACCESS_TOKEN, POLAR_PRODUCT_ID } = process.env;
 if (!POLAR_API_URL || !POLAR_ACCESS_TOKEN || !POLAR_PRODUCT_ID) {
     throw new Error("Set the fork API origin, organization token and product ID");
 }
-const polar = createPolar({ accessToken: POLAR_ACCESS_TOKEN, baseUrl: POLAR_API_URL });
-const checkout = await polar.checkouts.create({ products: [POLAR_PRODUCT_ID], currency: "brl" });
+const polar = createPolar({
+    accessToken: POLAR_ACCESS_TOKEN,
+    baseUrl: POLAR_API_URL,
+    environment: "sandbox",
+});
+const checkout = await polar.checkouts.create({
+    products: [POLAR_PRODUCT_ID],
+    currency: "brl",
+    payment_provider: "asaas",
+});
 console.log(checkout.payment_processor);
 ```
 
-Redirect the buyer to `checkout.url` without logging it. The organization and
-currency select the processor. Native checkout collects renewal consent.
+Open `checkout.url` without logging it. This example requires a connected
+Asaas test account. Omit `payment_provider` to use the Sandbox default.
+Native checkout collects renewal consent.
 
 ## Building with a coding agent
 
@@ -61,8 +70,23 @@ const customerState = await polar.customers.getStateExternal("customer_external_
 console.log(customerState);
 ```
 
-The client uses the production environment by default. To use the sandbox, pass
-`environment: "sandbox"` to `createPolar`. Sandbox and production access tokens are separate.
+With a configured `baseUrl`, `createPolar` and `createPolarCore` send `Polar-Environment`
+without changing hosts. Production is the default. Both environments use the same token
+and scopes. A write token can also change Production. Never let a buyer choose the environment.
+
+```typescript
+const options = { accessToken: POLAR_ACCESS_TOKEN, baseUrl: POLAR_API_URL };
+const live = createPolar(options);
+const sandbox = createPolar({ ...options, environment: "sandbox" });
+await Promise.all([live.discounts.list(), sandbox.discounts.list()]);
+await live.discounts.list({}, { environment: "sandbox" }); // One call only
+```
+
+Use this only after every server recognizes the header. Older clients with a custom
+URL may omit it, and older servers may ignore it. Either case can write to Production.
+Unsupported Sandbox operations and missing Sandbox pairs return 409. Do not retry
+them without the header. Configure separate webhook destinations and secrets for
+each environment. Use webhook version `2027-01` to verify `environment` before dispatch.
 
 Keep organization access tokens on the server and never expose them in browser or client-side
 code.

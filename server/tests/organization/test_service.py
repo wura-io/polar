@@ -192,9 +192,44 @@ class TestCreate:
         assert user_organization is not None
         assert user_organization.role == OrganizationRole.owner
 
+        repository = OrganizationRepository.from_session(session)
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        assert sandbox.id != organization.id
+        assert sandbox.public_id == organization.id
+        assert sandbox.slug is None
+        assert sandbox.dashboard_slug == slug
+        assert sandbox.customer_invoice_prefix != organization.customer_invoice_prefix
+        assert sandbox.feature_settings == {}
+        assert not sandbox.can_authenticate
+        assert not sandbox.can_access_dashboard
+        assert await repository.get_by_id(sandbox.id) is None
+        assert await repository.get_owner_user(sandbox) is None
+
         enqueue_job_mock.assert_called_once_with(
             "organization.created", organization_id=organization.id
         )
+
+    @pytest.mark.auth
+    async def test_sandbox_failure_rolls_back_principal(
+        self,
+        session: AsyncSession,
+        auth_subject: AuthSubject[User],
+        mocker: MockerFixture,
+    ) -> None:
+        enqueue = mocker.patch("polar.organization.service.enqueue_job")
+        mocker.patch.object(
+            OrganizationRepository,
+            "provision_sandboxes",
+            side_effect=RuntimeError("failed"),
+        )
+        with pytest.raises(RuntimeError, match="failed"):
+            await organization_service.create(
+                session, OrganizationCreate(name="Shop", slug="shop"), auth_subject
+            )
+        repository = OrganizationRepository.from_session(session)
+        assert not await repository.slug_exists("shop")
+        enqueue.assert_not_called()
 
     @pytest.mark.auth
     async def test_subscription_settings_without_trial_ended_reactivation_period(
@@ -329,6 +364,11 @@ class TestCreate:
         )
 
         assert agent.organization_id == organization.id
+        sandbox = await OrganizationRepository.from_session(session).get_sandbox(
+            organization.id
+        )
+        assert sandbox is not None
+        assert sandbox.id != agent.organization_id
         posthog_mock.agent_event.assert_called_once_with(
             agent,
             "organization",

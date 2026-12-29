@@ -111,7 +111,7 @@ export const createRefunds = (client: ClientBase) => {
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
    * @throws {RefundedAlready} Order is already fully refunded.
-   * @throws {RefundPendingCreation} A request is pending or the key was used for a different refund.
+   * @throws {RefundPendingCreation} A refund request is already pending.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (body: RefundCreate, requestOptions?: RequestOptions): Promise<Refund> => {

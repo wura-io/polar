@@ -4,6 +4,7 @@ import typing
 
 from polar_sdk.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -29,6 +30,8 @@ from polar_sdk.v2027_01.errors import (
     CustomerSeatsRevokeSeat403Error,
     CustomerSeatsRevokeSeat404Error,
     HTTPValidationError,
+    InvalidRequestedEnvironment,
+    SandboxUnavailable,
 )
 from polar_sdk.v2027_01.inputs import (
     SeatAssign,
@@ -50,6 +53,7 @@ class CustomerSeatsSync(SyncServiceBase):
         order_id: str | None = None,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> SeatsList:
         """
         List seats for a subscription or order.
@@ -61,12 +65,15 @@ class CustomerSeatsSync(SyncServiceBase):
             order_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             CustomerSeatsListSeats401Error: Authentication required
             CustomerSeatsListSeats403Error: Not permitted
             CustomerSeatsListSeats404Error: Subscription or order not found
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -82,12 +89,15 @@ class CustomerSeatsSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: CustomerSeatsListSeats401Error,
             403: CustomerSeatsListSeats403Error,
             404: CustomerSeatsListSeats404Error,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, SeatsList, method_errors)
@@ -97,6 +107,7 @@ class CustomerSeatsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[SeatAssign],
     ) -> CustomerSeat:
         """
@@ -107,6 +118,7 @@ class CustomerSeatsSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -115,6 +127,7 @@ class CustomerSeatsSync(SyncServiceBase):
             CustomerSeatsAssignSeat401Error: Authentication required
             CustomerSeatsAssignSeat403Error: Not permitted
             CustomerSeatsAssignSeat404Error: Subscription, order, or customer not found
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -127,6 +140,7 @@ class CustomerSeatsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -135,6 +149,7 @@ class CustomerSeatsSync(SyncServiceBase):
             401: CustomerSeatsAssignSeat401Error,
             403: CustomerSeatsAssignSeat403Error,
             404: CustomerSeatsAssignSeat404Error,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerSeat, method_errors)
@@ -145,6 +160,7 @@ class CustomerSeatsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerSeat:
         """
         Revoke a customer seat.
@@ -155,12 +171,15 @@ class CustomerSeatsSync(SyncServiceBase):
             seat_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             CustomerSeatsRevokeSeat401Error: Authentication required
             CustomerSeatsRevokeSeat403Error: Not permitted
             CustomerSeatsRevokeSeat404Error: Seat not found
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -175,12 +194,15 @@ class CustomerSeatsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: CustomerSeatsRevokeSeat401Error,
             403: CustomerSeatsRevokeSeat403Error,
             404: CustomerSeatsRevokeSeat404Error,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerSeat, method_errors)
@@ -191,6 +213,7 @@ class CustomerSeatsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerSeat:
         """
         Resend an invitation for a pending customer seat.
@@ -201,6 +224,7 @@ class CustomerSeatsSync(SyncServiceBase):
             seat_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -208,6 +232,7 @@ class CustomerSeatsSync(SyncServiceBase):
             CustomerSeatsResendInvitation401Error: Authentication required
             CustomerSeatsResendInvitation403Error: Not permitted
             CustomerSeatsResendInvitation404Error: Seat not found
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -222,6 +247,7 @@ class CustomerSeatsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -229,6 +255,7 @@ class CustomerSeatsSync(SyncServiceBase):
             401: CustomerSeatsResendInvitation401Error,
             403: CustomerSeatsResendInvitation403Error,
             404: CustomerSeatsResendInvitation404Error,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerSeat, method_errors)
@@ -239,6 +266,7 @@ class CustomerSeatsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> SeatClaimInfo:
         """
         Get claim information for a customer seat invitation.
@@ -247,6 +275,7 @@ class CustomerSeatsSync(SyncServiceBase):
             invitation_token:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -267,6 +296,7 @@ class CustomerSeatsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -282,6 +312,7 @@ class CustomerSeatsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[SeatClaim],
     ) -> CustomerSeatClaimResponse:
         """
@@ -290,6 +321,7 @@ class CustomerSeatsSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -308,6 +340,7 @@ class CustomerSeatsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -327,6 +360,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
         order_id: str | None = None,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> SeatsList:
         """
         List seats for a subscription or order.
@@ -338,12 +372,15 @@ class CustomerSeatsAsync(AsyncServiceBase):
             order_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             CustomerSeatsListSeats401Error: Authentication required
             CustomerSeatsListSeats403Error: Not permitted
             CustomerSeatsListSeats404Error: Subscription or order not found
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -359,12 +396,15 @@ class CustomerSeatsAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: CustomerSeatsListSeats401Error,
             403: CustomerSeatsListSeats403Error,
             404: CustomerSeatsListSeats404Error,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, SeatsList, method_errors)
@@ -374,6 +414,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[SeatAssign],
     ) -> CustomerSeat:
         """
@@ -384,6 +425,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -392,6 +434,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             CustomerSeatsAssignSeat401Error: Authentication required
             CustomerSeatsAssignSeat403Error: Not permitted
             CustomerSeatsAssignSeat404Error: Subscription, order, or customer not found
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -404,6 +447,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
@@ -412,6 +456,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             401: CustomerSeatsAssignSeat401Error,
             403: CustomerSeatsAssignSeat403Error,
             404: CustomerSeatsAssignSeat404Error,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerSeat, method_errors)
@@ -422,6 +467,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerSeat:
         """
         Revoke a customer seat.
@@ -432,12 +478,15 @@ class CustomerSeatsAsync(AsyncServiceBase):
             seat_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             CustomerSeatsRevokeSeat401Error: Authentication required
             CustomerSeatsRevokeSeat403Error: Not permitted
             CustomerSeatsRevokeSeat404Error: Seat not found
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -452,12 +501,15 @@ class CustomerSeatsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             401: CustomerSeatsRevokeSeat401Error,
             403: CustomerSeatsRevokeSeat403Error,
             404: CustomerSeatsRevokeSeat404Error,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerSeat, method_errors)
@@ -468,6 +520,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerSeat:
         """
         Resend an invitation for a pending customer seat.
@@ -478,6 +531,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             seat_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -485,6 +539,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             CustomerSeatsResendInvitation401Error: Authentication required
             CustomerSeatsResendInvitation403Error: Not permitted
             CustomerSeatsResendInvitation404Error: Seat not found
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -499,6 +554,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -506,6 +562,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             401: CustomerSeatsResendInvitation401Error,
             403: CustomerSeatsResendInvitation403Error,
             404: CustomerSeatsResendInvitation404Error,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerSeat, method_errors)
@@ -516,6 +573,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> SeatClaimInfo:
         """
         Get claim information for a customer seat invitation.
@@ -524,6 +582,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             invitation_token:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -544,6 +603,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -559,6 +619,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[SeatClaim],
     ) -> CustomerSeatClaimResponse:
         """
@@ -567,6 +628,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -585,6 +647,7 @@ class CustomerSeatsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)

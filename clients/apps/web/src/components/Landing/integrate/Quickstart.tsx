@@ -12,13 +12,13 @@ const AGENT_DOCS = '/docs/integrate/mcp'
 /** From nothing to billing in three commands: the CLI, the agent skills, and one prompt. */
 const LINES = [
   '# Install Polar CLI',
-  'curl -fsSL https://polar.sh/install.sh | bash',
+  'polar --version',
   '',
   '# Install Agentic Polar Skills',
   'polar agent setup',
   '',
   '# Implement Polar for Billing',
-  'claude "Sign up at https://polar.sh, then add billing to this project: products, checkout, webhooks and paid features."',
+  'claude "Add billing to this project: products, checkout, webhooks and paid features."',
 ]
 
 /** Shell set in one ink at three weights: commands brightest, their arguments a step back, comments furthest. */

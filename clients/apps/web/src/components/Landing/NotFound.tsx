@@ -16,7 +16,7 @@ interface Destination {
 const DESTINATIONS: Destination[] = [
   { title: 'Homepage', href: '/', Graphic: SteppedRadial },
   { title: 'Blog', href: '/blog', Graphic: VectorField },
-  { title: 'Documentation', href: 'https://polar.sh/docs', Graphic: WaveBars },
+  { title: 'Integrate', href: '/integrate', Graphic: WaveBars },
   { title: 'Company', href: '/company', Graphic: LinkedRings },
 ]
 

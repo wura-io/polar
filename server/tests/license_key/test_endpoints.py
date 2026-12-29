@@ -13,6 +13,7 @@ from polar.benefit.strategies.license_keys.schemas import (
     BenefitLicenseKeyActivationCreateProperties,
     BenefitLicenseKeysCreateProperties,
 )
+from polar.enums import SubscriptionRecurringInterval
 from polar.kit.pagination import PaginationParams
 from polar.kit.utils import generate_uuid, utc_now
 from polar.kit.versioning import APIVersion
@@ -30,17 +31,73 @@ from polar.models import (
 )
 from polar.models.license_key import LicenseKeyStatus
 from polar.models.user_organization import OrganizationRole
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
 from polar.redis import Redis
 from polar.version import V2026_04, V2026_10, V2027_01
 from tests.fixtures.auth import CUSTOMER_AUTH_SUBJECT, AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.license_key import TestLicenseKey
-from tests.fixtures.random_objects import create_member, create_order
+from tests.fixtures.random_objects import (
+    create_customer,
+    create_member,
+    create_order,
+    create_product,
+)
 
 
 @pytest.mark.anyio
 class TestLicenseKeyEndpoints:
+    @pytest.mark.auth(AuthSubjectFixture(subject="organization"))
+    async def test_sandbox_license_usage(
+        self,
+        session: AsyncSession,
+        redis: Redis,
+        client: AsyncClient,
+        save_fixture: SaveFixture,
+        organization: Organization,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        customer = await create_customer(
+            save_fixture, organization=sandbox, stripe_customer_id=None
+        )
+        product = await create_product(
+            save_fixture,
+            organization=sandbox,
+            recurring_interval=SubscriptionRecurringInterval.month,
+        )
+        _, grant = await TestLicenseKey.create_benefit_and_grant(
+            session,
+            redis,
+            save_fixture,
+            customer,
+            sandbox,
+            product,
+            BenefitLicenseKeysCreateProperties(prefix="test"),
+        )
+        license_id = grant["license_key_id"]
+        path = "/v1/license-keys/"
+        headers = {"Polar-Environment": "sandbox"}
+        params = {"organization_id": str(organization.id)}
+        assert (await client.get(path, params=params)).json()["items"] == []
+        result = await client.get(path, headers=headers, params=params)
+        assert str(sandbox.id) not in result.text
+        [item] = result.json()["items"]
+        assert item["id"] == str(license_id)
+        data = {**params, "key": item["key"], "increment_usage": 1}
+        assert (await client.post(path + "validate", json=data)).status_code == 404
+        private = {**data, "organization_id": str(sandbox.id)}
+        assert (
+            await client.post("/v1/customer-portal/license-keys/validate", json=private)
+        ).status_code == 404
+        validated = await client.post(path + "validate", headers=headers, json=data)
+        assert validated.status_code == 200, validated.text
+        assert validated.json()["usage"] == 1
+        assert str(sandbox.id) not in validated.text
+
     @pytest.mark.auth(
         AuthSubjectFixture(subject="user"),
         AuthSubjectFixture(subject="organization"),

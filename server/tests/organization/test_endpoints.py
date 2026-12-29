@@ -210,6 +210,37 @@ class TestListRoles:
 @pytest.mark.anyio
 @pytest.mark.api_version(V2027_01)
 class TestOrganizationExternalID:
+    @pytest.mark.auth(AuthSubjectFixture(subject="platform"))
+    async def test_sandbox_by_external_id(
+        self,
+        client: AsyncClient,
+        organization: Organization,
+        platform: Platform,
+        session: AsyncSession,
+    ) -> None:
+        organization.external_id = "seller"
+        organization.slug = None
+        await session.flush()
+        await OrganizationRepository.from_session(session).provision_sandboxes(
+            [organization.id]
+        )
+        path = "/v1/organizations/external/seller"
+        production = (await client.get(path)).json()
+        currency = (
+            "brl" if production["default_presentment_currency"] != "brl" else "usd"
+        )
+        headers = {"Polar-Environment": "sandbox"}
+        response = await client.patch(
+            path, headers=headers, json={"default_presentment_currency": currency}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["id"] == str(organization.id)
+        assert response.json()["external_id"] == "seller"
+        assert (await client.get(path, headers=headers)).json()[
+            "default_presentment_currency"
+        ] == currency
+        assert (await client.get(path)).json() == production
+
     @pytest.mark.auth(
         AuthSubjectFixture(subject="platform", scopes={Scope.organizations_write}),
         AuthSubjectFixture(subject="user"),
@@ -514,6 +545,17 @@ class TestCreateOrganization:
         assert organization.platform_id == platform.id
         assert organization.slug is None
         assert organization.customer_invoice_prefix == str(organization.id)[:8].upper()
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        assert sandbox.principal.platform_id == platform.id
+        assert sandbox.dashboard_slug is None
+        assert sandbox.platform_id is None
+        assert sandbox.external_id is None
+        assert "sandbox_of_id" not in response.json()
+        listing = await client.get("/v1/organizations/")
+        assert str(sandbox.id) not in listing.text
+        assert str(organization.id) in listing.text
+        assert (await client.get(f"/v1/organizations/{sandbox.id}")).status_code == 404
         members = await session.scalars(
             select(UserOrganization).where(
                 UserOrganization.organization_id == organization.id
@@ -723,6 +765,46 @@ class TestEnablePreviewAccess:
 
 @pytest.mark.anyio
 class TestUpdateOrganization:
+    @pytest.mark.auth
+    async def test_sandbox_billing_settings(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        organization: Organization,
+        user_organization: UserOrganization,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        path = f"/v1/organizations/{organization.id}"
+        headers = {
+            "Polar-Environment": "sandbox",
+            "Polar-Version": "2027-01",
+            "Polar-Organization": str(organization.id),
+        }
+        assert (
+            await client.get(f"{path}/environment", headers=headers)
+        ).json() == "sandbox"
+        production = (await client.get(path)).json()
+        currency = (
+            "brl" if production["default_presentment_currency"] != "brl" else "usd"
+        )
+        result = await client.patch(
+            path, headers=headers, json={"default_presentment_currency": currency}
+        )
+        assert result.status_code == 200, result.text
+        assert str(sandbox.id) not in result.text
+        assert result.json()["id"] == str(organization.id)
+        assert result.json()["slug"] == organization.slug
+        assert (await client.get(path, headers=headers)).json()[
+            "default_presentment_currency"
+        ] == currency
+        assert (
+            await client.patch(path, headers=headers, json={"name": "Other"})
+        ).status_code == 403
+        assert (await client.get(path)).json() == production
+
     @pytest.mark.api_version(V2026_10, V2027_01)
     @pytest.mark.auth
     async def test_retired_details_are_not_recorded(

@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from pydantic import MISSING, UUID4, AliasPath, Field, computed_field
 from pydantic.json_schema import SkipJsonSchema
 
+from polar.auth.environment import PublicOrganizationID
 from polar.config import settings
 from polar.discount.schemas import DiscountMinimal
 from polar.enums import PaymentProcessor
@@ -219,7 +220,7 @@ class CheckoutLinkBase(
     discount_id: UUID4 | None = Field(description=_discount_id_description)
     seats: int | None = Field(description=_seats_description)
     units: int | None = Field(description=_units_description)
-    organization_id: OrganizationID
+    organization_id: PublicOrganizationID[OrganizationID]
 
     @computed_field  # type: ignore[prop-decorator]
     @property

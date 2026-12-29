@@ -29,6 +29,7 @@ from pydantic.aliases import AliasChoices
 from pydantic.json_schema import SkipJsonSchema
 from pydantic_core import PydanticCustomError
 
+from polar.auth.environment import PublicOrganizationID
 from polar.benefit.schemas import Benefit, BenefitID, BenefitPublic
 from polar.custom_field.schemas import (
     AttachedCustomField,
@@ -1121,7 +1122,7 @@ class ProductBase(TrialConfigurationOutputMixin, TimestampedSchema, IDSchema):
     is_archived: bool = Field(
         description="Whether the product is archived and no longer available."
     )
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         description="The ID of the organization owning the product."
     )
 

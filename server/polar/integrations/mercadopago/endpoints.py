@@ -1,7 +1,9 @@
+from uuid import UUID
+
 from fastapi import Depends, Request
 from pydantic import SecretStr
 
-from polar.authz.dependencies import AuthorizeOrgManageUser
+from polar.authz.dependencies import AuthorizeProviderWrite
 from polar.exceptions import BadRequest
 from polar.external_event.service import external_event as external_event_service
 from polar.integrations.asaas.schemas import PaymentProviderSettings
@@ -26,9 +28,9 @@ connection_path = "/organizations/{id}/payment-providers/mercadopago"
     responses={400: {"model": BadRequest.schema()}},
 )
 async def test_mercadopago(
-    authz: AuthorizeOrgManageUser, data: MercadoPagoSettings
+    authz: AuthorizeProviderWrite, data: MercadoPagoSettings
 ) -> PaymentProviderSettings:
-    return await mercadopago_service.test(data)
+    return await mercadopago_service.test(data, authz.organization)
 
 
 @router.put(
@@ -40,7 +42,7 @@ async def test_mercadopago(
     },
 )
 async def connect_mercadopago(
-    authz: AuthorizeOrgManageUser,
+    authz: AuthorizeProviderWrite,
     data: MercadoPagoSettings,
     session: AsyncSession = Depends(get_db_session),
 ) -> PaymentProviderSettings:
@@ -48,13 +50,23 @@ async def connect_mercadopago(
 
 
 @router.post(
+    "/integrations/mercadopago/webhook/{seller_id}/{connection_id}",
+    name="mercadopago_connection_webhook",
+    responses={401: {"model": InvalidWebhook.schema()}},
+)
+@router.post(
     "/integrations/mercadopago/webhook/{seller_id}",
     responses={401: {"model": InvalidWebhook.schema()}},
 )
 async def mercadopago_webhook(
-    seller_id: str, request: Request, session: AsyncSession = Depends(get_db_session)
+    seller_id: str,
+    request: Request,
+    session: AsyncSession = Depends(get_db_session),
+    connection_id: UUID | None = None,
 ) -> None:
-    connection = await ConnectionRepository.from_session(session).by_seller(seller_id)
+    connection = await ConnectionRepository.from_session(session).by_seller(
+        seller_id, connection_id=connection_id
+    )
     if connection is None or connection.webhook_secret is None:
         raise InvalidWebhook()
     secret = await connection.webhook_secret.decrypt(id=str(connection.id))

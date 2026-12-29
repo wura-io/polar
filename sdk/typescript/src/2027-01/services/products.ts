@@ -14,9 +14,11 @@ import type {
 import {
   AmbiguousExternalProductID,
   HTTPValidationError,
+  InvalidRequestedEnvironment,
   NotPermitted,
   ProductNotDeletable,
   ResourceNotFound,
+  SandboxUnavailable,
 } from "../errors";
 
 export const listProducts = (client: ClientBase) => {
@@ -31,6 +33,8 @@ export const listProducts = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -76,6 +80,8 @@ export const listProducts = (client: ClientBase) => {
     const request = client.buildRequest("GET", "/v1/products/", pathParams, queryParams, undefined);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceProduct>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -91,6 +97,8 @@ export const listProducts = (client: ClientBase) => {
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListProducts = (client: ClientBase) => {
@@ -144,7 +152,9 @@ export const createProducts = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {NotPermitted} Organization product limit reached.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (body: ProductCreate, requestOptions?: RequestOptions): Promise<Product> => {
@@ -153,7 +163,9 @@ export const createProducts = (client: ClientBase) => {
     const request = client.buildRequest("POST", "/v1/products/", pathParams, queryParams, body);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Product>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: NotPermitted,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -170,6 +182,7 @@ export const getExternalProducts = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Product not found.
    * @throws {AmbiguousExternalProductID} The external ID matches products in several accessible organizations.
    * @throws {HTTPValidationError} Validation Error
@@ -188,6 +201,7 @@ export const getExternalProducts = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Product>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
       409: AmbiguousExternalProductID,
       422: HTTPValidationError,
@@ -206,7 +220,9 @@ export const getProducts = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Product not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<Product> => {
@@ -223,7 +239,9 @@ export const getProducts = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Product>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -243,6 +261,7 @@ export const deleteProducts = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {NotPermitted} You don't have the permission to delete this product.
    * @throws {ResourceNotFound} Product not found.
    * @throws {ProductNotDeletable} Product is in use and cannot be deleted.
@@ -262,6 +281,7 @@ export const deleteProducts = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<void>(response, "none", {
+      400: InvalidRequestedEnvironment,
       403: NotPermitted,
       404: ResourceNotFound,
       409: ProductNotDeletable,
@@ -282,8 +302,10 @@ export const updateProducts = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {NotPermitted} You don't have the permission to update this product.
    * @throws {ResourceNotFound} Product not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -304,8 +326,10 @@ export const updateProducts = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Product>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: NotPermitted,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -323,8 +347,10 @@ export const updateBenefitsProducts = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {NotPermitted} You don't have the permission to update this product.
    * @throws {ResourceNotFound} Product not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -345,8 +371,10 @@ export const updateBenefitsProducts = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Product>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: NotPermitted,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

@@ -7,6 +7,7 @@ from pydantic import MISSING, BaseModel
 from sqlalchemy import case, delete
 from sqlalchemy.exc import MultipleResultsFound
 
+from polar.auth.exceptions import SandboxUnavailable
 from polar.auth.models import Agent, AuthSubject
 from polar.auth.permission import OrganizationPermission
 from polar.authz.service import (
@@ -88,7 +89,11 @@ class BenefitService:
             statement = statement.where(Benefit.type.in_(type))
 
         if organization_id is not None:
-            statement = statement.where(Benefit.organization_id.in_(organization_id))
+            statement = statement.where(
+                Benefit.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if id_in is not None:
             statement = statement.where(Benefit.id.in_(id_in))
@@ -196,6 +201,12 @@ class BenefitService:
             organization.id,
             OrganizationPermission.products_manage,
         )
+        if organization.sandbox_of_id is not None and create_schema.type in (
+            BenefitType.discord,
+            BenefitType.github_repository,
+            BenefitType.slack_shared_channel,
+        ):
+            raise SandboxUnavailable()
         if not declarative_config and organization.is_config_as_code_enabled:
             raise DeclarativeConfigManaged()
         in_draft = not declarative_config and organization.is_catalog_versioning_enabled

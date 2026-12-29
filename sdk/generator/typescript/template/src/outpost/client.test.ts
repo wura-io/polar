@@ -823,6 +823,13 @@ it("reads the configuration another instance kept in Redis, without asking Polar
   expect(configurationRequests).toBe(1);
 });
 
+it("separates configuration and snapshots for the same token in Sandbox", async () => {
+  const live = await start();
+  const sandbox = await start({ client: new ClientBase({ ...core["options"], environment: "sandbox" }) });
+  expect(configurationRequests).toBe(2);
+  expect(sandbox["prefix"]).not.toBe(live["prefix"]);
+});
+
 it("shares configuration across WIF token rotations but separates platforms", async () => {
   for (const [platformId, token, count] of [
     ["first", "test-token", 1],
@@ -3365,6 +3372,14 @@ describe("a customer's state webhook", () => {
     expect(grantsSnapshots({ ...stateChanged(0, grants, data), timestamp: stateWebhooks.event.timestamp })).toEqual(
       snapshots,
     );
+  });
+
+  it("does not grant a benefit from a sandbox webhook in production", async () => {
+    benefitGrants = [];
+    const outpost = await start();
+    expect(await check(outpost, "pro")).toBe(false);
+    await expect(outpost.apply({ ...stateChanged(2, [{}]), environment: "sandbox" })).rejects.toThrow("Webhook environment");
+    expect(await check(outpost, "pro")).toBe(false);
   });
 
   it("grants a benefit to a customer Outpost holds, without asking Polar", async () => {

@@ -3,10 +3,8 @@
 import { useDashboardOrganization } from '@/hooks/dashboardOrganization'
 import { Button, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
-import { ArrowUpRight, Plus } from '@polar-sh/orbit/icons'
+import { Plus } from '@polar-sh/orbit/icons'
 import Link from 'next/link'
-
-const GUIDE_URL = 'https://polar.sh/docs/features/usage-based-billing/meters'
 
 // Usage rising over a few periods, as the mark above the title.
 const BARS = [45, 58, 52, 68, 62, 82, 100]
@@ -72,17 +70,6 @@ export const MetersEmptyState = () => {
               </Button>
             </Link>
           )}
-          <a
-            href={GUIDE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1"
-          >
-            <Text color="muted">How metering works</Text>
-            <Box color="text-tertiary">
-              <ArrowUpRight className="size-3.5" />
-            </Box>
-          </a>
         </Box>
       </Box>
 

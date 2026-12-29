@@ -1,7 +1,10 @@
+from collections.abc import Collection
 from typing import Protocol
+from uuid import UUID
 
 from pydantic import UUID4
 
+from polar.auth.exceptions import SandboxUnavailable
 from polar.auth.models import AuthSubject, is_agent, is_organization
 from polar.authz.service import get_accessible_org_ids
 from polar.exceptions import PolarRequestValidationError
@@ -26,6 +29,7 @@ async def get_payload_organization(
     auth_subject: AuthSubject[Platform | User | Organization | Agent],
     model: OrganizationIDModel,
 ) -> Organization:
+    principal_id = model.organization_id
     if is_organization(auth_subject):
         if model.organization_id is not None:
             raise PolarRequestValidationError(
@@ -44,23 +48,23 @@ async def get_payload_organization(
                     }
                 ]
             )
-        return auth_subject.subject
+        if auth_subject.sandbox_ids is None:
+            return auth_subject.subject
+        principal_id = auth_subject.subject.id
 
-    repository = OrganizationRepository.from_session(session)
+    accessible: Collection[UUID]
+    if auth_subject.sandbox_ids is not None:
+        accessible = auth_subject.sandbox_ids.keys()
+    else:
+        accessible = await get_accessible_org_ids(session, auth_subject)
 
-    if model.organization_id is None:
-        # An agent, or a credential down-scoped to exactly one organization,
-        # resolves it implicitly, restoring organization-token ergonomics on
-        # create endpoints.
-        if is_agent(auth_subject) or (
-            auth_subject.organization_ids is not None
-            and len(auth_subject.organization_ids) == 1
-        ):
-            accessible = await get_accessible_org_ids(session, auth_subject)
-            if len(accessible) == 1:
-                organization = await repository.get_by_id(next(iter(accessible)))
-                if organization is not None:
-                    return organization
+    if (
+        principal_id is None
+        and (is_agent(auth_subject) or auth_subject.scoped_organization_id is not None)
+        and len(accessible) == 1
+    ):
+        principal_id = next(iter(accessible))
+    if principal_id is None:
         raise PolarRequestValidationError(
             [
                 {
@@ -75,23 +79,18 @@ async def get_payload_organization(
             ]
         )
 
-    accessible = await get_accessible_org_ids(session, auth_subject)
-    if model.organization_id not in accessible:
-        raise PolarRequestValidationError(
-            [
-                {
-                    "loc": (
-                        "body",
-                        "organization_id",
-                    ),
-                    "msg": "Organization not found.",
-                    "type": "value_error",
-                    "input": model.organization_id,
-                }
-            ]
-        )
-
-    organization = await repository.get_by_id(model.organization_id)
+    repository = OrganizationRepository.from_session(session)
+    organization = None
+    if principal_id in accessible:
+        if auth_subject.sandbox_ids is None:
+            organization = await repository.get_by_id(principal_id)
+        else:
+            organization = await repository.get_sandbox(principal_id)
+            if (
+                organization is None
+                or organization.id != auth_subject.sandbox_ids[principal_id]
+            ):
+                raise SandboxUnavailable()
 
     if organization is None:
         raise PolarRequestValidationError(

@@ -30,7 +30,11 @@ export default function AbacatePaySettings({
   const [renewals, setRenewals] = useState(false)
   const [editing, setEditing] = useState(false)
   const queryClient = useQueryClient()
-  const queryKey = ['payment-providers', organizationId]
+  const queryKey = [
+    'payment-providers',
+    organizationId,
+    sandbox ? 'sandbox' : 'production',
+  ]
   const params = { path: { id: organizationId } }
   const settings = useQuery({
     queryKey: [...queryKey, 'abacatepay'],

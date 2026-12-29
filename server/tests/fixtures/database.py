@@ -196,6 +196,33 @@ async def database_engine(
 
 
 @pytest.fixture
+def isolated_database_url(worker_id: str) -> Iterator[str]:
+    # Concurrent transactions must commit without leaking rows into the worker DB.
+    database_id = f"{worker_id}_isolated"
+    _create_worker_database(database_id)
+    try:
+        yield get_database_url(database_id)
+    finally:
+        if not SKIP_DB_DROP:
+            drop_database(get_database_url(database_id, "psycopg"))
+
+
+@pytest.fixture
+async def isolated_database_engine(
+    isolated_database_url: str,
+) -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(
+        dsn=isolated_database_url,
+        pool_size=settings.DATABASE_POOL_SIZE,
+        pool_recycle=settings.DATABASE_POOL_RECYCLE_SECONDS,
+    )
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
+@pytest.fixture
 async def session(
     database_engine: AsyncEngine,
 ) -> AsyncIterator[AsyncSession]:

@@ -1,5 +1,6 @@
+import { isSandboxRoute } from '@/utils/dashboardEnvironment'
 import { enums, schemas } from '@polar-sh/client'
-import { Input } from '@polar-sh/orbit'
+import { Input, Text } from '@polar-sh/orbit'
 import {
   Select,
   SelectContent,
@@ -14,6 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@polar-sh/ui/components/ui/form'
+import { useParams } from 'next/navigation'
 import { useEffect } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { TreeMultiSelect } from '../TreeMultiSelect'
@@ -171,6 +173,10 @@ export const FieldFormat = () => {
 
 export const FieldApiVersion = () => {
   const { control } = useFormContext<CreateOrUpdate>()
+  const { organization } = useParams<{ organization?: string }>()
+  if (isSandboxRoute(organization)) {
+    return <Text>API version 2027-01 includes the Sandbox environment.</Text>
+  }
 
   return (
     <FormField
@@ -225,16 +231,6 @@ export const FieldEvents = () => {
               value={field.value ?? []}
               onChange={field.onChange}
               separator="."
-              renderOptionSuffix={(event) => (
-                <a
-                  className="text-xs text-blue-400"
-                  href={`https://polar.sh/docs/api-reference/current/${event.replaceAll('.', '_')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Schema
-                </a>
-              )}
             />
           </FormControl>
           <FormMessage />

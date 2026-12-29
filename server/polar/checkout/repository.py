@@ -81,6 +81,15 @@ class CheckoutRepository(
         rows = result.fetchall()
         return [row[0] for row in rows], rows[0][1] if rows else 0
 
+    async def is_sandbox_by_client_secret(self, client_secret: str) -> bool | None:
+        statement = (
+            self.get_base_statement()
+            .join(Checkout.organization)
+            .where(Checkout.client_secret == client_secret)
+            .with_only_columns(Organization.sandbox_of_id.is_not(None))
+        )
+        return (await self.session.execute(statement)).scalar_one_or_none()
+
     @typing.overload
     async def get_by_client_secret(
         self,
@@ -191,7 +200,7 @@ class CheckoutRepository(
 
     def get_eager_options(self) -> Options:
         return (
-            joinedload(Checkout.organization),
+            joinedload(Checkout.organization).joinedload(Organization.sandbox_of),
             joinedload(Checkout.customer),
             selectinload(Checkout.product).options(
                 selectinload(Product.product_medias),
@@ -219,6 +228,7 @@ class CheckoutRepository(
         """
         return (
             joinedload(Checkout.organization).options(
+                joinedload(Organization.sandbox_of),
                 defer(Organization.details, raiseload=True),
                 defer(Organization.slug_history, raiseload=True),
                 defer(Organization.profile_settings, raiseload=True),

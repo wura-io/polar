@@ -1,5 +1,5 @@
 import { useCreateDiscount } from '@/hooks/queries'
-import { setValidationErrors } from '@/utils/api/errors'
+import { apiErrorToast, setValidationErrors } from '@/utils/api/errors'
 import { schemas } from '@polar-sh/client'
 import { Button, InlineModalHeader, Text } from '@polar-sh/orbit'
 import { Form } from '@polar-sh/ui/components/ui/form'
@@ -48,11 +48,13 @@ const CreateDiscountModalContent = ({
       } as schemas['DiscountCreate'])
 
       if (error) {
-        if (error.detail) {
+        if (Array.isArray(error.detail)) {
           setValidationErrors(error.detail, setError, 1, [
             'fixed',
             'percentage',
           ])
+        } else {
+          apiErrorToast(error, toast)
         }
         return
       }

@@ -2,11 +2,11 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from polar.auth.dependencies import Authenticator
 from polar.auth.models import AuthSubject, User
 from polar.auth.scope import Scope
+from polar.authz.dependencies import BusinessAuthenticator
 
-_SearchRead = Authenticator(
+_SearchRead = BusinessAuthenticator(
     required_scopes={
         Scope.products_read,
         Scope.products_write,

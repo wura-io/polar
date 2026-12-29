@@ -6,6 +6,7 @@ from dateutil.relativedelta import relativedelta
 from pydantic import MISSING, UUID4, AliasChoices, AliasPath, Field, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
+from polar.auth.environment import PublicOrganizationID
 from polar.benefit.schemas import BenefitID
 from polar.benefit.strategies.license_keys.properties import (
     BenefitLicenseKeyActivationProperties,
@@ -194,7 +195,7 @@ class LicenseKeyUser(Schema):
 
 
 class LicenseKeyRead(TimestampedSchema, IDSchema):
-    organization_id: UUID4
+    organization_id: PublicOrganizationID[UUID4]
     user_id: Annotated[SkipJsonSchema[UUID4], Version(up_to=V2026_10)] = Field(
         validation_alias=AliasChoices(
             # Validate from stored webhook payload

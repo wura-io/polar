@@ -9,6 +9,7 @@ export interface EventQueueHooks {
 }
 
 export interface EventQueueStartOptions extends EventQueueHooks {
+  environment?: "production" | "sandbox";
   ingest: Ingest;
 }
 

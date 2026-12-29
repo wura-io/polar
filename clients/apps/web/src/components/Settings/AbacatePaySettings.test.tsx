@@ -44,7 +44,7 @@ it('tests credentials without saving and submits renewals only when selected', a
   expect(saves).toHaveLength(0)
 
   fireEvent.click(renewals)
-  fireEvent.click(form.getByRole('button', { name: 'Use AbacatePay for BRL' }))
+  fireEvent.click(form.getByRole('button', { name: 'Connect AbacatePay' }))
   expect(await screen.findByText('AbacatePay credentials saved.')).toBeVisible()
   expect(saves).toEqual([expect.objectContaining({ off_session: true })])
 })

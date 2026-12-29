@@ -266,7 +266,7 @@ class OutpostService:
         )
         return Configuration.model_validate(
             {
-                "organization_id": organization.id,
+                "organization_id": organization.public_id,
                 "reducers": [
                     reducer
                     for reducer in reducers

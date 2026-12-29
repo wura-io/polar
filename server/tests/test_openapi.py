@@ -47,6 +47,20 @@ async def test_openapi(version: APIVersion, client: AsyncClient) -> None:
     assert len(schema["webhooks"]) > 0
     assert schema["info"]["version"] == str(version)
     assert "subscription.migrated" in schema["webhooks"]
+    discounts = schema["paths"]["/v1/discounts/"]["get"]
+    headers = {p["name"] for p in discounts["parameters"] if p["in"] == "header"}
+    if version >= V2027_01:
+        assert "Polar-Environment" in headers
+        assert {"400", "409"} <= discounts["responses"].keys()
+        assert (
+            discounts["responses"]["409"]["content"]["application/json"]["schema"][
+                "$ref"
+            ]
+            == "#/components/schemas/SandboxUnavailable"
+        )
+    else:
+        assert "Polar-Environment" not in headers
+        assert "SandboxUnavailable" not in schema["components"]["schemas"]
 
 
 @pytest.mark.anyio

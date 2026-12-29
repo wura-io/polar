@@ -6,6 +6,9 @@ import typing
 import typing_extensions
 
 from polar.base import _Discriminator, deserialize
+from polar.v2027_01.literals import (
+    Environment,
+)
 from polar.v2027_01.outputs import (
     Benefit,
     BenefitGrantWebhook,
@@ -43,6 +46,8 @@ class WebhookBenefitCreatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -66,6 +71,8 @@ class WebhookBenefitGrantCreatedPayload:
     type: typing.Literal["benefit_grant.created"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -92,6 +99,8 @@ class WebhookBenefitGrantCycledPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -115,6 +124,8 @@ class WebhookBenefitGrantRevokedPayload:
     type: typing.Literal["benefit_grant.revoked"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -140,6 +151,8 @@ class WebhookBenefitGrantUpdatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -164,6 +177,8 @@ class WebhookBenefitUpdatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -187,6 +202,8 @@ class WebhookCheckoutCreatedPayload:
     type: typing.Literal["checkout.created"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -215,6 +232,8 @@ class WebhookCheckoutExpiredPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -238,6 +257,8 @@ class WebhookCheckoutUpdatedPayload:
     type: typing.Literal["checkout.updated"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -268,6 +289,8 @@ class WebhookCustomerCreatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -291,6 +314,8 @@ class WebhookCustomerDeletedPayload:
     type: typing.Literal["customer.deleted"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -317,6 +342,8 @@ class WebhookCustomerSeatAssignedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -341,6 +368,8 @@ class WebhookCustomerSeatClaimedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -364,6 +393,8 @@ class WebhookCustomerSeatRevokedPayload:
     type: typing.Literal["customer_seat.revoked"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -395,6 +426,8 @@ class WebhookCustomerStateChangedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -423,6 +456,8 @@ class WebhookCustomerUpdatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -446,6 +481,8 @@ class WebhookDiscountCreatedPayload:
     type: typing.Literal["discount.created"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -471,6 +508,8 @@ class WebhookDiscountDeletedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -494,6 +533,8 @@ class WebhookDiscountUpdatedPayload:
     type: typing.Literal["discount.updated"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -519,6 +560,8 @@ class WebhookDisputeCreatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -542,6 +585,8 @@ class WebhookDisputeUpdatedPayload:
     type: typing.Literal["dispute.updated"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -572,6 +617,8 @@ class WebhookMemberCreatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -599,6 +646,8 @@ class WebhookMemberDeletedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -625,6 +674,8 @@ class WebhookMemberUpdatedPayload:
     type: typing.Literal["member.updated"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -660,6 +711,8 @@ class WebhookOrderCreatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -686,6 +739,8 @@ class WebhookOrderPaidPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -709,6 +764,8 @@ class WebhookOrderRefundedPayload:
     type: typing.Literal["order.refunded"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -739,6 +796,8 @@ class WebhookOrderUpdatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -762,6 +821,8 @@ class WebhookOrganizationUpdatedPayload:
     type: typing.Literal["organization.updated"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -787,6 +848,8 @@ class WebhookProductCreatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -810,6 +873,8 @@ class WebhookProductUpdatedPayload:
     type: typing.Literal["product.updated"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -835,6 +900,8 @@ class WebhookRefundCreatedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -858,6 +925,8 @@ class WebhookRefundUpdatedPayload:
     type: typing.Literal["refund.updated"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -884,6 +953,8 @@ class WebhookSubscriptionActivePayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -908,6 +979,8 @@ class WebhookSubscriptionCanceledPayload:
     type: typing.Literal["subscription.canceled"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -934,6 +1007,8 @@ class WebhookSubscriptionCreatedPayload:
     type: typing.Literal["subscription.created"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -967,6 +1042,8 @@ class WebhookSubscriptionCycledPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -994,6 +1071,8 @@ class WebhookSubscriptionMigratedPayload:
     type: typing.Literal["subscription.migrated"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -1030,6 +1109,8 @@ class WebhookSubscriptionPastDuePayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -1057,6 +1138,8 @@ class WebhookSubscriptionPausedPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -1082,6 +1165,8 @@ class WebhookSubscriptionResumedPayload:
     type: typing.Literal["subscription.resumed"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -1109,6 +1194,8 @@ class WebhookSubscriptionRevokedPayload:
     type: typing.Literal["subscription.revoked"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""
@@ -1138,6 +1225,8 @@ class WebhookSubscriptionUncanceledPayload:
 
     timestamp: str
 
+    environment: Environment
+
     organization_id: str
     """The ID of the organization that triggered the event."""
 
@@ -1165,6 +1254,8 @@ class WebhookSubscriptionUpdatedPayload:
     type: typing.Literal["subscription.updated"]
 
     timestamp: str
+
+    environment: Environment
 
     organization_id: str
     """The ID of the organization that triggered the event."""

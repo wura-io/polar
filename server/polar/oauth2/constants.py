@@ -35,7 +35,7 @@ CLI_CLIENT_IDS = {
     "https://sandbox-api.polar.sh": "polar_ci_AHVAKf9SDOaffma2auRGMXR3H8jg9QBgOfW7s1hYgW9",
     "http://127.0.0.1:8000": "polar_ci_local_cli",
 }
-SERVICE_DOCUMENTATION = "https://polar.sh/docs"
+SERVICE_DOCUMENTATION = settings.generate_external_url("/2027-01/openapi.json")
 SUBJECT_TYPES_SUPPORTED = ["public"]
 ID_TOKEN_EXPIRES_IN = 3600
 CLAIMS_SUPPORTED = ["sub", "name", "email", "email_verified"]

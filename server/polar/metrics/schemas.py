@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Annotated, Self
 from pydantic import MISSING, UUID4, AwareDatetime, Field, create_model, model_validator
 from pydantic_extra_types.timezone_name import TimeZoneName
 
+from polar.auth.environment import PublicOrganizationID
 from polar.customer.schemas.customer import CustomerID
 from polar.enums import PaymentProcessor
 from polar.kit.catalog_reference import CatalogReference
@@ -207,7 +208,7 @@ class MetricDashboardSchema(IDSchema, TimestampedSchema):
     metrics: list[str] = Field(
         description="List of metric slugs displayed in this dashboard."
     )
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         description="The ID of the organization owning this dashboard."
     )
 

@@ -187,7 +187,11 @@ async def generate_csv(
         joinedload(Subscription.discount),
     )
     if organization_id is not None:
-        statement = statement.where(Subscription.organization_id.in_(organization_id))
+        statement = statement.where(
+            Subscription.organization_id.in_(
+                auth_subject.operational_ids(organization_id)
+            )
+        )
     if product_id is not None:
         statement = statement.where(Subscription.product_id.in_(product_id))
     if external_product_id is not None:

@@ -14,12 +14,16 @@ from typing import (
 from urllib.parse import urlparse
 from uuid import UUID
 
+from alembic_utils.pg_function import PGFunction
+from alembic_utils.pg_trigger import PGTrigger
+from alembic_utils.replaceable_entity import register_entities
 from polar_currency import PresentmentCurrency
 from pydantic import Field
 from pydantic.json_schema import WithJsonSchema
 from sqlalchemy import (
     TIMESTAMP,
     Boolean,
+    CheckConstraint,
     ColumnElement,
     ForeignKey,
     Index,
@@ -28,6 +32,8 @@ from sqlalchemy import (
     Text,
     Uuid,
     and_,
+    false,
+    or_,
     text,
 )
 from sqlalchemy.dialects.postgresql import CITEXT, JSONB
@@ -38,6 +44,7 @@ from polar.config import settings
 from polar.enums import (
     AutoProrationBehavior,
     InvoiceNumbering,
+    PaymentProcessor,
     ProrationBehaviorSetting,
     SubscriptionProrationBehavior,
 )
@@ -491,6 +498,17 @@ class Organization(RateLimitGroupMixin, RecordModel):
     __tablename__ = "organizations"
     __table_args__ = (
         Index(
+            "ix_organizations_sandbox_of_id",
+            "sandbox_of_id",
+            unique=True,
+            postgresql_where=text("sandbox_of_id IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "sandbox_of_id IS NULL OR (sandbox_of_id <> id AND slug IS NULL "
+            "AND external_id IS NULL AND platform_id IS NULL)",
+            name="sandbox_identity",
+        ),
+        Index(
             "ix_organizations_platform_id_slug",
             "platform_id",
             "slug",
@@ -545,6 +563,35 @@ class Organization(RateLimitGroupMixin, RecordModel):
             postgresql_ops={"slug_history": "jsonb_path_ops"},
         ),
     )
+
+    sandbox_of_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="restrict")
+    )
+    sandbox_of: Mapped["Organization | None"] = relationship(
+        remote_side="Organization.id", lazy="raise"
+    )
+
+    @property
+    def public_id(self) -> UUID:
+        return self.sandbox_of_id or self.id
+
+    @property
+    def principal(self) -> "Organization":
+        if self.sandbox_of_id is None:
+            return self
+        assert self.sandbox_of is not None
+        return self.sandbox_of
+
+    @property
+    def can_serve_resources(self) -> bool:
+        if self.sandbox_of_id is None:
+            return self.can_authenticate
+        return (
+            not self.is_deleted
+            and self.status != OrganizationStatus.BLOCKED
+            and self.principal.can_authenticate
+            and self.principal.status != OrganizationStatus.BLOCKED
+        )
 
     name: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     slug: Mapped[str | None] = mapped_column(CITEXT, nullable=True)
@@ -718,6 +765,19 @@ class Organization(RateLimitGroupMixin, RecordModel):
     default_presentment_currency: Mapped[PresentmentCurrency] = mapped_column(
         String(3), nullable=False, default="usd"
     )
+    default_payment_processor: Mapped[PaymentProcessor | None] = mapped_column(
+        StringEnum(PaymentProcessor), nullable=True
+    )
+
+    @hybrid_property
+    def live_payments(self) -> bool:
+        return self.sandbox_of_id is None and settings.is_production()
+
+    @live_payments.inplace.expression
+    @classmethod
+    def _live_payments_expression(cls) -> ColumnElement[bool]:
+        return cls.sandbox_of_id.is_(None) if settings.is_production() else false()
+
     #
     # Fields synced from GitHub
     #
@@ -740,38 +800,52 @@ class Organization(RateLimitGroupMixin, RecordModel):
 
     @hybrid_property
     def can_authenticate(self) -> bool:
-        return not self.is_deleted and self._capability("api_access")
+        return (
+            self.sandbox_of_id is None
+            and not self.is_deleted
+            and self._capability("api_access")
+        )
 
     @can_authenticate.inplace.expression
     @classmethod
     def _can_authenticate_expression(cls) -> ColumnElement[bool]:
         return and_(
+            cls.sandbox_of_id.is_(None),
             ~cls.is_deleted,
             cls.capabilities["api_access"].as_boolean(),
         )
 
     @hybrid_property
     def can_access_dashboard(self) -> bool:
-        return not self.is_deleted and self._capability("dashboard_access")
+        return (
+            self.sandbox_of_id is None
+            and not self.is_deleted
+            and self._capability("dashboard_access")
+        )
 
     @can_access_dashboard.inplace.expression
     @classmethod
     def _can_access_dashboard_expression(cls) -> ColumnElement[bool]:
         return and_(
+            cls.sandbox_of_id.is_(None),
             ~cls.is_deleted,
             cls.capabilities["dashboard_access"].as_boolean(),
         )
 
     @hybrid_property
     def can_accept_payments(self) -> bool:
-        return bool(self.slug) and self._capability("checkout_payments")
+        return (self.sandbox_of_id is not None or bool(self.slug)) and self._capability(
+            "checkout_payments"
+        )
 
     @can_accept_payments.inplace.expression
     @classmethod
     def _can_accept_payments_expression(cls) -> ColumnElement[bool]:
         return and_(
-            cls.slug.is_not(None),
-            cls.slug != "",
+            or_(
+                cls.sandbox_of_id.is_not(None),
+                and_(cls.slug.is_not(None), cls.slug != ""),
+            ),
             cls.capabilities["checkout_payments"].as_boolean(),
         )
 
@@ -820,16 +894,17 @@ class Organization(RateLimitGroupMixin, RecordModel):
 
     @property
     def display_name(self) -> str:
-        return self.name or self.slug or str(self.id)
+        return self.principal.name or self.principal.slug or str(self.public_id)
 
     @property
     def dashboard_slug(self) -> str | None:
-        return self.slug if self.platform_id is None else None
+        return self.principal.slug if self.principal.platform_id is None else None
 
     def dashboard_path(self, path: str = "") -> str:
         if not self.dashboard_slug:
             return "/dashboard"
-        return f"/dashboard/{self.dashboard_slug}{path}"
+        suffix = "~sandbox" if self.sandbox_of_id is not None else ""
+        return f"/dashboard/{self.dashboard_slug}{suffix}{path}"
 
     @property
     def dashboard_url(self) -> str:
@@ -837,14 +912,14 @@ class Organization(RateLimitGroupMixin, RecordModel):
 
     @property
     def has_hosted_portal(self) -> bool:
-        return self.platform_id is None and bool(self.slug)
+        return bool(self.dashboard_slug)
 
     @property
     def hosted_portal_url(self) -> str:
         if not self.has_hosted_portal:
             raise HostedPortalUnavailable()
-        assert self.slug is not None
-        return build_hosted_portal_url(self.slug)
+        assert self.dashboard_slug is not None
+        return build_hosted_portal_url(self.dashboard_slug)
 
     @property
     def allow_multiple_subscriptions(self) -> bool:
@@ -979,6 +1054,8 @@ class Organization(RateLimitGroupMixin, RecordModel):
 
     @property
     def email_from_reply(self) -> "EmailFromReply":
+        if self.sandbox_of_id is not None:
+            return self.principal.email_from_reply
         if not self.slug:
             raise ValueError("A sender email address requires an organization slug.")
         name = self.name or self.slug
@@ -989,3 +1066,39 @@ class Organization(RateLimitGroupMixin, RecordModel):
             "reply_to_email_addr": self.email
             or settings.EMAIL_DEFAULT_REPLY_TO_EMAIL_ADDRESS,
         }
+
+
+register_entities(
+    (
+        PGFunction(
+            schema="public",
+            signature="enforce_organization_sandbox_parent()",
+            definition="""
+            RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                IF TG_OP = 'UPDATE' THEN
+                    IF NEW.sandbox_of_id IS DISTINCT FROM OLD.sandbox_of_id THEN
+                        RAISE EXCEPTION 'Sandbox ownership is immutable' USING ERRCODE = '23514';
+                    END IF;
+                ELSIF NEW.sandbox_of_id IS NOT NULL AND NOT EXISTS (
+                    SELECT 1 FROM organizations
+                    WHERE id = NEW.sandbox_of_id AND sandbox_of_id IS NULL
+                ) THEN
+                    RAISE EXCEPTION 'A sandbox requires a principal' USING ERRCODE = '23514';
+                END IF;
+                RETURN NEW;
+            END
+            $$
+            """,
+        ),
+        PGTrigger(
+            schema="public",
+            signature="organization_sandbox_parent",
+            on_entity="organizations",
+            definition="""
+            BEFORE INSERT OR UPDATE OF sandbox_of_id ON organizations
+            FOR EACH ROW EXECUTE FUNCTION enforce_organization_sandbox_parent();
+            """,
+        ),
+    )
+)

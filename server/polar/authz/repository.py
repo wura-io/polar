@@ -2,6 +2,7 @@ from typing import Self
 from uuid import UUID
 
 from sqlalchemy import Select, false, select
+from sqlalchemy.orm import aliased
 
 from polar.auth.models import (
     Agent,
@@ -19,6 +20,7 @@ from polar.auth.permission import (
     roles_with_permission,
 )
 from polar.models import OAuth2Token, Organization, UserOrganization, UserSession
+from polar.models.organization import OrganizationStatus
 from polar.postgres import AsyncReadSession
 
 
@@ -79,6 +81,23 @@ def select_accessible_org_ids(
     *,
     permission: OrganizationPermission | None = None,
 ) -> Select[UUID]:
+    principals = select_accessible_principal_ids(auth_subject, permission=permission)
+    if auth_subject.sandbox_ids is None:
+        return principals
+    sandbox = aliased(Organization)
+    return select(sandbox.id).where(
+        sandbox.sandbox_of_id.in_(principals),
+        sandbox.id.in_(auth_subject.sandbox_ids.values()),
+        ~sandbox.is_deleted,
+        sandbox.status != OrganizationStatus.BLOCKED,
+    )
+
+
+def select_accessible_principal_ids(
+    auth_subject: AuthSubject[Platform | User | Agent],
+    *,
+    permission: OrganizationPermission | None = None,
+) -> Select[UUID]:
     """SQL `SELECT` of organization IDs the subject can access.
 
     The SQL-subquery sibling of ``get_accessible_org_ids``: use it inside
@@ -101,6 +120,7 @@ def select_accessible_org_ids(
     if is_platform(auth_subject):
         stmt = select(Organization.id).where(
             Organization.platform_id == auth_subject.subject.id,
+            Organization.sandbox_of_id.is_(None),
             ~Organization.is_deleted,
         )
         if auth_subject.organization_ids is not None:
@@ -165,7 +185,7 @@ class AuthzRepository:
 
         if is_platform(auth_subject) or is_user(auth_subject) or is_agent(auth_subject):
             stmt = stmt.where(
-                Organization.id.in_(select_accessible_org_ids(auth_subject))
+                Organization.id.in_(select_accessible_principal_ids(auth_subject))
             )
         elif is_organization(auth_subject):
             stmt = stmt.where(

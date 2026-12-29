@@ -96,7 +96,11 @@ SETTINGS = {
 
 def test_production_permissions_are_separate(monkeypatch: pytest.MonkeyPatch) -> None:
     live = MercadoPagoConnection(
-        enabled=True, live_mode=True, application_id="456", seller_id="123"
+        organization=Organization(),
+        enabled=True,
+        live_mode=True,
+        application_id="456",
+        seller_id="123",
     )
     with pytest.raises(NotPermitted):
         account_for(live)
@@ -546,7 +550,10 @@ class TestBilling:
         assert KEY not in invalid.text
         response = await client.put(path + "mercadopago", json=SETTINGS)
         assert response.status_code == 200
-        assert (await client.get(path)).json() == response.json()
+        assert (await client.get(path)).json() == {
+            **response.json(),
+            "connections": [response.json()],
+        }
         assert KEY not in response.text
         assert SECRET not in response.text
         connection = await ConnectionRepository.from_session(session).active(

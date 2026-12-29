@@ -19,7 +19,7 @@ from polar.kit.schemas import (
     SetSchemaReference,
 )
 from polar.kit.versioning import version
-from polar.models import Checkout
+from polar.models import Checkout, Organization
 from polar.openapi import APITag, cli_api_version
 from polar.organization.embed_hosts import (
     csp_frame_ancestors,
@@ -68,9 +68,7 @@ inner_router = APIRouter(tags=["checkouts", APITag.public])
 
 
 CheckoutID = Annotated[UUID4, Path(description="The checkout session ID.")]
-CheckoutClientSecret = Annotated[
-    str, Path(description="The checkout session client secret.")
-]
+CheckoutClientSecret = Annotated[str, Depends(auth.checkout_client_secret)]
 CheckoutNotFound = {
     "description": "Checkout session not found.",
     "model": ResourceNotFound.schema(),
@@ -543,12 +541,15 @@ async def client_embed_policy(
     """Get the hosts allowed to embed a checkout session, as CSP sources."""
     repository = CheckoutRepository.from_session(session)
     checkout = await repository.get_by_client_secret(
-        client_secret, options=(joinedload(Checkout.organization),)
+        client_secret,
+        options=(
+            joinedload(Checkout.organization).joinedload(Organization.sandbox_of),
+        ),
     )
     if checkout is None:
         raise ResourceNotFound()
 
-    organization = checkout.organization
+    organization = checkout.organization.principal
     hosts = organization.embed_hosts
     parsed = parse_origin(referer) if referer is not None else None
     frame_origin = str(parsed) if parsed is not None else None
@@ -559,7 +560,7 @@ async def client_embed_policy(
     )
     log.info(
         "Embedded checkout framing policy resolved",
-        organization_id=str(checkout.organization_id),
+        organization_id=str(organization.id),
         frame_origin=frame_origin,
         fetch_dest=sec_fetch_dest,
         allowed=allowed,

@@ -1,9 +1,4 @@
-import {
-  Footer,
-  Intro,
-  Text,
-  WrapperPolar,
-} from '../components/foundation'
+import { Footer, Intro, Text, WrapperPolar } from '../components/foundation'
 import type { schemas } from '../types'
 
 export function OrganizationOffboarded({

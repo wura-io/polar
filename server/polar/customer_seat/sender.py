@@ -19,6 +19,8 @@ def send_seat_invitation_email(
     """
     Send an invitation email to a customer who has been assigned a seat.
     """
+    if organization.sandbox_of_id is not None:
+        return
     claim_url = f"{organization.hosted_portal_url}/claim?token={invitation_token}"
 
     enqueue_email_template(

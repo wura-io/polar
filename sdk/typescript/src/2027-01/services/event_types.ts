@@ -8,7 +8,12 @@ import type {
   ListResourceEventTypeWithStats,
 } from "../models";
 
-import { EventTypesUpdate404Error, HTTPValidationError } from "../errors";
+import {
+  EventTypesUpdate404Error,
+  HTTPValidationError,
+  InvalidRequestedEnvironment,
+  SandboxUnavailable,
+} from "../errors";
 
 export const listEventTypes = (client: ClientBase) => {
   /**
@@ -22,6 +27,8 @@ export const listEventTypes = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -61,6 +68,8 @@ export const listEventTypes = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceEventTypeWithStats>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -76,6 +85,8 @@ export const listEventTypes = (client: ClientBase) => {
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListEventTypes = (client: ClientBase) => {
@@ -124,7 +135,9 @@ export const updateEventTypes = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {EventTypesUpdate404Error} Not Found
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -145,7 +158,9 @@ export const updateEventTypes = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<EventType>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: EventTypesUpdate404Error,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

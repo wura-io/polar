@@ -29,8 +29,8 @@ const FooterCustomer = ({
         {/* oxlint-disable-next-line email-ds/no-raw-text-elements -- footer value uses the dark tone, label stays muted */}
         <span className="font-medium text-gray-900">
           {organization.display_name}
-        </span>.
-        Contact the seller for help with your purchase.
+        </span>
+        . Contact the seller for help with your purchase.
       </Text>
     </Section>
   </>

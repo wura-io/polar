@@ -4,10 +4,10 @@ from typing import Annotated, Any
 from fastapi import Depends
 from sqlalchemy.orm import joinedload
 
-from polar.auth.dependencies import Authenticator
 from polar.auth.models import AuthSubject, Organization, User
 from polar.auth.permission import OrganizationPermission
 from polar.auth.scope import Scope
+from polar.authz.dependencies import BusinessAuthenticator
 from polar.authz.service import assert_resource_permission
 from polar.exceptions import ResourceNotFound
 from polar.models import Order, Platform
@@ -16,7 +16,7 @@ from polar.postgres import AsyncSession, get_db_session
 from .repository import OrderRepository
 from .schemas import OrderID
 
-_OrdersRead = Authenticator(
+_OrdersRead = BusinessAuthenticator(
     required_scopes={Scope.orders_read},
     allowed_subjects={Platform, User, Organization},
 )
@@ -24,7 +24,7 @@ OrdersRead = Annotated[
     AuthSubject[Platform | User | Organization], Depends(_OrdersRead)
 ]
 
-_OrdersWrite = Authenticator(
+_OrdersWrite = BusinessAuthenticator(
     required_scopes={
         Scope.orders_write,
     },

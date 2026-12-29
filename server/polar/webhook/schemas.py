@@ -19,6 +19,7 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue, SkipJsonSchema
 from pydantic_core import core_schema
 
+from polar.auth.environment import PublicOrganizationID
 from polar.kit.external_id import ExternalIDOutputMixin
 from polar.kit.schemas import (
     HttpsUrl,
@@ -165,7 +166,7 @@ class WebhookEndpoint(IDSchema, TimestampedSchema, ExternalIDOutputMixin):
     )
     format: EndpointFormat
     secret: Annotated[EndpointSecret, Version(up_to=V2026_10)]
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         description="The organization ID associated with the webhook endpoint."
     )
     events: EndpointEvents

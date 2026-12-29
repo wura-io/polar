@@ -2,13 +2,13 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from polar.auth.dependencies import Authenticator
 from polar.auth.models import Agent, AuthSubject, User
 from polar.auth.scope import Scope
+from polar.authz.dependencies import BusinessAuthenticator
 from polar.models import Platform
 from polar.models.organization import Organization
 
-_CheckoutLinkRead = Authenticator(
+_CheckoutLinkRead = BusinessAuthenticator(
     required_scopes={
         Scope.checkout_links_read,
         Scope.checkout_links_write,
@@ -19,7 +19,7 @@ CheckoutLinkRead = Annotated[
     AuthSubject[Platform | User | Organization | Agent], Depends(_CheckoutLinkRead)
 ]
 
-_CheckoutLinkWrite = Authenticator(
+_CheckoutLinkWrite = BusinessAuthenticator(
     required_scopes={
         Scope.checkout_links_write,
     },

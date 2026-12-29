@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import Path
 from pydantic import MISSING, UUID4, Field, field_validator
 
+from polar.auth.environment import PublicOrganizationID
 from polar.customer.schemas.customer import CustomerID
 from polar.kit.schemas import IDSchema, MultipleQueryFilter, Schema, TimestampedSchema
 from polar.kit.versioning import Omissible, QuerySchema
@@ -49,7 +50,7 @@ class EventType(IDSchema, TimestampedSchema):
         None,
         description="Property path to extract dynamic label from event metadata.",
     )
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         ..., description="The ID of the organization owning the event type."
     )
 
@@ -73,7 +74,7 @@ class EventTypeWithStats(Schema):
         None,
         description="Property path to extract dynamic label from event metadata.",
     )
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         ..., description="The ID of the organization owning the event type."
     )
     source: EventSource = Field(

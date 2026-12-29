@@ -17,6 +17,7 @@ from pydantic import (
 )
 from pydantic.aliases import AliasChoices
 
+from polar.auth.environment import PublicOrganizationID
 from polar.kit.address import Address, AddressInput
 from polar.kit.email import EmailStrDNS
 from polar.kit.locale import Locale
@@ -247,7 +248,7 @@ class CustomerBase(MetadataOutputMixin, TimestampedSchema, IDSchema):
     )
     billing_address: Address | None
     locale: str | None = None
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         description="The ID of the organization owning the customer.",
         examples=[ORGANIZATION_ID_EXAMPLE],
     )

@@ -145,9 +145,11 @@ export type ClientOptions = {
     }
 );
 
-type ResolvedClientOptions = ClientOptions & { baseUrl: string; version: string };
+type ResolvedClientOptions = ClientOptions & { baseUrl: string; version: string; environment?: "production" | "sandbox" };
 
 export interface RequestOptions {
+  /** Select data for this request only, without changing the API URL. */
+  environment?: "production" | "sandbox";
   signal?: AbortSignal;
   /** Request timeout override, in seconds. */
   timeout?: number;
@@ -157,13 +159,20 @@ export interface RequestOptions {
 
 const MAX_ABORT_SIGNAL_TIMEOUT_MS = 2_147_483_647;
 
+function businessEnvironment(value: string = "production"): "production" | "sandbox" {
+  if (value !== "production" && value !== "sandbox") {
+    throw new TypeError(`Invalid environment ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
 export const resolveBaseUrl = (
   servers: Record<string, string>,
   environment: string,
   baseUrl?: string,
 ): string => {
   if (baseUrl !== undefined) {
-    return baseUrl;
+    return baseUrl.replace(/\/+$/, "");
   }
   const serverUrl = servers[environment];
   if (serverUrl === undefined) {
@@ -179,8 +188,10 @@ export class ClientBase {
   private readonly exchange?: ReturnType<WorkloadIdentity>;
 
   readonly workloadIdentityResource?: string;
+  readonly environment: "production" | "sandbox";
 
   constructor(options: ResolvedClientOptions) {
+    this.environment = businessEnvironment(options.environment);
     if (options.organizationExternalId !== undefined && options.organizationId !== undefined) {
       throw new TypeError("Provide at most one of organizationId or organizationExternalId");
     }
@@ -212,6 +223,7 @@ export class ClientBase {
     const headers = new Headers({
       "Content-Type": "application/json",
       "Polar-Version": this.options.version,
+      "Polar-Environment": this.environment,
       "User-Agent": "polar-sdk-typescript/{{ version }}",
     });
     if (typeof this.options.accessToken === "string") {
@@ -258,13 +270,17 @@ export class ClientBase {
         : timeoutSignal;
     }
     let headers = requestInit.headers;
+    const environment = requestOptions?.environment === undefined
+      ? this.options.environment
+      : businessEnvironment(requestOptions.environment);
     let token = requestOptions?.accessToken;
     if (token === undefined && this.exchange) {
       token = await this.exchange.getAccessToken(signal ?? undefined);
     }
-    if (token !== undefined) {
+    if (token !== undefined || environment !== undefined) {
       headers = new Headers(headers);
-      headers.set("Authorization", `Bearer ${token}`);
+      if (token !== undefined) headers.set("Authorization", `Bearer ${token}`);
+      if (environment !== undefined) headers.set("Polar-Environment", environment);
     }
     return fetchWithNetworkErrors(fullUrl, {
       ...requestInit,

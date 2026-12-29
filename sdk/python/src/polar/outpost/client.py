@@ -1386,6 +1386,10 @@ class Outpost:
         event is ignored."""
         if event.type != "customer.state_changed":
             return
+        if event.environment != self._client.headers.get(
+            "polar-environment", "production"
+        ):
+            raise ValueError("Webhook environment does not match the Outpost client")
         snapshots = grants_snapshots(event)
         self._require_running()
         credits = [
@@ -1543,11 +1547,12 @@ class Outpost:
         headers = self._client.headers
         auth = self._client.auth
         sent = [
-            str(self._client.base_url.join("/v1/outpost/configuration")),
+            str(self._client.build_request("GET", "/v1/outpost/configuration").url),
             auth.resource
             if isinstance(auth, AsyncExchange)
             else headers.get("authorization"),
             headers.get("polar-organization"),
+            headers.get("polar-environment", "production"),
         ]
         # Compact, as JSON.stringify writes it: both SDKs share the key.
         identity = hashlib.sha256(
@@ -1592,7 +1597,12 @@ class Outpost:
             if stored
             else await self._request("GET", "/v1/outpost/configuration")
         )
-        prefix = f"{KEY_VERSION}:{configuration['organization_id']}"
+        namespace = (
+            f"{KEY_VERSION}:sandbox"
+            if self._client.headers.get("polar-environment") == "sandbox"
+            else KEY_VERSION
+        )
+        prefix = f"{namespace}:{configuration['organization_id']}"
         if not stored:
             dumped = json.dumps(configuration)
             await redis.set(self._configuration_key, dumped)

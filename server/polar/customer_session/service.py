@@ -68,7 +68,9 @@ class CustomerSessionService(ResourceServiceReader[CustomerSession]):
     ) -> Customer:
         repository = CustomerRepository.from_session(session)
         org_ids = await get_accessible_org_ids(session, auth_subject)
-        options = (joinedload(Customer.organization),)
+        options = (
+            joinedload(Customer.organization).joinedload(Organization.sandbox_of),
+        )
 
         if isinstance(customer_create, CustomerSessionCustomerIDCreate):
             id_field = "customer_id"

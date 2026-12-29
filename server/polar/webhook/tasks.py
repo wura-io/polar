@@ -18,6 +18,7 @@ from redis.exceptions import RedisError
 from standardwebhooks.webhooks import Webhook as StandardWebhook
 
 from polar.config import Environment, settings
+from polar.exceptions import PolarTaskError
 from polar.kit.db.postgres import AsyncSession
 from polar.kit.http import SSRFBlockedError, retry_after_seconds
 from polar.kit.utils import utc_now
@@ -132,6 +133,15 @@ async def _webhook_event_send(
         webhook_endpoint_id=event.webhook_endpoint_id,
     )
 
+    endpoint = event.webhook_endpoint
+    if endpoint.platform_id is not None:
+        if (
+            event.organization.sandbox_of_id is not None
+            or event.organization.platform_id != endpoint.platform_id
+        ):
+            raise PolarTaskError("Webhook event and platform mismatch")
+    elif endpoint.organization_id != event.organization_id:
+        raise PolarTaskError("Webhook event and endpoint organization mismatch")
     if event.webhook_endpoint.is_deleted or not event.webhook_endpoint.enabled:
         bound_log.info("Webhook endpoint is deleted or disabled, skipping")
         event.skipped = True
@@ -415,6 +425,8 @@ async def _webhook_event_publish(
         )
         return
 
+    if event.organization_id != organization_id:
+        raise PolarTaskError("Webhook stream organization mismatch")
     if event.payload is None:
         log.debug(
             "Webhook event has no payload, skipping eventstream publish",

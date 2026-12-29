@@ -38,6 +38,22 @@ class SessionNotFreshError(PolarAuthError):
         super().__init__(message, 403)
 
 
+class InvalidRequestedEnvironment(PolarAuthError):
+    _schema = None
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Send Polar-Environment exactly once with 'production' or 'sandbox'.", 400
+        )
+
+
+class SandboxUnavailable(PolarAuthError):
+    _schema = None
+
+    def __init__(self) -> None:
+        super().__init__("Sandbox is unavailable for this operation.", 409)
+
+
 class InvalidRequestedOrganization(PolarAuthError):
     """
     Exception raised when the ``Polar-Organization`` header is malformed.

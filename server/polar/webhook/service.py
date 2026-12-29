@@ -11,6 +11,8 @@ import structlog
 from pydantic import AnyUrl
 from sqlalchemy import CursorResult, select, update
 
+from polar.auth.environment import public_organization_ids
+from polar.auth.exceptions import SandboxUnavailable
 from polar.auth.models import AuthSubject, is_platform
 from polar.auth.permission import OrganizationPermission
 from polar.auth.scope import Scope
@@ -54,6 +56,7 @@ from polar.models.webhook_endpoint import (
     WebhookEventType,
     WebhookFormat,
 )
+from polar.organization.repository import OrganizationRepository
 from polar.organization.resolver import get_payload_organization
 from polar.user_organization.service import (
     user_organization as user_organization_service,
@@ -139,7 +142,9 @@ class WebhookService:
 
         if organization_id is not None:
             statement = statement.where(
-                WebhookEndpoint.organization_id.in_(organization_id)
+                WebhookEndpoint.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
             )
 
         if format is not None:
@@ -238,6 +243,11 @@ class WebhookService:
         )
         if isinstance(owner, Platform):
             fields["api_version"] = V2027_01
+        elif owner.sandbox_of_id is not None:
+            if "api_version" not in create_schema.model_fields_set:
+                fields["api_version"] = V2027_01
+            elif fields["api_version"] < V2027_01:
+                raise SandboxUnavailable()
         endpoint = await repository.create(
             WebhookEndpoint(
                 **fields,
@@ -262,6 +272,11 @@ class WebhookService:
     ) -> WebhookEndpoint:
         await self._authorize_endpoint_write(session, auth_subject, endpoint)
         update_dict = update_schema.model_dump()
+        if (
+            auth_subject.sandbox_ids is not None
+            and update_dict.get("api_version", V2027_01) < V2027_01
+        ):
+            raise SandboxUnavailable()
         if endpoint.format == WebhookFormat.mcp and update_dict.keys() - {"enabled"}:
             raise MCPWebhookEndpointReadOnly()
         repository = WebhookEndpointRepository.from_session(session)
@@ -987,21 +1002,33 @@ class WebhookService:
         timestamp: datetime.datetime | None = None,
         **payload_fields: object,
     ) -> list[WebhookEvent]:
+        principal = target
+        if target.sandbox_of_id is not None:
+            parent = await OrganizationRepository.from_session(session).get_by_id(
+                target.sandbox_of_id
+            )
+            if parent is None:
+                return []
+            principal = parent
         if timestamp is None:
             timestamp = await self.get_database_clock(session)
-        payload = WebhookPayloadTypeAdapter.validate_python(
-            {
-                "type": event,
-                "timestamp": timestamp,
-                "organization_id": target.id,
-                "external_organization_id": target.external_id,
-                "data": data,
-                # Set arbitrary version to build a base payload,
-                # each endpoint will make a copy and set their own version.
-                "api_version": CURRENT_API_VERSION,
-                **payload_fields,
-            }
-        )
+        with public_organization_ids({target.id: principal.id}):
+            payload = WebhookPayloadTypeAdapter.validate_python(
+                {
+                    "type": event,
+                    "timestamp": timestamp,
+                    "organization_id": principal.id,
+                    "external_organization_id": principal.external_id,
+                    "environment": "sandbox"
+                    if target.sandbox_of_id is not None
+                    else "production",
+                    "data": data,
+                    "api_version": V2027_01
+                    if target.sandbox_of_id is not None
+                    else CURRENT_API_VERSION,
+                    **payload_fields,
+                }
+            )
 
         # Publish to eventstream for CLI listeners, regardless of webhook endpoints
         await publish_webhook_event(
@@ -1019,7 +1046,7 @@ class WebhookService:
                 }
             )
             try:
-                payload_data = endpoint_payload.get_payload(endpoint.format, target)
+                payload_data = endpoint_payload.get_payload(endpoint.format, principal)
                 event_type = WebhookEvent(
                     organization=target,
                     id=endpoint_payload.event_id,

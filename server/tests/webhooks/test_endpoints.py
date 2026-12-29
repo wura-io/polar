@@ -12,6 +12,7 @@ from polar.models.organization import Organization
 from polar.models.user_organization import UserOrganization
 from polar.models.webhook_delivery import WebhookDelivery
 from polar.models.webhook_endpoint import WebhookEndpoint, WebhookFormat
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
 from polar.version import V2026_04, V2026_10, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
@@ -197,6 +198,47 @@ class TestWebhookEndpointSecret:
 
 @pytest.mark.anyio
 class TestCreateWebhookEndpoint:
+    @pytest.mark.auth(AuthSubjectFixture(subject="organization"))
+    @pytest.mark.api_version(V2027_01)
+    async def test_environment_endpoints(
+        self, client: AsyncClient, session: AsyncSession, organization: Organization
+    ) -> None:
+        await OrganizationRepository.from_session(session).provision_sandboxes(
+            [organization.id]
+        )
+        params = {
+            "url": "https://example.com/hook",
+            "format": "raw",
+            "events": ["order.paid"],
+        }
+        path = "/v1/webhooks/endpoints"
+        headers = {"Polar-Environment": "sandbox"}
+        live = await client.post(path, json=params)
+        test = await client.post(path, json=params, headers=headers)
+        assert live.status_code == test.status_code == 201
+        assert test.json()["api_version"] == str(V2027_01)
+        assert live.json()["secret"] != test.json()["secret"]
+        legacy = {"api_version": str(V2026_10)}
+        assert (
+            await client.post(path, json={**params, **legacy}, headers=headers)
+        ).status_code == 409
+        assert (
+            await client.patch(
+                f"{path}/{test.json()['id']}", json=legacy, headers=headers
+            )
+        ).status_code == 409
+        assert (
+            await client.patch(f"{path}/{live.json()['id']}", json=legacy)
+        ).status_code == 200
+        for selection, visible, hidden in (({}, live, test), (headers, test, live)):
+            result = await client.get(path, headers=selection)
+            assert [item["id"] for item in result.json()["items"]] == [
+                visible.json()["id"]
+            ]
+            assert (
+                await client.get(f"{path}/{hidden.json()['id']}", headers=selection)
+            ).status_code == 404
+
     @pytest.mark.auth(AuthSubjectFixture(scopes=set()))
     async def test_user_missing_scope(self, client: AsyncClient) -> None:
         params = {"url": "https://example.com/hook", "format": "raw", "events": []}

@@ -1,8 +1,10 @@
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import (
     ColumnElement,
     ColumnExpressionArgument,
+    Select,
     and_,
     delete,
     distinct,
@@ -13,8 +15,26 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import InstrumentedAttribute, raiseload
 
+from polar.auth.models import (
+    Agent,
+    AuthSubject,
+    Organization,
+    Platform,
+    User,
+    is_agent,
+    is_organization,
+    is_platform,
+    is_user,
+)
+from polar.auth.permission import OrganizationPermission
+from polar.authz.repository import select_accessible_org_ids
 from polar.kit.email import email_domain_variants, transparent_local_part_chars
-from polar.kit.repository import RepositoryBase, RepositoryIDMixin
+from polar.kit.repository import (
+    RepositoryBase,
+    RepositoryIDMixin,
+    RepositorySortingMixin,
+    SortingClause,
+)
 from polar.models import (
     Checkout,
     Customer,
@@ -28,6 +48,8 @@ from polar.models import (
 from polar.models.order import OrderStatus
 from polar.models.payment import PaymentStatus
 from polar.models.refund import RefundReason, RefundStatus
+
+from .sorting import DiscountSortProperty
 
 
 def _matches_normalized_email(
@@ -46,8 +68,49 @@ def _matches_normalized_email(
     )
 
 
-class DiscountRepository(RepositoryBase[Discount], RepositoryIDMixin[Discount, UUID]):
+class DiscountRepository(
+    RepositoryBase[Discount],
+    RepositoryIDMixin[Discount, UUID],
+    RepositorySortingMixin[Discount, DiscountSortProperty],
+):
     model = Discount
+    sorting_enum = DiscountSortProperty
+
+    def get_sorting_clause(self, property: DiscountSortProperty) -> SortingClause:
+        return getattr(Discount, property.value)
+
+    def get_readable_statement(
+        self,
+        auth_subject: AuthSubject[Platform | User | Organization | Agent],
+        *,
+        organization_id: Sequence[UUID] | None = None,
+        query: str | None = None,
+    ) -> Select[Discount]:
+        accessible: set[UUID] | Select[UUID]
+        if is_organization(auth_subject):
+            accessible = auth_subject.operational_ids([auth_subject.subject.id])
+        elif (
+            is_platform(auth_subject) or is_user(auth_subject) or is_agent(auth_subject)
+        ):
+            accessible = select_accessible_org_ids(
+                auth_subject, permission=OrganizationPermission.products_read
+            )
+        else:
+            accessible = set()
+        statement = self.get_base_statement().where(
+            ~Discount.is_deleted, Discount.organization_id.in_(accessible)
+        )
+        if organization_id is not None:
+            statement = statement.where(
+                Discount.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
+        if query is not None:
+            statement = statement.where(
+                or_(Discount.name.like(f"%{query}%"), Discount.code.ilike(f"%{query}%"))
+            )
+        return statement
 
     async def get_by_code_and_organization_for_update(
         self,

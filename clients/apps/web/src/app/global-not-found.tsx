@@ -2,7 +2,6 @@ import '../styles/globals.css'
 
 import LandingLayout from '@/components/Landing/LandingLayout'
 import { NotFound } from '@/components/Landing/NotFound'
-import SandboxBanner from '@/components/Sandbox/SandboxBanner'
 import { CONFIG } from '@/utils/config'
 import { Metadata } from 'next/types'
 import { Suspense } from 'react'
@@ -42,7 +41,6 @@ export default function GlobalNotFound() {
           <PolarQueryClientProvider>
             <PolarNuqsProvider>
               <PolarMotionProvider>
-                {CONFIG.IS_SANDBOX && <SandboxBanner />}
                 <Suspense>
                   <PolarThemeProvider>
                     <LandingLayout>

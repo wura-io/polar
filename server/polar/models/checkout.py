@@ -241,6 +241,18 @@ class Checkout(
     def organization(cls) -> Mapped["Organization"]:
         return relationship("Organization", lazy="raise")
 
+    @property
+    def environment(self) -> Literal["production", "sandbox"]:
+        return (
+            "sandbox" if self.organization.sandbox_of_id is not None else "production"
+        )
+
+    @property
+    def _asaas_renewals_enabled(self) -> bool:
+        return settings.asaas_auto_renewals_enabled or (
+            settings.ASAAS_SANDBOX_AUTO_RENEWALS and self.environment == "sandbox"
+        )
+
     product_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("products.id", ondelete="cascade"), nullable=True
     )
@@ -467,7 +479,7 @@ class Checkout(
                 not self.product.is_recurring
                 or (
                     (
-                        settings.asaas_auto_renewals_enabled
+                        self._asaas_renewals_enabled
                         or (
                             settings.ASAAS_LOCAL_MANUAL_RENEWALS
                             and (settings.is_development() or settings.is_testing())
@@ -485,19 +497,19 @@ class Checkout(
     @property
     def asaas_auto_renew_required(self) -> bool:
         return (
-            settings.asaas_auto_renewals_enabled
-            and self.payment_processor == PaymentProcessor.asaas
+            self.payment_processor == PaymentProcessor.asaas
             and self.product is not None
             and self.product.is_recurring
+            and self._asaas_renewals_enabled
             and self.supports_asaas_card
         )
 
     @property
     def asaas_auto_renewal(self) -> bool:
         return (
-            settings.asaas_auto_renewals_enabled
-            and self.payment_processor == PaymentProcessor.asaas
+            self.payment_processor == PaymentProcessor.asaas
             and self.payment_processor_metadata.get("asaas_auto_renew") == "true"
+            and self._asaas_renewals_enabled
         )
 
     @property

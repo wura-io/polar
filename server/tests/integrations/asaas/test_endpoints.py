@@ -4,6 +4,7 @@ from uuid import uuid4
 import httpx2
 import pytest
 from httpx2 import AsyncClient
+from polar_currency import PresentmentCurrency
 from pydantic import SecretStr
 from pytest_mock import MockerFixture
 
@@ -15,11 +16,15 @@ from polar.integrations.asaas.client import SANDBOX_API_BASE_URL
 from polar.integrations.asaas.repository import AsaasConnectionRepository
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import ConnectionConflict, asaas_connection
+from polar.kit.encryption import get_key_provider
 from polar.models import Checkout, Organization, UserOrganization
 from polar.models.external_event import ExternalEventSource
 from polar.models.user_organization import OrganizationRole
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
+from polar.version import V2027_01
 from tests.fixtures.database import SaveFixture
+from tests.fixtures.random_objects import create_product
 
 STATUS = f"{SANDBOX_API_BASE_URL}/myAccount/status"
 KEY = "$aact_hmlg_test_first"
@@ -123,9 +128,133 @@ class TestWebhook:
 @pytest.mark.anyio
 @pytest.mark.auth
 class TestPaymentProviders:
+    @pytest.mark.api_version(V2027_01)
+    async def test_internal_sandbox_routing(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        organization: Organization,
+        user_organization: UserOrganization,
+        save_fixture: SaveFixture,
+        http_mocks: dict[tuple[str, str], Mock],
+        monkeypatch: pytest.MonkeyPatch,
+        mocker: MockerFixture,
+    ) -> None:
+        mocker.patch(
+            "polar.kit.encryption.get_key_provider", return_value=get_key_provider()
+        )
+        monkeypatch.setattr(settings, "ENV", Environment.production)
+        organization.capabilities = {
+            **organization.capabilities,
+            "checkout_payments": False,
+        }
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        child = await repository.get_sandbox(organization.id)
+        assert child is not None
+        child.default_presentment_currency = PresentmentCurrency.brl
+        await session.flush()
+        product = await create_product(
+            save_fixture,
+            organization=child,
+            recurring_interval=None,
+            prices=[(1200, "brl")],
+        )
+        url = f"/v1/organizations/{organization.id}/payment-providers/"
+        headers = {"Polar-Environment": "sandbox"}
+        account_id = uuid4()
+        http_mocks["GET", STATUS] = Mock(
+            side_effect=lambda _: httpx2.Response(200, json={"id": str(account_id)})
+        )
+        http_mocks["GET", "https://api.mercadopago.com/users/me"] = Mock(
+            side_effect=lambda _: httpx2.Response(
+                200, json={"site_id": "MLB", "tags": ["test_user"], "id": 123}
+            )
+        )
+        data = {"processor": "asaas", "api_key": KEY, "webhook_secret": TOKEN}
+        assert (await client.put(url, json=data)).status_code == 400
+        connected = await client.put(url, headers=headers, json=data)
+        assert connected.status_code == 200, connected.text
+        wrong = await client.put(
+            url, headers=headers, json={**data, "api_key": "$aact_prod_test"}
+        )
+        assert wrong.status_code == 400
+        mp = await client.put(
+            url + "mercadopago",
+            headers=headers,
+            json={
+                "access_token": "APP_USR-456-fake-123",
+                "seller_id": "123",
+                "application_id": "456",
+                "public_key": f"APP_USR-{uuid4()}",
+                "webhook_secret": "mock-webhook-secret",
+            },
+        )
+        assert mp.status_code == 200, mp.text
+        overview = (await client.get(url, headers=headers)).json()
+        assert overview["processor"] == "asaas"
+        assert {c["processor"] for c in overview["connections"]} == {
+            "asaas",
+            "mercadopago",
+        }
+        assert (await client.get(url)).json()["connections"] == []
+
+        payload = {"products": [str(product.id)], "currency": "brl"}
+        assert (await client.post("/v1/checkouts/", json=payload)).status_code == 422
+        first = await client.post("/v1/checkouts/", headers=headers, json=payload)
+        assert first.status_code == 201, first.text
+        assert first.json()["payment_processor"] == "asaas"
+        assert str(child.id) not in first.text
+        change = await client.patch(
+            url, headers=headers, json={"action": "default", "processor": "mercadopago"}
+        )
+        assert change.status_code == 200, change.text
+        for requested, expected in (
+            (None, "mercadopago"),
+            ("asaas", "asaas"),
+            ("abacatepay", None),
+        ):
+            body = (
+                payload
+                if requested is None
+                else {**payload, "payment_provider": requested}
+            )
+            result = await client.post("/v1/checkouts/", headers=headers, json=body)
+            if expected is None:
+                assert result.status_code == 400
+            else:
+                assert result.json()["payment_processor"] == expected
+        public_path = f"/v1/checkouts/client/{first.json()['client_secret']}"
+        public = await client.get(public_path)
+        assert public.status_code == 200, public.text
+        assert public.json()["payment_processor"] == "asaas"
+        assert public.json()["environment"] == "sandbox"
+        assert public.json()["organization"]["id"] == str(organization.id)
+        assert public.json()["organization"]["payment_ready"] is True
+        assert public.json()["organization"]["payment_unavailable_reason"] is None
+        assert str(child.id) not in public.text
+        assert (await client.get(public_path, headers=headers)).json()[
+            "environment"
+        ] == "sandbox"
+        assert (
+            await client.get(public_path, headers={"Polar-Environment": "production"})
+        ).status_code == 409
+        link = await client.post(
+            "/v1/checkout-links/",
+            headers=headers,
+            json={"products": payload["products"]},
+        )
+        assert link.status_code == 201, link.text
+        redirect = await client.get(
+            f"/v1/checkout-links/{link.json()['client_secret']}/redirect"
+        )
+        assert redirect.status_code == 307
+        assert str(child.id) not in redirect.headers["location"]
+
     async def test_manage(
         self,
         client: AsyncClient,
+        session: AsyncSession,
         organization: Organization,
         user_organization: UserOrganization,
         http_mocks: dict[tuple[str, str], Mock],
@@ -148,7 +277,8 @@ class TestPaymentProviders:
             "environment": "sandbox",
             "account_suffix": account_id[-6:],
         }
-        assert (await client.get(url)).json() == response.json()
+        overview = {**response.json(), "connections": [response.json()]}
+        assert (await client.get(url)).json() == overview
         rotated = await client.put(
             url, json={"processor": "asaas", "api_key": KEY + "2"}
         )
@@ -165,10 +295,14 @@ class TestPaymentProviders:
         assert malformed.status_code == 400
         assert KEY not in malformed.text
         assert TOKEN not in malformed.text
-        assert (await client.get(url)).json() == response.json()
+        assert (await client.get(url)).json() == overview
         disabled = await client.put(url, json={"processor": None})
         assert disabled.json()["processor"] is None
         assert (await client.get(url)).json()["account_suffix"] is None
+        repository = OrganizationRepository.from_session(session)
+        assert await repository.get_legacy_test_organizations([organization.id]) == {
+            organization.id
+        }
 
     async def test_permissions(
         self,

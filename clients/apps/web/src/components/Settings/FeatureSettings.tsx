@@ -79,20 +79,7 @@ export default function FeatureSettings({
           <SettingsGroupItem
             layout="inline"
             title="Localized Checkout"
-            description={
-              <>
-                Show{' '}
-                <a
-                  href="https://polar.sh/docs/features/checkout/localization"
-                  target="_blank"
-                  className="underline"
-                  rel="noreferrer noopener"
-                >
-                  translated checkouts
-                </a>{' '}
-                to your customers.
-              </>
-            }
+            description="Show translated checkouts to your customers."
           >
             <FormField
               control={control}

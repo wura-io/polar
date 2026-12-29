@@ -168,6 +168,9 @@ class BaseWebhookPayload(Schema):
     )
     type: WebhookEventType
     timestamp: datetime
+    environment: Annotated[
+        Literal["production", "sandbox"], Version(starting_from=V2027_01)
+    ]
     organization_id: Annotated[UUID, Version(starting_from=V2027_01)] = Field(
         description="The ID of the organization that triggered the event."
     )

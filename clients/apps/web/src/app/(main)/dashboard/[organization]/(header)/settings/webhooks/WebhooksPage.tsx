@@ -7,7 +7,6 @@ import WebhookSettings from '@/components/Settings/Webhook/WebhookSettings'
 import { schemas } from '@polar-sh/client'
 import { Button } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
-import { ArrowUpRight } from '@polar-sh/orbit/icons'
 
 export default function ClientPage({
   organization: org,
@@ -22,16 +21,6 @@ export default function ClientPage({
       title="Webhooks"
       header={
         <Box alignItems="center" columnGap="s">
-          <a
-            href="https://polar.sh/docs/integrate/webhooks/endpoints"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Button variant="ghost" className="gap-x-2" asChild>
-              <span>Documentation</span>
-              <ArrowUpRight className="h-4 w-4" />
-            </Button>
-          </a>
           <Button onClick={show}>Add Endpoint</Button>
         </Box>
       }

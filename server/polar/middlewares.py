@@ -15,6 +15,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from polar.auth.models import ENVIRONMENT_HEADER
 from polar.kit.db.postgres import AsyncSessionMaker
 from polar.kit.signer import SigningKeys, load_signing_keys, signing_keys_context
 from polar.logging import ClientContext, CorrelationID, Logger
@@ -276,6 +277,7 @@ class CacheControlMiddleware:
                 headers = MutableHeaders(scope=message)
                 if "cache-control" not in headers:
                     headers["Cache-Control"] = "private, no-store"
+                headers.add_vary_header(ENVIRONMENT_HEADER)
             await send(message)
 
         await self.app(scope, receive, send_wrapper)

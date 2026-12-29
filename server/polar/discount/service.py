@@ -1,24 +1,15 @@
 import contextlib
 import uuid
 from collections.abc import AsyncIterator, Sequence
-from typing import Any, Literal
+from typing import Literal
 
 import structlog
 from pydantic import MISSING
-from sqlalchemy import Select, UnaryExpression, asc, delete, desc, func, or_, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import DBAPIError, IntegrityError
-from sqlalchemy.sql.elements import OrderByList
 
-from polar.auth.models import (
-    Agent,
-    AuthSubject,
-    is_agent,
-    is_organization,
-    is_platform,
-    is_user,
-)
+from polar.auth.models import Agent, AuthSubject
 from polar.auth.permission import OrganizationPermission
-from polar.authz.repository import select_accessible_org_ids
 from polar.authz.service import (
     assert_organization_permission,
     assert_resource_permission,
@@ -31,7 +22,7 @@ from polar.discount.repository import (
 from polar.exceptions import PolarError, PolarRequestValidationError
 from polar.kit.db.locking import is_lock_not_available_error
 from polar.kit.email import EmailNotValidError, normalize_email
-from polar.kit.pagination import PaginationParams, paginate
+from polar.kit.pagination import PaginationParams
 from polar.kit.services import ResourceServiceReader
 from polar.kit.sorting import Sorting
 from polar.kit.utils import utc_now
@@ -51,7 +42,7 @@ from polar.models.discount_redemption import DiscountRedemption
 from polar.models.order import OrderStatus
 from polar.models.webhook_endpoint import WebhookEventType
 from polar.organization.resolver import get_payload_organization
-from polar.postgres import AsyncSession
+from polar.postgres import AsyncReadSession, AsyncSession
 from polar.product.repository import ProductRepository
 from polar.webhook.service import webhook as webhook_service
 
@@ -81,7 +72,7 @@ class DiscountNotRedeemableError(DiscountError):
 class DiscountService(ResourceServiceReader[Discount]):
     async def list(
         self,
-        session: AsyncSession,
+        session: AsyncReadSession,
         auth_subject: AuthSubject[Platform | User | Organization | Agent],
         *,
         organization_id: Sequence[uuid.UUID] | None = None,
@@ -91,47 +82,24 @@ class DiscountService(ResourceServiceReader[Discount]):
             (DiscountSortProperty.created_at, True),
         ),
     ) -> tuple[Sequence[Discount], int]:
-        statement = self._get_readable_discount_statement(auth_subject)
-
-        if organization_id is not None:
-            statement = statement.where(Discount.organization_id.in_(organization_id))
-
-        if query is not None:
-            statement = statement.where(
-                or_(
-                    Discount.name.like(f"%{query}%"),
-                    Discount.code.ilike(f"%{query}%"),
-                )
-            )
-
-        order_by_clauses: list[OrderByList | UnaryExpression[Any]] = []
-        for criterion, is_desc in sorting:
-            clause_function = desc if is_desc else asc
-            if criterion == DiscountSortProperty.created_at:
-                order_by_clauses.append(clause_function(Discount.created_at))
-            elif criterion == DiscountSortProperty.discount_name:
-                order_by_clauses.append(clause_function(Discount.name))
-            elif criterion == DiscountSortProperty.code:
-                order_by_clauses.append(clause_function(Discount.code))
-            elif criterion == DiscountSortProperty.redemptions_count:
-                order_by_clauses.append(clause_function(Discount.redemptions_count))
-            elif criterion == DiscountSortProperty.ends_at:
-                order_by_clauses.append(clause_function(Discount.ends_at))
-        statement = statement.order_by(*order_by_clauses)
-
-        return await paginate(session, statement, pagination=pagination)
+        repository = DiscountRepository.from_session(session)
+        statement = repository.get_readable_statement(
+            auth_subject, organization_id=organization_id, query=query
+        )
+        statement = repository.apply_sorting(statement, sorting)
+        return await repository.paginate(
+            statement, limit=pagination.limit, page=pagination.page
+        )
 
     async def get_by_id(
         self,
-        session: AsyncSession,
+        session: AsyncReadSession,
         auth_subject: AuthSubject[Platform | User | Organization | Agent],
         id: uuid.UUID,
     ) -> Discount | None:
-        statement = self._get_readable_discount_statement(auth_subject).where(
-            Discount.id == id
-        )
-        result = await session.execute(statement)
-        return result.scalar_one_or_none()
+        repository = DiscountRepository.from_session(session)
+        statement = repository.get_readable_statement(auth_subject)
+        return await repository.get_one_or_none(statement.where(Discount.id == id))
 
     async def create(
         self,
@@ -616,26 +584,6 @@ class DiscountService(ResourceServiceReader[Discount]):
         ],
     ) -> None:
         await webhook_service.send(session, discount.organization, event_type, discount)
-
-    def _get_readable_discount_statement(
-        self, auth_subject: AuthSubject[Platform | User | Organization | Agent]
-    ) -> Select[Discount]:
-        statement = select(Discount).where(~Discount.is_deleted)
-
-        if is_platform(auth_subject) or is_user(auth_subject) or is_agent(auth_subject):
-            statement = statement.where(
-                Discount.organization_id.in_(
-                    select_accessible_org_ids(
-                        auth_subject, permission=OrganizationPermission.products_read
-                    )
-                )
-            )
-        elif is_organization(auth_subject):
-            statement = statement.where(
-                Discount.organization_id == auth_subject.subject.id,
-            )
-
-        return statement
 
 
 discount = DiscountService(Discount)

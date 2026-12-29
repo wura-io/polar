@@ -1,18 +1,25 @@
+import json
 import uuid
 from typing import Any
 
 import pytest
 from httpx2 import AsyncClient
+from pytest_mock import MockerFixture
 
+from polar.auth.models import AuthSubject
+from polar.auth.scope import Scope
+from polar.config import Environment, settings
 from polar.discount.repository import DiscountRepository
 from polar.kit.versioning import APIVersion
-from polar.models import Discount, Organization, UserOrganization
+from polar.models import Discount, Organization, Product, User, UserOrganization
 from polar.models.discount import (
     DiscountDuration,
     DiscountFixed,
     DiscountPercentage,
     DiscountType,
 )
+from polar.models.user_organization import OrganizationRole
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
 from polar.version import V2026_10, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
@@ -32,6 +39,148 @@ async def discount_organization_second(
         duration=DiscountDuration.once,
         organization=organization_second,
     )
+
+
+@pytest.mark.anyio
+class TestDiscountEnvironments:
+    @pytest.mark.auth(AuthSubjectFixture(subject="organization"))
+    async def test_same_code_separate_data(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        organization: Organization,
+        organization_second: Organization,
+        product: Product,
+        mocker: MockerFixture,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(settings, "ENV", Environment.production)
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id, organization_second.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        publish = mocker.patch("polar.webhook.service.publish_webhook_event")
+        headers = {"Polar-Environment": "sandbox"}
+        data = {
+            "name": "Welcome",
+            "code": "BEMVINDO",
+            "duration": "once",
+            "type": "percentage",
+            "basis_points": 1000,
+        }
+        live = await client.post("/v1/discounts/", json=data)
+        assert live.status_code == 201
+        publish.assert_awaited_once()
+        publish.reset_mock()
+        test = await client.post(
+            "/v1/discounts/", headers=headers, json={**data, "basis_points": 2000}
+        )
+        assert test.status_code == 201
+        assert test.json()["id"] != live.json()["id"]
+        assert test.json()["organization_id"] == str(organization.id)
+        assert str(sandbox.id) not in test.text
+        assert "Polar-Environment" in test.headers["vary"]
+
+        for environment, expected, hidden in (
+            ("production", live, test),
+            ("sandbox", test, live),
+        ):
+            selection = {"Polar-Environment": environment}
+            listing = await client.get(
+                "/v1/discounts/",
+                headers=selection,
+                params={"organization_id": str(organization.id)},
+            )
+            assert listing.json()["pagination"]["total_count"] == 1
+            assert listing.json()["items"] == [expected.json()]
+            wrong = await client.get(
+                f"/v1/discounts/{hidden.json()['id']}", headers=selection
+            )
+            assert wrong.status_code == 404
+        for invalid in (sandbox.id, organization_second.id):
+            listing = await client.get(
+                "/v1/discounts/",
+                headers=headers,
+                params={"organization_id": str(invalid)},
+            )
+            assert listing.json()["items"] == []
+        path = f"/v1/discounts/{test.json()['id']}"
+        cross = await client.patch(
+            path, headers=headers, json={"products": [str(product.id)]}
+        )
+        assert cross.status_code == 422
+        assert (await client.delete(path)).status_code == 404
+        assert (await client.delete(path, headers=headers)).status_code == 204
+        assert publish.await_count == 2
+        for call in publish.await_args_list:
+            assert call.kwargs["organization_id"] == sandbox.id
+            payload = json.loads(call.kwargs["payload"])
+            assert payload["organization_id"] == str(organization.id)
+            assert payload["environment"] == "sandbox"
+            assert str(sandbox.id) not in call.kwargs["payload"]
+        assert (await client.get("/v1/discounts/")).json()["items"] == [live.json()]
+
+    @pytest.mark.auth
+    async def test_principal_membership_and_role(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        auth_subject: AuthSubject[User],
+        organization: Organization,
+        organization_second: Organization,
+        user_organization: UserOrganization,
+        save_fixture: SaveFixture,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id, organization_second.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        auth_subject.organization_ids = frozenset({organization.id})
+        headers = {"Polar-Environment": "sandbox"}
+        data = {
+            "name": "Welcome",
+            "code": "BEMVINDO",
+            "duration": "once",
+            "type": "percentage",
+            "basis_points": 1000,
+        }
+        for invalid in (sandbox.id, organization_second.id):
+            response = await client.post(
+                "/v1/discounts/",
+                headers=headers,
+                json={**data, "organization_id": str(invalid)},
+            )
+            assert response.status_code == 422
+        response = await client.post("/v1/discounts/", headers=headers, json=data)
+        assert response.status_code == 201
+        assert response.json()["organization_id"] == str(organization.id)
+        user_organization = await session.merge(user_organization)
+        user_organization.role = OrganizationRole.finance
+        await save_fixture(user_organization)
+        path = f"/v1/discounts/{response.json()['id']}"
+        assert (await client.get(path, headers=headers)).status_code == 200
+        assert (await client.delete(path, headers=headers)).status_code == 403
+        user_organization.set_deleted_at()
+        await save_fixture(user_organization)
+        assert (await client.get(path, headers=headers)).status_code == 404
+
+    @pytest.mark.auth(
+        AuthSubjectFixture(subject="organization", scopes={Scope.discounts_read})
+    )
+    async def test_no_fallback(
+        self, client: AsyncClient, session: AsyncSession, organization: Organization
+    ) -> None:
+        headers = {"Polar-Environment": "sandbox"}
+        assert (await client.get("/v1/discounts/", headers=headers)).status_code == 409
+        await OrganizationRepository.from_session(session).provision_sandboxes(
+            [organization.id]
+        )
+        assert (
+            await client.post("/v1/discounts/", headers=headers, json={})
+        ).status_code == 403
+        response = await client.get("/v1/organizations/", headers=headers)
+        assert response.status_code == 409
+        assert response.json()["error"] == "SandboxUnavailable"
 
 
 @pytest.mark.anyio

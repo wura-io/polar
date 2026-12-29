@@ -1,15 +1,11 @@
 import {
   Button,
-  EmailLink,
   Footer,
   Intro,
   Text,
   WrapperPolar,
 } from '../components/foundation'
 import type { schemas } from '../types'
-
-const AFTER_YOU_RESPOND_DOCS_URL =
-  'https://polar.sh/docs/features/respond-to-disputes#after-you-respond'
 
 type Props = schemas['DisputeStatusChangedProps']
 
@@ -58,12 +54,6 @@ export function DisputeStatusChanged({
         </Text>{' '}
         {outcome}.
       </Intro>
-      {update === 'under_review' && (
-        <Text>
-          See what happens next{' '}
-          <EmailLink href={AFTER_YOU_RESPOND_DOCS_URL}>here</EmailLink>.
-        </Text>
-      )}
       <Button href={url}>View the dispute</Button>
       <Text variant="caption">
         This is an automated email. Replies are not monitored.

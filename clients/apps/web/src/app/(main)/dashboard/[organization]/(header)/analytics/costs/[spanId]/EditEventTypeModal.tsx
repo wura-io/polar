@@ -55,7 +55,7 @@ export const EditEventTypeModal = ({
       })
 
       if (error) {
-        if (error.detail) {
+        if (Array.isArray(error.detail)) {
           setValidationErrors(error.detail, form.setError)
         } else {
           apiErrorToast(error, toast)

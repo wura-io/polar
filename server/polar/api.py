@@ -1,7 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from polar.agent.endpoints import router as agent_router
 from polar.auth.endpoints import router as auth_router
+from polar.auth.environment import require_supported_environment
 from polar.benefit.endpoints import router as benefits_router
 from polar.benefit.grant.endpoints import router as benefit_grants_router
 from polar.benefit.strategies.slack_shared_channel.endpoints import (
@@ -75,7 +76,7 @@ from polar.user.endpoints import router as user_router
 from polar.webhook.endpoints import router as webhook_router
 from polar.webhook.platform_endpoints import router as platform_webhook_router
 
-router = APIRouter(prefix="/v1")
+router = APIRouter(prefix="/v1", dependencies=[Depends(require_supported_environment)])
 
 # /events
 router.include_router(event_router)

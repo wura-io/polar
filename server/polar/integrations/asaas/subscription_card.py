@@ -2,12 +2,12 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 import httpx2
-from pydantic import SecretStr
 from sqlalchemy.orm import joinedload
 
 from polar.checkout.repository import CheckoutRepository
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest, NotPermitted
+from polar.integrations.asaas.card import SandboxAccountKey
 from polar.kit.utils import utc_now
 from polar.models import (
     AsaasCardToken,
@@ -94,7 +94,10 @@ class SubscriptionCardService:
         if method.method_metadata["brand"] == test_card:
             return
         cards = AsaasSandboxCards(
-            organization_id, SecretStr(await token.connection.get_api_key())
+            organization_id,
+            SandboxAccountKey(
+                token.connection.organization_id, await token.connection.get_api_key()
+            ),
         )
         expiry_year = utc_now().year + 2
         async with cards.client:
@@ -152,7 +155,9 @@ class SubscriptionCardService:
         ):
             raise NotPermitted("Checkout is not eligible for Asaas card setup.")
 
-        environment = asaas_connection_service.environment
+        environment = await asaas_connection_service.environment_for(
+            session, checkout.organization_id
+        )
         connection = await AsaasConnectionRepository.from_session(
             session
         ).get_for_checkout(
@@ -178,7 +183,10 @@ class SubscriptionCardService:
         if not isinstance(ip, str) or not valid_buyer_ip(ip):
             raise BadRequest("Missing buyer IP address.")
         cards = AsaasSandboxCards(
-            checkout.organization_id, SecretStr(await connection.get_api_key())
+            checkout.organization_id,
+            SandboxAccountKey(
+                connection.organization_id, await connection.get_api_key()
+            ),
         )
         expiry_year = utc_now().year + 2
         async with cards.client:
@@ -228,7 +236,10 @@ class SubscriptionCardService:
         method: PaymentMethod | None,
     ) -> PaymentMethod:
         if (
-            asaas_connection_service.environment != AsaasEnvironment.sandbox
+            await asaas_connection_service.environment_for(
+                session, checkout.organization_id
+            )
+            != AsaasEnvironment.sandbox
             or checkout.currency != "brl"
             or checkout.is_payment_required != (payment is not None)
             or (
@@ -292,7 +303,10 @@ class SubscriptionCardService:
             or subscription.checkout.payment_processor != PaymentProcessor.asaas
             or subscription.checkout.customer_id != subscription.customer_id
             or subscription.checkout.organization_id != subscription.organization_id
-            or asaas_connection_service.environment != AsaasEnvironment.sandbox
+            or await asaas_connection_service.environment_for(
+                session, subscription.organization_id
+            )
+            != AsaasEnvironment.sandbox
         ):
             raise NotPermitted("Subscription is not eligible for an Asaas card.")
         token = await AsaasCardTokenRepository.from_session(session).get_for_checkout(

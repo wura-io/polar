@@ -83,7 +83,7 @@ The human can't open this organization in the Polar dashboard until they have cl
 page answers 404 for them. Don't give them an organization dashboard link before the claim in Step 4 succeeds; the verification URI in Step 4 is required to complete the claim.
 
 You can set up products, benefits and meters as code with the
-[Polar CLI](https://polar.sh/docs/integrate/cli/config), before the claim too. Pass your access
+Polar CLI, before the claim too. Pass your access
 token to every command; the CLI picks your organization:
 
 ```sh
@@ -163,7 +163,7 @@ Your access token is for setting things up, not for running the app: it expires 
 once you're claimed, acts for the human in all their organizations, so it can't ingest events.
 
 When the app needs credentials (to ingest events, check a customer's meters or benefits, ...),
-get an organization access token with the [Polar CLI](https://polar.sh/docs/integrate/cli/introduction).
+get an organization access token with the Polar CLI.
 Pass only the scopes the app needs:
 
 ```sh

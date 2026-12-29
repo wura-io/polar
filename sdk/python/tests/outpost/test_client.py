@@ -1458,6 +1458,21 @@ async def test_reads_the_configuration_another_instance_kept_in_redis_without_as
 
 
 @pytest.mark.anyio
+async def test_environment_separates_configuration_and_snapshots(
+    redis_connection: tuple[str, Redis],
+    polar_client: httpx2.AsyncClient,
+    polar_requests: list[tuple[str, typing.Any]],
+) -> None:
+    url, _ = redis_connection
+    async with Outpost(url, client=polar_client) as live:
+        production_prefix = live._prefix
+    polar_client.headers["Polar-Environment"] = "sandbox"
+    async with Outpost(url, client=polar_client) as sandbox:
+        assert sandbox._prefix != production_prefix
+    assert len(_requested(polar_requests, "GET /v1/outpost/configuration")) == 2
+
+
+@pytest.mark.anyio
 async def test_configuration_cache_follows_wif_resource_across_token_rotation(
     redis_connection: tuple[str, Redis],
     polar_client: httpx2.AsyncClient,
@@ -2558,6 +2573,39 @@ async def test_keeps_stream_entry_when_outpost_cannot_settle_delivery(
 def _delivered(ingest: dict[str, typing.Any]) -> list[list[str]]:
     """The external_ids Polar received, request by request."""
     return [[event["external_id"] for event in events] for events in ingest["requests"]]
+
+
+@pytest.mark.anyio
+async def test_only_sandbox_retries_its_queued_event(
+    redis_connection: tuple[str, Redis],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url, redis = redis_connection
+    requests: list[httpx2.Request] = []
+
+    async def send(request: httpx2.Request, **kwargs: typing.Any) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(408 if len(requests) == 1 else 202)
+
+    for environment in ("sandbox", "production", "sandbox"):
+        client = PolarAsync(
+            "test-token",
+            base_url="https://custom.test/api",
+            environment=environment,
+            event_queue=RedisEventQueue(url, stream=QUEUE),
+        )
+        monkeypatch.setattr(client._client._client, "send", send)
+        async with client:
+            if not requests:
+                await client.track(**_usage("event-0", 10))
+            await client.flush()
+        if len(requests) == 1:
+            await redis.hset(f"{QUEUE}:sandbox:backoff", "retry_at", 0)
+    assert len(requests) == 2
+    assert requests[0].content == requests[1].content
+    for request in requests:
+        assert request.headers["Polar-Environment"] == "sandbox"
+        assert str(request.url) == "https://custom.test/api/v1/events/ingest"
 
 
 @pytest.mark.anyio
@@ -5067,6 +5115,18 @@ def test_maps_a_state_webhook_to_its_grants_snapshots(
 ) -> None:
     event = _state_changed(None, case["grants"], **case["data"])
     assert grants_snapshots(event) == case["snapshots"]
+
+
+@pytest.mark.anyio
+async def test_rejects_production_webhook_in_sandbox(
+    redis_connection: tuple[str, Redis],
+    polar_client: httpx2.AsyncClient,
+) -> None:
+    url, _ = redis_connection
+    polar_client.headers["Polar-Environment"] = "sandbox"
+    async with Outpost(url, client=polar_client) as outpost:
+        with pytest.raises(ValueError, match="Webhook environment"):
+            await outpost._apply(_state_changed(2, [{}]))
 
 
 @pytest.mark.anyio

@@ -5,7 +5,9 @@ import pytest
 from httpx2 import AsyncClient
 from pytest_mock import MockerFixture
 
+from polar.auth.scope import Scope
 from polar.catalog.repository import CatalogRepository
+from polar.config import Environment, settings
 from polar.enums import SubscriptionRecurringInterval
 from polar.kit.trial import TrialInterval
 from polar.kit.utils import utc_now
@@ -23,6 +25,7 @@ from polar.models.catalog import CatalogStatus
 from polar.models.custom_field import CustomFieldType
 from polar.models.file import FileServiceTypes, ProductMediaFile
 from polar.models.webhook_endpoint import WebhookEventType
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
 from polar.version import V2026_04, V2026_10, V2027_01
 from polar.webhook.service import webhook as webhook_service
@@ -36,6 +39,86 @@ from tests.fixtures.random_objects import (
     create_product_unit_based,
     set_product_benefits,
 )
+
+
+@pytest.mark.anyio
+@pytest.mark.api_version(V2027_01)
+@pytest.mark.auth(
+    AuthSubjectFixture(subject="organization", scopes={Scope.products_write})
+)
+class TestProductEnvironments:
+    async def test_catalog_and_references(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        organization: Organization,
+        benefit_organization: Benefit,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(settings, "ENV", Environment.production)
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        child = await repository.get_sandbox(organization.id)
+        assert child is not None
+        sandbox = {"Polar-Environment": "sandbox"}
+        products = []
+        for name, amount, headers in (("Live", 1000, {}), ("Test", 2000, sandbox)):
+            response = await client.post(
+                "/v1/products/",
+                headers=headers,
+                json={
+                    "name": name,
+                    "external_id": "pro_plan",
+                    "prices": [{"amount_type": "fixed", "price_amount": amount}],
+                },
+            )
+            assert response.status_code == 201, response.text
+            assert response.json()["organization_id"] == str(organization.id)
+            products.append(response.json())
+        live, test = products
+        assert live["id"] != test["id"]
+        for headers, expected, other in (({}, live, test), (sandbox, test, live)):
+            response = await client.get(
+                "/v1/products/external/pro_plan", headers=headers
+            )
+            assert response.json()["id"] == expected["id"]
+            assert response.json()["prices"] == expected["prices"]
+            assert str(child.id) not in response.text
+            listing = await client.get(
+                "/v1/products/",
+                headers=headers,
+                params={
+                    "organization_id": str(organization.id),
+                    "external_id": "pro_plan",
+                },
+            )
+            assert listing.json()["pagination"]["total_count"] == 1
+            assert listing.json()["items"][0]["id"] == expected["id"]
+            wrong = await client.patch(
+                f"/v1/products/{other['id']}",
+                headers=headers,
+                json={"is_archived": True},
+            )
+            assert wrong.status_code == 404
+            cross_price = await client.patch(
+                f"/v1/products/{expected['id']}",
+                headers=headers,
+                json={"prices": [{"id": other["prices"][0]["id"]}]},
+            )
+            assert cross_price.status_code == 422
+        cross_benefit = await client.post(
+            f"/v1/products/{test['id']}/benefits",
+            headers=sandbox,
+            json={"benefits": [str(benefit_organization.id)]},
+        )
+        assert cross_benefit.status_code == 422
+        archived = await client.patch(
+            f"/v1/products/{test['id']}", headers=sandbox, json={"is_archived": True}
+        )
+        assert archived.json()["is_archived"]
+        assert not (await client.get(f"/v1/products/{live['id']}")).json()[
+            "is_archived"
+        ]
 
 
 @pytest.mark.anyio

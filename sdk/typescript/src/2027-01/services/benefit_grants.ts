@@ -12,8 +12,10 @@ import type {
 import {
   BenefitGrantAlreadyExists,
   HTTPValidationError,
+  InvalidRequestedEnvironment,
   NotPermitted,
   ResourceNotFound,
+  SandboxUnavailable,
 } from "../errors";
 
 export const listBenefitGrants = <R extends References = NoConfig>(client: ClientBase) => {
@@ -28,6 +30,8 @@ export const listBenefitGrants = <R extends References = NoConfig>(client: Clien
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -72,6 +76,8 @@ export const listBenefitGrants = <R extends References = NoConfig>(client: Clien
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceBenefitGrant>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -87,6 +93,8 @@ export const listBenefitGrants = <R extends References = NoConfig>(client: Clien
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListBenefitGrants = <R extends References = NoConfig>(client: ClientBase) => {
@@ -145,6 +153,7 @@ export const createBenefitGrants = <R extends References = NoConfig>(client: Cli
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {BenefitGrantAlreadyExists} Conflict
    * @throws {HTTPValidationError} Validation Error
    */
@@ -163,6 +172,7 @@ export const createBenefitGrants = <R extends References = NoConfig>(client: Cli
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<BenefitGrant>(response, "json", {
+      400: InvalidRequestedEnvironment,
       409: BenefitGrantAlreadyExists,
       422: HTTPValidationError,
     });
@@ -185,7 +195,9 @@ export const revokeBenefitGrants = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Not Found
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<BenefitGrant> => {
@@ -202,7 +214,9 @@ export const revokeBenefitGrants = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<BenefitGrant>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -224,6 +238,7 @@ export const updateBenefitGrants = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {NotPermitted} Forbidden
    * @throws {ResourceNotFound} Not Found
    * @throws {BenefitGrantAlreadyExists} Conflict
@@ -247,6 +262,7 @@ export const updateBenefitGrants = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<BenefitGrant>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: NotPermitted,
       404: ResourceNotFound,
       409: BenefitGrantAlreadyExists,

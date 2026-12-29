@@ -135,7 +135,7 @@ async def create(
         OrganizationPermission.products_manage,
     )
 
-    file_create.organization_id = organization.id
+    file_create.organization_id = organization.public_id
     return await file_service.generate_presigned_upload(
         session,
         organization=organization,

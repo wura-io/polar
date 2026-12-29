@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError, MultipleResultsFound
 from sqlalchemy.orm import joinedload
 from sqlalchemy.sql.elements import OrderByList
 
+from polar.auth.environment import public_organization_ids
 from polar.auth.models import AuthSubject
 from polar.auth.permission import OrganizationPermission
 from polar.authz.service import (
@@ -56,6 +57,7 @@ from polar.models.customer import CustomerType
 from polar.models.member import MemberRole
 from polar.models.webhook_endpoint import CustomerWebhookEventType, WebhookEventType
 from polar.order.repository import OrderRepository
+from polar.organization.repository import OrganizationRepository
 from polar.organization.resolver import get_payload_organization
 from polar.payment_method.repository import PaymentMethodRepository
 from polar.postgres import AsyncReadSession, AsyncSession
@@ -107,7 +109,11 @@ class CustomerService:
         statement = repository.get_statement_by_org_ids(org_ids)
 
         if organization_id is not None:
-            statement = statement.where(Customer.organization_id.in_(organization_id))
+            statement = statement.where(
+                Customer.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if email is not None:
             statement = statement.where(func.lower(Customer.email) == email.lower())
@@ -146,6 +152,7 @@ class CustomerService:
         end: datetime,
         interval: TimeInterval,
     ) -> Sequence[tuple[datetime, int, int]]:
+        organization_id = auth_subject.operational_id(organization_id)
         await assert_organization_permission(
             session,
             auth_subject,
@@ -183,6 +190,7 @@ class CustomerService:
         end: datetime | None = None,
         limit: int = 10,
     ) -> Sequence[tuple[Customer, int, int]]:
+        organization_id = auth_subject.operational_id(organization_id)
         await assert_organization_permission(
             session,
             auth_subject,
@@ -713,8 +721,13 @@ class CustomerService:
                 ):
                     emails.append(m.email)
 
-        if settings.is_sandbox():
-            return await self._filter_sandbox_recipients(session, customer, emails)
+        principal_id = await OrganizationRepository.from_session(
+            session
+        ).get_sandbox_parent_id(customer.organization_id)
+        if principal_id is not None or settings.is_sandbox():
+            return await self._filter_sandbox_recipients(
+                session, customer, emails, principal_id or customer.organization_id
+            )
 
         return emails
 
@@ -723,6 +736,7 @@ class CustomerService:
         session: AsyncReadSession,
         customer: Customer,
         emails: Sequence[str],
+        principal_id: uuid.UUID,
     ) -> Sequence[str]:
         """Restrict recipients to organization members in Sandbox.
 
@@ -731,9 +745,7 @@ class CustomerService:
         Normalize both addresses for comparison and keep the original recipient
         address for delivery.
         """
-        user_orgs = await user_organization_service.list_by_org(
-            session, customer.organization_id
-        )
+        user_orgs = await user_organization_service.list_by_org(session, principal_id)
         allowed: set[str] = set()
         for user_org in user_orgs:
             try:
@@ -941,7 +953,7 @@ class CustomerService:
     ) -> CustomerState:
         # 👋 Whenever you change the state schema,
         # please also update the cache key with a version number.
-        cache_key = f"polar:customer_state:v11:{customer.id}"
+        cache_key = f"polar:customer_state:v12:{customer.organization_id}:{customer.id}"
 
         if cache:
             raw_state = await redis.get(cache_key)
@@ -1010,7 +1022,10 @@ class CustomerService:
     async def state_changed(
         self, session: AsyncSession, redis: Redis, customer: Customer
     ) -> None:
-        await self.get_state(session, redis, customer, cache=False)
+        with public_organization_ids(
+            {customer.organization_id: customer.organization.public_id}
+        ):
+            await self.get_state(session, redis, customer, cache=False)
         enqueue_job(
             "customer.webhook", WebhookEventType.customer_state_changed, customer.id
         )
@@ -1024,7 +1039,10 @@ class CustomerService:
     ) -> None:
         if event_type == WebhookEventType.customer_state_changed:
             timestamp = await webhook_service.get_database_clock(session)
-            data = await self.get_state(session, redis, customer, cache=False)
+            with public_organization_ids(
+                {customer.organization_id: customer.organization.public_id}
+            ):
+                data = await self.get_state(session, redis, customer, cache=False)
             await webhook_service.send(
                 session,
                 customer.organization,

@@ -230,10 +230,15 @@ def _get_readable_subscriptions_statement(
             )
         )
     elif is_organization(auth_subject):
-        statement = statement.where(Product.organization_id == auth_subject.subject.id)
+        statement = statement.where(
+            Product.organization_id
+            == auth_subject.operational_id(auth_subject.subject.id)
+        )
 
     if organization_id is not None:
-        statement = statement.where(Product.organization_id.in_(organization_id))
+        statement = statement.where(
+            Product.organization_id.in_(auth_subject.operational_ids(organization_id))
+        )
 
     if product_id is not None:
         statement = statement.where(Subscription.product_id.in_(product_id))
@@ -317,12 +322,13 @@ def get_checkouts_cte(
         )
     elif is_organization(auth_subject):
         readable_checkouts_statement = readable_checkouts_statement.where(
-            Checkout.organization_id == auth_subject.subject.id
+            Checkout.organization_id
+            == auth_subject.operational_id(auth_subject.subject.id)
         )
 
     if organization_id is not None:
         readable_checkouts_statement = readable_checkouts_statement.where(
-            Checkout.organization_id.in_(organization_id)
+            Checkout.organization_id.in_(auth_subject.operational_ids(organization_id))
         )
 
     # checkout_products has no index on product_id: only join it when filtering
@@ -565,10 +571,15 @@ def _get_seat_source_clauses(
             )
         )
     elif is_organization(auth_subject):
-        clauses.append(source.organization_id == auth_subject.subject.id)
+        clauses.append(
+            source.organization_id
+            == auth_subject.operational_id(auth_subject.subject.id)
+        )
 
     if organization_id is not None:
-        clauses.append(source.organization_id.in_(organization_id))
+        clauses.append(
+            source.organization_id.in_(auth_subject.operational_ids(organization_id))
+        )
 
     if product_id is not None:
         clauses.append(source.product_id.in_(product_id))

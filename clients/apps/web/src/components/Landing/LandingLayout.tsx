@@ -61,11 +61,6 @@ const mobileNavigationItems: NavigationItem[] = [
     href: '/integrate',
   },
   {
-    title: 'Documentation',
-    href: 'https://polar.sh/docs',
-    target: '_blank',
-  },
-  {
     title: 'Pricing',
     href: '/#pricing',
   },

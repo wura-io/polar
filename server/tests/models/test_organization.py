@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from polar.models import Organization
 from polar.models.organization import HostedPortalUnavailable, OrganizationStatus
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
 
 
@@ -60,6 +61,24 @@ async def test_payment_readiness_requires_slug(
         )
         is ready
     )
+
+
+@pytest.mark.anyio
+async def test_sandbox_payment_readiness_without_slug(
+    session: AsyncSession, organization: Organization
+) -> None:
+    organization.slug = None
+    repository = OrganizationRepository.from_session(session)
+    await repository.provision_sandboxes([organization.id])
+    sandbox = await repository.get_sandbox(organization.id)
+    assert sandbox is not None
+    assert not organization.can_accept_payments
+    assert sandbox.can_accept_payments
+    assert await session.scalar(
+        select(Organization.can_accept_payments).where(Organization.id == sandbox.id)
+    )
+    sandbox.capabilities = {**sandbox.capabilities, "checkout_payments": False}
+    assert not sandbox.can_accept_payments
 
 
 def test_missing_slug_for_statement_and_sender() -> None:

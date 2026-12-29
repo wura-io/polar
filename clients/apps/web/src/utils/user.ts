@@ -3,7 +3,7 @@ import { schemas } from '@polar-sh/client'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
-import { getServerSideAPI } from './client/serverside'
+import { createServerSideAPI } from './client'
 import { CONFIG } from './config'
 import { getLoginPath, POLAR_REQUEST_PATH_HEADER } from './login'
 
@@ -14,7 +14,7 @@ const _getAuthenticatedUser = async (): Promise<
     return undefined
   }
 
-  const api = await getServerSideAPI()
+  const api = await createServerSideAPI(await headers(), await cookies())
   const { data, response } = await api.GET('/v1/users/me', {
     cache: 'no-store',
   })

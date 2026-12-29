@@ -1,10 +1,8 @@
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
-
 from polar.config import Environment
 from polar.kit.utils import utc_now
-from polar.models import Order
+from polar.order.repository import OrderRepository
 
 from .base import Invariant, InvariantError
 
@@ -41,7 +39,9 @@ class NoRecentOrdersInvariant(Invariant):
     THRESHOLD = timedelta(minutes=15)
 
     async def check(self) -> None:
-        last_order_at = await self.session.scalar(select(func.max(Order.created_at)))
+        last_order_at = await OrderRepository.from_session(
+            self.session
+        ).last_production_order_at()
 
         if last_order_at is None or last_order_at < utc_now() - self.THRESHOLD:
             raise NoRecentOrdersInvariantError(self.THRESHOLD, last_order_at)

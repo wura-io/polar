@@ -76,24 +76,16 @@ const SidebarHeader = ({
 }
 
 export const PoweredByPolar = () => (
-  <a
-    href="https://polar.sh?utm_source=customer_portal"
-    target="_blank"
-    rel="noopener noreferrer"
+  <Box
+    as="span"
+    display="inline-flex"
+    alignItems="center"
+    columnGap="s"
+    color="text-tertiary"
   >
-    <Box
-      as="span"
-      display="inline-flex"
-      alignItems="center"
-      columnGap="s"
-      color={{ base: 'text-tertiary', hover: 'text-secondary' }}
-      transitionProperty="colors"
-      transitionDuration="fast"
-    >
-      <span className="text-xs">Powered by</span>
-      <LogoType className="h-3.5" />
-    </Box>
-  </a>
+    <span className="text-xs">Powered by</span>
+    <LogoType className="h-3.5" />
+  </Box>
 )
 
 export const PortalShell = ({

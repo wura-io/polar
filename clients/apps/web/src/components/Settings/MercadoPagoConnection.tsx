@@ -63,9 +63,11 @@ export default function MercadoPagoConnection({
         throw new Error('Missing Mercado Pago connection status.')
       return result.data
     },
-    onSuccess: (data, kind) => {
+    onSuccess: async (_, kind) => {
       if (kind === 'save') {
-        queryClient.setQueryData(['payment-providers', organizationId], data)
+        await queryClient.invalidateQueries({
+          queryKey: ['payment-providers', organizationId],
+        })
         setEditing(false)
       }
     },

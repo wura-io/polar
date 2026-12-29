@@ -137,8 +137,6 @@ export const getOrganizations = (client: ClientBase) => {
   /**
    * Get an organization by ID.
    *
-   * **Scopes**: `organizations:read` `organizations:write`
-   *
    * @param id
    * @param requestOptions - Request options
    * @returns {Organization}

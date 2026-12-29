@@ -2008,7 +2008,7 @@ export interface components {
       status: components['schemas']['OrganizationStatus']
       /**
        * Details Submitted At
-       * @description When the business details were submitted for review.
+       * @description When the business details were submitted.
        */
       details_submitted_at: string | null
       /**
@@ -2603,8 +2603,6 @@ export interface components {
      */
     OrganizationStatus:
       | 'created'
-      | 'review'
-      | 'snoozed'
       | 'denied'
       | 'active'
       | 'blocked'
@@ -2701,7 +2699,7 @@ export interface components {
      * PaymentProcessor
      * @enum {string}
      */
-    PaymentProcessor: 'stripe' | 'asaas'
+    PaymentProcessor: 'stripe' | 'asaas' | 'abacatepay' | 'mercadopago'
     /** PersonalAccessTokenLeakedEmail */
     PersonalAccessTokenLeakedEmail: {
       /**

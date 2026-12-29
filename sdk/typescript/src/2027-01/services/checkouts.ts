@@ -21,8 +21,10 @@ import {
   CheckoutsUpdate403Error,
   ExpiredCheckoutError,
   HTTPValidationError,
+  InvalidRequestedEnvironment,
   NotPermitted,
   ResourceNotFound,
+  SandboxUnavailable,
 } from "../errors";
 
 export const listCheckouts = <R extends References = NoConfig>(client: ClientBase) => {
@@ -37,6 +39,8 @@ export const listCheckouts = <R extends References = NoConfig>(client: ClientBas
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -83,6 +87,8 @@ export const listCheckouts = <R extends References = NoConfig>(client: ClientBas
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceCheckout>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -98,6 +104,8 @@ export const listCheckouts = <R extends References = NoConfig>(client: ClientBas
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListCheckouts = <R extends References = NoConfig>(client: ClientBase) => {
@@ -150,6 +158,8 @@ export const createCheckouts = <R extends References = NoConfig>(client: ClientB
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (body: CheckoutCreate<R>, requestOptions?: RequestOptions): Promise<Checkout> => {
@@ -158,6 +168,8 @@ export const createCheckouts = <R extends References = NoConfig>(client: ClientB
     const request = client.buildRequest("POST", "/v1/checkouts/", pathParams, queryParams, body);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Checkout>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -174,7 +186,9 @@ export const getCheckouts = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Checkout session not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<Checkout> => {
@@ -191,7 +205,9 @@ export const getCheckouts = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Checkout>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -209,8 +225,10 @@ export const updateCheckouts = <R extends References = NoConfig>(client: ClientB
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {CheckoutsUpdate403Error} The checkout is expired, the customer already has an active subscription, or the organization is not ready to accept payments.
    * @throws {ResourceNotFound} Checkout session not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -231,8 +249,10 @@ export const updateCheckouts = <R extends References = NoConfig>(client: ClientB
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Checkout>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: CheckoutsUpdate403Error,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

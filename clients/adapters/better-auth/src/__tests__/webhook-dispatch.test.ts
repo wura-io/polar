@@ -22,6 +22,38 @@ vi.mock('better-auth/api', async (importOriginal) => ({
 }))
 
 describe('fork webhook dispatch', () => {
+  it.each([
+    ['production', 'sandbox'],
+    ['sandbox', 'production'],
+    [undefined, 'sandbox'],
+  ] as const)(
+    'rejects a %s event on a %s client before dispatch',
+    async (source, environment) => {
+      const event = {
+        type: 'customer.created',
+        timestamp: new Date().toISOString(),
+        api_version: source ? '2027-01' : '2026-10',
+        ...(source && { environment: source }),
+        data: createMockCustomer(),
+      } as const
+      vi.mocked(sdkWebhooks.validateEvent).mockResolvedValue(event)
+      const onPayload = vi.fn()
+      const endpoint = webhooks({ secret: 'test', onPayload })(
+        createPolarCore({ accessToken: 'test', environment }),
+      ).polarWebhooks
+      await expect(
+        endpoint({
+          request: new Request('https://example.com/api/auth/polar/webhooks', {
+            method: 'POST',
+            body: JSON.stringify(event),
+          }),
+          context: { logger: { error: vi.fn() } },
+        } as never),
+      ).rejects.toThrow('Webhook environment')
+      expect(onPayload).not.toHaveBeenCalled()
+    },
+  )
+
   it('passes the verified fork customer payload to the matching handler', async () => {
     const event: sdkWebhooks.WebhookCustomerCreatedPayload = {
       type: 'customer.created',

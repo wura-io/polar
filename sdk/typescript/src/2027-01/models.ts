@@ -778,7 +778,7 @@ export type DisputeStatus =
 /**
  * Environment
  */
-export type Environment = "testmode" | "livemode";
+export type Environment = "production" | "sandbox";
 /**
  * EventNamesSortProperty
  */
@@ -7796,6 +7796,10 @@ You can store up to **50 key-value pairs**.
    */
   custom_field_data?: CustomFieldData<R>;
   /**
+   * BRL provider for this checkout. Omit to use the selected environment's default.
+   */
+  payment_provider?: ("asaas" | "abacatepay" | "mercadopago") | null;
+  /**
    * ID of the discount to apply to the checkout.
    */
   discount_id?: string | null;
@@ -7964,6 +7968,10 @@ You can store up to **50 key-value pairs**.
    * Key-value object storing custom field values.
    */
   custom_field_data?: CustomFieldData<R>;
+  /**
+   * BRL provider for this checkout. Omit to use the selected environment's default.
+   */
+  payment_provider?: ("asaas" | "abacatepay" | "mercadopago") | null;
   /**
    * ID of the discount to apply to the checkout.
    */
@@ -8304,6 +8312,10 @@ export interface CheckoutPublic {
    */
   billing_address_fields: CheckoutBillingAddressFields;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * List of products available to select.
    */
   products: CheckoutProduct[];
@@ -8551,6 +8563,10 @@ export interface CheckoutPublicConfirmed {
    * Determine which billing address fields should be disabled, optional or required in the checkout form.
    */
   billing_address_fields: CheckoutBillingAddressFields;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * List of products available to select.
    */
@@ -15217,6 +15233,20 @@ export interface IntrospectTokenResponse {
    * iat
    */
   iat: number;
+}
+
+/**
+ * InvalidRequestedEnvironment
+ */
+export interface InvalidRequestedEnvironment {
+  /**
+   * error
+   */
+  error: "InvalidRequestedEnvironment";
+  /**
+   * detail
+   */
+  detail: string;
 }
 
 /**
@@ -22139,6 +22169,20 @@ export interface SSORequiresVerifiedDomain {
 }
 
 /**
+ * SandboxUnavailable
+ */
+export interface SandboxUnavailable {
+  /**
+   * error
+   */
+  error: "SandboxUnavailable";
+  /**
+   * detail
+   */
+  detail: string;
+}
+
+/**
  * SeatAssign
  */
 export interface SeatAssign {
@@ -24727,7 +24771,7 @@ export interface UCPStripePaymentHandlerConfig {
   /**
    * environment
    */
-  environment: Environment;
+  environment: "testmode" | "livemode";
 }
 
 /**

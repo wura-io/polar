@@ -10,6 +10,7 @@ from pydantic import (
     TypeAdapter,
 )
 
+from polar.auth.environment import PublicOrganizationID
 from polar.kit.metadata import (
     MetadataInputMixin,
     MetadataOutputMixin,
@@ -189,7 +190,7 @@ class CustomFieldBase(MetadataOutputMixin, IDSchema, TimestampedSchema):
         "It'll be used as key when storing the value."
     )
     name: str = Field(description="Name of the custom field.")
-    organization_id: OrganizationID = Field(
+    organization_id: PublicOrganizationID[OrganizationID] = Field(
         description="The ID of the organization owning the custom field."
     )
     catalog_id: Annotated[

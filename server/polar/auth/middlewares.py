@@ -62,6 +62,7 @@ from polar.sentry import set_sentry_user
 from polar.shared_payment_token.repository import PaymentRecoverySessionRepository
 from polar.worker import JobQueueManager, enqueue_job
 
+from .environment import get_requested_environment, public_organization_ids
 from .exceptions import (
     InvalidRequestedOrganization,
     PolarAuthError,
@@ -159,6 +160,7 @@ async def get_member_session(session: AsyncSession, value: str) -> MemberSession
 async def get_auth_subject(
     connection: HTTPConnection, session: AsyncSession
 ) -> AuthSubject[Subject]:
+    get_requested_environment(connection)
     subject: Platform | User | Organization | Agent
     credential: (
         UserSession | OAuth2Token | PersonalAccessToken | OrganizationAccessToken
@@ -178,7 +180,10 @@ async def get_auth_subject(
 
     if token is not None and token.startswith(MEMBER_SESSION_TOKEN_PREFIX):
         member_session = await get_member_session(session, token)
-        if member_session is None:
+        if (
+            member_session is None
+            or not member_session.customer.organization.can_serve_resources
+        ):
             raise InvalidTokenError()
         return AuthSubject(
             member_session.member,
@@ -188,7 +193,10 @@ async def get_auth_subject(
 
     if token is not None and token.startswith(CUSTOMER_SESSION_TOKEN_PREFIX):
         customer_session = await get_customer_session(session, token)
-        if customer_session is None:
+        if (
+            customer_session is None
+            or not customer_session.customer.organization.can_serve_resources
+        ):
             raise InvalidTokenError()
         return AuthSubject(
             customer_session.customer,
@@ -353,7 +361,14 @@ class AuthSubjectMiddleware:
         if root_span is not None and isinstance(auth_subject.session, OAuth2Token):
             root_span.set_attribute("oauth2_client_id", auth_subject.session.client_id)
 
-        with logfire.set_baggage(**auth_subject.log_context):
+        public_ids = {}
+        if isinstance(auth_subject.session, (CustomerSession, MemberSession)):
+            organization = auth_subject.session.customer.organization
+            public_ids[organization.id] = organization.public_id
+        with (
+            public_organization_ids(public_ids),
+            logfire.set_baggage(**auth_subject.log_context),
+        ):
             log.info("Authenticated subject", **auth_subject.log_context)
             set_sentry_user(auth_subject)
             # Other scope types (lifespan, etc.)

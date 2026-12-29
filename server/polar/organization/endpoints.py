@@ -1,10 +1,11 @@
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import Depends, Query, status
 
 from polar.auth.permission import ROLE_PERMISSIONS
 from polar.authz.dependencies import (
+    AuthorizeBusinessOrgAccess,
     AuthorizeMembersManage,
     AuthorizeMembersRead,
     AuthorizeMembersSetRole,
@@ -99,6 +100,18 @@ from .service import organization as organization_service
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
 
+
+@router.get(
+    "/{id}/environment",
+    response_model=Literal["production", "sandbox"],
+    tags=[APITag.private],
+)
+async def get_environment(
+    authz: AuthorizeBusinessOrgAccess,
+) -> Literal["production", "sandbox"]:
+    return "sandbox" if authz.organization.sandbox_of_id is not None else "production"
+
+
 OrganizationNotFound = {
     "description": "Organization not found.",
     "model": ResourceNotFound.schema(),
@@ -144,7 +157,7 @@ async def list_organizations(
     tags=[APITag.public, APITag.mcp, APITag.cli],
 )
 async def get(
-    authz: auth.OrganizationsAccess,
+    authz: auth.OrganizationsBusinessAccess,
 ) -> Organization:
     """Get an organization by ID."""
     return authz.organization
@@ -463,7 +476,7 @@ async def update(
 )
 @version(starting_from=V2027_01)
 async def update_v2027_01(
-    authz: auth.OrganizationsManage,
+    authz: auth.OrganizationsBusinessManage,
     organization_update: OrganizationUpdate,
     session: AsyncSession = Depends(get_db_session),
 ) -> Organization:

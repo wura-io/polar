@@ -1,9 +1,8 @@
 'use client'
 
 import { CheckOutlined } from '@polar-sh/orbit/icons'
-import { Button, Grid, Text } from '@polar-sh/orbit'
+import { Grid, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
-import Link from 'next/link'
 import GetStartedButton from '../Auth/GetStartedButton'
 import { Heading, Section } from './home/kit'
 import { Sheet } from './story/Frame'
@@ -65,14 +64,7 @@ export const Pricing = () => (
         center
         title="Pricing that scales with you"
         subtitle="Start free, upgrade as you grow"
-        actions={
-          <>
-            <GetStartedButton size="default" />
-            <Link href="mailto:support@polar.sh">
-              <Button variant="secondary">Contact Sales</Button>
-            </Link>
-          </>
-        }
+        actions={<GetStartedButton size="default" />}
       />
       <Grid
         templateColumns={{

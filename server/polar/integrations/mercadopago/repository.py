@@ -1,8 +1,8 @@
 from uuid import UUID
 
+from sqlalchemy import Select
 from sqlalchemy.orm import joinedload
 
-from polar.config import settings
 from polar.kit.repository import (
     RepositoryBase,
     RepositorySoftDeletionIDMixin,
@@ -13,6 +13,7 @@ from polar.models import (
     MercadoPagoCharge,
     MercadoPagoConnection,
     Order,
+    Organization,
     Payment,
     PaymentMethod,
 )
@@ -26,22 +27,40 @@ class ConnectionRepository(
 ):
     model = MercadoPagoConnection
 
+    def get_base_statement(
+        self, *, include_deleted: bool = False
+    ) -> Select[MercadoPagoConnection]:
+        return (
+            super()
+            .get_base_statement(include_deleted=include_deleted)
+            .options(joinedload(self.model.organization))
+        )
+
     async def active(self, organization_id: UUID) -> MercadoPagoConnection | None:
         return await self.get_one_or_none(
             self.get_base_statement().where(
                 self.model.organization_id == organization_id,
-                self.model.live_mode == settings.is_production(),
+                self.model.organization.has(
+                    self.model.live_mode == Organization.live_payments
+                ),
                 self.model.enabled,
             )
         )
 
-    async def by_seller(self, seller_id: str) -> MercadoPagoConnection | None:
-        return await self.get_one_or_none(
-            self.get_base_statement().where(
-                self.model.live_mode == settings.is_production(),
-                self.model.seller_id == seller_id,
-            )
-        )
+    async def by_seller(
+        self,
+        seller_id: str,
+        *,
+        live_mode: bool | None = None,
+        connection_id: UUID | None = None,
+    ) -> MercadoPagoConnection | None:
+        statement = self.get_base_statement().where(self.model.seller_id == seller_id)
+        if live_mode is not None:
+            statement = statement.where(self.model.live_mode == live_mode)
+        if connection_id is not None:
+            statement = statement.where(self.model.id == connection_id)
+        matches = await self.get_all(statement.limit(2))
+        return matches[0] if len(matches) == 1 else None
 
 
 class ChargeRepository(
@@ -61,7 +80,11 @@ class ChargeRepository(
                 self.model.connection_id == connection_id,
                 PaymentMethod.processor_id == profile_key,
             )
-            .options(joinedload(self.model.connection))
+            .options(
+                joinedload(self.model.connection).joinedload(
+                    MercadoPagoConnection.organization
+                )
+            )
         )
 
     async def locked(self, reference: UUID) -> MercadoPagoCharge | None:
@@ -70,7 +93,12 @@ class ChargeRepository(
             .where(
                 self.model.id == reference,
             )
-            .options(joinedload(self.model.connection), joinedload(self.model.payment))
+            .options(
+                joinedload(self.model.connection).joinedload(
+                    MercadoPagoConnection.organization
+                ),
+                joinedload(self.model.payment),
+            )
             .with_for_update(of=self.model)
             .execution_options(populate_existing=True)
         )
@@ -95,7 +123,11 @@ class ChargeRepository(
                 Checkout.organization_id == order.organization_id,
                 Checkout.payment_processor == payment.processor,
             )
-            .options(joinedload(self.model.connection))
+            .options(
+                joinedload(self.model.connection).joinedload(
+                    MercadoPagoConnection.organization
+                )
+            )
         )
 
     async def for_checkout(self, checkout_id: UUID) -> MercadoPagoCharge | None:
@@ -106,5 +138,10 @@ class ChargeRepository(
                 Payment.checkout_id == checkout_id,
                 Payment.status == PaymentStatus.succeeded,
             )
-            .options(joinedload(self.model.connection), joinedload(self.model.payment))
+            .options(
+                joinedload(self.model.connection).joinedload(
+                    MercadoPagoConnection.organization
+                ),
+                joinedload(self.model.payment),
+            )
         )

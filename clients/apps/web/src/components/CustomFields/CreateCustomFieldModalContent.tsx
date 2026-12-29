@@ -1,5 +1,5 @@
 import { useCreateCustomField } from '@/hooks/queries'
-import { setValidationErrors } from '@/utils/api/errors'
+import { apiErrorToast, setValidationErrors } from '@/utils/api/errors'
 import { stripEmptyProperties } from '@/utils/object'
 import { schemas } from '@polar-sh/client'
 import { Button, InlineModalHeader } from '@polar-sh/orbit'
@@ -40,7 +40,7 @@ const CreateCustomFieldModalContent = ({
         properties: stripEmptyProperties(customFieldCreate.properties),
       } as schemas['CustomFieldCreate'])
       if (error) {
-        if (error.detail) {
+        if (Array.isArray(error.detail)) {
           setValidationErrors(error.detail, setError, 1, [
             'text',
             'number',
@@ -48,6 +48,8 @@ const CreateCustomFieldModalContent = ({
             'checkbox',
             'select',
           ])
+        } else {
+          apiErrorToast(error, toast)
         }
         return
       }

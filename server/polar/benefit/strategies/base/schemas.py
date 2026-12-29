@@ -4,6 +4,7 @@ from typing import Annotated
 from pydantic import MISSING, UUID4, Field, computed_field, field_validator
 from pydantic.json_schema import SkipJsonSchema
 
+from polar.auth.environment import PublicOrganizationID
 from polar.kit.external_id import ExternalIDInputMixin, ExternalIDOutputMixin
 from polar.kit.metadata import MetadataInputMixin, MetadataOutputMixin
 from polar.kit.schemas import IDSchema, Schema, TimestampedSchema
@@ -73,7 +74,7 @@ class BenefitPublicBase(TimestampedSchema, IDSchema):
     )
     deletable: bool = Field(..., description="Whether the benefit is deletable.")
     is_deleted: bool = Field(..., description="Whether the benefit is deleted.")
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         ..., description="The ID of the organization owning the benefit."
     )
 

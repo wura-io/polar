@@ -1,10 +1,4 @@
-import {
-  EmailLink,
-  Footer,
-  Intro,
-  Text,
-  WrapperPolar,
-} from '../components/foundation'
+import { Footer, Intro, Text, WrapperPolar } from '../components/foundation'
 import OTPCode from '../components/OTPCode'
 import type { schemas } from '../types'
 
@@ -30,8 +24,8 @@ export function OrganizationEmailVerification({
       </Intro>
       <OTPCode code={code} domain="polar.sh" />
       <Text variant="caption">
-        If you didn't request this code, please contact{' '}
-        <EmailLink href="mailto:support@polar.sh">support@polar.sh</EmailLink>.
+        If you didn't request this code, ignore this email. Don't share the
+        code.
       </Text>
       <Footer email={email} />
     </WrapperPolar>

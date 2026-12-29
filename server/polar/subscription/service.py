@@ -683,7 +683,9 @@ class SubscriptionService:
 
         if organization_id is not None:
             statement = statement.where(
-                Subscription.organization_id.in_(organization_id)
+                Subscription.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
             )
 
         if product_id is not None:
@@ -2781,7 +2783,9 @@ class SubscriptionService:
         )
 
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(product.organization_id)
+        organization = await organization_repository.get_operational_by_id(
+            product.organization_id
+        )
         assert organization is not None
 
         async with self.resolve_discount(
@@ -3328,7 +3332,7 @@ class SubscriptionService:
         await self.validate_seats_change(session, subscription, seats=seats)
 
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(
+        organization = await organization_repository.get_operational_by_id(
             subscription.product.organization_id
         )
         assert organization is not None
@@ -3446,7 +3450,7 @@ class SubscriptionService:
         await self.validate_units_change(session, subscription, units=units)
 
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(
+        organization = await organization_repository.get_operational_by_id(
             subscription.product.organization_id
         )
         assert organization is not None
@@ -4036,7 +4040,7 @@ class SubscriptionService:
         assert product is not None
 
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(
+        organization = await organization_repository.get_operational_by_id(
             product.organization_id, include_deleted=True, include_blocked=True
         )
         assert organization is not None
@@ -4311,7 +4315,7 @@ class SubscriptionService:
         )
 
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(
+        organization = await organization_repository.get_operational_by_id(
             subscription.product.organization_id
         )
         assert organization is not None
@@ -5085,6 +5089,8 @@ class SubscriptionService:
     ) -> None:
         product = subscription.product
         organization = product.organization
+        if organization.sandbox_of_id is not None:
+            return
 
         await notifications_service.send_to_org_members(
             session,
@@ -5107,6 +5113,8 @@ class SubscriptionService:
     async def _send_cancellation_notification(
         self, session: AsyncSession, subscription: Subscription
     ) -> None:
+        if subscription.organization.sandbox_of_id is not None:
+            return
         product_repository = ProductRepository.from_session(session)
         product = await product_repository.get_by_id(subscription.product_id)
         assert product is not None
@@ -5141,6 +5149,8 @@ class SubscriptionService:
         product: Product,
         organization: Organization,
     ) -> None:
+        if organization.sandbox_of_id is not None:
+            return
         await notifications_service.send_to_org_members(
             session,
             org_id=organization.id,
@@ -5293,7 +5303,7 @@ class SubscriptionService:
         # Check grace period for benefit revocation
         if task == "revoke":
             organization_repository = OrganizationRepository.from_session(session)
-            organization = await organization_repository.get_by_id(
+            organization = await organization_repository.get_operational_by_id(
                 product.organization_id,
                 include_deleted=True,
                 include_blocked=True,
@@ -5380,7 +5390,7 @@ class SubscriptionService:
         assert subscription.past_due_at is not None
 
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(
+        organization = await organization_repository.get_operational_by_id(
             subscription.organization_id,
             include_deleted=True,
             include_blocked=True,
@@ -5557,7 +5567,7 @@ class SubscriptionService:
         assert product is not None
         product = subscription.product
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(
+        organization = await organization_repository.get_operational_by_id(
             product.organization_id,
             # We block organizations in case of fraud and then refund/cancel
             # so make sure we can still fetch them for the purpose of sending

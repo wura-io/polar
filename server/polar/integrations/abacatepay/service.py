@@ -7,10 +7,6 @@ from sqlalchemy.exc import IntegrityError
 from polar.config import settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest, NotPermitted, PolarError, ResourceNotFound
-from polar.integrations.asaas.repository import AsaasConnectionRepository
-from polar.integrations.mercadopago.repository import (
-    ConnectionRepository as MercadoPagoConnectionRepository,
-)
 from polar.kit.utils import utc_now
 from polar.models import (
     AbacatePayAttempt,
@@ -21,7 +17,6 @@ from polar.models import (
     Payment,
     Subscription,
 )
-from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
 from polar.models.subscription import SubscriptionStatus
@@ -66,7 +61,7 @@ class AbacatePayService:
         *,
         save: bool,
     ) -> AbacatePaySettings:
-        dev_mode = not settings.is_production()
+        dev_mode = not organization.live_payments
         repo = ConnectionRepository.from_session(session)
         if data is None:
             stored = await repo.active(organization.id)
@@ -79,21 +74,20 @@ class AbacatePayService:
             off_session = data.off_session
         async with aclosing(AbacatePayClient(key, dev_mode=dev_mode)) as client:
             store = await client.verify_credentials()
+        if store.dev_mode != dev_mode:
+            raise BadRequest("AbacatePay store environment mismatch.")
         if save:
-            locked = await OrganizationRepository.from_session(session).get_by_id(
+            organizations = OrganizationRepository.from_session(session)
+            locked = await organizations.get_operational_by_id(
                 organization.id, for_update=True
             )
             if locked is None:
                 raise ResourceNotFound()
-            if await MercadoPagoConnectionRepository.from_session(session).active(
-                organization.id
-            ) or await AsaasConnectionRepository.from_session(session).get_active(
-                organization.id,
-                AsaasEnvironment.sandbox if dev_mode else AsaasEnvironment.production,
-            ):
-                raise ConnectionConflict()
+            await organizations.preserve_payment_default(
+                locked, PaymentProcessor.abacatepay
+            )
         active = await repo.active(organization.id)
-        existing = await repo.by_store(store.id)
+        existing = await repo.by_store(store.id, dev_mode)
         if (active and active.store_id != store.id) or (
             existing and existing.organization_id != organization.id
         ):

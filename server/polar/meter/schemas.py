@@ -5,6 +5,7 @@ from fastapi import Path
 from pydantic import MISSING, UUID4, AwareDatetime, Field, model_validator
 from pydantic_extra_types.timezone_name import TimeZoneName
 
+from polar.auth.environment import PublicOrganizationID
 from polar.customer.schemas.customer import CustomerID
 from polar.kit.external_id import (
     ExternalIDInputMixin,
@@ -142,7 +143,7 @@ class Meter(IDSchema, TimestampedSchema, MetadataOutputMixin, ExternalIDOutputMi
     )
     filter: Filter = Field(..., description=_filter_description)
     aggregation: Aggregation = Field(..., description=_aggregation_description)
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         ..., description="The ID of the organization owning the meter."
     )
     archived_at: datetime | None = Field(

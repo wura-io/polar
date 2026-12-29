@@ -95,8 +95,7 @@ class RedisEventQueue:
         stream: str,
     ) -> None:
         self._redis_source = redis
-        self._stream = stream
-        self._backoff_key = f"{stream}:backoff"
+        self._base_stream = stream
         self._ingest: Ingest | None = None
         self._opening = False
         self._on_ack: OnAck | None = None
@@ -165,6 +164,7 @@ class RedisEventQueue:
         self,
         redis_source: str | Redis,
         *,
+        sandbox: bool = False,
         ingest: Ingest,
         on_ack: OnAck | None = None,
         on_rejected: OnRejected | None = None,
@@ -172,6 +172,8 @@ class RedisEventQueue:
         if self._opening:
             raise RuntimeError("Redis queue is already running")
         self._opening = True
+        self._stream = f"{self._base_stream}:sandbox" if sandbox else self._base_stream
+        self._backoff_key = f"{self._stream}:backoff"
         try:
             connection = (
                 connect_redis(redis_source)

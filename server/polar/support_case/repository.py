@@ -82,7 +82,8 @@ class SupportCaseRepository(
             )
         elif is_organization(auth_subject):
             statement = statement.where(
-                SupportCase.organization_id == auth_subject.subject.id
+                SupportCase.organization_id
+                == auth_subject.operational_id(auth_subject.subject.id)
             )
         return statement
 

@@ -1,25 +1,31 @@
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from typing import Annotated, Any
+from types import MappingProxyType
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, Header
 
 from polar.auth.dependencies import Authenticator, WebUserSession
-from polar.auth.exceptions import SessionNotFreshError
-from polar.auth.models import Agent, AuthSubject, Organization, User
+from polar.auth.environment import public_organization_ids
+from polar.auth.exceptions import SandboxUnavailable, SessionNotFreshError
+from polar.auth.models import ENVIRONMENT_HEADER, Agent, AuthSubject, Organization, User
 from polar.auth.scope import Scope
 from polar.config import settings
 from polar.exceptions import NotPermitted, ResourceNotFound
 from polar.kit.utils import utc_now
+from polar.kit.versioning import Version
 from polar.models import Organization as OrganizationModel
 from polar.models import Platform, UserSession
 from polar.oauth2.exceptions import InsufficientScopeError
+from polar.organization.repository import OrganizationRepository
 from polar.organization.schemas import OrganizationID
 from polar.postgres import AsyncSession, get_db_session
+from polar.version import V2027_01
 
 from .policies import members
 from .policies import organization as org_policy
-from .service import get_accessible_organization
+from .service import get_accessible_org_ids, get_accessible_organization
 from .types import PolicyFn
 
 
@@ -46,12 +52,61 @@ def _external_organization_id(external_id: str) -> str:
     return external_id
 
 
+def BusinessAuthenticator(
+    *, allowed_subjects: set[type], required_scopes: set[Scope]
+) -> Any:
+    authenticator = Authenticator(
+        allowed_subjects=allowed_subjects, required_scopes=required_scopes
+    )
+
+    async def dependency(
+        auth_subject: Annotated[
+            AuthSubject[Platform | User | Organization | Agent], Depends(authenticator)
+        ],
+        environment: Annotated[
+            Literal["production", "sandbox"],
+            Header(
+                alias=ENVIRONMENT_HEADER,
+                description=(
+                    "Select business data on the same API URL. Send only once. "
+                    "The token retains its scopes in both environments. "
+                    "Omitting this header selects Production."
+                ),
+            ),
+            Version(starting_from=V2027_01),
+        ] = "production",
+        session: AsyncSession = Depends(get_db_session),
+    ) -> AsyncIterator[AuthSubject[Platform | User | Organization | Agent]]:
+        if environment == "production":
+            yield auth_subject
+            return
+        principals = await get_accessible_org_ids(session, auth_subject)
+        repository = OrganizationRepository.from_session(session)
+        sandbox_ids = await repository.get_sandbox_ids(principals)
+        if sandbox_ids.keys() != principals:
+            raise SandboxUnavailable()
+        with public_organization_ids(
+            {child: parent for parent, child in sandbox_ids.items()}
+        ):
+            yield AuthSubject(
+                auth_subject.subject,
+                auth_subject.scopes,
+                auth_subject.session,
+                auth_subject.organization_ids,
+                sandbox_ids=MappingProxyType(sandbox_ids),
+            )
+
+    setattr(dependency, "resolves_business_environment", True)
+    return dependency
+
+
 def OrgPolicyGuard(
     policy_fn: PolicyFn | None = None,
     *,
     allowed_subjects: set[type] | None = None,
     required_scopes: set[Scope] | None = None,
     by_external_id: bool = False,
+    business_environment: bool = False,
 ) -> Any:
     """Create a FastAPI dependency that authenticates, resolves an organization,
     and (optionally) checks a policy.
@@ -80,7 +135,8 @@ def OrgPolicyGuard(
         Scope.organizations_write,
     }
 
-    _authenticator = Authenticator(
+    factory = BusinessAuthenticator if business_environment else Authenticator
+    _authenticator = factory(
         allowed_subjects=_allowed,
         required_scopes=_scopes,
     )
@@ -102,9 +158,43 @@ def OrgPolicyGuard(
             result = await policy_fn(session, auth_subject, organization)
             if result is not True:
                 raise NotPermitted(result)
+        if business_environment and auth_subject.sandbox_ids is not None:
+            sandbox = await OrganizationRepository.from_session(session).get_sandbox(
+                organization.id
+            )
+            if (
+                sandbox is None
+                or auth_subject.sandbox_ids.get(organization.id) != sandbox.id
+            ):
+                raise SandboxUnavailable()
+            organization = sandbox
         return AuthzContext(organization=organization, auth_subject=auth_subject)
 
     return dependency
+
+
+AuthorizeProviderWrite = Annotated[
+    AuthzContext[User],
+    Depends(
+        OrgPolicyGuard(
+            org_policy.can_manage,
+            allowed_subjects={User},
+            required_scopes={Scope.organizations_write},
+            business_environment=True,
+        )
+    ),
+]
+AuthorizeProviderRead = Annotated[
+    AuthzContext[User],
+    Depends(
+        OrgPolicyGuard(
+            org_policy.can_manage,
+            allowed_subjects={User},
+            required_scopes={Scope.organizations_read, Scope.organizations_write},
+            business_environment=True,
+        )
+    ),
+]
 
 
 AuthorizeMembersRead = Annotated[
@@ -195,6 +285,10 @@ AuthorizeOrgManageUserRead = Annotated[
 ]
 AuthorizeOrgAccess = Annotated[
     AuthzContext[Platform | User | Organization], Depends(OrgPolicyGuard())
+]
+AuthorizeBusinessOrgAccess = Annotated[
+    AuthzContext[Platform | User | Organization],
+    Depends(OrgPolicyGuard(business_environment=True)),
 ]
 AuthorizeOrgAccessUser = Annotated[
     AuthzContext[User],

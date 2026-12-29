@@ -130,6 +130,7 @@ class Polar(PolarSyncBase):
             access_token,
             timeout,
             resolve_organization(organization_id, organization_external_id),
+            environment=environment,
         )
         self.events = EventsSync(self._client)
         self.customer_portal = CustomerPortalSync(self._client)
@@ -251,6 +252,7 @@ class PolarAsync(PolarAsyncBase):
             access_token,
             timeout,
             resolve_organization(organization_id, organization_external_id),
+            environment=environment,
             event_queue=event_queue,
             on_event_ack=on_event_ack,
             on_event_rejected=on_event_rejected,

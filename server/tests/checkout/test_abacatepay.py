@@ -811,11 +811,11 @@ class TestAbacatePay:
 
 @pytest.mark.anyio
 async def test_concurrent_redelivery_after_worker_rollback(
-    database_engine: AsyncEngine,
+    isolated_database_engine: AsyncEngine,
     mocker: MockerFixture,
     http_mocks: dict[tuple[str, str], Mock],
 ) -> None:
-    sessions = create_async_sessionmaker(database_engine)
+    sessions = create_async_sessionmaker(isolated_database_engine)
     mocker.patch.object(SQLAlchemyMiddleware, "get_async_session", side_effect=sessions)
     store_id = f"store_{uuid4()}"
     http_mocks["GET", f"{BASE}/stores/get"] = Mock(

@@ -11,6 +11,7 @@ from polar.kit.repository.base import Options
 from polar.models import (
     CustomerSeat,
     Order,
+    Organization,
     Product,
     Subscription,
 )
@@ -438,13 +439,17 @@ class CustomerSeatRepository(
     def get_eager_options(self) -> Options:
         return (
             joinedload(CustomerSeat.subscription).options(
-                joinedload(Subscription.product).joinedload(Product.organization),
+                joinedload(Subscription.product)
+                .joinedload(Product.organization)
+                .joinedload(Organization.sandbox_of),
                 joinedload(Subscription.customer),
             ),
             joinedload(CustomerSeat.order).options(
-                joinedload(Order.product).joinedload(Product.organization),
+                joinedload(Order.product)
+                .joinedload(Product.organization)
+                .joinedload(Organization.sandbox_of),
                 joinedload(Order.customer),
-                joinedload(Order.organization),
+                joinedload(Order.organization).joinedload(Organization.sandbox_of),
             ),
             joinedload(CustomerSeat.customer),
             joinedload(CustomerSeat.member),

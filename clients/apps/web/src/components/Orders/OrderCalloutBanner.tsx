@@ -11,13 +11,9 @@ import { Pill, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
 import FormattedDateTime from '@polar-sh/ui/components/atoms/FormattedDateTime'
 import { addDays, isPast, min, parseISO } from 'date-fns'
-import { ExternalLink as ExternalLinkIcon } from '@polar-sh/orbit/icons'
 import { Children, type ReactNode } from 'react'
 
 const DUNNING_TOTAL_RETRY_DAYS = 21
-
-const FAILED_PAYMENTS_DOCS_URL =
-  'https://polar.sh/docs/features/subscriptions/failed-payments'
 
 const BannerFrame = ({
   heading,
@@ -113,22 +109,6 @@ const DeclineReasonBox = ({
       </Text>
     ) : null}
   </Box>
-)
-
-const LearnMoreLink = () => (
-  <a
-    href={FAILED_PAYMENTS_DOCS_URL}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="w-fit"
-  >
-    <Box as="span" display="inline-flex" alignItems="center" columnGap="xs">
-      <Text as="span">
-        <span className="underline">Learn more</span>
-      </Text>
-      <ExternalLinkIcon className="h-3.5 w-3.5 shrink-0" />
-    </Box>
-  </a>
 )
 
 const BenefitsRevocationText = ({
@@ -255,7 +235,6 @@ export const OrderCalloutBanner = ({
             benefitsRevoked={benefitsRevoked}
             benefitsRevocationDate={benefitsRevocationDate}
           />
-          <LearnMoreLink />
         </BannerColumn>
       </BannerFrame>
     )
@@ -282,7 +261,6 @@ export const OrderCalloutBanner = ({
         <Text>
           Polar always tries to recover failed subscription payments for you.
         </Text>
-        <LearnMoreLink />
       </BannerColumn>
 
       <BannerColumn divided>

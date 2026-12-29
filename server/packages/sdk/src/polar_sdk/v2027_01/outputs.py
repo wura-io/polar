@@ -3256,6 +3256,8 @@ class CheckoutPublic:
     billing_address_fields: CheckoutBillingAddressFields
     """Determine which billing address fields should be disabled, optional or required in the checkout form."""
 
+    environment: Environment
+
     products: list[CheckoutProduct]
     """List of products available to select."""
 
@@ -3432,6 +3434,8 @@ class CheckoutPublicConfirmed:
 
     billing_address_fields: CheckoutBillingAddressFields
     """Determine which billing address fields should be disabled, optional or required in the checkout form."""
+
+    environment: Environment
 
     products: list[CheckoutProduct]
     """List of products available to select."""
@@ -6604,6 +6608,13 @@ class IntrospectTokenResponse:
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
+class InvalidRequestedEnvironment:
+    error: typing.Literal["InvalidRequestedEnvironment"]
+
+    detail: str
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
 class KrCardPayment:
     """Schema of a payment with a South Korean card payment method."""
 
@@ -9680,6 +9691,13 @@ class SSORequiresVerifiedDomain:
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
+class SandboxUnavailable:
+    error: typing.Literal["SandboxUnavailable"]
+
+    detail: str
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
 class SeatClaimInfo:
     """Read-only information about a seat claim invitation.
     Safe for email scanners - no side effects when fetched."""
@@ -11098,7 +11116,7 @@ class UCPStripePaymentHandlerConfig:
     business_profile: str
     """ID of the Stripe business profile."""
 
-    environment: Environment
+    environment: typing.Literal["testmode", "livemode"]
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)

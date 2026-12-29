@@ -8,7 +8,6 @@ from httpx2 import AsyncClient
 from pytest_mock import MockerFixture
 from sqlalchemy.orm import joinedload
 
-from polar.agent.auth_md import SANDBOX_AUTH_MD
 from polar.agent.identity_assertion import (
     IDENTITY_ASSERTION_TTL,
     decode_identity_assertion,
@@ -461,18 +460,23 @@ class TestAuthMd:
                     "## Step 6: Go live",
                     "Sandbox credentials and test cards",
                 ],
-                ["/finance/account", "Step 0", SANDBOX_AUTH_MD],
+                ["/finance/account", "Step 0", "https://sandbox.polar.sh"],
             ),
             (
                 Environment.production,
                 [
                     "Your organization sells directly to its customers.",
                     "## Step 0: Start in the sandbox",
-                    f"Follow {SANDBOX_AUTH_MD} now",
+                    "Polar-Environment: sandbox",
                     "```sh\nPOLAR_ACCESS_TOKEN=",
                     "\nPOLAR_ACCESS_TOKEN=<access_token> polar config publish --confirm",
                 ],
-                ["own sandbox provider", "POLAR_ENVIRONMENT=sandbox", "Step 6"],
+                [
+                    "own sandbox provider",
+                    "POLAR_ENVIRONMENT=sandbox",
+                    "Step 6",
+                    "https://sandbox.polar.sh",
+                ],
             ),
         ],
     )
