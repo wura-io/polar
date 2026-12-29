@@ -1,12 +1,10 @@
 'use client'
 
 import { usePostHog } from '@/hooks/posthog'
-import { CONFIG } from '@/utils/config'
+import { Button, Modal } from '@polar-sh/orbit'
 import { KeyboardArrowRight } from '@polar-sh/orbit/icons'
-import { Button } from '@polar-sh/orbit'
-import { ComponentProps, FormEvent, useCallback, useState } from 'react'
+import { ComponentProps, FormEvent } from 'react'
 import { twMerge } from 'tailwind-merge'
-import { Modal } from '@polar-sh/orbit'
 import { useModal } from '../Modal/useModal'
 import { AuthModal } from './AuthModal'
 
@@ -26,60 +24,18 @@ const GetStartedButton = ({
 }: GetStartedButtonProps) => {
   const posthog = usePostHog()
   const { isShown: isModalShown, hide: hideModal, show: showModal } = useModal()
-  const [view, setView] = useState<'choose' | 'signup' | 'login'>('choose')
   const text = _text || 'Get Started'
 
-  const onClick = useCallback(() => {
+  const onClick = () => {
     posthog.capture('global:user:signup:click')
-    setView('choose')
     showModal()
-  }, [posthog, showModal])
-
-  const onSubmit = useCallback(
-    (e: FormEvent) => {
-      e.preventDefault()
-      e.stopPropagation()
-      onClick()
-    },
-    [onClick],
-  )
-
-  const handleSandbox = () => {
-    posthog.capture(
-      'dashboard:onboarding:mode:click',
-      { mode: 'sandbox', source: 'landing_modal' },
-      { send_instantly: true },
-    )
-    window.location.href = `${CONFIG.SANDBOX_FRONTEND_BASE_URL}/auth?return_to=/onboarding/start`
   }
 
-  const handleGetStarted = () => {
-    posthog.capture('dashboard:onboarding:mode:click', {
-      mode: 'production',
-      source: 'landing_modal',
-    })
-    setView('signup')
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    onClick()
   }
-
-  const modalTitles = {
-    choose: 'Get started',
-    signup: 'Get started',
-    login: 'Sign in',
-  } as const
-  const modalTitle = modalTitles[view]
-
-  const modalContents = {
-    choose: (
-      <GetStartedChoose
-        onSandbox={handleSandbox}
-        onGetStarted={handleGetStarted}
-        onLogin={() => setView('login')}
-      />
-    ),
-    signup: <AuthModal returnTo="/onboarding/personal" signup />,
-    login: <AuthModal returnTo="/dashboard" />,
-  }
-  const modalContent = modalContents[view]
 
   return (
     <>
@@ -95,7 +51,7 @@ const GetStartedButton = ({
         className={twMerge(condensed && 'px-4', className)}
         {...props}
       >
-        <div>{text}</div>
+        {text}
         <KeyboardArrowRight
           className={size === 'lg' ? 'text-lg' : 'text-md'}
           fontSize="inherit"
@@ -103,57 +59,13 @@ const GetStartedButton = ({
       </Button>
 
       <Modal
-        title={modalTitle}
+        title="Get started"
         isShown={isModalShown}
         hide={hideModal}
-        modalContent={modalContent}
+        modalContent={<AuthModal returnTo="/dashboard" signup />}
         className="lg:w-full lg:max-w-[480px]"
       />
     </>
-  )
-}
-
-function GetStartedChoose({
-  onSandbox,
-  onGetStarted,
-}: {
-  onSandbox: () => void
-  onGetStarted: () => void
-  onLogin: () => void
-}) {
-  return (
-    <div className="flex flex-col gap-y-12 p-12">
-      <div className="flex flex-col gap-y-1">
-        <h1 className="text-xl font-medium">Welcome to Polar</h1>
-        <p className="dark:text-polar-500 text-sm text-gray-500">
-          A billing platform for the intelligence era.
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-y-4">
-        <div>
-          <Button fullWidth onClick={onGetStarted}>
-            Get started
-          </Button>
-          <p className="dark:text-polar-500 mt-2 text-center text-xs text-gray-400">
-            Create your organization and start accepting payments.
-          </p>
-        </div>
-        <div className="flex w-full flex-row items-center gap-6">
-          <div className="dark:border-polar-700 grow border-t border-gray-200" />
-          <div className="text-sm text-gray-500">or</div>
-          <div className="dark:border-polar-700 grow border-t border-gray-200" />
-        </div>
-        <div>
-          <Button fullWidth variant="secondary" onClick={onSandbox}>
-            Try the sandbox
-          </Button>
-          <p className="dark:text-polar-500 mt-2 text-center text-xs text-gray-400">
-            Test data and mock payments. No setup required.
-          </p>
-        </div>
-      </div>
-    </div>
   )
 }
 

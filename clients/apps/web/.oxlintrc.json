@@ -97,10 +97,7 @@
       }
     },
     {
-      "files": [
-        "src/app/(main)/onboarding/**/*.tsx",
-        "src/components/Onboarding/**/*.tsx"
-      ],
+      "files": ["src/components/Products/IntegrateStep.tsx"],
       "rules": {
         "polar/no-raw-html-layout": "error"
       }

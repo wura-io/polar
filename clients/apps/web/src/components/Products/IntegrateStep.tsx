@@ -1,4 +1,3 @@
-import { useOnboardingTracking } from '@/hooks'
 import { useDashboardOrganization } from '@/hooks/dashboardOrganization'
 import { ArrowOutwardOutlined } from '@polar-sh/orbit/icons'
 import { schemas } from '@polar-sh/client'
@@ -6,7 +5,7 @@ import { Box } from '@polar-sh/orbit/Box'
 import { Button } from '@polar-sh/orbit'
 import { Tabs, TabsList, TabsTrigger } from '@polar-sh/orbit'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import slugify from 'slugify'
 import LogoIcon from '../Brand/logos/LogoIcon'
 import BetterAuthIcon from '../Icons/frameworks/better-auth'
@@ -152,45 +151,20 @@ export const IntegrateStep = ({ products }: IntegrateStepProps) => {
 
   const organization = useDashboardOrganization()
   const router = useRouter()
-  const { trackStepStarted, trackStepCompleted, trackCompleted, getSession } =
-    useOnboardingTracking()
-
-  useEffect(() => {
-    const session = getSession()
-    if (session) {
-      trackStepStarted('integrate', organization.id)
-    }
-  }, [organization.id, getSession, trackStepStarted])
-
-  const handleGoToDashboard = async () => {
-    const session = getSession()
-    if (session) {
-      await trackStepCompleted('integrate', organization.id)
-      await trackCompleted(organization.id)
-    }
+  const handleGoToDashboard = () => {
     router.push(`/dashboard/${organization.slug}`)
   }
 
-  const parsedFrameworks = useMemo(() => frameworks(products), [products])
-
-  const currentFramework = useMemo(
-    () =>
-      parsedFrameworks.find(
-        (framework) => framework.slug === selectedFramework,
-      ),
-    [parsedFrameworks, selectedFramework],
+  const parsedFrameworks = frameworks(products)
+  const currentFramework = parsedFrameworks.find(
+    (framework) => framework.slug === selectedFramework,
   )
 
-  const installCommand = useMemo(() => {
-    if (!currentFramework) return ''
-    if ('pythonInstall' in currentFramework && currentFramework.pythonInstall) {
-      return currentFramework.pythonInstall
-    }
-    if ('packages' in currentFramework && currentFramework.packages) {
-      return getInstallCommand(currentFramework.packages, packageManager)
-    }
-    return ''
-  }, [currentFramework, packageManager])
+  const installCommand = !currentFramework
+    ? ''
+    : 'pythonInstall' in currentFramework
+      ? currentFramework.pythonInstall
+      : getInstallCommand(currentFramework.packages, packageManager)
 
   const isPython = currentFramework?.slug === 'python'
 

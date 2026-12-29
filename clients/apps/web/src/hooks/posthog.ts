@@ -29,7 +29,6 @@ type Category =
   | 'subscriptions'
   | 'user'
   | 'organizations'
-  | 'onboarding'
   | 'issues'
   | 'products'
 

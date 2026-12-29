@@ -1,3 +1,6 @@
+import Dashboard from '@/app/(main)/dashboard/page'
+import Start from '@/app/(main)/start/page'
+import DeepLink from '@/app/(main)/to/[...path]/page'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getAuthenticatedUser,
@@ -6,7 +9,7 @@ import {
 } from './user'
 
 const { cookieStore, requestHeaders, get, redirect } = vi.hoisted(() => ({
-  cookieStore: { has: vi.fn() },
+  cookieStore: { has: vi.fn(), get: vi.fn() },
   requestHeaders: new Headers(),
   get: vi.fn(),
   redirect: vi.fn(() => {
@@ -123,5 +126,57 @@ describe('requireAuthenticatedUser', () => {
 
     expect(await requireAuthenticatedUser()).toEqual(user)
     expect(redirect).not.toHaveBeenCalled()
+  })
+})
+
+describe('dashboard entry points', () => {
+  const searchParams = Promise.resolve({ tab: 'billing' })
+  const params = Promise.resolve({ path: ['dashboard', 'settings'] })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    cookieStore.has.mockReturnValue(true)
+    cookieStore.get.mockReturnValue({ value: 'last' })
+  })
+
+  it.each([
+    ['start', () => Start({ searchParams })],
+    ['dashboard', () => Dashboard({ searchParams })],
+    ['deep link', () => DeepLink({ params, searchParams })],
+  ] as const)(
+    'opens organization creation from %s without an accessible organization',
+    async (_, visit) => {
+      respondWith(200, {
+        organizations: [{ platform_id: 'platform', slug: 'last' }],
+      })
+
+      await expect(visit()).rejects.toThrow('NEXT_REDIRECT')
+      expect(redirect).toHaveBeenCalledWith(
+        '/dashboard/account/new-organization?tab=billing',
+      )
+    },
+  )
+
+  it('keeps the deep link and query in the last accessible organization', async () => {
+    respondWith(200, {
+      organizations: [
+        { platform_id: null, slug: 'first' },
+        { platform_id: null, slug: 'last' },
+      ],
+    })
+
+    await expect(DeepLink({ params, searchParams })).rejects.toThrow(
+      'NEXT_REDIRECT',
+    )
+    expect(redirect).toHaveBeenCalledWith(
+      '/dashboard/last/settings?tab=billing',
+    )
+  })
+
+  it('falls back to the first organization when the last one is no longer accessible', async () => {
+    respondWith(200, { organizations: [{ platform_id: null, slug: 'first' }] })
+
+    await expect(Dashboard({ searchParams })).rejects.toThrow('NEXT_REDIRECT')
+    expect(redirect).toHaveBeenCalledWith('/dashboard/first?tab=billing')
   })
 })
