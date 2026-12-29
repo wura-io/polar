@@ -71,10 +71,13 @@ vi.mock(
   }),
 )
 
-vi.mock('@wura-io/polar-sdk/2026-10/services/customer_portal/subscriptions', () => ({
-  listSubscriptions: (client: MockPolarClient) =>
-    client.customerPortal.subscriptions.list,
-}))
+vi.mock(
+  '@wura-io/polar-sdk/2026-10/services/customer_portal/subscriptions',
+  () => ({
+    listSubscriptions: (client: MockPolarClient) =>
+      client.customerPortal.subscriptions.list,
+  }),
+)
 
 vi.mock('@wura-io/polar-sdk/2026-10/services/customer_portal/orders', () => ({
   listOrders: (client: MockPolarClient) => client.customerPortal.orders.list,
