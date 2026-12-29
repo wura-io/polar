@@ -8,7 +8,7 @@ import type {
   Timezone,
 } from "../models";
 
-import { HTTPValidationError } from "../errors";
+import { HTTPValidationError, InvalidRequestedEnvironment, SandboxUnavailable } from "../errors";
 
 export const getMetrics = <R extends References = NoConfig>(client: ClientBase) => {
   /**
@@ -24,6 +24,8 @@ export const getMetrics = <R extends References = NoConfig>(client: ClientBase) 
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -60,6 +62,8 @@ export const getMetrics = <R extends References = NoConfig>(client: ClientBase) 
     const request = client.buildRequest("GET", "/v1/metrics/", pathParams, queryParams, undefined);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<MetricsResponse>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -75,6 +79,9 @@ export const limitsMetrics = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
+   * @throws {HTTPValidationError} Validation Error
    */
   return async (requestOptions?: RequestOptions): Promise<MetricsLimits> => {
     const pathParams = {};
@@ -87,7 +94,11 @@ export const limitsMetrics = (client: ClientBase) => {
       undefined,
     );
     const response = await client.sendRequest(request, requestOptions);
-    return client.parseResponse<MetricsLimits>(response, "json", {});
+    return client.parseResponse<MetricsLimits>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
+      422: HTTPValidationError,
+    });
   };
 };
 

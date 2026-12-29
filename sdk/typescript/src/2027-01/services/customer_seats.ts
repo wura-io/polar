@@ -29,6 +29,8 @@ import {
   CustomerSeatsRevokeSeat403Error,
   CustomerSeatsRevokeSeat404Error,
   HTTPValidationError,
+  InvalidRequestedEnvironment,
+  SandboxUnavailable,
 } from "../errors";
 
 export const listSeatsCustomerSeats = (client: ClientBase) => {
@@ -43,9 +45,11 @@ export const listSeatsCustomerSeats = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {CustomerSeatsListSeats401Error} Authentication required
    * @throws {CustomerSeatsListSeats403Error} Not permitted
    * @throws {CustomerSeatsListSeats404Error} Subscription or order not found
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -69,9 +73,11 @@ export const listSeatsCustomerSeats = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<SeatsList>(response, "json", {
+      400: InvalidRequestedEnvironment,
       401: CustomerSeatsListSeats401Error,
       403: CustomerSeatsListSeats403Error,
       404: CustomerSeatsListSeats404Error,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -92,6 +98,7 @@ export const assignSeatCustomerSeats = (client: ClientBase) => {
    * @throws {CustomerSeatsAssignSeat401Error} Authentication required
    * @throws {CustomerSeatsAssignSeat403Error} Not permitted
    * @throws {CustomerSeatsAssignSeat404Error} Subscription, order, or customer not found
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (body: SeatAssign, requestOptions?: RequestOptions): Promise<CustomerSeat> => {
@@ -110,6 +117,7 @@ export const assignSeatCustomerSeats = (client: ClientBase) => {
       401: CustomerSeatsAssignSeat401Error,
       403: CustomerSeatsAssignSeat403Error,
       404: CustomerSeatsAssignSeat404Error,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -126,9 +134,11 @@ export const revokeSeatCustomerSeats = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {CustomerSeatsRevokeSeat401Error} Authentication required
    * @throws {CustomerSeatsRevokeSeat403Error} Not permitted
    * @throws {CustomerSeatsRevokeSeat404Error} Seat not found
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (seat_id: string, requestOptions?: RequestOptions): Promise<CustomerSeat> => {
@@ -145,9 +155,11 @@ export const revokeSeatCustomerSeats = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<CustomerSeat>(response, "json", {
+      400: InvalidRequestedEnvironment,
       401: CustomerSeatsRevokeSeat401Error,
       403: CustomerSeatsRevokeSeat403Error,
       404: CustomerSeatsRevokeSeat404Error,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -168,6 +180,7 @@ export const resendInvitationCustomerSeats = (client: ClientBase) => {
    * @throws {CustomerSeatsResendInvitation401Error} Authentication required
    * @throws {CustomerSeatsResendInvitation403Error} Not permitted
    * @throws {CustomerSeatsResendInvitation404Error} Seat not found
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (seat_id: string, requestOptions?: RequestOptions): Promise<CustomerSeat> => {
@@ -188,6 +201,7 @@ export const resendInvitationCustomerSeats = (client: ClientBase) => {
       401: CustomerSeatsResendInvitation401Error,
       403: CustomerSeatsResendInvitation403Error,
       404: CustomerSeatsResendInvitation404Error,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

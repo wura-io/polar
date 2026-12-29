@@ -88,7 +88,9 @@ class SupportCaseService:
         statement = repository.get_readable_statement(auth_subject)
         if organization_id is not None:
             statement = statement.where(
-                SupportCase.organization_id.in_(organization_id)
+                SupportCase.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
             )
         if type is not None:
             statement = statement.where(SupportCase.type.in_(type))
@@ -101,7 +103,10 @@ class SupportCaseService:
         statement = statement.options(
             joinedload(DisputeSupportCase.dispute)
             .joinedload(Dispute.order)
-            .options(joinedload(Order.customer), joinedload(Order.organization))
+            .options(
+                joinedload(Order.customer),
+                joinedload(Order.organization).joinedload(Organization.sandbox_of),
+            )
         )
         statement = repository.apply_sorting(statement, sorting)
         return await repository.paginate(

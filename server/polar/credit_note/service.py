@@ -101,7 +101,7 @@ class CreditNoteService:
             CreditNoteDocument.from_credit_note(credit_note)
         )
         s3 = S3Service(settings.S3_CUSTOMER_INVOICES_BUCKET_NAME)
-        path = f"credit-notes/{credit_note.order.organization_id}/{credit_note.id}.pdf"
+        path = f"credit-notes/{credit_note.order.organization.public_id}/{credit_note.id}.pdf"
         await asyncio.to_thread(s3.upload, pdf, path, "application/pdf")
         repository = CreditNoteRepository.from_session(session)
         return await repository.update(

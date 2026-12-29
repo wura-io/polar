@@ -5,14 +5,17 @@ import typing
 
 from polar.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
 )
 from polar.v2027_01.errors import (
     HTTPValidationError,
+    InvalidRequestedEnvironment,
     NotPermitted,
     ResourceNotFound,
+    SandboxUnavailable,
 )
 from polar.v2027_01.inputs import (
     EventsIngest,
@@ -55,6 +58,7 @@ class EventsSync(SyncServiceBase):
         metadata: MetadataQuery = None,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceEvent | ListResourceWithCursorPaginationEvent:
         """
         List events.
@@ -80,9 +84,12 @@ class EventsSync(SyncServiceBase):
             metadata: Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -112,9 +119,12 @@ class EventsSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(
@@ -136,6 +146,7 @@ class EventsSync(SyncServiceBase):
         sorting: builtins.list[EventNamesSortProperty] | None = ["-last_seen"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceEventName:
         """
         List event names.
@@ -153,9 +164,12 @@ class EventsSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -177,9 +191,12 @@ class EventsSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourceEventName, method_errors)
@@ -197,6 +214,7 @@ class EventsSync(SyncServiceBase):
         sorting: builtins.list[EventNamesSortProperty] | None = ["-last_seen"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[EventName, None, None]:
         """
         List event names.
@@ -214,12 +232,15 @@ class EventsSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             A generator that yields items of type EventName.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -237,6 +258,7 @@ class EventsSync(SyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -249,6 +271,7 @@ class EventsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Event:
         """
         Get an event by ID.
@@ -259,10 +282,13 @@ class EventsSync(SyncServiceBase):
             id: The event ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Event not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -277,10 +303,13 @@ class EventsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Event, method_errors)
@@ -290,21 +319,23 @@ class EventsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[EventsIngest],
     ) -> EventsIngestResponse:
         """
         Ingest batch of events.
 
-        **Scopes**: `events:write`
-
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             NotPermitted: Forbidden
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -317,11 +348,14 @@ class EventsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: NotPermitted,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, EventsIngestResponse, method_errors)
@@ -349,6 +383,7 @@ class EventsAsync(AsyncServiceBase):
         metadata: MetadataQuery = None,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceEvent | ListResourceWithCursorPaginationEvent:
         """
         List events.
@@ -374,9 +409,12 @@ class EventsAsync(AsyncServiceBase):
             metadata: Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -406,9 +444,12 @@ class EventsAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(
@@ -430,6 +471,7 @@ class EventsAsync(AsyncServiceBase):
         sorting: builtins.list[EventNamesSortProperty] | None = ["-last_seen"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceEventName:
         """
         List event names.
@@ -447,9 +489,12 @@ class EventsAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -471,9 +516,12 @@ class EventsAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourceEventName, method_errors)
@@ -491,6 +539,7 @@ class EventsAsync(AsyncServiceBase):
         sorting: builtins.list[EventNamesSortProperty] | None = ["-last_seen"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[EventName, None]:
         """
         List event names.
@@ -508,12 +557,15 @@ class EventsAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             An async generator that yields items of type EventName.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -531,6 +583,7 @@ class EventsAsync(AsyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -544,6 +597,7 @@ class EventsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Event:
         """
         Get an event by ID.
@@ -554,10 +608,13 @@ class EventsAsync(AsyncServiceBase):
             id: The event ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Event not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -572,10 +629,13 @@ class EventsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Event, method_errors)
@@ -585,21 +645,23 @@ class EventsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[EventsIngest],
     ) -> EventsIngestResponse:
         """
         Ingest batch of events.
 
-        **Scopes**: `events:write`
-
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             NotPermitted: Forbidden
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -612,11 +674,14 @@ class EventsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: NotPermitted,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, EventsIngestResponse, method_errors)

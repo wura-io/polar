@@ -17,9 +17,11 @@ from sqlalchemy import (
     true,
     update,
 )
-from sqlalchemy.orm import with_polymorphic
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import aliased, contains_eager, joinedload, with_polymorphic
 
 from polar.authz.types import AccessibleOrganizationID
+from polar.enums import PaymentProcessor
 from polar.kit.repository import (
     RepositoryBase,
     RepositorySoftDeletionIDMixin,
@@ -29,7 +31,10 @@ from polar.kit.repository import (
 )
 from polar.kit.repository.base import Options
 from polar.models import (
+    AbacatePayConnection,
+    AsaasConnection,
     Customer,
+    MercadoPagoConnection,
     Order,
     Organization,
     OrganizationDomain,
@@ -38,6 +43,7 @@ from polar.models import (
     User,
     UserOrganization,
 )
+from polar.models.asaas_connection import AsaasEnvironment
 from polar.models.discount import (
     Discount,
     DiscountDuration,
@@ -107,6 +113,210 @@ class OrganizationRepository(
     RepositoryBase[Organization],
 ):
     model = Organization
+
+    def get_base_statement(
+        self, *, include_deleted: bool = False
+    ) -> Select[Organization]:
+        return (
+            super()
+            .get_base_statement(include_deleted=include_deleted)
+            .where(Organization.sandbox_of_id.is_(None))
+        )
+
+    def _sandbox_statement(self) -> Select[Organization]:
+        principal = aliased(Organization)
+        return (
+            select(Organization)
+            .join(Organization.sandbox_of.of_type(principal))
+            .where(
+                principal.can_authenticate,
+                principal.status != OrganizationStatus.BLOCKED,
+                ~Organization.is_deleted,
+                Organization.status != OrganizationStatus.BLOCKED,
+            )
+            .options(contains_eager(Organization.sandbox_of.of_type(principal)))
+        )
+
+    async def get_sandbox_ids(
+        self, principal_ids: set[AccessibleOrganizationID]
+    ) -> dict[UUID, UUID]:
+        statement = (
+            self._sandbox_statement()
+            .where(Organization.sandbox_of_id.in_(principal_ids))
+            .with_only_columns(Organization.sandbox_of_id, Organization.id)
+        )
+        return {
+            parent: child
+            for parent, child in await self.session.execute(statement)
+            if parent is not None
+        }
+
+    async def get_sandbox(self, principal_id: UUID) -> Organization | None:
+        statement = self._sandbox_statement().where(
+            Organization.sandbox_of_id == principal_id
+        )
+        return await self.get_one_or_none(statement)
+
+    async def get_sandbox_parent_id(self, organization_id: UUID) -> UUID | None:
+        statement = select(Organization.sandbox_of_id).where(
+            Organization.id == organization_id
+        )
+        return (await self.session.execute(statement)).scalar_one()
+
+    async def get_operational_by_id(
+        self,
+        organization_id: UUID,
+        *,
+        options: Options = (),
+        for_update: bool = False,
+        include_deleted: bool = False,
+        include_blocked: bool = False,
+    ) -> Organization | None:
+        """Use only with an authorized or persisted resource's organization ID."""
+        statement = (
+            super()
+            .get_base_statement(include_deleted=include_deleted)
+            .where(Organization.id == organization_id)
+            .options(joinedload(Organization.sandbox_of), *options)
+        )
+        if not include_blocked:
+            statement = statement.where(
+                Organization.status != OrganizationStatus.BLOCKED
+            )
+        if for_update:
+            statement = statement.with_for_update(of=Organization).execution_options(
+                populate_existing=True
+            )
+        return await self.get_one_or_none(statement)
+
+    async def payment_connections(
+        self, organization: Organization
+    ) -> dict[PaymentProcessor, tuple[UUID, str]]:
+        environment = (
+            AsaasEnvironment.production
+            if organization.live_payments
+            else AsaasEnvironment.sandbox
+        )
+        providers = (
+            select(
+                AsaasConnection.id,
+                AsaasConnection.account_id.cast(String),
+                literal(PaymentProcessor.asaas.value),
+            )
+            .where(
+                AsaasConnection.organization_id == organization.id,
+                AsaasConnection.environment == environment,
+                AsaasConnection.enabled,
+                ~AsaasConnection.is_deleted,
+            )
+            .union_all(
+                select(
+                    AbacatePayConnection.id,
+                    AbacatePayConnection.store_id,
+                    literal(PaymentProcessor.abacatepay.value),
+                ).where(
+                    AbacatePayConnection.organization_id == organization.id,
+                    AbacatePayConnection.dev_mode == (not organization.live_payments),
+                    AbacatePayConnection.enabled,
+                    ~AbacatePayConnection.is_deleted,
+                ),
+                select(
+                    MercadoPagoConnection.id,
+                    MercadoPagoConnection.seller_id,
+                    literal(PaymentProcessor.mercadopago.value),
+                ).where(
+                    MercadoPagoConnection.organization_id == organization.id,
+                    MercadoPagoConnection.live_mode == organization.live_payments,
+                    MercadoPagoConnection.enabled,
+                    ~MercadoPagoConnection.is_deleted,
+                ),
+            )
+        )
+        return {
+            PaymentProcessor(processor): (connection_id, account[-6:])
+            for connection_id, account, processor in await self.session.execute(
+                providers
+            )
+        }
+
+    async def preserve_payment_default(
+        self, organization: Organization, processor: PaymentProcessor
+    ) -> None:
+        if organization.default_payment_processor is None:
+            # Legacy organizations have at most one enabled provider.
+            active = await self.payment_connections(organization)
+            if len(active) <= 1:
+                organization.default_payment_processor = next(iter(active), processor)
+
+    async def get_legacy_test_organizations(
+        self, principal_ids: Sequence[UUID]
+    ) -> set[UUID]:
+        test_connections = (
+            select(AsaasConnection.organization_id)
+            .where(AsaasConnection.environment == AsaasEnvironment.sandbox)
+            .union(
+                select(AbacatePayConnection.organization_id).where(
+                    AbacatePayConnection.dev_mode
+                ),
+                select(MercadoPagoConnection.organization_id).where(
+                    ~MercadoPagoConnection.live_mode
+                ),
+            )
+        )
+        return set(
+            await self.session.scalars(
+                select(Organization.id).where(
+                    Organization.id.in_(principal_ids),
+                    Organization.id.in_(test_connections),
+                )
+            )
+        )
+
+    async def get_missing_sandbox_ids(
+        self, *, after: UUID | None, limit: int
+    ) -> Sequence[UUID]:
+        sandbox = aliased(Organization)
+        statement = (
+            select(Organization.id)
+            .where(
+                Organization.sandbox_of_id.is_(None),
+                ~Organization.is_deleted,
+                ~select(sandbox.id)
+                .where(sandbox.sandbox_of_id == Organization.id)
+                .exists(),
+            )
+            .order_by(Organization.id)
+            .limit(limit)
+        )
+        if after is not None:
+            statement = statement.where(Organization.id > after)
+        return (await self.session.scalars(statement)).all()
+
+    async def provision_sandboxes(self, principal_ids: Sequence[UUID]) -> int:
+        if not principal_ids:
+            return 0
+        statement = (
+            insert(Organization)
+            .values(
+                [
+                    {
+                        "sandbox_of_id": principal_id,
+                        "customer_invoice_prefix": "TEST",
+                        "status": OrganizationStatus.ACTIVE,
+                        "capabilities": dict(
+                            STATUS_CAPABILITIES[OrganizationStatus.ACTIVE]
+                        ),
+                    }
+                    for principal_id in principal_ids
+                ]
+            )
+            .on_conflict_do_nothing(
+                index_elements=[Organization.sandbox_of_id],
+                index_where=Organization.sandbox_of_id.is_not(None),
+            )
+            .returning(Organization.id)
+        )
+        return len((await self.session.scalars(statement)).all())
 
     @typing.overload
     async def get_by_id(
@@ -235,9 +445,11 @@ class OrganizationRepository(
 
     async def get_by_customer(self, customer_id: UUID) -> Organization:
         statement = (
-            self.get_base_statement()
+            super()
+            .get_base_statement()
             .join(Customer, Customer.organization_id == Organization.id)
             .where(Customer.id == customer_id)
+            .options(joinedload(Organization.sandbox_of))
         )
         return await self.get_one(statement)
 

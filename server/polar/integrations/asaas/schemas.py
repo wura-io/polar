@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Self
+from typing import Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -14,12 +14,28 @@ from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest
 from polar.kit.schemas import Schema
 from polar.models.asaas_connection import AsaasEnvironment
+from polar.openapi import destructive_when_equals
 
 
 class PaymentProviderSettings(Schema):
     processor: PaymentProcessor | None
     environment: AsaasEnvironment
     account_suffix: str | None
+
+
+class PaymentProviderOverview(PaymentProviderSettings):
+    connections: list[PaymentProviderSettings]
+
+
+class PaymentProviderSelection(Schema):
+    processor: Literal[
+        PaymentProcessor.asaas,
+        PaymentProcessor.abacatepay,
+        PaymentProcessor.mercadopago,
+    ]
+    action: Literal["default", "disconnect"] = Field(
+        json_schema_extra=destructive_when_equals("disconnect")
+    )
 
 
 class AsaasConnectionTest(Schema):

@@ -1,8 +1,10 @@
+from collections.abc import Iterable, Mapping
 from functools import cached_property
 from typing import Any, Generic, TypeGuard, TypeVar
 from uuid import UUID
 
 from polar.enums import RateLimitGroup
+from polar.exceptions import ResourceNotFound
 from polar.models import (
     Agent,
     Customer,
@@ -22,6 +24,7 @@ from polar.models import (
 from .scope import Scope
 
 ORGANIZATION_HEADER = "Polar-Organization"
+ENVIRONMENT_HEADER = "Polar-Environment"
 
 
 class Anonymous: ...
@@ -76,11 +79,26 @@ class AuthSubject(Generic[S]):  # noqa: UP046 # Don't use the new syntax as it a
         scopes: set[Scope],
         session: Session | None,
         organization_ids: frozenset[UUID] | None = None,
+        *,
+        sandbox_ids: Mapping[UUID, UUID] | None = None,
     ) -> None:
         self.subject = subject
         self.scopes = scopes
         self.session = session
         self.organization_ids = organization_ids
+        self.sandbox_ids = sandbox_ids
+
+    def operational_ids(self, principal_ids: Iterable[UUID]) -> set[UUID]:
+        if self.sandbox_ids is None:
+            return set(principal_ids)
+        return {self.sandbox_ids[id] for id in principal_ids if id in self.sandbox_ids}
+
+    def operational_id(self, principal_id: UUID) -> UUID:
+        if self.sandbox_ids is None:
+            return principal_id
+        if principal_id not in self.sandbox_ids:
+            raise ResourceNotFound()
+        return self.sandbox_ids[principal_id]
 
     @property
     def scoped_organization_id(self) -> UUID | None:

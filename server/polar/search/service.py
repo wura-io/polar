@@ -67,7 +67,7 @@ class SearchService:
         ts_query_english = func.websearch_to_tsquery("english", query)
 
         organization_subquery = select(Organization.id).where(
-            Organization.id == organization_id,
+            Organization.id == auth_subject.operational_id(organization_id),
             Organization.id.in_(select_accessible_org_ids(auth_subject)),
         )
 

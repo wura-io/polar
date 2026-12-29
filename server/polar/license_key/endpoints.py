@@ -247,7 +247,7 @@ async def validate(
     org_ids = await get_accessible_org_ids(session, auth_subject)
     license_key = await repository.get_readable_by_key(
         validate.key,
-        validate.organization_id,
+        auth_subject.operational_id(validate.organization_id),
         org_ids,
         options=repository.get_validation_options(),
     )
@@ -284,7 +284,7 @@ async def activate(
     org_ids = await get_accessible_org_ids(session, auth_subject)
     license_key = await repository.get_readable_by_key(
         activate.key,
-        activate.organization_id,
+        auth_subject.operational_id(activate.organization_id),
         org_ids,
         options=repository.get_eager_options(),
     )
@@ -320,7 +320,7 @@ async def deactivate(
     org_ids = await get_accessible_org_ids(session, auth_subject)
     license_key = await repository.get_readable_by_key(
         deactivate.key,
-        deactivate.organization_id,
+        auth_subject.operational_id(deactivate.organization_id),
         org_ids,
         options=repository.get_eager_options(),
     )

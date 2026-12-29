@@ -1043,6 +1043,11 @@ You can store up to **50 key-value pairs**."""
     custom_field_data: typing.NotRequired[dict[str, str | int | bool | None]]
     """Key-value object storing custom field values."""
 
+    payment_provider: typing.NotRequired[
+        typing.Literal["asaas", "abacatepay", "mercadopago"] | None
+    ]
+    """BRL provider for this checkout. Omit to use the selected environment's default."""
+
     discount_id: typing.NotRequired[str | None]
     """ID of the discount to apply to the checkout."""
 
@@ -1185,6 +1190,11 @@ You can store up to **50 key-value pairs**."""
 
     custom_field_data: typing.NotRequired[dict[str, str | int | bool | None]]
     """Key-value object storing custom field values."""
+
+    payment_provider: typing.NotRequired[
+        typing.Literal["asaas", "abacatepay", "mercadopago"] | None
+    ]
+    """BRL provider for this checkout. Omit to use the selected environment's default."""
 
     discount_id: typing.NotRequired[str | None]
     """ID of the discount to apply to the checkout."""

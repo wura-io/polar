@@ -1,7 +1,6 @@
 from pydantic import HttpUrl, ValidationError
 
 from polar.checkout.eventstream import CheckoutEvent, publish_checkout_event
-from polar.config import settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import ResourceNotFound
 from polar.kit.encryption import EncryptedString
@@ -59,7 +58,7 @@ async def consume_challenge(checkout: Checkout) -> str:
     """The caller locks the checkout. Never repeat the redirect on issuer return."""
     metadata = checkout.payment_processor_metadata.copy()
     if (
-        settings.is_production()
+        checkout.organization.live_payments
         or checkout.payment_processor != PaymentProcessor.asaas
         or checkout.status != CheckoutStatus.confirmed
         or not metadata.get("asaas_challenge")

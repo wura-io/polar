@@ -31,7 +31,7 @@ export function PaymentProviderCard({
         </Text>
         <Text variant="caption">
           {sandbox ? 'Sandbox' : 'Production'}
-          {active && ' / Default for BRL'}
+          {active && ' / Connected'}
         </Text>
       </Box>
       <Text color="muted" variant="caption">
@@ -99,7 +99,7 @@ export function PaymentProviderForm({
           disabled={disabled || !!pending}
           loading={pending === 'save'}
         >
-          {active ? 'Save credentials' : `Use ${provider} for BRL`}
+          {active ? 'Save credentials' : `Connect ${provider}`}
         </Button>
         <Button
           type="button"

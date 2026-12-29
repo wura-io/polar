@@ -5,6 +5,7 @@ import typing
 
 from polar_sdk.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -39,6 +40,7 @@ class DiscountsSync(SyncServiceBase):
         sorting: builtins.list[DiscountSortProperty] | None = ["-created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceDiscount:
         """
         List discounts.
@@ -53,6 +55,7 @@ class DiscountsSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -74,6 +77,7 @@ class DiscountsSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -91,6 +95,7 @@ class DiscountsSync(SyncServiceBase):
         sorting: builtins.list[DiscountSortProperty] | None = ["-created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[Discount, None, None]:
         """
         List discounts.
@@ -105,6 +110,7 @@ class DiscountsSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -125,6 +131,7 @@ class DiscountsSync(SyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -137,6 +144,7 @@ class DiscountsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[DiscountFixedCreate],
     ) -> Discount: ...
 
@@ -146,6 +154,7 @@ class DiscountsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[DiscountPercentageCreate],
     ) -> Discount: ...
 
@@ -154,6 +163,7 @@ class DiscountsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> Discount:
         """
@@ -164,6 +174,7 @@ class DiscountsSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -180,6 +191,7 @@ class DiscountsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -194,6 +206,7 @@ class DiscountsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Discount:
         """
         Get a discount by ID.
@@ -204,6 +217,7 @@ class DiscountsSync(SyncServiceBase):
             id: The discount ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -222,6 +236,7 @@ class DiscountsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -236,6 +251,7 @@ class DiscountsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> None:
         """
         Delete a discount.
@@ -246,6 +262,7 @@ class DiscountsSync(SyncServiceBase):
             id: The discount ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -264,6 +281,7 @@ class DiscountsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -278,6 +296,7 @@ class DiscountsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[DiscountUpdate],
     ) -> Discount:
         """
@@ -289,6 +308,7 @@ class DiscountsSync(SyncServiceBase):
             id: The discount ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -308,6 +328,7 @@ class DiscountsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -329,6 +350,7 @@ class DiscountsAsync(AsyncServiceBase):
         sorting: builtins.list[DiscountSortProperty] | None = ["-created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceDiscount:
         """
         List discounts.
@@ -343,6 +365,7 @@ class DiscountsAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -364,6 +387,7 @@ class DiscountsAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -381,6 +405,7 @@ class DiscountsAsync(AsyncServiceBase):
         sorting: builtins.list[DiscountSortProperty] | None = ["-created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[Discount, None]:
         """
         List discounts.
@@ -395,6 +420,7 @@ class DiscountsAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -415,6 +441,7 @@ class DiscountsAsync(AsyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -428,6 +455,7 @@ class DiscountsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[DiscountFixedCreate],
     ) -> Discount: ...
 
@@ -437,6 +465,7 @@ class DiscountsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[DiscountPercentageCreate],
     ) -> Discount: ...
 
@@ -445,6 +474,7 @@ class DiscountsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> Discount:
         """
@@ -455,6 +485,7 @@ class DiscountsAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -471,6 +502,7 @@ class DiscountsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
@@ -485,6 +517,7 @@ class DiscountsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Discount:
         """
         Get a discount by ID.
@@ -495,6 +528,7 @@ class DiscountsAsync(AsyncServiceBase):
             id: The discount ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -513,6 +547,7 @@ class DiscountsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -527,6 +562,7 @@ class DiscountsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> None:
         """
         Delete a discount.
@@ -537,6 +573,7 @@ class DiscountsAsync(AsyncServiceBase):
             id: The discount ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -555,6 +592,7 @@ class DiscountsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -569,6 +607,7 @@ class DiscountsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[DiscountUpdate],
     ) -> Discount:
         """
@@ -580,6 +619,7 @@ class DiscountsAsync(AsyncServiceBase):
             id: The discount ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -599,6 +639,7 @@ class DiscountsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)

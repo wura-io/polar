@@ -6,12 +6,41 @@ The provider handles settlement. Polar never holds funds, calculates sales tax,
 charges a platform commission or pays out merchants.
 
 - [Asaas sandbox setup and renewal modes](server/polar/integrations/asaas/README.md)
+- [AbacatePay stores and card access](server/polar/integrations/abacatepay/README.md)
+- [Mercado Pago sellers and production gates](server/polar/integrations/mercadopago/README.md)
 - [Net sales, provider fees and incomplete evidence](docs/features/finance/net-sales.mdx)
 - [Local development](DEVELOPMENT.md)
 
-Paid checkout requires a supported, connected merchant account. Only simulated
-BRL card payments on Asaas are enabled. A Stripe server key does not enable
-paid checkout. You can complete free purchases without a payment provider.
+## Production and Sandbox
+
+Choose **Go to Sandbox** in the dashboard and check for the yellow banner
+before creating test data. **Exit Sandbox** returns to Production. Both use
+the same login, public organization and permissions. Token revocation affects
+both. Products, customers, payment connections and webhook destinations are
+separate. Nothing is copied when you switch.
+
+For API requests, use the same organization token and API URL, including
+`/api` if your installation uses it. The dashboard does not select the
+environment for your application. To list test products:
+
+```sh
+curl --fail-with-body "$POLAR_API_URL/v1/products/" \
+  -H "Authorization: Bearer $POLAR_ACCESS_TOKEN" \
+  -H "Polar-Version: 2027-01" \
+  -H "Polar-Environment: sandbox"
+```
+
+**Omitting the environment selects Production.** Never retry a failed Sandbox
+request without the header. Older clients may omit it and older servers may
+ignore it. Follow the [rollout and rollback plan](adr/0018-organization-environments.md#rollout-and-rollback)
+before enabling Sandbox on an existing installation.
+
+Connect providers under **Settings > Payments > Payment providers** in each
+environment. New BRL checkouts use that environment's default unless you set
+`payment_provider` explicitly. An unavailable provider never falls back to
+another one. Existing checkouts keep their original connection. Asaas cards
+are test-only. A Stripe server key does not enable paid checkout. Free
+purchases don't require a provider.
 
 ## Contributions
 

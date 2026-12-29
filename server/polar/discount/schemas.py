@@ -15,6 +15,7 @@ from pydantic import (
     model_validator,
 )
 
+from polar.auth.environment import PublicOrganizationID
 from polar.kit.metadata import (
     MetadataInputMixin,
     MetadataOutputMixin,
@@ -340,7 +341,7 @@ class DiscountBase(MetadataOutputMixin, IDSchema, TimestampedSchema):
         description="Number of times the discount has been redeemed."
     )
 
-    organization_id: OrganizationID
+    organization_id: PublicOrganizationID[OrganizationID]
 
 
 class DiscountOnceForeverDurationBase(Schema):

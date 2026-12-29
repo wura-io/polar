@@ -134,7 +134,9 @@ class MeterService:
             )
 
         if organization_id is not None:
-            statement = statement.where(Meter.organization_id.in_(organization_id))
+            statement = statement.where(
+                Meter.organization_id.in_(auth_subject.operational_ids(organization_id))
+            )
 
         if external_id is not None:
             statement = statement.where(

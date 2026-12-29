@@ -137,7 +137,11 @@ class RefundService:
             statement = statement.where(Refund.id.in_(id))
 
         if organization_id is not None:
-            statement = statement.where(Refund.organization_id.in_(organization_id))
+            statement = statement.where(
+                Refund.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if order_id is not None:
             statement = statement.where(Refund.order_id.in_(order_id))
@@ -265,7 +269,11 @@ class RefundService:
             PaymentProcessor.abacatepay,
             PaymentProcessor.mercadopago,
         }:
-            if not order.paid:
+            if (
+                not order.paid
+                or payment.organization_id != order.organization_id
+                or payment.currency != order.currency
+            ):
                 raise RefundsBlocked(order)
             if payment.processor == PaymentProcessor.asaas:
                 connection = await AsaasConnectionRepository.from_session(
@@ -288,8 +296,6 @@ class RefundService:
                     not charge
                     or not can_dispatch_mercadopago(charge.connection)
                     or charge.connection.organization_id != order.organization_id
-                    or payment.organization_id != order.organization_id
-                    or payment.currency != order.currency
                     or payment.amount != order.net_amount
                 ):
                     raise RefundsBlocked(order)

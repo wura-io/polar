@@ -16,15 +16,20 @@ executes a single Orders payment. No gateway schedule, wallet, split or payout.
 2. Deploy workers with `mercadopago.dispatch`, `mercadopago.reconcile`, `mercadopago.refund` and
    `mercadopago.webhook`, then deploy the API and web app. Don't enable a
    seller while older workers can still consume payment messages.
-3. In sandbox, open the organization's payment provider settings and enter a Brazilian test
+3. After the [environment rollout](../../../../adr/0018-organization-environments.md#rollout-and-rollback),
+   choose **Go to Sandbox**. Open the organization's payment provider settings and enter a Brazilian test
    seller's ID, application ID, public key and application access token.
    The connection form supports the `APP_USR-<app>-...-<seller>` token
    format verified in sandbox. Test checks the account, not card acceptance.
-   Saving selects Mercado Pago for new BRL sessions. To change providers,
-   disable the current BRL connection first. Rotation preserves the original
-   seller and application. A seller cannot be reused by another organization.
+   Adding a connection preserves the current default. Select Mercado Pago as
+   the Sandbox default or send `Polar-Environment: sandbox` and
+   `payment_provider: "mercadopago"` when creating a BRL checkout with
+   `Polar-Version: 2027-01`. Rotation preserves the original seller and
+   application. A seller cannot be reused by another organization in the same mode.
 4. Configure Orders, chargebacks and payment profile notifications at
    `https://<api-host>/v1/integrations/mercadopago/webhook/<seller_id>`.
+   If the seller ID matches multiple connections, append `/<connection_id>`
+   to identify the connection. Ambiguous deliveries are rejected.
    Enter the signing secret in the same settings form. Omitting it preserves
    the previous secret. Without a secret the endpoint rejects deliveries;
    the worker can still reconcile via authenticated reads.

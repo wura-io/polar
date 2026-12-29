@@ -110,3 +110,4 @@ To check a diff against these ADRs, run the `adr-check` skill.
 - [ADR-0015: Roll out new scopes in two deploys](0015-roll-out-new-scopes-in-two-deploys.md) · Backend · Accepted
 - [ADR-0016: Extract backend libraries into a uv workspace](0016-backend-python-workspace.md) · Backend · Accepted
 - [ADR-0017: Route payments to the seller's provider account](0017-direct-provider-payments.md) · Cross-cutting · Proposed
+- [ADR-0018: One public organization, two business environments](0018-organization-environments.md) · Cross-cutting · Proposed

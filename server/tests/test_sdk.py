@@ -14,6 +14,7 @@ from polar.checkout.service import checkout as checkout_service
 from polar.config import settings
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.exceptions import BadRequest
+from polar.integrations.asaas.card import SandboxAccountKey
 from polar.integrations.asaas.client import SANDBOX_API_BASE_URL
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
@@ -204,7 +205,7 @@ class TestSDK:
         merchants = []
         for org, amount in ((organization, 2990), (organization_second, 4990)):
             status.return_value = Response(200, json={"id": str(uuid4())})
-            key = SecretStr(f"$aact_hmlg_{org.id}")
+            key = SandboxAccountKey(org.id, f"$aact_hmlg_{org.id}")
             await asaas_connection.update(
                 session,
                 org,

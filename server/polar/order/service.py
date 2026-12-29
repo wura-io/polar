@@ -427,7 +427,9 @@ class OrderService:
         )
 
         if organization_id is not None:
-            statement = statement.where(Order.organization_id.in_(organization_id))
+            statement = statement.where(
+                Order.organization_id.in_(auth_subject.operational_ids(organization_id))
+            )
 
         if product_id is not None:
             statement = statement.where(Order.product_id.in_(product_id))
@@ -1902,6 +1904,8 @@ class OrderService:
     async def send_admin_notification(
         self, session: AsyncSession, organization: Organization, order: Order
     ) -> None:
+        if organization.sandbox_of_id is not None:
+            return
         product = order.product
 
         if product is None:
@@ -1956,6 +1960,8 @@ class OrderService:
     async def send_subscription_renewal_notification(
         self, session: AsyncSession, order: Order
     ) -> None:
+        if order.organization.sandbox_of_id is not None:
+            return
         product = order.product
         subscription = order.subscription
 

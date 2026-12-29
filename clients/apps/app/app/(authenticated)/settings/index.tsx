@@ -88,11 +88,6 @@ export default function Index() {
           />
           <Box height={1} backgroundColor="border" marginVertical="spacing-8" />
           <SettingsItem
-            title="Support"
-            variant="link"
-            onPress={() => Linking.openURL('https://polar.sh/docs/support')}
-          />
-          <SettingsItem
             title="Privacy Policy"
             variant="link"
             onPress={() => Linking.openURL(`${WEB_URL}/legal/privacy-policy`)}

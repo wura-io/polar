@@ -7,13 +7,10 @@ import { usePostHog } from '@/hooks/posthog'
 import { schemas } from '@polar-sh/client'
 import { Button, Modal, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
-import { ArrowUpRight, Check, Copy, Sparkles } from '@polar-sh/orbit/icons'
+import { Check, Copy, Sparkles } from '@polar-sh/orbit/icons'
 import { useEffect, useState } from 'react'
 
-const SETUP_COMMANDS = [
-  'curl -fsSL https://polar.sh/install.sh | bash',
-  'polar agent setup',
-]
+const SETUP_COMMANDS = ['polar agent setup']
 
 const CommandBlock = () => {
   const safeCopy = useSafeCopy(toast)
@@ -85,24 +82,6 @@ const ManageWithAgentContent = () => (
         </Text>
       </Box>
       <CommandBlock />
-      <Box>
-        <a
-          href="https://polar.sh/docs/integrate/mcp"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Box
-            alignItems="center"
-            columnGap="xs"
-            color={{ base: 'text-accent', hover: 'text-primary' }}
-            transitionProperty="colors"
-            transitionDuration="fast"
-          >
-            <Text color="inherit">Read the docs</Text>
-            <ArrowUpRight className="h-4 w-4" />
-          </Box>
-        </a>
-      </Box>
     </Box>
   </Box>
 )

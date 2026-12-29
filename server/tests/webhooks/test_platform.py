@@ -17,16 +17,62 @@ from polar.models import (
     WebhookEvent,
 )
 from polar.models.webhook_endpoint import WebhookEventType
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
+from polar.version import V2027_01
 from polar.webhook.repository import WebhookDeliveryRepository
 from polar.webhook.service import webhook as webhook_service
 from polar.webhook.tasks import _rate_limit_key, _webhook_event_send
 from tests.fixtures.database import SaveFixture
-from tests.fixtures.random_objects import create_checkout
+from tests.fixtures.random_objects import create_checkout, create_webhook_endpoint
 
 
 @pytest.mark.anyio
 class TestPlatformDispatch:
+    async def test_sandbox_delivery_and_replay(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        organization: Organization,
+        platform_endpoint: WebhookEndpoint,
+        webhook_endpoint_organization: WebhookEndpoint,
+        mocker: MockerFixture,
+        http_mocks: dict[tuple[str, str], Mock],
+    ) -> None:
+        mocker.patch("polar.webhook.service.enqueue_job")
+        mocker.patch("polar.webhook.service.publish_webhook_event")
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        endpoint = await create_webhook_endpoint(save_fixture, organization=sandbox)
+        endpoint.url = "https://example.com/sandbox"
+        endpoint.api_version = V2027_01
+        for target in (platform_endpoint, webhook_endpoint_organization, endpoint):
+            target.events = [WebhookEventType.organization_updated]
+        await session.flush()
+        events = await webhook_service.send(
+            session, sandbox, WebhookEventType.organization_updated, sandbox
+        )
+        assert [event.webhook_endpoint_id for event in events] == [endpoint.id]
+        route = http_mocks["POST", endpoint.url] = Mock(
+            return_value=httpx2.Response(200)
+        )
+        for replay in (False, True):
+            await _webhook_event_send(
+                session, webhook_event_id=events[0].id, redeliver=replay
+            )
+        assert route.call_count == 2
+        for call in route.call_args_list:
+            payload = json.loads(call.args[0].content)
+            assert payload["environment"] == "sandbox"
+            assert (
+                payload["data"]["id"]
+                == payload["organization_id"]
+                == str(organization.id)
+            )
+            assert str(sandbox.id) not in json.dumps(payload)
+
     async def test_deliver_to_both_owners(
         self,
         session: AsyncSession,

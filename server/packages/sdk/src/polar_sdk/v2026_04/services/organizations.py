@@ -5,6 +5,7 @@ import typing
 
 from polar_sdk.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -39,6 +40,7 @@ class OrganizationsSync(SyncServiceBase):
         sorting: builtins.list[OrganizationSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceOrganization:
         """
         List organizations.
@@ -52,6 +54,7 @@ class OrganizationsSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -72,6 +75,7 @@ class OrganizationsSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -88,6 +92,7 @@ class OrganizationsSync(SyncServiceBase):
         sorting: builtins.list[OrganizationSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[Organization, None, None]:
         """
         List organizations.
@@ -101,6 +106,7 @@ class OrganizationsSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -120,6 +126,7 @@ class OrganizationsSync(SyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -131,6 +138,7 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationCreate],
     ) -> Organization:
         """
@@ -141,6 +149,7 @@ class OrganizationsSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -158,6 +167,7 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -173,16 +183,16 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Organization:
         """
         Get an organization by ID.
-
-        **Scopes**: `organizations:read` `organizations:write`
 
         Args:
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -201,6 +211,7 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -215,6 +226,7 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationUpdate],
     ) -> Organization:
         """
@@ -226,6 +238,7 @@ class OrganizationsSync(SyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -247,6 +260,7 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -269,6 +283,7 @@ class OrganizationsAsync(AsyncServiceBase):
         sorting: builtins.list[OrganizationSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceOrganization:
         """
         List organizations.
@@ -282,6 +297,7 @@ class OrganizationsAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -302,6 +318,7 @@ class OrganizationsAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -318,6 +335,7 @@ class OrganizationsAsync(AsyncServiceBase):
         sorting: builtins.list[OrganizationSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[Organization, None]:
         """
         List organizations.
@@ -331,6 +349,7 @@ class OrganizationsAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -350,6 +369,7 @@ class OrganizationsAsync(AsyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -362,6 +382,7 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationCreate],
     ) -> Organization:
         """
@@ -372,6 +393,7 @@ class OrganizationsAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -389,6 +411,7 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
@@ -404,16 +427,16 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Organization:
         """
         Get an organization by ID.
-
-        **Scopes**: `organizations:read` `organizations:write`
 
         Args:
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -432,6 +455,7 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -446,6 +470,7 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationUpdate],
     ) -> Organization:
         """
@@ -457,6 +482,7 @@ class OrganizationsAsync(AsyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -478,6 +504,7 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)

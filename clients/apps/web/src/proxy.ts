@@ -9,7 +9,6 @@ import {
 import { frameAncestorsCSP } from './csp.mjs'
 import { getServerURL } from './utils/api'
 import { CONFIG } from './utils/config'
-import { POLAR_ENV_COOKIE } from './utils/cookies'
 import { POLAR_EMBED_ORIGIN_HEADER } from './utils/embed'
 import { getLoginPath, POLAR_REQUEST_PATH_HEADER } from './utils/login'
 
@@ -236,23 +235,6 @@ export async function proxy(request: NextRequest) {
         headers: requestHeaders,
       },
     })
-  }
-
-  if (request.nextUrl.pathname.startsWith('/to/')) {
-    const lastEnv = request.cookies.get(POLAR_ENV_COOKIE)?.value
-    const currentEnv = IS_SANDBOX ? 'sandbox' : 'production'
-    if (
-      (lastEnv === 'sandbox' || lastEnv === 'production') &&
-      lastEnv !== currentEnv
-    ) {
-      const targetBase =
-        lastEnv === 'sandbox'
-          ? CONFIG.SANDBOX_FRONTEND_BASE_URL
-          : CONFIG.FRONTEND_BASE_URL
-      return NextResponse.redirect(
-        `${targetBase}${request.nextUrl.pathname}${request.nextUrl.search}`,
-      )
-    }
   }
 
   // Sandbox: rewrite root to login, block non-app routes

@@ -12,6 +12,7 @@ import structlog
 from opentelemetry import trace
 from sqlalchemy import select
 
+from polar.auth.exceptions import SandboxUnavailable
 from polar.auth.models import (
     AuthSubject,
     is_agent,
@@ -51,6 +52,7 @@ from polar.models import (
     User,
 )
 from polar.models.event import EventSource
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncReadSession, AsyncSession
 from polar.redis import Redis
 from polar.reducer.service import reducer as reducer_service
@@ -938,7 +940,17 @@ class EventService:
             raise PolarRequestValidationError(errors)
 
         if is_organization(auth_subject):
-            await self._route_by_metadata_key(session, auth_subject.subject, events)
+            owner = auth_subject.subject
+            if auth_subject.sandbox_ids is not None:
+                sandbox = await OrganizationRepository.from_session(
+                    session
+                ).get_sandbox(owner.id)
+                if sandbox is None or sandbox.id != auth_subject.operational_id(
+                    owner.id
+                ):
+                    raise SandboxUnavailable()
+                owner = sandbox
+            await self._route_by_metadata_key(session, owner, events)
 
         repository = EventRepository.from_session(session)
         event_ids, duplicates_count = await repository.insert_staged_batch(events)
@@ -1145,7 +1157,7 @@ class EventService:
                             }
                         ]
                     )
-                return auth_subject.subject.id
+                return auth_subject.operational_id(auth_subject.subject.id)
 
             return _validate_organization_id_by_organization
 
@@ -1174,7 +1186,9 @@ class EventService:
                         }
                     ]
                 )
-            if organization_id not in allowed_organizations:
+            if not auth_subject.operational_ids([organization_id]).intersection(
+                allowed_organizations
+            ):
                 raise EventIngestValidationError(
                     [
                         {
@@ -1186,7 +1200,7 @@ class EventService:
                     ]
                 )
 
-            return organization_id
+            return auth_subject.operational_id(organization_id)
 
         return _validate_organization_id_by_user
 
@@ -1215,7 +1229,8 @@ class EventService:
                 )
             else:
                 statement = statement.where(
-                    Customer.organization_id == auth_subject.subject.id
+                    Customer.organization_id
+                    == auth_subject.operational_id(auth_subject.subject.id)
                 )
             result = await session.execute(statement)
             allowed_customers = {
@@ -1267,7 +1282,8 @@ class EventService:
                 )
             else:
                 statement = statement.where(
-                    Member.organization_id == auth_subject.subject.id
+                    Member.organization_id
+                    == auth_subject.operational_id(auth_subject.subject.id)
                 )
             result = await session.execute(statement)
             allowed_members = {
@@ -1307,7 +1323,7 @@ class EventService:
         if organization_id is not None:
             return {
                 AccessibleOrganizationID(oid)
-                for oid in organization_id
+                for oid in auth_subject.operational_ids(organization_id)
                 if oid in organization_ids
             }
         return set(organization_ids)

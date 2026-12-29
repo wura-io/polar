@@ -1,6 +1,7 @@
 'use client'
 
 import { CreateCustomerModal } from '@/components/Customer/CreateCustomerModal'
+import { downloadExport } from '@/components/Export/utils'
 import { InlineModal } from '@polar-sh/orbit'
 import { useModal } from '@/components/Modal/useModal'
 import { Spinner } from '@polar-sh/orbit'
@@ -96,7 +97,7 @@ export const CustomerListSidebar: React.FC<CustomerListSidebarProps> = ({
       window.location.origin,
     )
 
-    window.open(url, '_blank', 'noopener,noreferrer')
+    void downloadExport(url, 'customers.csv')
   }, [organization.id])
 
   const selectedCustomerId = useMemo(() => {

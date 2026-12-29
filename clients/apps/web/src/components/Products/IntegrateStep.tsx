@@ -1,5 +1,4 @@
 import { useDashboardOrganization } from '@/hooks/dashboardOrganization'
-import { ArrowOutwardOutlined } from '@polar-sh/orbit/icons'
 import { schemas } from '@polar-sh/client'
 import { Box } from '@polar-sh/orbit/Box'
 import { Button } from '@polar-sh/orbit'
@@ -42,7 +41,6 @@ const frameworks = (products: schemas['Product'][]) =>
     {
       slug: 'nextjs',
       name: 'Next.js',
-      link: 'https://polar.sh/docs/integrate/sdk/adapters/nextjs',
       icon: <NextJsIcon size={24} />,
       packages: '@polar-sh/nextjs',
       code: `import { Checkout } from "@polar-sh/nextjs";
@@ -55,7 +53,6 @@ export const GET = Checkout({
     {
       slug: 'better-auth',
       name: 'BetterAuth',
-      link: 'https://polar.sh/docs/integrate/sdk/adapters/better-auth',
       icon: <BetterAuthIcon size={24} />,
       packages: 'better-auth @polar-sh/better-auth @polar-sh/sdk',
       code: `import { betterAuth } from "better-auth";
@@ -95,7 +92,6 @@ ${products
     {
       slug: 'nodejs',
       name: 'Node.js',
-      link: 'https://polar.sh/docs/integrate/sdk/typescript',
       icon: <NodeJsIcon size={24} />,
       packages: '@polar-sh/sdk',
       code: `import { Polar } from "@polar-sh/sdk";
@@ -116,7 +112,6 @@ redirect(checkout.url)`,
     {
       slug: 'python',
       name: 'Python',
-      link: 'https://polar.sh/docs/integrate/sdk/python',
       icon: <PythonIcon size={24} />,
       pythonInstall: 'pip install polar-sdk',
       code: `import os
@@ -211,17 +206,6 @@ export const IntegrateStep = ({ products }: IntegrateStepProps) => {
             ))}
           </Box>
           <Box flexDirection="column" rowGap="l">
-            <a
-              href={`https://polar.sh/docs/integrate/sdk/adapters/nextjs`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full"
-            >
-              <Button size="lg" fullWidth variant="secondary">
-                <Box as="span">Explore All Adapters</Box>
-                <ArrowOutwardOutlined className="ml-2" fontSize="small" />
-              </Button>
-            </a>
             <Button size="lg" fullWidth onClick={handleGoToDashboard}>
               Go to Dashboard
             </Button>
@@ -311,16 +295,6 @@ POLAR_SUCCESS_URL=https://example.com/success?checkout_id={CHECKOUT_ID}`}
                   code={currentFramework?.code ?? ''}
                 />
               </CodeWrapper>
-              <a
-                href={currentFramework?.link ?? ''}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Button size="lg" variant="secondary" fullWidth>
-                  <Box as="span">View Documentation</Box>
-                  <ArrowOutwardOutlined className="ml-2" fontSize="small" />
-                </Button>
-              </a>
             </Box>
           </Box>
         </Box>

@@ -31,6 +31,7 @@ from polar.integrations.asaas.client import SANDBOX_API_BASE_URL, AsaasClientErr
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
 from polar.integrations.asaas.tasks import initial_payment, payment_webhook, renewal
+from polar.kit.encryption import get_key_provider
 from polar.kit.trial import TrialInterval
 from polar.models import Checkout, Organization, User, UserOrganization
 from polar.models.checkout import CheckoutStatus
@@ -42,6 +43,7 @@ from polar.models.webhook_endpoint import WebhookEventType
 from polar.order.repository import OrderRepository
 from polar.order.service import order as order_service
 from polar.order.tasks import create_subscription_order
+from polar.organization.repository import OrganizationRepository
 from polar.payment.repository import PaymentRepository
 from polar.postgres import AsyncSession
 from polar.redis import Redis
@@ -177,6 +179,17 @@ class TestAsaasCheckout:
         save_fixture: SaveFixture,
         http_mocks: dict[tuple[str, str], Mock],
     ) -> tuple[Checkout, CheckoutConfirmAsaas, dict[str, object]]:
+        if scenario == "automatic_sandbox":
+            mocker.patch(
+                "polar.kit.encryption.get_key_provider", return_value=get_key_provider()
+            )
+            mocker.patch.object(settings, "ENV", Environment.production)
+            repository = OrganizationRepository.from_session(session)
+            await repository.provision_sandboxes([organization.id])
+            sandbox = await repository.get_sandbox(organization.id)
+            assert sandbox is not None
+            sandbox.default_presentment_currency = PresentmentCurrency.brl
+            organization = sandbox
         http_mocks["GET", f"{SANDBOX_API_BASE_URL}/myAccount/status"] = Mock(
             return_value=httpx2.Response(200, json={"id": str(uuid4())})
         )
@@ -206,13 +219,21 @@ class TestAsaasCheckout:
             trial_interval_count=7 if trial else None,
             prices=[(2990, "brl")],
         )
-        checkout = await checkout_service.create(
-            session,
-            CheckoutProductsCreate(
-                products=[product.id], currency=PresentmentCurrency.brl
-            ),
-            auth_subject,
-        )
+        if scenario == "automatic_sandbox":
+            link = await create_checkout_link(save_fixture, products=[product])
+            checkout = await checkout_service.checkout_link_create(session, link)
+            session.expunge_all()
+            checkout = await checkout_service.get_by_client_secret(
+                session, checkout.client_secret
+            )
+        else:
+            checkout = await checkout_service.create(
+                session,
+                CheckoutProductsCreate(
+                    products=[product.id], currency=PresentmentCurrency.brl
+                ),
+                auth_subject,
+            )
         assert checkout.payment_processor == PaymentProcessor.asaas
         assert checkout.asaas_connection_id is not None
         assert checkout.payment_method_types == (
@@ -389,6 +410,7 @@ class TestAsaasCheckout:
             "manual_declined",
             "automatic",
             "automatic_trial",
+            "automatic_sandbox",
         ],
     )
     async def test_local_subscription(
@@ -404,7 +426,10 @@ class TestAsaasCheckout:
         checkout, confirm, charge = card_checkout
         automatic = scenario.startswith("automatic")
         trial = scenario in {"trial", "automatic_trial"}
-        if automatic:
+        if scenario == "automatic_sandbox":
+            assert checkout.environment == "sandbox"
+            assert checkout.supports_asaas_card
+        elif automatic:
             production = mocker.patch.object(settings, "ENV", Environment.production)
             assert not checkout.supports_asaas_card
             mocker.stop(production)
@@ -612,6 +637,10 @@ class TestAsaasCheckout:
         await session.refresh(invoice)
         await session.refresh(subscription)
         assert invoice.paid
+        assert (
+            invoice.organization_id == first.organization_id == checkout.organization_id
+        )
+        assert attempt.organization_id == checkout.organization_id
         assert subscription.status == SubscriptionStatus.active
         assert subscription.current_period_start == period_end
         assert len(await payments.get_all_by_order(invoice.id)) == 1

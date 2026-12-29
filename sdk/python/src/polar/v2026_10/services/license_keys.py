@@ -5,6 +5,7 @@ import typing
 
 from polar.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -49,6 +50,7 @@ class LicenseKeysSync(SyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceLicenseKeyRead:
         """
         Get license keys connected to the given organization & filters.
@@ -63,6 +65,7 @@ class LicenseKeysSync(SyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -86,6 +89,7 @@ class LicenseKeysSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -105,6 +109,7 @@ class LicenseKeysSync(SyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[LicenseKeyRead, None, None]:
         """
         Get license keys connected to the given organization & filters.
@@ -119,6 +124,7 @@ class LicenseKeysSync(SyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -141,6 +147,7 @@ class LicenseKeysSync(SyncServiceBase):
                 limit=limit,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -153,6 +160,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> LicenseKeyWithActivations:
         """
         Get a license key.
@@ -163,6 +171,7 @@ class LicenseKeysSync(SyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -182,6 +191,7 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -197,6 +207,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyUpdate],
     ) -> LicenseKeyRead:
         """
@@ -208,6 +219,7 @@ class LicenseKeysSync(SyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -228,6 +240,7 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -244,6 +257,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> RotatedLicenseKey:
         """
         Rotate a license key.
@@ -258,6 +272,7 @@ class LicenseKeysSync(SyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -278,6 +293,7 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -295,6 +311,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> LicenseKeyActivationRead:
         """
         Get a license key activation.
@@ -306,6 +323,7 @@ class LicenseKeysSync(SyncServiceBase):
             activation_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -326,6 +344,7 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -340,6 +359,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyValidate],
     ) -> ValidatedLicenseKey:
         """
@@ -350,6 +370,7 @@ class LicenseKeysSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -368,6 +389,7 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -383,6 +405,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyActivate],
     ) -> LicenseKeyActivationCreated:
         """
@@ -393,6 +416,7 @@ class LicenseKeysSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -411,6 +435,7 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -426,6 +451,7 @@ class LicenseKeysSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyDeactivate],
     ) -> None:
         """
@@ -436,6 +462,7 @@ class LicenseKeysSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -453,6 +480,7 @@ class LicenseKeysSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -474,6 +502,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceLicenseKeyRead:
         """
         Get license keys connected to the given organization & filters.
@@ -488,6 +517,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -511,6 +541,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -530,6 +561,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[LicenseKeyRead, None]:
         """
         Get license keys connected to the given organization & filters.
@@ -544,6 +576,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -566,6 +599,7 @@ class LicenseKeysAsync(AsyncServiceBase):
                 limit=limit,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -579,6 +613,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> LicenseKeyWithActivations:
         """
         Get a license key.
@@ -589,6 +624,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -608,6 +644,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -623,6 +660,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyUpdate],
     ) -> LicenseKeyRead:
         """
@@ -634,6 +672,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -654,6 +693,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
@@ -670,6 +710,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> RotatedLicenseKey:
         """
         Rotate a license key.
@@ -684,6 +725,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -704,6 +746,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -721,6 +764,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> LicenseKeyActivationRead:
         """
         Get a license key activation.
@@ -732,6 +776,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             activation_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -752,6 +797,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -766,6 +812,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyValidate],
     ) -> ValidatedLicenseKey:
         """
@@ -776,6 +823,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -794,6 +842,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
@@ -809,6 +858,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyActivate],
     ) -> LicenseKeyActivationCreated:
         """
@@ -819,6 +869,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -837,6 +888,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
@@ -852,6 +904,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[LicenseKeyDeactivate],
     ) -> None:
         """
@@ -862,6 +915,7 @@ class LicenseKeysAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -879,6 +933,7 @@ class LicenseKeysAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)

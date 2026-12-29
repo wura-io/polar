@@ -1,14 +1,8 @@
 const NOT_FOUND_MARKDOWN = `# Page not found
 
-There is no page at this URL on polar.sh.
+There is no page at this URL.
 
-Polar orchestrates payments and manages billing for software companies. These pages are a good place to continue:
-
-- [Documentation](https://polar.sh/docs)
-- [Documentation index for LLMs](https://polar.sh/llms.txt)
-- [API reference](https://polar.sh/docs/api-reference/introduction)
-- [Sitemap](https://polar.sh/sitemap.xml)
-- [Homepage](https://polar.sh)
+- [Homepage](/)
 `
 
 export function GET() {

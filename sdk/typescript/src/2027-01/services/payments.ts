@@ -1,7 +1,12 @@
 import type { ClientBase, RequestOptions } from "../../base";
 import type { ListResourcePayment, Payment, PaymentSortProperty, PaymentStatus } from "../models";
 
-import { HTTPValidationError, ResourceNotFound } from "../errors";
+import {
+  HTTPValidationError,
+  InvalidRequestedEnvironment,
+  ResourceNotFound,
+  SandboxUnavailable,
+} from "../errors";
 
 export const listPayments = (client: ClientBase) => {
   /**
@@ -15,6 +20,8 @@ export const listPayments = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -48,6 +55,8 @@ export const listPayments = (client: ClientBase) => {
     const request = client.buildRequest("GET", "/v1/payments/", pathParams, queryParams, undefined);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourcePayment>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -63,6 +72,8 @@ export const listPayments = (client: ClientBase) => {
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListPayments = (client: ClientBase) => {
@@ -110,7 +121,9 @@ export const getPayments = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Payment not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<Payment> => {
@@ -127,7 +140,9 @@ export const getPayments = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Payment>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

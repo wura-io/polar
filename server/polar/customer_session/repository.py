@@ -6,7 +6,7 @@ from sqlalchemy.orm import contains_eager
 from polar.kit.crypto import get_token_hash_candidates
 from polar.kit.repository import RepositoryBase, RepositoryTokenHashMixin
 from polar.kit.utils import utc_now
-from polar.models import Customer, CustomerSession
+from polar.models import Customer, CustomerSession, Organization
 
 
 class CustomerSessionRepository(
@@ -29,9 +29,9 @@ class CustomerSessionRepository(
                 Customer.can_authenticate,
             )
             .options(
-                contains_eager(CustomerSession.customer).joinedload(
-                    Customer.organization
-                )
+                contains_eager(CustomerSession.customer)
+                .joinedload(Customer.organization)
+                .joinedload(Organization.sandbox_of)
             )
         )
         if not expired:

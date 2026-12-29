@@ -1,5 +1,3 @@
-import { ArrowOutwardOutlined } from '@polar-sh/orbit/icons'
-import { Button } from '@polar-sh/orbit'
 import { Well } from '../Shared/Well'
 import {
   SyntaxHighlighterClient,
@@ -44,19 +42,6 @@ const result = await polar.events.ingest({
 });`}
           />
         </Well>
-        <div className="flex flex-row items-center gap-x-4">
-          <a
-            href="https://polar.sh/docs/features/cost-insights/introduction#cost-events"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex flex-row items-center"
-          >
-            <Button variant="secondary">
-              <span>Learn more</span>
-              <ArrowOutwardOutlined fontSize="inherit" className="ml-2" />
-            </Button>
-          </a>
-        </div>
       </div>
     </SyntaxHighlighterProvider>
   )

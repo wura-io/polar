@@ -9,7 +9,12 @@ import type {
   ListResourceCustomField,
 } from "../models";
 
-import { HTTPValidationError, ResourceNotFound } from "../errors";
+import {
+  HTTPValidationError,
+  InvalidRequestedEnvironment,
+  ResourceNotFound,
+  SandboxUnavailable,
+} from "../errors";
 
 export const listCustomFields = (client: ClientBase) => {
   /**
@@ -23,6 +28,8 @@ export const listCustomFields = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -58,6 +65,8 @@ export const listCustomFields = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceCustomField>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -73,6 +82,8 @@ export const listCustomFields = (client: ClientBase) => {
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListCustomFields = (client: ClientBase) => {
@@ -118,6 +129,8 @@ export const createCustomFields = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (body: CustomFieldCreate, requestOptions?: RequestOptions): Promise<CustomField> => {
@@ -132,6 +145,8 @@ export const createCustomFields = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<CustomField>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -148,7 +163,9 @@ export const getCustomFields = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Custom field not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<CustomField> => {
@@ -165,7 +182,9 @@ export const getCustomFields = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<CustomField>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -182,7 +201,9 @@ export const deleteCustomFields = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Custom field not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<void> => {
@@ -199,7 +220,9 @@ export const deleteCustomFields = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<void>(response, "none", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -217,7 +240,9 @@ export const updateCustomFields = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Custom field not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -238,7 +263,9 @@ export const updateCustomFields = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<CustomField>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

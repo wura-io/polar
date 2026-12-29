@@ -21,6 +21,7 @@ import type {
 
 import {
   HTTPValidationError,
+  InvalidRequestedEnvironment,
   MissingInvoiceBillingDetails,
   OffSessionChargesNotEnabled,
   OrderNotDraft,
@@ -28,6 +29,7 @@ import {
   OrdersFinalize402Error,
   OrdersFinalize403Error,
   ResourceNotFound,
+  SandboxUnavailable,
 } from "../errors";
 
 export const listOrders = <R extends References = NoConfig>(client: ClientBase) => {
@@ -42,6 +44,8 @@ export const listOrders = <R extends References = NoConfig>(client: ClientBase) 
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -96,6 +100,8 @@ export const listOrders = <R extends References = NoConfig>(client: ClientBase) 
     const request = client.buildRequest("GET", "/v1/orders/", pathParams, queryParams, undefined);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceOrder>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -111,6 +117,8 @@ export const listOrders = <R extends References = NoConfig>(client: ClientBase) 
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListOrders = <R extends References = NoConfig>(client: ClientBase) => {
@@ -177,7 +185,9 @@ export const createOrders = <R extends References = NoConfig>(client: ClientBase
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {OffSessionChargesNotEnabled} Off-session charges are not enabled for this organization.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -193,7 +203,9 @@ export const createOrders = <R extends References = NoConfig>(client: ClientBase
     const request = client.buildRequest("POST", "/v1/orders/", pathParams, queryParams, body);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Order>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: OffSessionChargesNotEnabled,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -210,6 +222,8 @@ export const exportOrders = <R extends References = NoConfig>(client: ClientBase
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -248,6 +262,8 @@ export const exportOrders = <R extends References = NoConfig>(client: ClientBase
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<string>(response, "text", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -264,7 +280,9 @@ export const getOrders = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Order not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<Order> => {
@@ -281,7 +299,9 @@ export const getOrders = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Order>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -290,8 +310,6 @@ export const updateOrders = (client: ClientBase) => {
   /**
    * Update an order.
    *
-   * **Scopes**: `orders:write`
-   *
    * @param id - The order ID.
    * @param body - Request body
    * @param requestOptions - Request options
@@ -299,7 +317,9 @@ export const updateOrders = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Order not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, body: OrderUpdate, requestOptions?: RequestOptions): Promise<Order> => {
@@ -310,7 +330,9 @@ export const updateOrders = (client: ClientBase) => {
     const request = client.buildRequest("PATCH", "/v1/orders/{id}", pathParams, queryParams, body);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Order>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -330,8 +352,6 @@ export const finalizeOrders = (client: ClientBase) => {
    *
    * The request fails with 412 if the order is not in `draft` status.
    *
-   * **Scopes**: `orders:write`
-   *
    * @param id - The order ID.
    * @param body - Request body
    * @param requestOptions - Request options
@@ -339,9 +359,11 @@ export const finalizeOrders = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {OrdersFinalize402Error} The charge failed, or requires customer authentication (e.g. a 3DS challenge) that can't be completed off-session.
    * @throws {OrdersFinalize403Error} Off-session charges are not enabled for this organization, or its account can't currently accept payments.
    * @throws {ResourceNotFound} Order not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {OrderNotDraft} The order is not in `draft` status.
    * @throws {HTTPValidationError} Validation Error
    */
@@ -363,9 +385,11 @@ export const finalizeOrders = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Order>(response, "json", {
+      400: InvalidRequestedEnvironment,
       402: OrdersFinalize402Error,
       403: OrdersFinalize403Error,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       412: OrderNotDraft,
       422: HTTPValidationError,
     });
@@ -383,7 +407,9 @@ export const invoiceOrders = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Order not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<OrderInvoice> => {
@@ -400,7 +426,9 @@ export const invoiceOrders = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<OrderInvoice>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -417,6 +445,7 @@ export const generateInvoiceOrders = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Order not found.
    * @throws {OrderNotEligibleForInvoice} Order is not eligible for invoice generation (invalid status).
    * @throws {MissingInvoiceBillingDetails} Order is missing billing name or address.
@@ -435,6 +464,7 @@ export const generateInvoiceOrders = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<unknown>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
       409: OrderNotEligibleForInvoice,
       422: MissingInvoiceBillingDetails,
@@ -453,7 +483,9 @@ export const receiptOrders = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Order not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<OrderReceipt> => {
@@ -470,7 +502,9 @@ export const receiptOrders = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<OrderReceipt>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

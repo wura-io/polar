@@ -9,6 +9,7 @@ import RevenueWidget from '@/components/Widgets/RevenueWidget'
 import { CustomerRiskWidget } from '@/components/Widgets/CustomerRiskWidget'
 import { GrossMarginWidget } from '@/components/Widgets/GrossMarginWidget'
 import { TopCustomersWidget } from '@/components/Widgets/TopCustomersWidget'
+import { isSandboxRoute } from '@/utils/dashboardEnvironment'
 import { schemas } from '@polar-sh/client'
 import { Avatar, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
@@ -60,7 +61,9 @@ export default function OverviewPage({ organization }: OverviewPageProps) {
       className="gap-y-8 md:gap-y-16"
       title={<OverviewTitle organization={organization} />}
     >
-      <OrganizationStatusBanner organization={organization} />
+      {!isSandboxRoute(organization.slug) && (
+        <OrganizationStatusBanner organization={organization} />
+      )}
       <DisputesBanner organization={organization} />
       <div className="flex flex-col gap-y-10">
         <WidgetRow>

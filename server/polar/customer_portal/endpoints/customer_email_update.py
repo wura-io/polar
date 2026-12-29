@@ -55,7 +55,9 @@ async def request_email_update(
     customer_settings = customer.organization.customer_portal_settings.get(
         "customer", {}
     )
-    if not customer_settings.get("allow_email_change", False):
+    if customer.organization.sandbox_of_id is not None or not customer_settings.get(
+        "allow_email_change", False
+    ):
         raise NotPermitted("Email changes are not enabled for this organization.")
 
     log.info(

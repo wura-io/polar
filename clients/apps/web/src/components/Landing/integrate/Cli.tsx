@@ -9,7 +9,7 @@ import { DocsLink } from './DocsLink'
 const CLI_DOCS = '/docs/integrate/cli/webhooks'
 
 const TRANSCRIPT = [
-  '% curl -fsSL https://polar.sh/install.sh | bash',
+  '% polar --version',
   '',
   '% polar webhook listen http://localhost:3000/api/webhooks',
   '',

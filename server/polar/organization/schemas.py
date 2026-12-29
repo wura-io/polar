@@ -26,6 +26,7 @@ from polar.kit.address import CountryAlpha2, CountryAlpha2Input
 from polar.kit.email import EmailStrDNS
 from polar.kit.schemas import (
     ORGANIZATION_ID_EXAMPLE,
+    AttributeOverlay,
     HttpUrlToStr,
     IDSchema,
     MergeJSONSchema,
@@ -40,6 +41,9 @@ from polar.kit.versioning import (
     QuerySchema,
     Version,
     VersionedJsonSchema,
+)
+from polar.models.organization import (
+    Organization as OrganizationModel,
 )
 from polar.models.organization import (
     OrganizationCustomerEmailSettings,
@@ -488,6 +492,22 @@ OrganizationIdentifier = Annotated[
 
 
 class OrganizationBase(IDSchema, TimestampedSchema):
+    @model_validator(mode="before")
+    @classmethod
+    def public_identity(cls, value: Any) -> Any:
+        if isinstance(value, OrganizationModel) and value.sandbox_of_id is not None:
+            overrides = {
+                name: getattr(value, name)
+                for name in BUSINESS_SETTINGS & cls.model_fields.keys()
+            }
+            if "payment_ready" in cls.model_fields:
+                overrides["can_accept_payments"] = value.can_accept_payments
+                overrides["payment_unavailable_reason"] = (
+                    value.payment_unavailable_reason
+                )
+            return AttributeOverlay(value.principal, overrides)
+        return value
+
     display_name: Annotated[str, Version(starting_from=V2027_01)] = Field(
         description="Organization name for display, falling back to the slug and then the ID."
     )
@@ -543,6 +563,18 @@ class OrganizationBase(IDSchema, TimestampedSchema):
             deprecated="Legacy attribute no longer in use.",
         )
     )
+
+
+BUSINESS_SETTINGS = frozenset(
+    {
+        "subscription_settings",
+        "customer_email_settings",
+        "customer_portal_settings",
+        "dispute_settings",
+        "default_presentment_currency",
+        "feature_settings",
+    }
+)
 
 
 class OrganizationPublicBase(OrganizationBase):

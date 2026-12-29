@@ -78,7 +78,9 @@ class CustomFieldService(ResourceServiceReader[CustomField]):
 
         if organization_id is not None:
             statement = statement.where(
-                CustomField.organization_id.in_(organization_id)
+                CustomField.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
             )
 
         if query is not None:
@@ -310,7 +312,9 @@ class CustomFieldService(ResourceServiceReader[CustomField]):
             )
         elif is_organization(auth_subject):
             statement = statement.where(
-                CustomField.organization_id == auth_subject.subject.id,
+                CustomField.organization_id.in_(
+                    auth_subject.operational_ids([auth_subject.subject.id])
+                ),
             )
 
         return statement

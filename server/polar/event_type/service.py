@@ -59,7 +59,7 @@ class EventTypeService:
             session, auth_subject, permission=OrganizationPermission.analytics_read
         )
         if organization_id is not None:
-            org_ids = org_ids & set(organization_id)
+            org_ids = org_ids & auth_subject.operational_ids(organization_id)
         organization_ids = list(org_ids)
         if not organization_ids:
             return [], 0

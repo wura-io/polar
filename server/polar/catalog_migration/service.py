@@ -233,7 +233,7 @@ class CatalogMigrationService:
             )
         )
         if organization_id is not None:
-            org_ids &= set(organization_id)
+            org_ids &= auth_subject.operational_ids(organization_id)
         repository = CatalogMigrationRepository.from_session(session)
         return await repository.paginate(
             repository.get_statement_by_org_ids(org_ids),
@@ -402,9 +402,9 @@ class CatalogMigrationService:
             after_id=migration.last_customer_id,
         )
 
-        organization = await OrganizationRepository.from_session(session).get_by_id(
-            migration.organization_id
-        )
+        organization = await OrganizationRepository.from_session(
+            session
+        ).get_operational_by_id(migration.organization_id)
         assert organization is not None
         customer_repository = CustomerRepository.from_session(session)
         moved = 0

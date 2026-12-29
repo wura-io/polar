@@ -347,7 +347,11 @@ class BenefitGrantService:
         )
 
         if organization_id is not None:
-            statement = statement.where(Benefit.organization_id.in_(organization_id))
+            statement = statement.where(
+                Benefit.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if is_granted is not None:
             statement = statement.where(BenefitGrant.is_granted.is_(is_granted))

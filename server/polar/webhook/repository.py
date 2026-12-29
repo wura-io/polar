@@ -146,7 +146,12 @@ class WebhookEventRepository(
         return res.scalar_one()
 
     def get_eager_options(self) -> Options:
-        return (joinedload(WebhookEvent.webhook_endpoint),)
+        return (
+            joinedload(WebhookEvent.webhook_endpoint),
+            joinedload(WebhookEvent.organization).load_only(
+                Organization.sandbox_of_id, Organization.platform_id
+            ),
+        )
 
 
 class WebhookDeliveryRepository(
@@ -319,7 +324,7 @@ class WebhookEndpointRepository(
         self, organization: Organization, event: WebhookEventType
     ) -> Sequence[WebhookEndpoint]:
         owners = [WebhookEndpoint.organization_id == organization.id]
-        if organization.platform_id is not None:
+        if organization.sandbox_of_id is None and organization.platform_id is not None:
             owners.append(WebhookEndpoint.platform_id == organization.platform_id)
         statement = self.get_base_statement().where(
             or_(*owners),

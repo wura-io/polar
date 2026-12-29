@@ -19,6 +19,7 @@ from pydantic import (
 )
 from pydantic.json_schema import SkipJsonSchema
 
+from polar.auth.environment import PublicOrganizationID, public_organization_ids
 from polar.custom_field.data import (
     CustomFieldDataInputMixin,
     CustomFieldDataOutputMixin,
@@ -74,6 +75,9 @@ from polar.kit.versioning import (
     Omissible,
     QuerySchema,
     Version,
+)
+from polar.models.checkout import (
+    Checkout as CheckoutModel,
 )
 from polar.models.checkout import (
     CheckoutBillingAddressFields,
@@ -222,6 +226,18 @@ class CheckoutCreateBase(
     to the resulting order and/or subscription.
     """
 
+    payment_provider: Annotated[
+        Literal[
+            PaymentProcessor.asaas,
+            PaymentProcessor.abacatepay,
+            PaymentProcessor.mercadopago,
+        ]
+        | None,
+        Version(starting_from=V2027_01),
+    ] = Field(
+        None,
+        description="BRL provider for this checkout. Omit to use the selected environment's default.",
+    )
     discount_id: UUID4 | None = Field(
         default=None, description="ID of the discount to apply to the checkout."
     )
@@ -823,7 +839,7 @@ class CheckoutBase(CustomFieldDataOutputMixin, TimestampedSchema, IDSchema):
         description="End date and time of the trial period, if any."
     )
 
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         description="ID of the organization owning the checkout session."
     )
     product_id: UUID4 | None = Field(description="ID of the product to checkout.")
@@ -1023,6 +1039,25 @@ class Checkout(MetadataOutputMixin, TrialConfigurationOutputMixin, CheckoutBase)
 
 class CheckoutPublic(CheckoutBase):
     """Checkout session data retrieved using the client secret."""
+
+    environment: Annotated[
+        Literal["production", "sandbox"], Version(starting_from=V2027_01)
+    ]
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def public_identity(
+        cls, value: object, handler: ModelWrapValidatorHandler[Self]
+    ) -> Self:
+        if (
+            isinstance(value, CheckoutModel)
+            and value.organization.sandbox_of_id is not None
+        ):
+            with public_organization_ids(
+                {value.organization_id: value.organization.public_id}
+            ):
+                return handler(value)
+        return handler(value)
 
     products: list[CheckoutProduct] = Field(
         description="List of products available to select."

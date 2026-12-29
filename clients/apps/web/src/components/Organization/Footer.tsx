@@ -97,19 +97,11 @@ const Footer = () => {
               GitHub
             </FooterLink>
             <FooterLink href="https://x.com/polar_sh">X / Twitter</FooterLink>
-            <FooterLink href="https://polar.sh/assets/brand/polar_brand.zip">
+            <FooterLink href="/assets/brand/polar_brand.zip">
               Brand Assets
             </FooterLink>
             <FooterLink href="/legal">Legal</FooterLink>
             <CookiePreferencesButton />
-          </FooterSection>
-
-          <FooterSection title="Support">
-            <FooterLink href="https://polar.sh/docs">Docs</FooterLink>
-            <FooterLink href="mailto:support@polar.sh">Contact</FooterLink>
-            <FooterLink href="https://status.polar.sh">
-              Service Status
-            </FooterLink>
           </FooterSection>
         </Grid>
       </Grid>

@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 import sentry_sdk
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -6,9 +8,17 @@ from polar.kit.services import ResourceServiceReader
 from polar.kit.visibility import Visibility
 from polar.models import Organization, Product
 from polar.postgres import AsyncSession
+from polar.product.repository import ProductRepository
 
 
 class CustomerOrganizationService(ResourceServiceReader[Organization]):
+    async def list_portal_products(
+        self, session: AsyncSession, organization: Organization
+    ) -> Sequence[Product]:
+        return await ProductRepository.from_session(session).get_portal_products(
+            organization.id
+        )
+
     async def get_by_slug(
         self, session: AsyncSession, slug: str
     ) -> Organization | None:

@@ -80,9 +80,9 @@ export default defineConfig({
 
 The example above starts with the most granular unit: tracking the work your application is doing. We're creating a `review` event and defining the metadata that we want to store on it: the branch we reviewed, and the decision our agent made.
 
-We've built our agent on Vercel's AI SDK, and by using `.withTokens()` and `.withCosts()` and our event ingestion strategies, we can unlock [Cost Insights](https://polar.sh/features/cost-insights) out of the box.
+We've built our agent on Vercel's AI SDK, and by using `.withTokens()` and `.withCosts()` and our event ingestion strategies, we can unlock [Cost Insights](/features/cost-insights) out of the box.
 
-By defining the shape of the event in our configuration, we gain two things. First of all, [it ties naturally to our meters](https://polar.sh/features/usage-billing). We can simply define meters in the billing config file by referencing our events by name and the aggregation method & properties to bill on. Second, `polar.track()` now does both compile time and runtime validation of the ingested events, ensuring everything will be matching our meters correctly.
+By defining the shape of the event in our configuration, we gain two things. First of all, [it ties naturally to our meters](/features/usage-billing). We can simply define meters in the billing config file by referencing our events by name and the aggregation method & properties to bill on. Second, `polar.track()` now does both compile time and runtime validation of the ingested events, ensuring everything will be matching our meters correctly.
 
 Now that event tracking & metering is set up correctly, it's straightforward to add a credit grant benefit to the created meter, and then link everything together on a $20 Pro plan that grants 50 reviews for free, charging $1 per review beyond that. Again, all cross-references to meters and benefits are verified at compile time.
 
@@ -139,6 +139,6 @@ Soon you'll be able to set your business guardrails (target margins, unit econom
 
 You'll be able to run simulations against previous versions or your business actuals, and replay historical usage against different hypotheses.
 
-Our [Field Guide](https://polar.sh/field-guide) describes exactly how we're building the most ambitious billing & metering engine for AI software. We're just getting started.
+Our [Field Guide](/field-guide) describes exactly how we're building the most ambitious billing & metering engine for AI software. We're just getting started.
 
 </InnerWrapper>

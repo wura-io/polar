@@ -279,29 +279,19 @@ describe('middleware function', () => {
 })
 
 describe('the /to/ dance', () => {
-  it('bounces /to/* to the sandbox host when polar_env cookie does not match the current env', async () => {
-    const request = new NextRequest('https://polar.sh/to/dashboard/products')
-    request.cookies.set('polar_env', 'sandbox')
-
-    const response = await proxy(request)
-
-    expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe(
-      'https://sandbox.polar.sh/to/dashboard/products',
-    )
-  })
-
-  it('preserves query string when bouncing /to/*', async () => {
+  it('ignores legacy sandbox cookies and keeps the return path on this host', async () => {
     const request = new NextRequest(
-      'https://polar.sh/to/dashboard/products?foo=bar',
+      'https://merchant.example/to/dashboard/products?foo=bar',
     )
     request.cookies.set('polar_env', 'sandbox')
 
     const response = await proxy(request)
 
     expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe(
-      'https://sandbox.polar.sh/to/dashboard/products?foo=bar',
+    const url = new URL(response.headers.get('location')!)
+    expect(url.origin).toBe('https://merchant.example')
+    expect(url.searchParams.get('return_to')).toBe(
+      '/to/dashboard/products?foo=bar',
     )
   })
 

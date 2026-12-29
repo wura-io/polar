@@ -43,6 +43,7 @@ if typing.TYPE_CHECKING:
 log = get_logger(__name__)
 
 _EnvironmentT = typing.TypeVar("_EnvironmentT", bound=str)
+BusinessEnvironment = typing.Literal["production", "sandbox"]
 _ModelT = typing.TypeVar("_ModelT")
 RequestTimeout: typing.TypeAlias = _httpx_compat.RequestTimeout
 _GRANTS_PAGE_SIZE = 100
@@ -192,10 +193,14 @@ def resolve_organization(
 
 
 def _default_headers(
-    version: str, access_token: str | WorkloadIdentity[typing.Any], organization_id: str | None
+    version: str, access_token: str | WorkloadIdentity[typing.Any], organization_id: str | None,
+    environment: BusinessEnvironment,
 ) -> dict[str, str]:
+    if environment not in ("production", "sandbox"):
+        raise ValueError(f"Invalid environment {environment!r}")
     headers = {
         "Polar-Version": version,
+        "Polar-Environment": environment,
         "User-Agent": "polar-sdk-python/{{ version }}",
     }
     if isinstance(access_token, str):
@@ -215,6 +220,7 @@ class BuildRequestMixin:
         body: typing.Any | None = None,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> httpx2.Request:
         url = url.format(**(path_params or {}))
 
@@ -235,9 +241,13 @@ class BuildRequestMixin:
             if request_timeout is None
             else _httpx_compat.to_httpx2_timeout(request_timeout)
         )
-        headers: dict[str, str] | None = None
+        headers: dict[str, str] = {}
         if request_access_token is not None:
-            headers = {"Authorization": f"Bearer {request_access_token}"}
+            headers["Authorization"] = f"Bearer {request_access_token}"
+        if request_environment is not None:
+            if request_environment not in ("production", "sandbox"):
+                raise ValueError(f"Invalid environment {request_environment!r}")
+            headers["Polar-Environment"] = request_environment
         return self._client.build_request(
             method, url, params=params, json=body, timeout=timeout, headers=headers
         )
@@ -251,11 +261,12 @@ class SyncClientBase(BuildRequestMixin):
         access_token: str | WorkloadIdentity[str],
         timeout: RequestTimeout | None = 5.0,
         organization_id: str | None = None,
+        environment: BusinessEnvironment = "production",
     ) -> None:
         self._client = httpx2.Client(
             base_url=base_url,
             timeout=_httpx_compat.to_httpx2_timeout(timeout),
-            headers=_default_headers(version, access_token, organization_id),
+            headers=_default_headers(version, access_token, organization_id, environment),
         )
         if isinstance(access_token, WorkloadIdentity):
             self._client.auth = SyncExchange(access_token, self._client)
@@ -287,11 +298,12 @@ class AsyncClientBase(BuildRequestMixin):
         access_token: str | WorkloadIdentity[str | collections.abc.Awaitable[str]],
         timeout: RequestTimeout | None = 5.0,
         organization_id: str | None = None,
+        environment: BusinessEnvironment = "production",
     ) -> None:
         self._client = httpx2.AsyncClient(
             base_url=base_url,
             timeout=_httpx_compat.to_httpx2_timeout(timeout),
-            headers=_default_headers(version, access_token, organization_id),
+            headers=_default_headers(version, access_token, organization_id, environment),
         )
         if isinstance(access_token, WorkloadIdentity):
             self._client.auth = AsyncExchange(access_token, self._client)
@@ -326,9 +338,10 @@ class PolarSyncBase:
         access_token: str | WorkloadIdentity[str],
         timeout: RequestTimeout | None,
         organization_id: str | None,
+        environment: BusinessEnvironment = "production",
     ) -> None:
         self._client = SyncClientBase(
-            base_url, self.version, access_token, timeout, organization_id
+            base_url, self.version, access_token, timeout, organization_id, environment
         )
 
     def __enter__(self) -> typing.Self:
@@ -366,13 +379,14 @@ class PolarAsyncBase:
         timeout: RequestTimeout | None,
         organization_id: str | None,
         *,
+        environment: BusinessEnvironment = "production",
         event_queue: EventQueue | None | typing.Literal[_DefaultEventQueue.MEMORY] = _DefaultEventQueue.MEMORY,
         on_event_ack: OnAck | None = None,
         on_event_rejected: OnRejected | None = None,
         outpost: OutpostOptions | None = None,
     ) -> None:
         self._client = AsyncClientBase(
-            base_url, self.version, access_token, timeout, organization_id
+            base_url, self.version, access_token, timeout, organization_id, environment
         )
 
         self._event_queue = (
@@ -574,16 +588,15 @@ class PolarAsyncBase:
     def _open_queue(self, queue: EventQueue) -> contextlib.AbstractAsyncContextManager[EventQueue]:
         on_ack = self._on_ack if self._caller_on_ack is not None or self.outpost is not None else None
         on_rejected = self._on_rejected if self._caller_on_rejected is not None or self.outpost is not None else None
-        if self.outpost is not None:
+        if self.outpost is not None or hasattr(queue, "redis_url"):
             from {{ module_name }}.metering.queue.redis import RedisEventQueue
 
-            if (
-                type(queue) is RedisEventQueue
-                and queue.redis_url is not None
-                and queue.redis_url == self.outpost.redis_url
-            ):
+            if type(queue) is RedisEventQueue:
+                source = queue._redis_source
+                if self.outpost is not None and queue.redis_url is not None and queue.redis_url == self.outpost.redis_url:
+                    source = self.outpost._require_redis()
                 return queue._open(
-                    self.outpost._require_redis(),
+                    source, sandbox=self._client._client.headers.get("Polar-Environment") == "sandbox",
                     ingest=self._ingest, on_ack=on_ack, on_rejected=on_rejected,
                 )
         return queue.open(ingest=self._ingest, on_ack=on_ack, on_rejected=on_rejected)

@@ -19,10 +19,10 @@ import {
 } from '@/components/Settings/settingsSections'
 import { useHasPermission } from '@/hooks/permissions'
 import { CONFIG } from '@/utils/config'
+import { isSandboxRoute } from '@/utils/dashboardEnvironment'
 import { schemas } from '@polar-sh/client'
 import { Alert } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
-import Link from 'next/link'
 import {
   DeveloperSettings,
   NotificationsSettings,
@@ -84,20 +84,14 @@ const SectionContent = ({
     case 'customer-notifications':
       return (
         <>
-          {CONFIG.IS_SANDBOX && (
+          {(CONFIG.IS_SANDBOX || isSandboxRoute(organization.slug)) && (
             <Alert
               variant="warning"
               title="Sandbox notice"
               description={
                 <>
-                  In sandbox, customer-facing emails are only delivered to{' '}
-                  <Link
-                    href={`/dashboard/${organization.slug}/settings/members`}
-                    className="font-medium underline hover:no-underline"
-                  >
-                    members of your organization
-                  </Link>
-                  . Sub-addressing aliases like{' '}
+                  In Sandbox, customer emails are restricted to members of your
+                  organization. Sub-addressing aliases like{' '}
                   <strong className="font-medium">you+test@example.com</strong>{' '}
                   are accepted.
                 </>
@@ -136,28 +130,7 @@ const SectionContent = ({
         <FederationPoliciesSettings organization={organization} />
       )
     case 'features':
-      return (
-        <>
-          {CONFIG.IS_SANDBOX && (
-            <Alert
-              title="Preview features in sandbox"
-              description={
-                <>
-                  To enable paid access to preview features in sandbox, go to{' '}
-                  <Link
-                    href={`/dashboard/${organization.slug}/settings/billing`}
-                    className="font-medium underline hover:no-underline"
-                  >
-                    Settings → Billing
-                  </Link>
-                  .
-                </>
-              }
-            />
-          )}
-          <FeatureSettings organization={organization} readOnly={readOnly} />
-        </>
-      )
+      return <FeatureSettings organization={organization} readOnly={readOnly} />
     case 'notifications':
       return <NotificationsSettings organization={organization} />
     case 'profile':

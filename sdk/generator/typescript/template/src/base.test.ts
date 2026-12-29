@@ -508,14 +508,40 @@ describe("parseResponse", () => {
 
 const event = { name: "usage", external_customer_id: "alice" };
 
+test("keeps simultaneous clients and paginated overrides on one installation", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ items: [], pagination: { total_count: 0, max_page: 2 } }),
+  );
+  const options = { accessToken: "token", baseUrl: "https://custom.test/api/", organizationId: "org" };
+  const live = createPolar(options);
+  const test = createPolar({ ...options, environment: "sandbox" });
+  try {
+    await Promise.all([live.discounts.list(), test.discounts.list()]);
+    await test.discounts.iterList({}, { environment: "production" }).next();
+    await test.discounts.list();
+    const environments = fetch.mock.calls.map(([url, init]) => {
+      expect(String(url).split("?")[0]).toBe("https://custom.test/api/v1/discounts/");
+      const headers = new Headers(init?.headers);
+      expect(headers.get("Authorization")).toBe("Bearer token");
+      expect(headers.get("Polar-Organization")).toBe("org");
+      return headers.get("Polar-Environment");
+    });
+    expect(environments).toEqual(["production", "sandbox", "production", "production", "sandbox"]);
+  } finally {
+    await Promise.all([live.close(), test.close()]);
+  }
+});
+
 test("creates a memory queue using the configured HTTP client", async () => {
   const fetch = vi
     .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 408 }))
     .mockResolvedValue(new Response('{"inserted":1,"duplicates":0}'));
   const polar = createPolar({
     accessToken: "token",
     organizationExternalId: "acme",
     baseUrl: "https://custom.test",
+    environment: "sandbox",
   });
   try {
     await polar.actor({ external_customer_id: "alice" }).track({ name: "usage" });
@@ -524,10 +550,16 @@ test("creates a memory queue using the configured HTTP client", async () => {
     await polar.close();
   }
   const [url, request] = fetch.mock.calls[0];
+  expect(fetch).toHaveBeenCalledTimes(2);
+  const [retryUrl, retry] = fetch.mock.calls[1];
+  expect(retryUrl).toBe(url);
+  expect(retry?.body).toBe(request?.body);
+  expect(new Headers(retry?.headers).get("Polar-Environment")).toBe("sandbox");
   expect(url).toBe("https://custom.test/v1/events/ingest");
   const headers = new Headers(request!.headers);
   expect(headers.get("Authorization")).toBe("Bearer token");
   expect(headers.get("Polar-Organization")).toBe("external/acme");
+  expect(headers.get("Polar-Environment")).toBe("sandbox");
   expect(headers.get("Polar-Version")).toBe(
     "{{ (ir.versions[-2] | default(ir.versions[0])).version }}",
   );

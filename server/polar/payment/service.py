@@ -58,7 +58,11 @@ class PaymentService:
         statement = repository.get_statement_by_org_ids(org_ids)
 
         if organization_id is not None:
-            statement = statement.where(Payment.organization_id.in_(organization_id))
+            statement = statement.where(
+                Payment.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if checkout_id is not None:
             statement = statement.where(Payment.checkout_id.in_(checkout_id))

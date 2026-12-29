@@ -74,7 +74,9 @@ class CheckoutLinkService(ResourceServiceReader[CheckoutLink]):
 
         if organization_id is not None:
             statement = statement.where(
-                CheckoutLink.organization_id.in_(organization_id)
+                CheckoutLink.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
             )
 
         if product_id is not None:

@@ -10,9 +10,7 @@ export const SNIPPET_LANGUAGES: { value: SnippetLanguage; label: string }[] = [
   { value: 'bash', label: 'cURL' },
 ]
 
-const API_URL = CONFIG.IS_SANDBOX
-  ? 'https://sandbox-api.polar.sh'
-  : 'https://api.polar.sh'
+const API_URL = CONFIG.BASE_URL
 
 // An example value for the property the meter aggregates.
 const exampleValue = (property: string): number =>

@@ -1,4 +1,5 @@
 import { PolarThemeProvider } from '@/app/providers'
+import SandboxBanner from '@/components/Sandbox/SandboxBanner'
 import type { schemas } from '@polar-sh/client'
 import type { TextDirection } from '@polar-sh/i18n'
 import CheckoutDirectionProvider from './CheckoutDirectionProvider'
@@ -16,11 +17,17 @@ const CheckoutLayout = ({
   theme?: 'light' | 'dark'
   dir?: TextDirection
 }>) => {
+  const content = (
+    <>
+      {checkout.environment === 'sandbox' && <SandboxBanner checkout />}
+      {children}
+    </>
+  )
   if (embed) {
     return (
       <CheckoutDirectionProvider dir={dir}>
         <CheckoutEmbedLayout checkout={checkout} theme={theme} dir={dir}>
-          {children}
+          {content}
         </CheckoutEmbedLayout>
       </CheckoutDirectionProvider>
     )
@@ -33,7 +40,7 @@ const CheckoutLayout = ({
           dir={dir}
           className="md:dark:bg-polar-950 dark:bg-polar-900 h-full min-h-screen bg-white md:bg-gray-50 dark:text-white"
         >
-          {children}
+          {content}
         </div>
       </PolarThemeProvider>
     </CheckoutDirectionProvider>

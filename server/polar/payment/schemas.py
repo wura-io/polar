@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Path
 from pydantic import UUID4, Field, TypeAdapter, model_validator
 
+from polar.auth.environment import PublicOrganizationID
 from polar.customer.schemas.customer import CustomerID
 from polar.enums import PaymentProcessor
 from polar.kit.schemas import (
@@ -52,7 +53,7 @@ class PaymentBase(IDSchema, TimestampedSchema):
         description="Human-readable error message, if the payment was declined.",
         examples=["Your card has insufficient funds."],
     )
-    organization_id: UUID4 = Field(
+    organization_id: PublicOrganizationID[UUID4] = Field(
         description="The ID of the organization that owns the payment.",
         examples=[ORGANIZATION_ID_EXAMPLE],
     )

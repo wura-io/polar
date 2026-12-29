@@ -94,7 +94,7 @@ export function PolarQueryClientProvider({
 }: {
   children: React.ReactNode
 }) {
-  const queryClient = getQueryClient()
+  const queryClient = getQueryClient(usePathname())
 
   return (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

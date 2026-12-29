@@ -13,8 +13,10 @@ import {
   CustomerMeterCreditNotReversible,
   CustomerMetersCredits409Error,
   HTTPValidationError,
+  InvalidRequestedEnvironment,
   NotPermitted,
   ResourceNotFound,
+  SandboxUnavailable,
 } from "../errors";
 
 export const listCustomerMeters = <R extends References = NoConfig>(client: ClientBase) => {
@@ -29,6 +31,8 @@ export const listCustomerMeters = <R extends References = NoConfig>(client: Clie
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -64,6 +68,8 @@ export const listCustomerMeters = <R extends References = NoConfig>(client: Clie
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceCustomerMeter>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -79,6 +85,8 @@ export const listCustomerMeters = <R extends References = NoConfig>(client: Clie
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListCustomerMeters = <R extends References = NoConfig>(client: ClientBase) => {
@@ -127,7 +135,9 @@ export const getCustomerMeters = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Customer meter not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<CustomerMeter> => {
@@ -144,7 +154,9 @@ export const getCustomerMeters = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<CustomerMeter>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -165,6 +177,7 @@ export const creditsCustomerMeters = <R extends References = NoConfig>(client: C
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {NotPermitted} You don't have permission to manage customers.
    * @throws {CustomerMetersCredits409Error} The external_id is already used by a different event, or the external customer ID matches customers in several accessible organizations.
    * @throws {HTTPValidationError} Validation Error
@@ -184,6 +197,7 @@ export const creditsCustomerMeters = <R extends References = NoConfig>(client: C
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<MeterCreditEvent>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: NotPermitted,
       409: CustomerMetersCredits409Error,
       422: HTTPValidationError,
@@ -206,6 +220,7 @@ export const reverseCreditCustomerMeters = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {NotPermitted} You don't have permission to manage customers.
    * @throws {ResourceNotFound} Manual credit not found.
    * @throws {CustomerMeterCreditNotReversible} The credit can't be reversed, or the customer meter is being updated: retry shortly.
@@ -225,6 +240,7 @@ export const reverseCreditCustomerMeters = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<MeterCreditEvent>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: NotPermitted,
       404: ResourceNotFound,
       409: CustomerMeterCreditNotReversible,

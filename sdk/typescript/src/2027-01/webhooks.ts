@@ -7,6 +7,7 @@ import type {
   CustomerState,
   Discount,
   Dispute,
+  Environment,
   Member,
   Order,
   Organization,
@@ -42,6 +43,10 @@ export interface WebhookBenefitCreatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -76,6 +81,10 @@ export interface WebhookBenefitGrantCreatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -113,6 +122,10 @@ export interface WebhookBenefitGrantCycledPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -147,6 +160,10 @@ export interface WebhookBenefitGrantRevokedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -183,6 +200,10 @@ export interface WebhookBenefitGrantUpdatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -218,6 +239,10 @@ export interface WebhookBenefitUpdatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -252,6 +277,10 @@ export interface WebhookCheckoutCreatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -291,6 +320,10 @@ export interface WebhookCheckoutExpiredPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -325,6 +358,10 @@ export interface WebhookCheckoutUpdatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -366,6 +403,10 @@ export interface WebhookCustomerCreatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -400,6 +441,10 @@ export interface WebhookCustomerDeletedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -437,6 +482,10 @@ export interface WebhookCustomerSeatAssignedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -472,6 +521,10 @@ export interface WebhookCustomerSeatClaimedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -506,6 +559,10 @@ export interface WebhookCustomerSeatRevokedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -548,6 +605,10 @@ export interface WebhookCustomerStateChangedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -587,6 +648,10 @@ export interface WebhookCustomerUpdatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -621,6 +686,10 @@ export interface WebhookDiscountCreatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -657,6 +726,10 @@ export interface WebhookDiscountDeletedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -691,6 +764,10 @@ export interface WebhookDiscountUpdatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -727,6 +804,10 @@ export interface WebhookDisputeCreatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -761,6 +842,10 @@ export interface WebhookDisputeUpdatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -802,6 +887,10 @@ export interface WebhookMemberCreatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -840,6 +929,10 @@ export interface WebhookMemberDeletedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -877,6 +970,10 @@ export interface WebhookMemberUpdatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -923,6 +1020,10 @@ export interface WebhookOrderCreatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -960,6 +1061,10 @@ export interface WebhookOrderPaidPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -994,6 +1099,10 @@ export interface WebhookOrderRefundedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -1035,6 +1144,10 @@ export interface WebhookOrderUpdatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -1069,6 +1182,10 @@ export interface WebhookOrganizationUpdatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -1105,6 +1222,10 @@ export interface WebhookProductCreatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -1139,6 +1260,10 @@ export interface WebhookProductUpdatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -1175,6 +1300,10 @@ export interface WebhookRefundCreatedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -1209,6 +1338,10 @@ export interface WebhookRefundUpdatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -1246,6 +1379,10 @@ export interface WebhookSubscriptionActivePayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -1281,6 +1418,10 @@ export interface WebhookSubscriptionCanceledPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -1318,6 +1459,10 @@ export interface WebhookSubscriptionCreatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -1362,6 +1507,10 @@ export interface WebhookSubscriptionCycledPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -1400,6 +1549,10 @@ export interface WebhookSubscriptionMigratedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -1449,6 +1602,10 @@ export interface WebhookSubscriptionPastDuePayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -1487,6 +1644,10 @@ export interface WebhookSubscriptionPausedPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -1523,6 +1684,10 @@ export interface WebhookSubscriptionResumedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -1561,6 +1726,10 @@ export interface WebhookSubscriptionRevokedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */
@@ -1601,6 +1770,10 @@ export interface WebhookSubscriptionUncanceledPayload {
    */
   timestamp: string;
   /**
+   * environment
+   */
+  environment: Environment;
+  /**
    * The ID of the organization that triggered the event.
    */
   organization_id: string;
@@ -1639,6 +1812,10 @@ export interface WebhookSubscriptionUpdatedPayload {
    * timestamp
    */
   timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
   /**
    * The ID of the organization that triggered the event.
    */

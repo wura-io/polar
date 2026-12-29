@@ -1,4 +1,5 @@
 import { getServerURL } from '@/utils/api'
+import { dashboardHeaders } from '@/utils/dashboardEnvironment'
 import { EventSourcePlus } from 'event-source-plus'
 import EventEmitter from 'eventemitter3'
 import { useEffect } from 'react'
@@ -18,7 +19,7 @@ const isSupportedKey = (key: unknown): key is keyof typeof ACTIONS => {
 
 const emitter = new EventEmitter()
 
-const NON_RETRYABLE_STATUSES = new Set([401, 403, 404])
+const NON_RETRYABLE_STATUSES = new Set([401, 403, 404, 409])
 
 const useSSE = (
   streamURL: string,
@@ -32,7 +33,12 @@ const useSSE = (
 
     const eventSource = new EventSourcePlus(streamURL, {
       credentials: 'include',
-      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: {
+        ...(streamURL.includes('/v1/stream/organizations/')
+          ? dashboardHeaders()
+          : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     })
 
     const controller = eventSource.listen({

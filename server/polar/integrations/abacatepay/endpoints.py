@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import Depends, Request
 from pydantic import SecretStr
 
-from polar.authz.dependencies import AuthorizeOrgManageUser, AuthorizeOrgManageUserRead
+from polar.authz.dependencies import AuthorizeProviderRead, AuthorizeProviderWrite
 from polar.exceptions import BadRequest, PolarError
 from polar.external_event.service import external_event as external_event_service
 from polar.models.external_event import ExternalEventSource
@@ -29,7 +29,7 @@ SETTINGS_PATH = "/organizations/{id}/payment-providers/abacatepay"
 
 @router.get(SETTINGS_PATH, response_model=AbacatePaySettings | None)
 async def get_abacatepay_connection(
-    authz: AuthorizeOrgManageUserRead,
+    authz: AuthorizeProviderRead,
     session: AsyncReadSession = Depends(get_db_read_session),
 ) -> AbacatePaySettings | None:
     active = await ConnectionRepository.from_session(session).active(
@@ -50,7 +50,7 @@ async def get_abacatepay_connection(
     },
 )
 async def verify_abacatepay_connection(
-    authz: AuthorizeOrgManageUser,
+    authz: AuthorizeProviderWrite,
     data: AbacatePayCredentials | None = None,
     session: AsyncSession = Depends(get_db_session),
 ) -> AbacatePaySettings:
@@ -69,7 +69,7 @@ async def verify_abacatepay_connection(
     },
 )
 async def update_abacatepay_connection(
-    authz: AuthorizeOrgManageUser,
+    authz: AuthorizeProviderWrite,
     data: AbacatePayCredentials,
     session: AsyncSession = Depends(get_db_session),
 ) -> AbacatePaySettings:

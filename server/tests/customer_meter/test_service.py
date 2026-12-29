@@ -1342,7 +1342,9 @@ class TestCustomerStateReducerUnits:
         assert [meter.consumed_units for meter in state.active_meters] == [3]
         assert [meter.balance for meter in state.active_meters] == [-3]
         assert [meter.consumed_units for meter in cached_state.active_meters] == [3]
-        raw_state = await redis.get(f"polar:customer_state:v11:{customer.id}")
+        raw_state = await redis.get(
+            f"polar:customer_state:v12:{customer.organization_id}:{customer.id}"
+        )
         assert raw_state is not None
         assert b'"consumed_units":0.0' in raw_state
 

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: 'https://polar.sh/assets/brand/polar_og.jpg',
+        url: '/assets/brand/polar_og.jpg',
         width: 1200,
         height: 630,
       },
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     images: [
       {
-        url: 'https://polar.sh/assets/brand/polar_og.jpg',
+        url: '/assets/brand/polar_og.jpg',
         width: 1200,
         height: 630,
         alt: 'Polar',
@@ -33,10 +33,9 @@ export const metadata: Metadata = {
 
 const resourceLinks = [
   {
-    title: 'Documentation',
-    description: 'Learn the ins and outs of the Polar platform',
-    href: 'https://polar.sh/docs',
-    target: '_blank',
+    title: 'Integrate',
+    description: 'Explore the available integrations',
+    href: '/integrate',
   },
   {
     title: 'Why Polar',
@@ -70,7 +69,6 @@ export default function Resources() {
               key={link.title + link.description}
               className="dark:hover:bg-polar-900 dark:border-polar-700 flex w-full cursor-pointer flex-col gap-6 border border-gray-300 p-6 transition-colors duration-200 hover:bg-gray-100"
               href={link.href}
-              target={link.target}
             >
               <ArrowOutwardOutlined fontSize="inherit" />
               <div className="flex flex-col gap-2">

@@ -7,10 +7,6 @@ from sqlalchemy.exc import IntegrityError
 from polar.config import settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest, NotPermitted, PolarError, ResourceNotFound
-from polar.integrations.abacatepay.repository import (
-    ConnectionRepository as AbacatePayConnectionRepository,
-)
-from polar.integrations.asaas.repository import AsaasConnectionRepository
 from polar.integrations.asaas.schemas import PaymentProviderSettings
 from polar.kit.encryption import EncryptedString
 from polar.models import MercadoPagoConnection, Organization
@@ -28,8 +24,12 @@ def profile_key(connection_id: UUID, profile: str) -> str:
     return sha256(f"{connection_id}:{profile}".encode()).hexdigest()
 
 
+def _matches_environment(connection: MercadoPagoConnection) -> bool:
+    return connection.live_mode == connection.organization.live_payments
+
+
 def account_for(connection: MercadoPagoConnection) -> Account:
-    if settings.is_production() != connection.live_mode:
+    if not _matches_environment(connection):
         raise NotPermitted("Mercado Pago connection environment mismatch.")
     return Account(
         seller_id=connection.seller_id,
@@ -42,7 +42,7 @@ def can_dispatch(connection: MercadoPagoConnection) -> bool:
     return (
         connection.enabled
         and not connection.is_deleted
-        and connection.live_mode == settings.is_production()
+        and _matches_environment(connection)
         and (
             not connection.live_mode
             or f"{connection.application_id}:{connection.seller_id}"
@@ -74,11 +74,11 @@ async def client_for(connection: MercadoPagoConnection) -> MercadoPagoClient:
     )
 
 
-def describe(seller_id: str) -> PaymentProviderSettings:
+def describe(seller_id: str, live_mode: bool) -> PaymentProviderSettings:
     return PaymentProviderSettings(
         processor=PaymentProcessor.mercadopago,
         environment=AsaasEnvironment.production
-        if settings.is_production()
+        if live_mode
         else AsaasEnvironment.sandbox,
         account_suffix=seller_id[-6:],
     )
@@ -106,13 +106,18 @@ class MercadoPagoService:
             "mercadopago_automatic": str(automatic_payments(connection)).lower(),
         }
 
-    async def test(self, data: MercadoPagoSettings) -> PaymentProviderSettings:
+    async def test(
+        self, data: MercadoPagoSettings, organization: Organization
+    ) -> PaymentProviderSettings:
         token = data.access_token.get_secret_value()
         if (
             not token.startswith(f"APP_USR-{data.application_id}-")
             or not token.endswith(f"-{data.seller_id}")
             or data.webhook_secret == data.access_token
-            or (settings.is_production() and not data.public_key.startswith("APP_USR-"))
+            or (
+                organization.live_payments
+                and not data.public_key.startswith("APP_USR-")
+            )
         ):
             raise BadRequest(
                 "Check the Mercado Pago application, seller and credentials."
@@ -120,12 +125,12 @@ class MercadoPagoService:
         account = Account(
             seller_id=data.seller_id,
             application_id=data.application_id,
-            live_mode=settings.is_production(),
+            live_mode=organization.live_payments,
         )
         await MercadoPagoClient(
             Credentials(account=account, access_token=data.access_token)
         ).verify_account()
-        return describe(data.seller_id)
+        return describe(data.seller_id, organization.live_payments)
 
     async def connect(
         self,
@@ -133,42 +138,37 @@ class MercadoPagoService:
         organization: Organization,
         data: MercadoPagoSettings,
     ) -> PaymentProviderSettings:
-        result = await self.test(data)
+        result = await self.test(data, organization)
         if (
-            settings.is_production()
+            organization.live_payments
             and f"{data.application_id}:{data.seller_id}"
             not in settings.MERCADOPAGO_PRODUCTION_SELLERS
         ):
             raise NotPermitted(
                 "This Mercado Pago seller is not enabled for production."
             )
-        locked = await OrganizationRepository.from_session(session).get_by_id(
+        organizations = OrganizationRepository.from_session(session)
+        locked = await organizations.get_operational_by_id(
             organization.id, for_update=True
         )
         if locked is None:
             raise ResourceNotFound()
         repo = ConnectionRepository.from_session(session)
         active = await repo.active(organization.id)
-        if (
-            (active and active.seller_id != data.seller_id)
-            or await AbacatePayConnectionRepository.from_session(session).active(
-                organization.id
-            )
-            or await AsaasConnectionRepository.from_session(session).get_active(
-                organization.id, result.environment
-            )
-        ):
+        if active and active.seller_id != data.seller_id:
             raise PolarError(
                 "Disable the current BRL provider before changing accounts.", 409
             )
-        connection = await repo.by_seller(data.seller_id)
+        connection = await repo.by_seller(
+            data.seller_id, live_mode=organization.live_payments
+        )
         if connection is None:
             connection = MercadoPagoConnection(
                 id=MercadoPagoConnection.generate_id(),
                 organization=locked,
                 seller_id=data.seller_id,
                 application_id=data.application_id,
-                live_mode=settings.is_production(),
+                live_mode=organization.live_payments,
             )
         elif (
             connection.organization_id != organization.id
@@ -177,6 +177,9 @@ class MercadoPagoService:
             raise PolarError(
                 "This seller is bound to another organization or application.", 409
             )
+        await organizations.preserve_payment_default(
+            locked, PaymentProcessor.mercadopago
+        )
         connection.public_key = data.public_key
         connection.enabled = True
         connection.access_token = await EncryptedString.encrypt(

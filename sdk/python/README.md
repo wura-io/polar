@@ -5,27 +5,33 @@ Install the wheel from [GitHub Releases](https://github.com/wura-io/polar/releas
 not the upstream PyPI package. Both distributions use the same import path.
 The Asaas integration is for sandbox cards only.
 
-## Wura checkout
+## Test a Wura checkout
 
 Use a server-side organization token from your fork and set `POLAR_API_URL` to
-its API URL without `/v1` or a trailing slash. `base_url` overrides `environment`
-for both `Polar` and `PolarAsync`. Without `base_url`, the SDK targets Polar's
-hosted API. Never pass an Asaas key to this client.
+its API URL without `/v1` or a trailing slash. Include `/api` if your installation uses it.
+Without `base_url`, the SDK targets Polar's
+hosted API. Never pass an Asaas key to this client. Use the ID of a product
+you created in Sandbox.
 
 ```python
 import os
 
 from polar.v2027_01 import Polar
 
-polar = Polar(os.environ["POLAR_ACCESS_TOKEN"], base_url=os.environ["POLAR_API_URL"])
+polar = Polar(
+    os.environ["POLAR_ACCESS_TOKEN"],
+    base_url=os.environ["POLAR_API_URL"],
+    environment="sandbox",
+)
 checkout = polar.checkouts.create(
-    products=[os.environ["POLAR_PRODUCT_ID"]], currency="brl"
+    products=[os.environ["POLAR_PRODUCT_ID"]], currency="brl", payment_provider="asaas"
 )
 print(checkout.payment_processor)
 ```
 
-Redirect the buyer to `checkout.url` without logging it. The organization and
-currency select the processor. Native checkout collects renewal consent.
+Open `checkout.url` without logging it. This example requires a connected
+Asaas test account. Omit `payment_provider` to use the Sandbox default.
+Native checkout collects renewal consent.
 
 ## Building with a coding agent
 
@@ -167,9 +173,27 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-The client uses the production environment by default. To use the sandbox, pass
-`environment="sandbox"` when creating the client. Sandbox and production access tokens are
-separate.
+With a configured `base_url`, `Polar` and `PolarAsync` send `Polar-Environment`
+without changing hosts. Production is the default. Both environments use the same token
+and scopes. A write token can also change Production. Never let a buyer choose the environment.
+
+```python
+url = os.environ["POLAR_API_URL"]
+token = os.environ["POLAR_ACCESS_TOKEN"]
+with (
+    Polar(token, base_url=url) as live,
+    Polar(token, base_url=url, environment="sandbox") as sandbox,
+):
+    live.discounts.list()
+    sandbox.discounts.list()
+    live.discounts.list(request_environment="sandbox")  # One call only
+```
+
+Use this only after every server recognizes the header. Older clients with a custom
+URL may omit it, and older servers may ignore it. Either case can write to Production.
+Unsupported Sandbox operations and missing Sandbox pairs return 409. Do not retry
+them without the header. Configure separate webhook destinations and secrets for
+each environment. Use webhook version `2027-01` to verify `environment` before dispatch.
 
 Keep organization access tokens on the server and never expose them in browser or client-side
 code.

@@ -57,17 +57,26 @@ class OrganizationListView:
         ``count()`` rather than ``count(id)`` so Postgres can answer from the
         partial status index instead of scanning the organizations table.
         """
-        stmt = select(
-            Organization.status,
-            func.count().label("count"),
-        ).group_by(Organization.status)
+        stmt = (
+            select(
+                Organization.status,
+                func.count().label("count"),
+            )
+            .where(Organization.sandbox_of_id.is_(None))
+            .group_by(Organization.status)
+        )
         stmt = apply_deleted_filter(stmt, deleted)
         result = await self.session.execute(stmt)
         return {row.status: row.count for row in result}  # type: ignore[misc]
 
     async def get_distinct_countries(self) -> list[str]:
         """Get list of distinct countries across organizations."""
-        stmt = select(Organization.country).distinct().order_by(Organization.country)
+        stmt = (
+            select(Organization.country)
+            .where(Organization.sandbox_of_id.is_(None))
+            .distinct()
+            .order_by(Organization.country)
+        )
         result = await self.session.execute(stmt)
         return [row[0] for row in result.all() if row[0]]
 

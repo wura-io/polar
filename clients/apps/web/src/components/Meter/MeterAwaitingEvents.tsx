@@ -8,7 +8,6 @@ import {
 import { schemas } from '@polar-sh/client'
 import { SegmentedControl, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
-import { ArrowUpRight } from '@polar-sh/orbit/icons'
 import { useState } from 'react'
 import { getEventNames } from './meterDefinition'
 import {
@@ -90,15 +89,6 @@ export const MeterAwaitingEvents = ({ meter }: { meter: schemas['Meter'] }) => {
           Events are matched on their name and metadata, so send what the filter
           expects.
         </Text>
-        <a
-          href="https://polar.sh/docs/features/usage-based-billing/event-ingestion"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex shrink-0 items-center gap-1"
-        >
-          <Text variant="caption">Ingestion guide</Text>
-          <ArrowUpRight className="size-3" />
-        </a>
       </Box>
     </Box>
   )

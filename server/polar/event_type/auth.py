@@ -2,13 +2,13 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from polar.auth.dependencies import Authenticator
 from polar.auth.models import AuthSubject, User
 from polar.auth.scope import Scope
+from polar.authz.dependencies import BusinessAuthenticator
 from polar.models import Platform
 from polar.models.organization import Organization
 
-_EventTypeRead = Authenticator(
+_EventTypeRead = BusinessAuthenticator(
     required_scopes={
         Scope.events_read,
         Scope.events_write,
@@ -19,7 +19,7 @@ EventTypeRead = Annotated[
     AuthSubject[Platform | User | Organization], Depends(_EventTypeRead)
 ]
 
-_EventTypeWrite = Authenticator(
+_EventTypeWrite = BusinessAuthenticator(
     required_scopes={Scope.events_write},
     allowed_subjects={Platform, User, Organization},
 )

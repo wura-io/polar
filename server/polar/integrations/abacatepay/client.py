@@ -154,6 +154,7 @@ class AbacatePayClient:
             not isinstance(data, dict)
             or not isinstance(data.get("id"), str)
             or not data["id"]
+            or ("devMode" in data and data["devMode"] is not self._dev_mode)
         ):
             raise VerificationError()
         return Store(id=data["id"], dev_mode=self._dev_mode)

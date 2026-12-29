@@ -16,7 +16,9 @@ import type {
 import {
   AlreadyCanceledSubscription,
   HTTPValidationError,
+  InvalidRequestedEnvironment,
   ResourceNotFound,
+  SandboxUnavailable,
   SubscriptionLocked,
   SubscriptionsCreate409Error,
   SubscriptionsUpdate402Error,
@@ -36,6 +38,8 @@ export const listSubscriptions = <R extends References = NoConfig>(client: Clien
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -101,6 +105,8 @@ export const listSubscriptions = <R extends References = NoConfig>(client: Clien
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceSubscription>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -116,6 +122,8 @@ export const listSubscriptions = <R extends References = NoConfig>(client: Clien
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListSubscriptions = <R extends References = NoConfig>(client: ClientBase) => {
@@ -191,6 +199,7 @@ export const createSubscriptions = <R extends References = NoConfig>(client: Cli
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {SubscriptionsCreate409Error} Conflict
    * @throws {HTTPValidationError} Validation Error
    */
@@ -212,6 +221,7 @@ export const createSubscriptions = <R extends References = NoConfig>(client: Cli
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Subscription>(response, "json", {
+      400: InvalidRequestedEnvironment,
       409: SubscriptionsCreate409Error,
       422: HTTPValidationError,
     });
@@ -229,7 +239,9 @@ export const getSubscriptions = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Subscription not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<Subscription> => {
@@ -246,7 +258,9 @@ export const getSubscriptions = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Subscription>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -263,6 +277,7 @@ export const revokeSubscriptions = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {AlreadyCanceledSubscription} This subscription is already revoked.
    * @throws {ResourceNotFound} Subscription not found.
    * @throws {SubscriptionLocked} Subscription is pending an update.
@@ -282,6 +297,7 @@ export const revokeSubscriptions = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Subscription>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: AlreadyCanceledSubscription,
       404: ResourceNotFound,
       409: SubscriptionLocked,
@@ -302,6 +318,7 @@ export const updateSubscriptions = <R extends References = NoConfig>(client: Cli
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {SubscriptionsUpdate402Error} The charge failed, or requires customer authentication that can't be completed off-session.
    * @throws {SubscriptionsUpdate403Error} Subscription is already canceled or will be at the end of the period, is not active, or the organization is not ready to renew subscriptions.
    * @throws {ResourceNotFound} Subscription not found.
@@ -326,6 +343,7 @@ export const updateSubscriptions = <R extends References = NoConfig>(client: Cli
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Subscription>(response, "json", {
+      400: InvalidRequestedEnvironment,
       402: SubscriptionsUpdate402Error,
       403: SubscriptionsUpdate403Error,
       404: ResourceNotFound,

@@ -8,7 +8,7 @@ from polar.kit.repository import (
     RepositorySoftDeletionIDMixin,
     RepositorySoftDeletionMixin,
 )
-from polar.models import CreditNote, Order
+from polar.models import CreditNote, Order, Organization
 
 
 class CreditNoteRepository(
@@ -20,7 +20,9 @@ class CreditNoteRepository(
 
     def get_eager_options(self) -> Options:
         return (
-            joinedload(CreditNote.order).joinedload(Order.organization),
+            joinedload(CreditNote.order)
+            .joinedload(Order.organization)
+            .joinedload(Organization.sandbox_of),
             joinedload(CreditNote.order).joinedload(Order.customer),
             selectinload(CreditNote.items),
             selectinload(CreditNote.refunds),

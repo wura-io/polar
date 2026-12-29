@@ -1056,7 +1056,9 @@ class DeclarativeConfigService:
                     redis,
                     benefits.benefit_create(
                         change.config,
-                        None if is_organization(auth_subject) else organization.id,
+                        None
+                        if is_organization(auth_subject)
+                        else organization.public_id,
                         meter_ids,
                     ),
                     auth_subject,
@@ -1145,7 +1147,9 @@ class DeclarativeConfigService:
                         session,
                         products.product_create(
                             config,
-                            None if is_organization(auth_subject) else organization.id,
+                            None
+                            if is_organization(auth_subject)
+                            else organization.public_id,
                             meter_ids,
                             custom_field_ids if manage_custom_fields else None,
                         ),

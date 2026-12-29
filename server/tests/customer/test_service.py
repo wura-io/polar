@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import pytest
@@ -22,6 +23,7 @@ from polar.models import Customer, Organization, User, UserOrganization
 from polar.models.customer import CustomerType
 from polar.models.member import Member, MemberRole
 from polar.models.webhook_endpoint import CustomerWebhookEventType, WebhookEventType
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
 from polar.redis import Redis
 from polar.version import V2026_04, V2026_10
@@ -1535,6 +1537,33 @@ class TestAnonymize:
 
 @pytest.mark.anyio
 class TestWebhook:
+    async def test_sandbox_state_worker_and_cache_use_public_identity(
+        self,
+        mocker: MockerFixture,
+        session: AsyncSession,
+        redis: Redis,
+        save_fixture: SaveFixture,
+        organization: Organization,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        customer = await create_customer(save_fixture, organization=sandbox)
+        mocker.patch("polar.customer.service.enqueue_job")
+        publish = mocker.patch("polar.webhook.service.publish_webhook_event")
+        await customer_service.state_changed(session, redis, customer)
+        state = await customer_service.get_state(session, redis, customer)
+        assert state.organization_id == organization.id
+        await customer_service.webhook(
+            session, redis, WebhookEventType.customer_state_changed, customer
+        )
+        (call,) = publish.await_args_list
+        assert call.kwargs["organization_id"] == sandbox.id
+        payload = json.loads(call.kwargs["payload"])
+        assert payload["data"]["organization_id"] == str(organization.id)
+        assert payload["environment"] == "sandbox"
+
     @pytest.mark.parametrize(
         "event_type",
         [
@@ -1575,6 +1604,39 @@ class TestWebhook:
 
 @pytest.mark.anyio
 class TestGetEmailRecipients:
+    async def test_internal_sandbox_uses_principal_members_only(
+        self,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        organization: Organization,
+        user: User,
+        user_organization: UserOrganization,
+        customer: Customer,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        outsider = await create_customer(
+            save_fixture,
+            organization=sandbox,
+            email=customer.email,
+            stripe_customer_id=None,
+        )
+        member = await create_customer(
+            save_fixture,
+            organization=sandbox,
+            email=user.email,
+            stripe_customer_id=None,
+        )
+        assert await customer_service.get_email_recipients(session, outsider) == []
+        assert await customer_service.get_email_recipients(session, member) == [
+            user.email
+        ]
+        assert await customer_service.get_email_recipients(session, customer) == [
+            customer.email
+        ]
+
     async def test_individual_customer(
         self,
         session: AsyncSession,

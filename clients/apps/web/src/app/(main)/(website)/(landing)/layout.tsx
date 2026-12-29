@@ -1,3 +1,4 @@
+import { CONFIG } from '@/utils/config'
 import { HomepageAgentSignupHint } from '@/components/Auth/AgentSignupHint'
 import { PropsWithChildren } from 'react'
 import LandingLayout from '../../../../components/Landing/LandingLayout'
@@ -10,22 +11,16 @@ const jsonLd = {
   '@graph': [
     {
       '@type': 'Organization',
-      '@id': 'https://polar.sh/#organization',
+      '@id': `${CONFIG.FRONTEND_BASE_URL}/#organization`,
       name: 'Polar',
-      url: 'https://polar.sh/',
+      url: `${CONFIG.FRONTEND_BASE_URL}/`,
       logo: {
         '@type': 'ImageObject',
-        url: 'https://polar.sh/assets/brand/app-icon.png',
+        url: `${CONFIG.FRONTEND_BASE_URL}/assets/brand/app-icon.png`,
       },
       description:
         'Polar orchestrates direct payments, subscriptions and usage-based billing for software companies.',
       sameAs: ['https://github.com/polarsource', 'https://x.com/polar_sh'],
-      contactPoint: {
-        '@type': 'ContactPoint',
-        contactType: 'customer support',
-        email: 'support@polar.sh',
-        url: 'https://polar.sh/docs/support',
-      },
       address: {
         '@type': 'PostalAddress',
         streetAddress: '548 Market Street PMB 61301',
@@ -37,11 +32,11 @@ const jsonLd = {
     },
     {
       '@type': 'WebSite',
-      '@id': 'https://polar.sh/#website',
+      '@id': `${CONFIG.FRONTEND_BASE_URL}/#website`,
       name: 'Polar',
-      url: 'https://polar.sh/',
+      url: `${CONFIG.FRONTEND_BASE_URL}/`,
       publisher: {
-        '@id': 'https://polar.sh/#organization',
+        '@id': `${CONFIG.FRONTEND_BASE_URL}/#organization`,
       },
     },
   ],

@@ -15,6 +15,7 @@ from starlette.requests import Request
 from starlette.types import Message, Receive, Scope, Send
 
 from polar.auth.exceptions import (
+    InvalidRequestedEnvironment,
     InvalidRequestedOrganization,
     RequestedOrganizationNotAccessible,
 )
@@ -734,6 +735,25 @@ async def test_oauth2_client_id_on_request_span(
     attributes = exporter.exported_spans_as_dict()[-1]["attributes"]
     assert attributes["oauth2_client_id"] == token.client_id
     assert access_token not in str(attributes)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "values",
+    [
+        [b""],
+        [b"test"],
+        [b"production,sandbox"],
+        [b"sandbox", b"sandbox"],
+        [b"production", b"sandbox"],
+    ],
+)
+async def test_reject_ambiguous_environment(
+    session: AsyncSession, values: list[bytes]
+) -> None:
+    request = _request([(b"polar-environment", value) for value in values], None)
+    with pytest.raises(InvalidRequestedEnvironment):
+        await get_auth_subject(request, session)
 
 
 @pytest.mark.anyio

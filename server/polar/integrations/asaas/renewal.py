@@ -9,7 +9,7 @@ from polar.config import settings
 from polar.enums import PaymentProcessor
 from polar.exceptions import NotPermitted, PolarTaskError
 from polar.kit.utils import utc_now
-from polar.models import Order, Payment, Subscription
+from polar.models import Checkout, Order, Organization, Payment, Subscription
 from polar.models.checkout import CheckoutStatus
 from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.models.payment import PaymentStatus, PaymentTrigger
@@ -345,7 +345,10 @@ async def process_renewal(
         attempt.order_id,
         options=(
             *orders.get_eager_options(),
-            joinedload(Order.subscription).joinedload(Subscription.checkout),
+            joinedload(Order.subscription)
+            .joinedload(Subscription.checkout)
+            .joinedload(Checkout.organization)
+            .load_only(Organization.sandbox_of_id),
         ),
         for_update=True,
     )

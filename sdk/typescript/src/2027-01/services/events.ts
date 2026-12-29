@@ -13,7 +13,13 @@ import type {
   MetadataQuery,
 } from "../models";
 
-import { HTTPValidationError, NotPermitted, ResourceNotFound } from "../errors";
+import {
+  HTTPValidationError,
+  InvalidRequestedEnvironment,
+  NotPermitted,
+  ResourceNotFound,
+  SandboxUnavailable,
+} from "../errors";
 
 export const listEvents = (client: ClientBase) => {
   /**
@@ -27,6 +33,8 @@ export const listEvents = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -75,6 +83,8 @@ export const listEvents = (client: ClientBase) => {
       response,
       "json",
       {
+        400: InvalidRequestedEnvironment,
+        409: SandboxUnavailable,
         422: HTTPValidationError,
       },
     );
@@ -92,6 +102,8 @@ export const listNamesEvents = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -127,6 +139,8 @@ export const listNamesEvents = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceEventName>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -142,6 +156,8 @@ export const listNamesEvents = (client: ClientBase) => {
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListNamesEvents = (client: ClientBase) => {
@@ -187,7 +203,9 @@ export const getEvents = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} Event not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<Event> => {
@@ -204,7 +222,9 @@ export const getEvents = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Event>(response, "json", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -213,15 +233,15 @@ export const ingestEvents = (client: ClientBase) => {
   /**
    * Ingest batch of events.
    *
-   * **Scopes**: `events:write`
-   *
    * @param body - Request body
    * @param requestOptions - Request options
    * @returns {EventsIngestResponse}
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {NotPermitted} Forbidden
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -233,7 +253,9 @@ export const ingestEvents = (client: ClientBase) => {
     const request = client.buildRequest("POST", "/v1/events/ingest", pathParams, queryParams, body);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<EventsIngestResponse>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: NotPermitted,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

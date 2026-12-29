@@ -5,6 +5,7 @@ import typing
 
 from polar_sdk.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -13,8 +14,10 @@ from polar_sdk.v2027_01.errors import (
     CustomerMeterCreditNotReversible,
     CustomerMetersCredits409Error,
     HTTPValidationError,
+    InvalidRequestedEnvironment,
     NotPermitted,
     ResourceNotFound,
+    SandboxUnavailable,
 )
 from polar_sdk.v2027_01.inputs import (
     CustomerMeterCreditsExternalIDCreate,
@@ -44,6 +47,7 @@ class CustomerMetersSync(SyncServiceBase):
         sorting: builtins.list[CustomerMeterSortProperty] | None = ["-modified_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceCustomerMeter:
         """
         List customer meters.
@@ -61,9 +65,12 @@ class CustomerMetersSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -85,9 +92,12 @@ class CustomerMetersSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourceCustomerMeter, method_errors)
@@ -105,6 +115,7 @@ class CustomerMetersSync(SyncServiceBase):
         sorting: builtins.list[CustomerMeterSortProperty] | None = ["-modified_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[CustomerMeter, None, None]:
         """
         List customer meters.
@@ -122,12 +133,15 @@ class CustomerMetersSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             A generator that yields items of type CustomerMeter.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -145,6 +159,7 @@ class CustomerMetersSync(SyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -157,6 +172,7 @@ class CustomerMetersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerMeter:
         """
         Get a customer meter by ID.
@@ -167,10 +183,13 @@ class CustomerMetersSync(SyncServiceBase):
             id: The customer meter ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer meter not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -185,10 +204,13 @@ class CustomerMetersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerMeter, method_errors)
@@ -199,6 +221,7 @@ class CustomerMetersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerMeterCreditsIDCreate],
     ) -> MeterCreditEvent: ...
 
@@ -208,6 +231,7 @@ class CustomerMetersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerMeterCreditsExternalIDCreate],
     ) -> MeterCreditEvent: ...
 
@@ -216,6 +240,7 @@ class CustomerMetersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> MeterCreditEvent:
         """
@@ -230,10 +255,12 @@ class CustomerMetersSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             NotPermitted: You don't have permission to manage customers.
             CustomerMetersCredits409Error: The external_id is already used by a different event, or the external customer ID matches customers in several accessible organizations.
             HTTPValidationError: Validation Error
@@ -248,10 +275,12 @@ class CustomerMetersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: NotPermitted,
             409: CustomerMetersCredits409Error,
             422: HTTPValidationError,
@@ -264,6 +293,7 @@ class CustomerMetersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> MeterCreditEvent:
         """
         Reverse a manual credit, removing the units the customer hasn't used yet.
@@ -278,9 +308,11 @@ class CustomerMetersSync(SyncServiceBase):
             id: The ID of the `meter.credited` event returned when the credit was granted.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             NotPermitted: You don't have permission to manage customers.
             ResourceNotFound: Manual credit not found.
             CustomerMeterCreditNotReversible: The credit can't be reversed, or the customer meter is being updated: retry shortly.
@@ -298,9 +330,11 @@ class CustomerMetersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: NotPermitted,
             404: ResourceNotFound,
             409: CustomerMeterCreditNotReversible,
@@ -323,6 +357,7 @@ class CustomerMetersAsync(AsyncServiceBase):
         sorting: builtins.list[CustomerMeterSortProperty] | None = ["-modified_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceCustomerMeter:
         """
         List customer meters.
@@ -340,9 +375,12 @@ class CustomerMetersAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -364,9 +402,12 @@ class CustomerMetersAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourceCustomerMeter, method_errors)
@@ -384,6 +425,7 @@ class CustomerMetersAsync(AsyncServiceBase):
         sorting: builtins.list[CustomerMeterSortProperty] | None = ["-modified_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[CustomerMeter, None]:
         """
         List customer meters.
@@ -401,12 +443,15 @@ class CustomerMetersAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             An async generator that yields items of type CustomerMeter.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -424,6 +469,7 @@ class CustomerMetersAsync(AsyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -437,6 +483,7 @@ class CustomerMetersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerMeter:
         """
         Get a customer meter by ID.
@@ -447,10 +494,13 @@ class CustomerMetersAsync(AsyncServiceBase):
             id: The customer meter ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer meter not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -465,10 +515,13 @@ class CustomerMetersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerMeter, method_errors)
@@ -479,6 +532,7 @@ class CustomerMetersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerMeterCreditsIDCreate],
     ) -> MeterCreditEvent: ...
 
@@ -488,6 +542,7 @@ class CustomerMetersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerMeterCreditsExternalIDCreate],
     ) -> MeterCreditEvent: ...
 
@@ -496,6 +551,7 @@ class CustomerMetersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> MeterCreditEvent:
         """
@@ -510,10 +566,12 @@ class CustomerMetersAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             NotPermitted: You don't have permission to manage customers.
             CustomerMetersCredits409Error: The external_id is already used by a different event, or the external customer ID matches customers in several accessible organizations.
             HTTPValidationError: Validation Error
@@ -528,10 +586,12 @@ class CustomerMetersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: NotPermitted,
             409: CustomerMetersCredits409Error,
             422: HTTPValidationError,
@@ -544,6 +604,7 @@ class CustomerMetersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> MeterCreditEvent:
         """
         Reverse a manual credit, removing the units the customer hasn't used yet.
@@ -558,9 +619,11 @@ class CustomerMetersAsync(AsyncServiceBase):
             id: The ID of the `meter.credited` event returned when the credit was granted.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             NotPermitted: You don't have permission to manage customers.
             ResourceNotFound: Manual credit not found.
             CustomerMeterCreditNotReversible: The credit can't be reversed, or the customer meter is being updated: retry shortly.
@@ -578,9 +641,11 @@ class CustomerMetersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: NotPermitted,
             404: ResourceNotFound,
             409: CustomerMeterCreditNotReversible,

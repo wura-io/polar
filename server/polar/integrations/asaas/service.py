@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import SecretStr
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 
 from polar.checkout.repository import CheckoutRepository
 from polar.config import settings
@@ -16,11 +17,12 @@ from polar.integrations.abacatepay.repository import (
     ConnectionRepository as AbacatePayConnectionRepository,
 )
 from polar.integrations.mercadopago.repository import ConnectionRepository
-from polar.integrations.mercadopago.service import describe as describe_mercadopago
 from polar.kit.crypto import generate_token
 from polar.models import (
+    AbacatePayConnection,
     AsaasConnection,
     Checkout,
+    MercadoPagoConnection,
     Order,
     Organization,
     Payment,
@@ -34,9 +36,16 @@ from polar.models.organization import OrganizationStatus
 from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncReadSession, AsyncSession
 
+from .card import SandboxAccountKey
 from .client import verify_account
 from .repository import AsaasConnectionRepository
-from .schemas import AsaasNotification, PaymentProviderSettings, PaymentProviderUpdate
+from .schemas import (
+    AsaasNotification,
+    PaymentProviderOverview,
+    PaymentProviderSelection,
+    PaymentProviderSettings,
+    PaymentProviderUpdate,
+)
 
 SUBSCRIPTION_INVOICE_REASONS = {
     OrderBillingReasonInternal.subscription_cycle,
@@ -61,33 +70,112 @@ class AsaasConnectionService:
             return AsaasEnvironment.production
         return AsaasEnvironment.sandbox
 
-    def describe(self, account_id: UUID | None) -> PaymentProviderSettings:
+    async def environment_for(
+        self, session: AsyncReadSession, organization_id: UUID
+    ) -> AsaasEnvironment:
+        if not settings.is_production():
+            return AsaasEnvironment.sandbox
+        parent_id = await OrganizationRepository.from_session(
+            session
+        ).get_sandbox_parent_id(organization_id)
+        return (
+            AsaasEnvironment.sandbox
+            if parent_id is not None
+            else AsaasEnvironment.production
+        )
+
+    def describe(
+        self, account_id: UUID | None, environment: AsaasEnvironment
+    ) -> PaymentProviderSettings:
         return PaymentProviderSettings(
             processor=PaymentProcessor.asaas if account_id else None,
-            environment=self.environment,
+            environment=environment,
             account_suffix=str(account_id)[-6:] if account_id else None,
         )
 
     async def get_settings(
         self, session: AsyncReadSession, organization_id: UUID
-    ) -> PaymentProviderSettings:
-        abacate = await AbacatePayConnectionRepository.from_session(session).active(
-            organization_id
+    ) -> PaymentProviderOverview:
+        repository = OrganizationRepository.from_session(session)
+        organization = await repository.get_operational_by_id(organization_id)
+        if organization is None:
+            raise ResourceNotFound()
+        environment = (
+            AsaasEnvironment.production
+            if organization.live_payments
+            else AsaasEnvironment.sandbox
         )
-        if abacate:
-            return PaymentProviderSettings(
-                processor=PaymentProcessor.abacatepay,
-                environment=self.environment,
-                account_suffix=abacate.store_id[-6:],
-            )
+        active = await repository.payment_connections(organization)
+        default = self._default(organization, active)
+        return PaymentProviderOverview(
+            processor=default,
+            account_suffix=active[default][1] if default is not None else None,
+            environment=environment,
+            connections=[
+                PaymentProviderSettings(
+                    processor=processor, environment=environment, account_suffix=suffix
+                )
+                for processor, (_, suffix) in sorted(active.items())
+            ],
+        )
 
-        mp = await ConnectionRepository.from_session(session).active(organization_id)
-        if mp:
-            return describe_mercadopago(mp.seller_id)
-        active = await AsaasConnectionRepository.from_session(session).get_active(
-            organization_id, self.environment
+    def _default(
+        self,
+        organization: Organization,
+        active: dict[PaymentProcessor, tuple[UUID, str]],
+    ) -> PaymentProcessor | None:
+        default = organization.default_payment_processor
+        if default is None and len(active) == 1:
+            return next(iter(active))
+        return default if default in active else None
+
+    async def select(
+        self,
+        session: AsyncSession,
+        organization_id: UUID,
+        data: PaymentProviderSelection,
+    ) -> PaymentProviderOverview:
+        repository = OrganizationRepository.from_session(session)
+        organization = await repository.get_operational_by_id(
+            organization_id, for_update=True
         )
-        return self.describe(active.account_id if active else None)
+        if organization is None:
+            raise ResourceNotFound()
+        active = await repository.payment_connections(organization)
+        if data.processor not in active:
+            raise BadRequest("Payment provider is not connected.")
+        if data.action == "default":
+            organization.default_payment_processor = data.processor
+        else:
+            if self._default(organization, active) == data.processor:
+                if len(active) > 1:
+                    raise BadRequest(
+                        "Select another default before disconnecting this provider."
+                    )
+                organization.default_payment_processor = None
+            connection: (
+                AsaasConnection | MercadoPagoConnection | AbacatePayConnection | None
+            )
+            if data.processor == PaymentProcessor.asaas:
+                connection = await AsaasConnectionRepository.from_session(
+                    session
+                ).get_active(
+                    organization_id,
+                    await self.environment_for(session, organization_id),
+                )
+            elif data.processor == PaymentProcessor.mercadopago:
+                connection = await ConnectionRepository.from_session(session).active(
+                    organization_id
+                )
+            else:
+                connection = await AbacatePayConnectionRepository.from_session(
+                    session
+                ).active(organization_id)
+            if connection is None:
+                raise ConnectionConflict()
+            connection.enabled = False
+        await session.flush()
+        return await self.get_settings(session, organization_id)
 
     async def test(
         self,
@@ -95,17 +183,18 @@ class AsaasConnectionService:
         organization_id: UUID,
         api_key: SecretStr | None,
     ) -> PaymentProviderSettings:
+        environment = await self.environment_for(session, organization_id)
         active = await AsaasConnectionRepository.from_session(session).get_active(
-            organization_id, self.environment
+            organization_id, environment
         )
         if api_key is None:
             if active is None:
                 raise BadRequest("Enter an Asaas API key.")
             api_key = SecretStr(await active.get_api_key())
-        account_id = await verify_account(api_key, self.environment)
+        account_id = await verify_account(api_key, environment)
         if active and active.account_id != account_id:
             raise ConnectionConflict()
-        return self.describe(account_id)
+        return self.describe(account_id, environment)
 
     async def update(
         self,
@@ -114,6 +203,7 @@ class AsaasConnectionService:
         data: PaymentProviderUpdate,
     ) -> PaymentProviderSettings:
         key = data.api_key
+        environment = await self.environment_for(session, organization.id)
         if data.processor == PaymentProcessor.mercadopago:
             raise BadRequest("Use the Mercado Pago connection endpoint.")
         secret = data.webhook_secret
@@ -132,47 +222,42 @@ class AsaasConnectionService:
                     "Use a separate webhook token of 32 to 255 printable ASCII characters without spaces."
                 )
         if data.processor == PaymentProcessor.asaas:
-            if self.environment != AsaasEnvironment.sandbox:
+            if environment != AsaasEnvironment.sandbox:
                 raise BadRequest("Asaas card processing is only available in sandbox.")
             if key is None:
                 raise BadRequest("Enter an Asaas API key.")
-            account_id = await verify_account(key, self.environment)
+            account_id = await verify_account(key, environment)
         elif key is not None or secret is not None:
             raise BadRequest("Do not send credentials when disconnecting Asaas.")
 
-        locked = await OrganizationRepository.from_session(session).get_by_id(
+        organizations = OrganizationRepository.from_session(session)
+        locked = await organizations.get_operational_by_id(
             organization.id, for_update=True
         )
         if locked is None:
             raise ResourceNotFound()
-        mp = await ConnectionRepository.from_session(session).active(organization.id)
-        if mp:
-            if key is not None:
-                raise ConnectionConflict()
-            mp.enabled = False
-        repo = AsaasConnectionRepository.from_session(session)
-        abacate = await AbacatePayConnectionRepository.from_session(session).active(
-            organization.id
-        )
-        if abacate:
-            if key is not None:
-                raise BadRequest("Disable AbacatePay before switching to Asaas.")
-            abacate.enabled = False
-            await session.flush()
-        active = await repo.get_active(organization.id, self.environment)
         if key is None:
-            if active:
-                await repo.update(active, update_dict={"enabled": False}, flush=True)
-            return self.describe(None)
+            current = await self.get_settings(session, locked.id)
+            if current.processor is not None:
+                await self.select(
+                    session,
+                    locked.id,
+                    PaymentProviderSelection.model_validate(
+                        {"processor": current.processor, "action": "disconnect"}
+                    ),
+                )
+            return self.describe(None, environment)
 
+        repo = AsaasConnectionRepository.from_session(session)
+        active = await repo.get_active(organization.id, environment)
         if active and active.account_id != account_id:
             raise ConnectionConflict()
-        connection = active or await repo.get_by_account(self.environment, account_id)
+        connection = active or await repo.get_by_account(environment, account_id)
         if connection is None:
             connection = AsaasConnection(
                 id=AsaasConnection.generate_id(),
                 organization=locked,
-                environment=self.environment,
+                environment=environment,
                 account_id=account_id,
             )
             await connection.set_webhook_secret(
@@ -182,6 +267,7 @@ class AsaasConnectionService:
             raise ConnectionConflict()
         elif secret is not None:
             await connection.set_webhook_secret(secret.get_secret_value())
+        await organizations.preserve_payment_default(locked, PaymentProcessor.asaas)
         await connection.set_api_key(key.get_secret_value())
         connection.enabled = True
         if (
@@ -194,15 +280,19 @@ class AsaasConnectionService:
             await repo.create(connection, flush=True)
         except IntegrityError:
             raise ConnectionConflict() from None
-        return self.describe(account_id)
+        return self.describe(account_id, environment)
 
     async def receive_webhook(
         self, session: AsyncSession, notification: AsaasNotification, token: str
     ) -> None:
         connection = await AsaasConnectionRepository.from_session(
             session
-        ).get_by_account(self.environment, notification.account.id)
-        if connection is None or self.environment != AsaasEnvironment.sandbox:
+        ).get_by_account(AsaasEnvironment.sandbox, notification.account.id)
+        if (
+            connection is None
+            or await self.environment_for(session, connection.organization_id)
+            != AsaasEnvironment.sandbox
+        ):
             raise NotPermitted()
         expected = await connection.webhook_secret_encrypted.decrypt(
             id=str(connection.id)
@@ -243,26 +333,30 @@ class AsaasConnectionService:
         )
 
     async def resolve_checkout(
-        self, session: AsyncReadSession, organization_id: UUID, currency: str
+        self,
+        session: AsyncReadSession,
+        organization_id: UUID,
+        currency: str,
+        *,
+        requested: PaymentProcessor | None = None,
     ) -> tuple[PaymentProcessor | Literal["unconfigured"], UUID | None]:
         if currency != "brl":
+            if requested is not None:
+                raise BadRequest("The requested payment provider requires BRL.")
             return "unconfigured", None
-        abacate = await AbacatePayConnectionRepository.from_session(session).active(
-            organization_id
-        )
-        if abacate:
-            return PaymentProcessor.abacatepay, abacate.id
-        mp = await ConnectionRepository.from_session(session).active(organization_id)
-        if mp:
-            return PaymentProcessor.mercadopago, mp.id
-        connection = await AsaasConnectionRepository.from_session(session).get_active(
-            organization_id, self.environment
-        )
-        if connection is None:
+        repository = OrganizationRepository.from_session(session)
+        organization = await repository.get_operational_by_id(organization_id)
+        if organization is None:
+            raise ResourceNotFound()
+        active = await repository.payment_connections(organization)
+        processor = requested or self._default(organization, active)
+        if processor is None:
             return "unconfigured", None
-        if self.environment != AsaasEnvironment.sandbox:
+        if processor not in active:
+            raise BadRequest("The requested payment provider is unavailable.")
+        if processor == PaymentProcessor.asaas and organization.live_payments:
             raise BadRequest("Asaas card processing is only available in sandbox.")
-        return PaymentProcessor.asaas, connection.id
+        return processor, active[processor][0]
 
     async def get_subscription_origin(
         self, session: AsyncReadSession, subscription: Subscription
@@ -270,7 +364,11 @@ class AsaasConnectionService:
         if subscription.currency != "brl" or subscription.checkout_id is None:
             return None
         origin = await CheckoutRepository.from_session(session).get_by_id(
-            subscription.checkout_id, include_deleted=True
+            subscription.checkout_id,
+            include_deleted=True,
+            options=(
+                joinedload(Checkout.organization).load_only(Organization.sandbox_of_id),
+            ),
         )
         if origin is None or origin.payment_processor not in (
             PaymentProcessor.asaas,
@@ -298,8 +396,9 @@ class AsaasConnectionService:
         self, session: AsyncReadSession, order: Order, payment: Payment
     ) -> Checkout | None:
         if (
-            self.environment != AsaasEnvironment.sandbox
-            or payment.processor != PaymentProcessor.asaas
+            payment.processor != PaymentProcessor.asaas
+            or await self.environment_for(session, order.organization_id)
+            != AsaasEnvironment.sandbox
             or not payment.is_succeeded
             or payment.method != "card"
             or payment.order_id != order.id
@@ -353,15 +452,20 @@ class AsaasConnectionService:
     ) -> SecretStr:
         if checkout.asaas_connection_id is None:
             raise BadRequest("Missing Asaas connection. Start a new checkout.")
+        environment = await self.environment_for(session, checkout.organization_id)
+        if environment != AsaasEnvironment.sandbox:
+            raise BadRequest("Asaas card processing is only available in sandbox.")
         connection = await AsaasConnectionRepository.from_session(
             session
         ).get_for_checkout(
-            checkout.organization_id, checkout.asaas_connection_id, self.environment
+            checkout.organization_id, checkout.asaas_connection_id, environment
         )
         # Disabled accounts may still have charges awaiting verification.
         if connection is None or not (connection.enabled or reconcile):
             raise BadRequest("Asaas connection disabled. Start a new checkout.")
-        return SecretStr(await connection.get_api_key())
+        return SandboxAccountKey(
+            connection.organization_id, await connection.get_api_key()
+        )
 
 
 asaas_connection = AsaasConnectionService()

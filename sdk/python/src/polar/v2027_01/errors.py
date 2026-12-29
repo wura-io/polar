@@ -49,6 +49,9 @@ from polar.v2027_01.outputs import (
 from polar.v2027_01.outputs import HTTPValidationError as HTTPValidationErrorModel
 from polar.v2027_01.outputs import InactiveSubscription as InactiveSubscriptionModel
 from polar.v2027_01.outputs import (
+    InvalidRequestedEnvironment as InvalidRequestedEnvironmentModel,
+)
+from polar.v2027_01.outputs import (
     ManualRetryLimitExceeded as ManualRetryLimitExceededModel,
 )
 from polar.v2027_01.outputs import (
@@ -100,6 +103,7 @@ from polar.v2027_01.outputs import RefundedAlready as RefundedAlreadyModel
 from polar.v2027_01.outputs import RefundPendingCreation as RefundPendingCreationModel
 from polar.v2027_01.outputs import ResourceNotFound as ResourceNotFoundModel
 from polar.v2027_01.outputs import RotateNotPermitted as RotateNotPermittedModel
+from polar.v2027_01.outputs import SandboxUnavailable as SandboxUnavailableModel
 from polar.v2027_01.outputs import (
     SSOEnforcementRequiresConnection as SSOEnforcementRequiresConnectionModel,
 )
@@ -121,6 +125,26 @@ from polar.v2027_01.outputs import (
 from polar.v2027_01.outputs import (
     UpdateSubscriptionUnitsNotAllowed as UpdateSubscriptionUnitsNotAllowedModel,
 )
+
+
+class InvalidRequestedEnvironment(PolarClientError):
+    error_type = InvalidRequestedEnvironmentModel
+    error: InvalidRequestedEnvironmentModel
+
+    def __init__(
+        self, status_code: int, error: InvalidRequestedEnvironmentModel
+    ) -> None:
+        self.error = error
+        super().__init__(status_code, error)
+
+
+class SandboxUnavailable(PolarClientError):
+    error_type = SandboxUnavailableModel
+    error: SandboxUnavailableModel
+
+    def __init__(self, status_code: int, error: SandboxUnavailableModel) -> None:
+        self.error = error
+        super().__init__(status_code, error)
 
 
 class HTTPValidationError(PolarClientError):

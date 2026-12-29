@@ -5,6 +5,7 @@ from typing import Annotated, Any, Self
 
 from pydantic import UUID4, Field, computed_field
 
+from polar.auth.environment import PublicOrganizationID
 from polar.kit.schemas import IDSchema, Schema, StripValidator
 from polar.kit.utils import human_readable_size
 from polar.organization.schemas import OrganizationID
@@ -44,7 +45,7 @@ class S3FileCreate(Schema):
 
 
 class S3File(IDSchema, validate_assignment=True):
-    organization_id: UUID4
+    organization_id: PublicOrganizationID[UUID4]
 
     name: str
     path: str

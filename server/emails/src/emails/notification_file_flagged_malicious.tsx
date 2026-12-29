@@ -1,6 +1,5 @@
 import {
   Button,
-  EmailLink,
   Footer,
   Heading,
   List,
@@ -9,9 +8,6 @@ import {
 } from '../components/foundation'
 import InfoBox from '../components/InfoBox'
 import type { schemas } from '../types'
-
-const FLAGGED_FILES_DOCS_URL =
-  'https://polar.sh/docs/features/benefits/file-downloads#flagged-files'
 
 export function NotificationFileFlaggedMalicious({
   file_name,
@@ -48,10 +44,6 @@ export function NotificationFileFlaggedMalicious({
           If you believe it is a false positive, contact our support team.
         </List.Item>
       </List>
-      <Text>
-        Read more in our{' '}
-        <EmailLink href={FLAGGED_FILES_DOCS_URL}>documentation</EmailLink>.
-      </Text>
       {benefits_url && <Button href={benefits_url}>View benefits</Button>}
       <Footer email={null} />
     </WrapperPolar>

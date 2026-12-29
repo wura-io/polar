@@ -1,6 +1,7 @@
 import { DateRange } from '@/components/Metrics/DateRangePicker'
 import { toast } from '@/components/Toast/use-toast'
 import { getServerURL } from '@/utils/api'
+import { dashboardHeaders } from '@/utils/dashboardEnvironment'
 import { API_VERSION } from '@polar-sh/client'
 import { ExportColumnConfig, ExportColumnGroup } from './ExportColumns'
 
@@ -68,7 +69,7 @@ export function downloadCsvExport<T extends string>(
 export async function downloadExport(url: URL, filename: string) {
   const response = await fetch(url, {
     credentials: 'include',
-    headers: { 'Polar-Version': API_VERSION },
+    headers: { 'Polar-Version': API_VERSION, ...dashboardHeaders() },
   }).catch(() => null)
   const blob = response?.ok ? await response.blob().catch(() => null) : null
   if (!response || !blob) {

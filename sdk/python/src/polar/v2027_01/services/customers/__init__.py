@@ -5,6 +5,7 @@ import typing
 
 from polar.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -12,7 +13,9 @@ from polar.base import (
 )
 from polar.v2027_01.errors import (
     HTTPValidationError,
+    InvalidRequestedEnvironment,
     ResourceNotFound,
+    SandboxUnavailable,
 )
 from polar.v2027_01.inputs import (
     CustomerIndividualCreate,
@@ -55,6 +58,7 @@ class CustomersSync(SyncServiceBase):
         metadata: MetadataQuery = None,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceCustomer:
         """
         List customers.
@@ -72,9 +76,12 @@ class CustomersSync(SyncServiceBase):
             metadata: Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -96,9 +103,12 @@ class CustomersSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourceCustomer, method_errors)
@@ -116,6 +126,7 @@ class CustomersSync(SyncServiceBase):
         metadata: MetadataQuery = None,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[Customer, None, None]:
         """
         List customers.
@@ -133,12 +144,15 @@ class CustomersSync(SyncServiceBase):
             metadata: Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             A generator that yields items of type Customer.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -156,6 +170,7 @@ class CustomersSync(SyncServiceBase):
                 metadata=metadata,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -168,6 +183,7 @@ class CustomersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerIndividualCreate],
     ) -> Customer: ...
 
@@ -177,6 +193,7 @@ class CustomersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerTeamCreate],
     ) -> Customer: ...
 
@@ -185,6 +202,7 @@ class CustomersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> Customer:
         """
@@ -197,10 +215,13 @@ class CustomersSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -213,10 +234,13 @@ class CustomersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -227,6 +251,7 @@ class CustomersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Customer:
         """
         Get a customer by ID.
@@ -237,10 +262,13 @@ class CustomersSync(SyncServiceBase):
             id: The customer ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -255,10 +283,13 @@ class CustomersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -270,6 +301,7 @@ class CustomersSync(SyncServiceBase):
         anonymize: bool = False,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> None:
         """
         Delete a customer.
@@ -295,10 +327,13 @@ class CustomersSync(SyncServiceBase):
             anonymize: If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name, clears billing address, and removes OAuth account data.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -315,10 +350,13 @@ class CustomersSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_none(response, method_errors)
@@ -329,6 +367,7 @@ class CustomersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerUpdate],
     ) -> Customer:
         """
@@ -340,11 +379,14 @@ class CustomersSync(SyncServiceBase):
             id: The customer ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -359,11 +401,14 @@ class CustomersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -374,6 +419,7 @@ class CustomersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Customer:
         """
         Get a customer by external ID.
@@ -384,10 +430,13 @@ class CustomersSync(SyncServiceBase):
             external_id: The customer external ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -402,10 +451,13 @@ class CustomersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -417,6 +469,7 @@ class CustomersSync(SyncServiceBase):
         anonymize: bool = False,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> None:
         """
         Delete a customer by external ID.
@@ -432,10 +485,13 @@ class CustomersSync(SyncServiceBase):
             anonymize: If true, also anonymize the customer's personal data for GDPR compliance.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -452,10 +508,13 @@ class CustomersSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_none(response, method_errors)
@@ -466,6 +525,7 @@ class CustomersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerUpdateExternalID],
     ) -> Customer:
         """
@@ -477,11 +537,14 @@ class CustomersSync(SyncServiceBase):
             external_id: The customer external ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -496,11 +559,14 @@ class CustomersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -511,6 +577,7 @@ class CustomersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerState:
         """
         Get a customer state by ID.
@@ -527,10 +594,13 @@ class CustomersSync(SyncServiceBase):
             id: The customer ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -545,10 +615,13 @@ class CustomersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerState, method_errors)
@@ -559,6 +632,7 @@ class CustomersSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerState:
         """
         Get a customer state by external ID.
@@ -575,10 +649,13 @@ class CustomersSync(SyncServiceBase):
             external_id: The customer external ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -593,10 +670,13 @@ class CustomersSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerState, method_errors)
@@ -609,6 +689,7 @@ class CustomersSync(SyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourcePaymentMethod:
         """
         Get saved payment methods of a customer.
@@ -621,10 +702,13 @@ class CustomersSync(SyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -642,10 +726,13 @@ class CustomersSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourcePaymentMethod, method_errors)
@@ -658,6 +745,7 @@ class CustomersSync(SyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[PaymentMethod, None, None]:
         """
         Get saved payment methods of a customer.
@@ -670,13 +758,16 @@ class CustomersSync(SyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             A generator that yields items of type PaymentMethod.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -689,6 +780,7 @@ class CustomersSync(SyncServiceBase):
                 limit=limit,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -703,6 +795,7 @@ class CustomersSync(SyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourcePaymentMethod:
         """
         Get saved payment methods of a customer by external ID.
@@ -715,10 +808,13 @@ class CustomersSync(SyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -736,10 +832,13 @@ class CustomersSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourcePaymentMethod, method_errors)
@@ -752,6 +851,7 @@ class CustomersSync(SyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[PaymentMethod, None, None]:
         """
         Get saved payment methods of a customer by external ID.
@@ -764,13 +864,16 @@ class CustomersSync(SyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             A generator that yields items of type PaymentMethod.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -783,6 +886,7 @@ class CustomersSync(SyncServiceBase):
                 limit=limit,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -810,6 +914,7 @@ class CustomersAsync(AsyncServiceBase):
         metadata: MetadataQuery = None,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceCustomer:
         """
         List customers.
@@ -827,9 +932,12 @@ class CustomersAsync(AsyncServiceBase):
             metadata: Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -851,9 +959,12 @@ class CustomersAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourceCustomer, method_errors)
@@ -871,6 +982,7 @@ class CustomersAsync(AsyncServiceBase):
         metadata: MetadataQuery = None,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[Customer, None]:
         """
         List customers.
@@ -888,12 +1000,15 @@ class CustomersAsync(AsyncServiceBase):
             metadata: Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             An async generator that yields items of type Customer.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -911,6 +1026,7 @@ class CustomersAsync(AsyncServiceBase):
                 metadata=metadata,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -924,6 +1040,7 @@ class CustomersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerIndividualCreate],
     ) -> Customer: ...
 
@@ -933,6 +1050,7 @@ class CustomersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerTeamCreate],
     ) -> Customer: ...
 
@@ -941,6 +1059,7 @@ class CustomersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> Customer:
         """
@@ -953,10 +1072,13 @@ class CustomersAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -969,10 +1091,13 @@ class CustomersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -983,6 +1108,7 @@ class CustomersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Customer:
         """
         Get a customer by ID.
@@ -993,10 +1119,13 @@ class CustomersAsync(AsyncServiceBase):
             id: The customer ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1011,10 +1140,13 @@ class CustomersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -1026,6 +1158,7 @@ class CustomersAsync(AsyncServiceBase):
         anonymize: bool = False,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> None:
         """
         Delete a customer.
@@ -1051,10 +1184,13 @@ class CustomersAsync(AsyncServiceBase):
             anonymize: If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name, clears billing address, and removes OAuth account data.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1071,10 +1207,13 @@ class CustomersAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_none(response, method_errors)
@@ -1085,6 +1224,7 @@ class CustomersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerUpdate],
     ) -> Customer:
         """
@@ -1096,11 +1236,14 @@ class CustomersAsync(AsyncServiceBase):
             id: The customer ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1115,11 +1258,14 @@ class CustomersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -1130,6 +1276,7 @@ class CustomersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Customer:
         """
         Get a customer by external ID.
@@ -1140,10 +1287,13 @@ class CustomersAsync(AsyncServiceBase):
             external_id: The customer external ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1158,10 +1308,13 @@ class CustomersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -1173,6 +1326,7 @@ class CustomersAsync(AsyncServiceBase):
         anonymize: bool = False,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> None:
         """
         Delete a customer by external ID.
@@ -1188,10 +1342,13 @@ class CustomersAsync(AsyncServiceBase):
             anonymize: If true, also anonymize the customer's personal data for GDPR compliance.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1208,10 +1365,13 @@ class CustomersAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_none(response, method_errors)
@@ -1222,6 +1382,7 @@ class CustomersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerUpdateExternalID],
     ) -> Customer:
         """
@@ -1233,11 +1394,14 @@ class CustomersAsync(AsyncServiceBase):
             external_id: The customer external ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1252,11 +1416,14 @@ class CustomersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Customer, method_errors)
@@ -1267,6 +1434,7 @@ class CustomersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerState:
         """
         Get a customer state by ID.
@@ -1283,10 +1451,13 @@ class CustomersAsync(AsyncServiceBase):
             id: The customer ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1301,10 +1472,13 @@ class CustomersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerState, method_errors)
@@ -1315,6 +1489,7 @@ class CustomersAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> CustomerState:
         """
         Get a customer state by external ID.
@@ -1331,10 +1506,13 @@ class CustomersAsync(AsyncServiceBase):
             external_id: The customer external ID.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1349,10 +1527,13 @@ class CustomersAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, CustomerState, method_errors)
@@ -1365,6 +1546,7 @@ class CustomersAsync(AsyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourcePaymentMethod:
         """
         Get saved payment methods of a customer.
@@ -1377,10 +1559,13 @@ class CustomersAsync(AsyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1398,10 +1583,13 @@ class CustomersAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourcePaymentMethod, method_errors)
@@ -1414,6 +1602,7 @@ class CustomersAsync(AsyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[PaymentMethod, None]:
         """
         Get saved payment methods of a customer.
@@ -1426,13 +1615,16 @@ class CustomersAsync(AsyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             An async generator that yields items of type PaymentMethod.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1445,6 +1637,7 @@ class CustomersAsync(AsyncServiceBase):
                 limit=limit,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -1460,6 +1653,7 @@ class CustomersAsync(AsyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourcePaymentMethod:
         """
         Get saved payment methods of a customer by external ID.
@@ -1472,10 +1666,13 @@ class CustomersAsync(AsyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1493,10 +1690,13 @@ class CustomersAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, ListResourcePaymentMethod, method_errors)
@@ -1509,6 +1709,7 @@ class CustomersAsync(AsyncServiceBase):
         limit: int = 10,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[PaymentMethod, None]:
         """
         Get saved payment methods of a customer by external ID.
@@ -1521,13 +1722,16 @@ class CustomersAsync(AsyncServiceBase):
             limit: Size of a page, defaults to 10. Maximum is 100.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
             An async generator that yields items of type PaymentMethod.
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Customer not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -1540,6 +1744,7 @@ class CustomersAsync(AsyncServiceBase):
                 limit=limit,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item

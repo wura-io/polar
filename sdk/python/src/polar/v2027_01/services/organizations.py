@@ -5,6 +5,7 @@ import typing
 
 from polar.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -13,11 +14,13 @@ from polar.v2027_01.errors import (
     AmbiguousExternalOrganizationID,
     CannotCreateOrganizationError,
     HTTPValidationError,
+    InvalidRequestedEnvironment,
     OrganizationsUpdate403Error,
     OrganizationsUpdate409Error,
     OrganizationsUpdateExternal403Error,
     OrganizationsUpdateExternal409Error,
     ResourceNotFound,
+    SandboxUnavailable,
 )
 from polar.v2027_01.inputs import (
     OrganizationCreate,
@@ -45,6 +48,7 @@ class OrganizationsSync(SyncServiceBase):
         sorting: builtins.list[OrganizationSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceOrganization:
         """
         List organizations.
@@ -59,6 +63,7 @@ class OrganizationsSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -80,6 +85,7 @@ class OrganizationsSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -97,6 +103,7 @@ class OrganizationsSync(SyncServiceBase):
         sorting: builtins.list[OrganizationSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.Generator[Organization, None, None]:
         """
         List organizations.
@@ -111,6 +118,7 @@ class OrganizationsSync(SyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -131,6 +139,7 @@ class OrganizationsSync(SyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             yield from response.items
             if page >= response.pagination.max_page:
@@ -142,6 +151,7 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationCreate],
     ) -> Organization:
         """
@@ -152,6 +162,7 @@ class OrganizationsSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -169,6 +180,7 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -184,20 +196,22 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Organization:
         """
         Get an organization by ID.
-
-        **Scopes**: `organizations:read` `organizations:write`
 
         Args:
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Organization not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -212,10 +226,13 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Organization, method_errors)
@@ -226,21 +243,22 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationUpdate],
     ) -> Organization:
         """
         Update an organization.
 
-        **Scopes**: `organizations:write`
-
         Args:
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             OrganizationsUpdate403Error: You don't have the permission to update this organization, or dispute auto-accept isn't enabled for it.
             ResourceNotFound: Organization not found.
             OrganizationsUpdate409Error: Cannot enforce SSO without an enabled connection and a verified domain.
@@ -258,10 +276,12 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: OrganizationsUpdate403Error,
             404: ResourceNotFound,
             409: OrganizationsUpdate409Error,
@@ -275,19 +295,20 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Organization:
         """
         Get an organization by external ID.
-
-        **Scopes**: `organizations:read` `organizations:write`
 
         Args:
             external_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Organization not found.
             AmbiguousExternalOrganizationID: Several accessible organizations share this external ID.
             HTTPValidationError: Validation Error
@@ -304,9 +325,11 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
             409: AmbiguousExternalOrganizationID,
             422: HTTPValidationError,
@@ -319,21 +342,22 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationUpdate],
     ) -> Organization:
         """
         Update an organization by external ID.
 
-        **Scopes**: `organizations:write`
-
         Args:
             external_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             OrganizationsUpdateExternal403Error: You don't have the permission to update this organization, or dispute auto-accept isn't enabled for it.
             ResourceNotFound: Organization not found.
             OrganizationsUpdateExternal409Error: Several accessible organizations share this external ID, or SSO cannot be enforced without an enabled connection and a verified domain.
@@ -351,10 +375,12 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: OrganizationsUpdateExternal403Error,
             404: ResourceNotFound,
             409: OrganizationsUpdateExternal409Error,
@@ -368,6 +394,7 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> OrganizationEmbedHosts:
         """
         List the hosts allowed to embed an organization's checkout.
@@ -378,6 +405,7 @@ class OrganizationsSync(SyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -396,6 +424,7 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -410,6 +439,7 @@ class OrganizationsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationEmbedHostsAdd],
     ) -> OrganizationEmbedHosts:
         """
@@ -423,6 +453,7 @@ class OrganizationsSync(SyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -442,6 +473,7 @@ class OrganizationsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
@@ -458,6 +490,7 @@ class OrganizationsSync(SyncServiceBase):
         host: str,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> OrganizationEmbedHosts:
         """
         Stop a host from embedding an organization's checkout.
@@ -471,6 +504,7 @@ class OrganizationsSync(SyncServiceBase):
             host: The host to remove, as written on the list.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -491,6 +525,7 @@ class OrganizationsSync(SyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = self.client.send_request(request)
         method_errors = {
@@ -511,6 +546,7 @@ class OrganizationsAsync(AsyncServiceBase):
         sorting: builtins.list[OrganizationSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> ListResourceOrganization:
         """
         List organizations.
@@ -525,6 +561,7 @@ class OrganizationsAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -546,6 +583,7 @@ class OrganizationsAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -563,6 +601,7 @@ class OrganizationsAsync(AsyncServiceBase):
         sorting: builtins.list[OrganizationSortProperty] | None = ["created_at"],
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> typing.AsyncGenerator[Organization, None]:
         """
         List organizations.
@@ -577,6 +616,7 @@ class OrganizationsAsync(AsyncServiceBase):
             sorting: Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order.
             request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for each request.
+            request_environment: Select business data for each request without changing the API URL.
 
 
         Returns:
@@ -597,6 +637,7 @@ class OrganizationsAsync(AsyncServiceBase):
                 sorting=sorting,
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
             )
             for item in response.items:
                 yield item
@@ -609,6 +650,7 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationCreate],
     ) -> Organization:
         """
@@ -619,6 +661,7 @@ class OrganizationsAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -636,6 +679,7 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
@@ -651,20 +695,22 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Organization:
         """
         Get an organization by ID.
-
-        **Scopes**: `organizations:read` `organizations:write`
 
         Args:
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Organization not found.
+            SandboxUnavailable: Sandbox is unavailable for this operation.
             HTTPValidationError: Validation Error
             PolarNetworkError: Raised when a network error occurs while making the request.
             PolarRateLimitError: Raised when the rate limit is exceeded.
@@ -679,10 +725,13 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
+            409: SandboxUnavailable,
             422: HTTPValidationError,
         }
         return parse_response_json(response, Organization, method_errors)
@@ -693,21 +742,22 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationUpdate],
     ) -> Organization:
         """
         Update an organization.
 
-        **Scopes**: `organizations:write`
-
         Args:
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             OrganizationsUpdate403Error: You don't have the permission to update this organization, or dispute auto-accept isn't enabled for it.
             ResourceNotFound: Organization not found.
             OrganizationsUpdate409Error: Cannot enforce SSO without an enabled connection and a verified domain.
@@ -725,10 +775,12 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: OrganizationsUpdate403Error,
             404: ResourceNotFound,
             409: OrganizationsUpdate409Error,
@@ -742,19 +794,20 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> Organization:
         """
         Get an organization by external ID.
-
-        **Scopes**: `organizations:read` `organizations:write`
 
         Args:
             external_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             ResourceNotFound: Organization not found.
             AmbiguousExternalOrganizationID: Several accessible organizations share this external ID.
             HTTPValidationError: Validation Error
@@ -771,9 +824,11 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             404: ResourceNotFound,
             409: AmbiguousExternalOrganizationID,
             422: HTTPValidationError,
@@ -786,21 +841,22 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationUpdate],
     ) -> Organization:
         """
         Update an organization by external ID.
 
-        **Scopes**: `organizations:write`
-
         Args:
             external_id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             OrganizationsUpdateExternal403Error: You don't have the permission to update this organization, or dispute auto-accept isn't enabled for it.
             ResourceNotFound: Organization not found.
             OrganizationsUpdateExternal409Error: Several accessible organizations share this external ID, or SSO cannot be enforced without an enabled connection and a verified domain.
@@ -818,10 +874,12 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: OrganizationsUpdateExternal403Error,
             404: ResourceNotFound,
             409: OrganizationsUpdateExternal409Error,
@@ -835,6 +893,7 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> OrganizationEmbedHosts:
         """
         List the hosts allowed to embed an organization's checkout.
@@ -845,6 +904,7 @@ class OrganizationsAsync(AsyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -863,6 +923,7 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {
@@ -877,6 +938,7 @@ class OrganizationsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[OrganizationEmbedHostsAdd],
     ) -> OrganizationEmbedHosts:
         """
@@ -890,6 +952,7 @@ class OrganizationsAsync(AsyncServiceBase):
             id:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
@@ -909,6 +972,7 @@ class OrganizationsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
@@ -925,6 +989,7 @@ class OrganizationsAsync(AsyncServiceBase):
         host: str,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
     ) -> OrganizationEmbedHosts:
         """
         Stop a host from embedding an organization's checkout.
@@ -938,6 +1003,7 @@ class OrganizationsAsync(AsyncServiceBase):
             host: The host to remove, as written on the list.
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
 
         Raises:
@@ -958,6 +1024,7 @@ class OrganizationsAsync(AsyncServiceBase):
             },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
         )
         response = await self.client.send_request(request)
         method_errors = {

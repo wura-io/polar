@@ -2,6 +2,7 @@
 
 import { extractApiErrorMessage } from '@/utils/api/errors'
 import { api } from '@/utils/client'
+import { isSandboxRoute } from '@/utils/dashboardEnvironment'
 import { schemas, unwrap } from '@polar-sh/client'
 import { Alert, Button, Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
@@ -9,12 +10,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import AbacatePaySettings from './AbacatePaySettings'
 import AsaasCredentialFields from './AsaasCredentialFields'
+import { DefaultPaymentProvider } from './DefaultPaymentProvider'
 import MercadoPagoConnection from './MercadoPagoConnection'
 import { PaymentProviderCard, PaymentProviderForm } from './PaymentProviderForm'
 import { SettingsSection } from './SettingsGroup'
 
 const endpoint = '/v1/organizations/{id}/payment-providers/'
-type Action = 'test' | 'save' | 'disconnect'
+type Action = 'test' | 'save'
 
 export default function PaymentProviders({
   organization,
@@ -22,14 +24,17 @@ export default function PaymentProviders({
   organization: schemas['Organization']
 }) {
   const queryClient = useQueryClient()
-  const queryKey = ['payment-providers', organization.id]
+  const queryKey = [
+    'payment-providers',
+    organization.id,
+    isSandboxRoute(organization.slug) ? 'sandbox' : 'production',
+  ]
   const params = { path: { id: organization.id } }
   const settings = useQuery({
     queryKey,
     queryFn: () => unwrap(api.GET(endpoint, { params })),
   })
   const [editing, setEditing] = useState(false)
-  const [switching, setSwitching] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const action = useMutation({
     mutationFn: async (kind: Action) => {
@@ -49,21 +54,17 @@ export default function PaymentProviders({
             )
           : await api.PUT(endpoint, {
               params,
-              body:
-                kind === 'disconnect'
-                  ? { processor: null }
-                  : { processor: 'asaas', api_key, webhook_secret },
+              body: { processor: 'asaas', api_key, webhook_secret },
             })
       if (result.error) {
         throw new Error(extractApiErrorMessage(result.error))
       }
       return result.data
     },
-    onSuccess: (data, kind) => {
+    onSuccess: async (_, kind) => {
       if (kind !== 'test') {
-        queryClient.setQueryData(queryKey, data)
+        await queryClient.invalidateQueries({ queryKey })
         setEditing(false)
-        setSwitching(false)
       }
     },
   })
@@ -79,22 +80,17 @@ export default function PaymentProviders({
     )
   }
 
-  const { processor, account_suffix, environment } = settings.data
-  const active = processor === 'asaas'
-  const abacate = processor === 'abacatepay'
-  const mercadoPago = processor === 'mercadopago'
-  const provider = mercadoPago
-    ? 'Mercado Pago'
-    : abacate
-      ? 'AbacatePay'
-      : active
-        ? 'Asaas'
-        : null
+  const { connections, environment } = settings.data
+  const asaas = connections.find((item) => item.processor === 'asaas')
+  const active = !!asaas
+  const abacate = connections.some((item) => item.processor === 'abacatepay')
+  const mercadoPago = connections.find(
+    (item) => item.processor === 'mercadopago',
+  )
   const sandbox = environment === 'sandbox'
   const cancel = () => {
     action.reset()
     setEditing(false)
-    setSwitching(false)
   }
 
   return (
@@ -102,77 +98,30 @@ export default function PaymentProviders({
       title={`Checkout for ${organization.name}`}
       description="Payments go directly to your connected account. Checkouts without a supported connection can only complete free purchases."
     >
-      <Box
-        flexDirection="column"
-        gap="l"
-        borderRadius="l"
-        borderWidth={1}
-        borderStyle="solid"
-        borderColor="border-primary"
-        padding="xl"
-      >
-        <Box alignItems="center" justifyContent="between" gap="m">
-          <Text variant="heading-xs" as="h3">
-            {provider
-              ? `Connected to ${provider}`
-              : 'No payment provider connected'}
-          </Text>
-          {provider ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={action.isPending || editing || switching}
-              onClick={() => {
-                action.reset()
-                setSwitching(true)
-              }}
-            >
-              Disconnect
-            </Button>
-          ) : (
-            <Text variant="caption">Free purchases only</Text>
-          )}
-        </Box>
-        {switching && (
-          <Alert
-            variant="warning"
-            title={`Disable ${provider} for this organization?`}
-            description="Unpaid checkouts will need a new link. Payments already submitted will still be verified. Renewals won't switch accounts."
-            actions={[
-              {
-                text: `Disconnect ${provider}`,
-                loading: action.isPending,
-                onClick: () => action.mutate('disconnect'),
-              },
-              { text: 'Cancel', disabled: action.isPending, onClick: cancel },
-            ]}
-          />
-        )}
-      </Box>
+      <DefaultPaymentProvider
+        organizationId={organization.id}
+        settings={settings.data}
+        disabled={editing || action.isPending}
+      />
       <AbacatePaySettings
         organizationId={organization.id}
         active={abacate}
-        disabled={
-          mercadoPago || active || switching || editing || action.isPending
-        }
+        disabled={editing || action.isPending}
         sandbox={sandbox}
       />
-      {!active && !abacate && (
-        <MercadoPagoConnection
-          key={processor}
-          sandbox={sandbox}
-          organizationId={organization.id}
-          accountSuffix={mercadoPago ? account_suffix : null}
-          disabled={action.isPending || switching || editing}
-        />
-      )}
+      <MercadoPagoConnection
+        sandbox={sandbox}
+        organizationId={organization.id}
+        accountSuffix={mercadoPago?.account_suffix ?? null}
+        disabled={action.isPending || editing}
+      />
       <PaymentProviderCard
         provider="Asaas"
         active={active}
         sandbox={sandbox}
         description={
           <>
-            {active && `Account ending in ${account_suffix}. `}
+            {active && `Account ending in ${asaas.account_suffix}. `}
             {sandbox
               ? 'Use test cards for BRL payments. Recurring payments require server-side enablement. No money will move.'
               : 'Asaas payments are not available in production yet.'}
@@ -180,17 +129,12 @@ export default function PaymentProviders({
         }
       >
         {sandbox &&
-          !mercadoPago &&
           (editing ? (
             <PaymentProviderForm
               ref={form}
               provider="Asaas"
               active={active}
-              pending={
-                action.isPending && action.variables !== 'disconnect'
-                  ? action.variables
-                  : undefined
-              }
+              pending={action.isPending ? action.variables : undefined}
               onChange={() => action.reset()}
               onSave={() => action.mutate('save')}
               onTest={() => action.mutate('test')}
@@ -205,7 +149,7 @@ export default function PaymentProviders({
             <Box gap="s" flexWrap="wrap">
               {active && (
                 <Button
-                  disabled={switching}
+                  disabled={action.isPending}
                   loading={action.isPending && action.variables === 'test'}
                   onClick={() => action.mutate('test')}
                 >
@@ -214,7 +158,7 @@ export default function PaymentProviders({
               )}
               <Button
                 variant={active ? 'secondary' : 'default'}
-                disabled={action.isPending || switching || abacate}
+                disabled={action.isPending}
                 onClick={() => {
                   action.reset()
                   setEditing(true)
@@ -235,9 +179,7 @@ export default function PaymentProviders({
             title={
               action.variables === 'test'
                 ? `Connected to Asaas account ending in ${action.data.account_suffix}.`
-                : action.variables === 'disconnect'
-                  ? 'Payment provider disconnected. Only free purchases are available.'
-                  : 'Asaas credentials saved.'
+                : 'Asaas credentials saved.'
             }
           />
         )}

@@ -57,10 +57,7 @@ const _getOrganizationOrNotFound = async (
           slug,
         },
       },
-      next: {
-        revalidate: 600,
-        tags: [`organizations:${slug}`],
-      },
+      cache: 'no-store',
     }),
     {
       404: notFound,

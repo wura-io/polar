@@ -250,8 +250,6 @@ export const updateOrders = (client: ClientBase) => {
   /**
    * Update an order.
    *
-   * **Scopes**: `orders:write`
-   *
    * @param id - The order ID.
    * @param body - Request body
    * @param requestOptions - Request options
@@ -289,8 +287,6 @@ export const finalizeOrders = (client: ClientBase) => {
    * the customer portal.
    *
    * The request fails with 412 if the order is not in `draft` status.
-   *
-   * **Scopes**: `orders:write`
    *
    * @param id - The order ID.
    * @param body - Request body

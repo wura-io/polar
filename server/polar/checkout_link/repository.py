@@ -38,16 +38,18 @@ class CheckoutLinkRepository(
     ) -> CheckoutLink | None:
         statement = (
             self.get_base_statement()
-            .join(
-                Organization, onclause=Organization.id == CheckoutLink.organization_id
+            .where(CheckoutLink.client_secret == client_secret)
+            .options(
+                joinedload(CheckoutLink.organization).joinedload(
+                    Organization.sandbox_of
+                ),
+                *options,
             )
-            .where(
-                CheckoutLink.client_secret == client_secret,
-                Organization.can_authenticate,
-            )
-            .options(*options)
         )
-        return await self.get_one_or_none(statement)
+        link = await self.get_one_or_none(statement)
+        if link is None or not link.organization.can_serve_resources:
+            return None
+        return link
 
     def get_eager_options(
         self, *, checkout_link_product_load: "_AbstractLoad | None" = None
@@ -60,13 +62,15 @@ class CheckoutLinkRepository(
         return (
             checkout_link_product_load.options(
                 joinedload(CheckoutLinkProduct.product).options(
-                    joinedload(Product.organization),
+                    joinedload(Product.organization).joinedload(
+                        Organization.sandbox_of
+                    ),
                     joinedload(Product.product_medias),
                     joinedload(Product.attached_custom_fields),
                 )
             ),
             joinedload(CheckoutLink.discount),
-            joinedload(CheckoutLink.organization),
+            joinedload(CheckoutLink.organization).joinedload(Organization.sandbox_of),
         )
 
     def get_statement_by_org_ids(

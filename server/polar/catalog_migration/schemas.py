@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import UUID4, Field
 
+from polar.auth.environment import PublicOrganizationID
 from polar.kit.schemas import (
     IDSchema,
     MultipleQueryFilter,
@@ -150,7 +151,7 @@ class CatalogOutdatedSummary(CatalogOutdatedCounts):
 class CatalogMigration(IDSchema, TimestampedSchema):
     """Moves customers on archived catalog versions to the live catalog."""
 
-    organization_id: OrganizationID
+    organization_id: PublicOrganizationID[OrganizationID]
     catalog_id: UUID4 = Field(description="The live catalog customers move to.")
     customer_ids: list[UUID4] | None = Field(
         description="The customers it migrates. Null for all of them."

@@ -2,13 +2,13 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from polar.auth.dependencies import Authenticator
 from polar.auth.models import AuthSubject, User
 from polar.auth.scope import Scope
+from polar.authz.dependencies import BusinessAuthenticator
 from polar.models import Platform
 from polar.models.organization import Organization
 
-_CustomerSessionWrite = Authenticator(
+_CustomerSessionWrite = BusinessAuthenticator(
     required_scopes={
         Scope.customer_sessions_write,
     },

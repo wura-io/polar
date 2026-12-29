@@ -7,8 +7,8 @@ There is no gateway subscription, schedule, split or fallback account.
 
 ## Test the integration
 
-1. Use a dedicated test database and queue. Apply the migration with
-   `uv run alembic upgrade head` from `server/`. Before enabling a store, verify
+1. Follow the [environment rollout](../../../../adr/0018-organization-environments.md#rollout-and-rollback).
+   Choose **Go to Sandbox** in the dashboard. Before enabling a store, verify
    the API, web checkout and workers are updated and the workers recognize
    `abacatepay.initial_payment`, `abacatepay.renewal`, `abacatepay.webhook`
    and `abacatepay.refund`.
@@ -35,7 +35,9 @@ There is no gateway subscription, schedule, split or fallback account.
 
 The `2027-01` client confirmation accepts an `abacatepay` object with
 `token`, `tax_id`, `cellphone` and `auto_renew`. A free one-time checkout uses
-`abacatepay: null`. Checkout creation and link inputs are unchanged.
+`abacatepay: null`. To test via the API, send `Polar-Environment: sandbox`
+and `payment_provider: "abacatepay"` when creating a BRL checkout. A checkout
+link uses the default provider in the environment where you created the link.
 
 ## Account and card access
 
@@ -43,8 +45,9 @@ Create an `AbacatePayClient` with the merchant's v2 key and the expected
 `dev_mode`. Close it with `aclose()` in `finally`. Both environments use
 `https://api.abacatepay.com/v2`; [the key](https://docs.abacatepay.com/pages/comecar/chaves-de-api)
 selects test (`abc_dev_`) or production (`abc_prod_`).
-Polar production only accepts live keys. All other environments require test
-keys. Saving live credentials enables real BRL payments for that organization.
+On a production deployment, Production requires live keys and the organization's
+Sandbox requires test keys. Non-production deployments require test keys.
+Saving live credentials enables real BRL payments for that organization.
 Do not connect a live store until AbacatePay has authorized card payments.
 
 `verify_credentials()` reads `/stores/get` (`STORE:READ`), a page of card

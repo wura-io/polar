@@ -24,8 +24,8 @@ vi.mock('next/headers', () => ({
 
 vi.mock('next/navigation', () => ({ redirect }))
 
-vi.mock('./client/serverside', () => ({
-  getServerSideAPI: async () => ({ GET: get }),
+vi.mock('./client', () => ({
+  createServerSideAPI: async () => ({ GET: get }),
 }))
 
 const respondWith = (status: number, data?: unknown) =>

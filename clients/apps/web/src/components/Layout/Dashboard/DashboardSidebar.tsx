@@ -3,10 +3,11 @@ import { SupportButton } from '@/components/Feedback/SupportButton'
 import { useAuth, useLogout } from '@/hooks/auth'
 import { NotificationsPopover } from '@/components/Notifications/NotificationsPopover'
 import { OmniSearch } from '@/components/Search/OmniSearch'
-import { CONFIG } from '@/utils/config'
+import { switchEnvironment } from '@/components/Sandbox/SandboxBanner'
+import { isSandboxRoute } from '@/utils/dashboardEnvironment'
 import { isImpersonating } from '@/utils/impersonation'
 import {
-  ArrowOutwardOutlined,
+  FlaskConical,
   KeyboardArrowDown,
   LockOutlined,
   Search,
@@ -61,7 +62,7 @@ export const DashboardSidebar = ({
   const isSubSidebar = type === 'account' || isSettingsPath
 
   const navigateToOrganization = (org: schemas['Organization']) => {
-    router.push(`/dashboard/${org.slug}`)
+    window.location.assign(`/dashboard/${org.slug}`)
   }
 
   const accessibleOrganizationIds = new Set(organizations.map((org) => org.id))
@@ -86,7 +87,8 @@ export const DashboardSidebar = ({
     // oxlint-disable-next-line react-hooks/set-state-in-effect -- client-only cookie read to avoid hydration mismatch
     setIsImpersonating(isImpersonating())
   }, [])
-  const isTopBannerVisible = CONFIG.IS_SANDBOX || _isImpersonating
+  const sandbox = isSandboxRoute(organization?.slug)
+  const isTopBannerVisible = sandbox || _isImpersonating
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -122,7 +124,7 @@ export const DashboardSidebar = ({
           animate={{ opacity: 1 }}
           transition={{ duration: 1 }}
         >
-          <NotificationsPopover />
+          {!sandbox && <NotificationsPopover />}
           <Button
             className="relative size-8! p-0"
             variant="ghost"
@@ -166,18 +168,6 @@ export const DashboardSidebar = ({
             {type === 'organization' && organization && (
               <SupportButton organization={organization} />
             )}
-            <a
-              className={twMerge(
-                'flex flex-row items-center rounded-lg border border-transparent text-sm transition-colors dark:border-transparent',
-                'dark:text-polar-500 dark:hover:text-polar-200 text-gray-500 hover:text-black',
-              )}
-              href="https://polar.sh/docs"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <ArrowOutwardOutlined className="ml-2" fontSize="inherit" />
-              <span className="ml-4 font-medium">Documentation</span>
-            </a>
             <Separator />
           </>
         )}
@@ -249,7 +239,7 @@ export const DashboardSidebar = ({
                     ))}
                   </Box>
                   <DropdownMenuSeparator />
-                  {!currentUser?.organization_scoped && (
+                  {!sandbox && !currentUser?.organization_scoped && (
                     <DropdownMenuItem
                       onClick={() =>
                         router.push('/dashboard/account/new-organization')
@@ -258,15 +248,12 @@ export const DashboardSidebar = ({
                       New Organization
                     </DropdownMenuItem>
                   )}
-                  {!CONFIG.IS_SANDBOX && (
-                    <DropdownMenuItem
-                      onClick={() =>
-                        router.push('https://sandbox.polar.sh/start')
-                      }
-                    >
-                      Go to Sandbox
-                    </DropdownMenuItem>
-                  )}
+                  <DropdownMenuItem onClick={switchEnvironment}>
+                    <Box gap="s" alignItems="center">
+                      <FlaskConical size={16} />
+                      {sandbox ? 'Exit Sandbox' : 'Go to Sandbox'}
+                    </Box>
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={logout}>Logout</DropdownMenuItem>
                 </DropdownMenuContent>

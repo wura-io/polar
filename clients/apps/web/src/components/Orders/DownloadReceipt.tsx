@@ -96,7 +96,7 @@ const DownloadReceipt = ({
     if (headless) {
       toast({
         title: 'Could not download the receipt',
-        description: 'Please try again, or contact support@polar.sh.',
+        description: 'Please try again.',
       })
       return
     }
@@ -162,9 +162,6 @@ const DownloadReceipt = ({
           className="w-full"
         >
           Try again
-        </Button>
-        <Button type="button" asChild className="w-full">
-          <a href="mailto:support@polar.sh">Contact support</a>
         </Button>
       </div>
     )

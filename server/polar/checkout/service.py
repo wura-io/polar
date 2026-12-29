@@ -316,7 +316,11 @@ class CheckoutService:
         )
 
         if organization_id is not None:
-            statement = statement.where(Checkout.organization_id.in_(organization_id))
+            statement = statement.where(
+                Checkout.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if product_id is not None:
             statement = statement.where(Checkout.product_id.in_(product_id))
@@ -382,7 +386,7 @@ class CheckoutService:
         if checkout is None:
             return None
 
-        if not checkout.organization.can_authenticate:
+        if not checkout.organization.can_serve_resources:
             raise NotPermitted()
 
         return checkout
@@ -490,7 +494,7 @@ class CheckoutService:
 
         price = price_set.get_default_price()
 
-        if not product.organization.can_authenticate:
+        if not product.organization.can_serve_resources:
             raise NotPermitted()
 
         await assert_resource_permission(
@@ -605,7 +609,10 @@ class CheckoutService:
             require_billing_address = True
 
         processor, connection_id = await asaas_connection_service.resolve_checkout(
-            session, product.organization.id, currency
+            session,
+            product.organization.id,
+            currency,
+            requested=checkout_create.payment_provider,
         )
         checkout = Checkout(
             payment_processor=processor,
@@ -633,6 +640,7 @@ class CheckoutService:
             custom_field_data=custom_field_data,
             **checkout_create.model_dump(
                 exclude={
+                    "payment_provider",
                     "product_price_id",
                     "product_id",
                     "products",
@@ -1728,7 +1736,7 @@ class CheckoutService:
         if checkout.is_expired:
             raise ExpiredCheckoutError()
 
-        if not checkout.organization.can_authenticate:
+        if not checkout.organization.can_serve_resources:
             raise NotPermitted()
         return checkout
 
@@ -1811,7 +1819,9 @@ class CheckoutService:
             org_ids,
             options=(
                 contains_eager(ProductPrice.product).options(
-                    joinedload(Product.organization),
+                    joinedload(Product.organization).joinedload(
+                        Organization.sandbox_of
+                    ),
                     selectinload(Product.prices),
                 ),
             ),

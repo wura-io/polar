@@ -7,7 +7,7 @@ from {{ module_name }}.base import AsyncServiceBase, SyncServiceBase
 from {{ module_name }}.base import {{ import_name }}
 {% endfor %}
 {% if service.methods %}
-from {{ module_name }}.base import RequestTimeout
+from {{ module_name }}.base import BusinessEnvironment, RequestTimeout
 {% endif %}
 {% if service.methods | selectattr("response_type", "equalto", "json") | list %}
 from {{ module_name }}.base import parse_response_json
@@ -86,6 +86,7 @@ class {{ service.name }}Sync(SyncServiceBase):
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[{{ variant.name }}],
     ) -> {{ method.response | type_annotation }}: ...
 
@@ -113,6 +114,7 @@ class {{ service.name }}Sync(SyncServiceBase):
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[{{ variant.name }}],
     ) -> {{ method.response | type_annotation }}: ...
 
@@ -138,6 +140,7 @@ class {{ service.name }}Sync(SyncServiceBase):
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         {% if method.body and (method.body.kind == 'union' or method.body.kind == 'union_ref') %}
         **kwargs: typing.Any,
         {% elif method.body %}
@@ -166,6 +169,7 @@ Args:
 {% endfor %}
     request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
     request_access_token: Access token override for this request.
+    request_environment: Select business data for this request without changing the API URL.
 
 {% if method.body %}
     **kwargs: {% if method.body.description %}{{ method.body.description }}{% else %}Request body parameters{% endif %}
@@ -187,6 +191,7 @@ Raises:
             query_params={ {% for param in method.query_params %}"{{ param.name }}": {{ param.parameter_name }}, {% endfor %} },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             {% if method.body %}
             body=kwargs,
             {% endif %}
@@ -230,6 +235,7 @@ Raises:
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[{{ variant.name }}],
     ) -> typing.Generator[{{ method.pagination.item_schema | type_annotation }}, None, None]: ...
 
@@ -257,6 +263,7 @@ Raises:
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[{{ variant.name }}],
     ) -> typing.Generator[{{ method.pagination.item_schema | type_annotation }}, None, None]: ...
 
@@ -282,6 +289,7 @@ Raises:
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         {% if method.body and (method.body.kind == 'union' or method.body.kind == 'union_ref') %}
         **kwargs: typing.Any,
         {% elif method.body %}
@@ -304,6 +312,7 @@ Args:
 {% endfor %}
     request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
     request_access_token: Access token override for each request.
+    request_environment: Select business data for each request without changing the API URL.
 
 {% if method.body %}
     **kwargs: {% if method.body.description %}{{ method.body.description }}{% else %}Request body parameters{% endif %}
@@ -331,6 +340,7 @@ Raises:
                 {% endfor %}
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
                 {% if method.body %}
                 **kwargs,
                 {% endif %}
@@ -377,6 +387,7 @@ class {{ service.name }}Async(AsyncServiceBase):
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[{{ variant.name }}],
     ) -> {{ method.response | type_annotation }}: ...
 
@@ -404,6 +415,7 @@ class {{ service.name }}Async(AsyncServiceBase):
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[{{ variant.name }}],
     ) -> {{ method.response | type_annotation }}: ...
 
@@ -429,6 +441,7 @@ class {{ service.name }}Async(AsyncServiceBase):
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         {% if method.body and (method.body.kind == 'union' or method.body.kind == 'union_ref') %}
         **kwargs: typing.Any,
         {% elif method.body %}
@@ -457,6 +470,7 @@ Args:
 {% endfor %}
     request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
     request_access_token: Access token override for this request.
+    request_environment: Select business data for this request without changing the API URL.
 
 {% if method.body %}
     **kwargs: {% if method.body.description %}{{ method.body.description }}{% else %}Request body parameters{% endif %}
@@ -478,6 +492,7 @@ Raises:
             query_params={ {% for param in method.query_params %}"{{ param.name }}": {{ param.parameter_name }}, {% endfor %} },
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             {% if method.body %}
             body=kwargs,
             {% endif %}
@@ -521,6 +536,7 @@ Raises:
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[{{ variant.name }}],
     ) -> typing.AsyncGenerator[{{ method.pagination.item_schema | type_annotation }}, None]: ...
 
@@ -548,6 +564,7 @@ Raises:
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[{{ variant.name }}],
     ) -> typing.AsyncGenerator[{{ method.pagination.item_schema | type_annotation }}, None]: ...
 
@@ -573,6 +590,7 @@ Raises:
         {% endfor %}
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         {% if method.body and (method.body.kind == 'union' or method.body.kind == 'union_ref') %}
         **kwargs: typing.Any,
         {% elif method.body %}
@@ -592,6 +610,7 @@ Raises:
 
 {% endfor %}    request_timeout: Timeout override for each request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
     request_access_token: Access token override for each request.
+    request_environment: Select business data for each request without changing the API URL.
 
 {% if method.body %}
     **kwargs: {% if method.body.description %}{{ method.body.description }}{% else %}Request body parameters{% endif %}
@@ -619,6 +638,7 @@ Raises:
                 {% endfor %}
                 request_timeout=request_timeout,
                 request_access_token=request_access_token,
+                request_environment=request_environment,
                 {% if method.body %}
                 **kwargs,
                 {% endif %}

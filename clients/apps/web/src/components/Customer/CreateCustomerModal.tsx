@@ -1,5 +1,6 @@
 import revalidate from '@/app/actions'
 import { useCreateCustomer } from '@/hooks/queries'
+import { apiErrorToast } from '@/utils/api/errors'
 import { schemas } from '@polar-sh/client'
 import { toast } from '../Toast/use-toast'
 import {
@@ -24,6 +25,10 @@ export const CreateCustomerModal = ({
       organization_id: organization.id,
     })
     if (error) {
+      if (typeof error.detail === 'string') {
+        apiErrorToast(error, toast)
+        return
+      }
       return error.detail
     }
     toast({

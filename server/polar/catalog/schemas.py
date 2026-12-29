@@ -3,6 +3,7 @@ from enum import StrEnum
 
 from pydantic import UUID4, AwareDatetime, Field
 
+from polar.auth.environment import PublicOrganizationID
 from polar.kit.schemas import (
     EmptyStrToNone,
     IDSchema,
@@ -34,7 +35,7 @@ class CatalogChanges(CatalogChangeCounts):
 class Catalog(IDSchema, TimestampedSchema):
     """A version of an organization's product catalog."""
 
-    organization_id: OrganizationID
+    organization_id: PublicOrganizationID[OrganizationID]
     name: str | None = Field(
         description=(
             "Name given when it was published. Defaults to `v{n}`, n being its "

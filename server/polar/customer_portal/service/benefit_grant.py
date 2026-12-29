@@ -262,7 +262,9 @@ class CustomerBenefitGrantService(ResourceServiceReader[BenefitGrant]):
             )
             .options(
                 contains_eager(BenefitGrant.benefit).options(
-                    contains_eager(Benefit.organization)
+                    contains_eager(Benefit.organization).joinedload(
+                        Organization.sandbox_of
+                    )
                 ),
                 joinedload(BenefitGrant.customer),
                 joinedload(BenefitGrant.member.and_(~Member.is_deleted)),

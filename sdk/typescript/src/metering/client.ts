@@ -369,6 +369,7 @@ export class PolarEventClient<MeterSelector extends Record<string, string | unde
     const outpost = await this.startOutpost();
     this.checkShutdownDeadline();
     const options: EventQueueStartOptions = {
+      environment: this.client.environment,
       ingest: createIngest(this.client),
       onAck: outpost || this.options.onEventAck ? this.onAck.bind(this) : undefined,
       onRejected: outpost || this.options.onEventRejected ? this.onRejected.bind(this) : undefined,

@@ -22,6 +22,7 @@ from pydantic_core import PydanticCustomError
 from pydantic_extra_types.timezone_name import TimeZoneName
 from typing_extensions import TypedDict
 
+from polar.auth.environment import PublicOrganizationID
 from polar.customer.schemas.customer import CustomerID
 from polar.customer.schemas.customer import CustomerResponse as Customer
 from polar.event.system import (
@@ -352,7 +353,7 @@ class EventsIngestResponse(Schema):
 
 class BaseEvent(IDSchema):
     timestamp: datetime = Field(description="The timestamp of the event.")
-    organization_id: OrganizationID = Field(
+    organization_id: PublicOrganizationID[OrganizationID] = Field(
         description="The ID of the organization owning the event."
     )
     customer_id: UUID4 | None = Field(

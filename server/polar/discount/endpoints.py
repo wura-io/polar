@@ -9,7 +9,12 @@ from polar.kit.schemas import SetSchemaReference
 from polar.kit.versioning import version
 from polar.models import Discount
 from polar.openapi import APITag, cli_preview
-from polar.postgres import AsyncSession, get_db_session
+from polar.postgres import (
+    AsyncReadSession,
+    AsyncSession,
+    get_db_read_session,
+    get_db_session,
+)
 from polar.routing import APIRouter
 from polar.version import V2027_01
 
@@ -41,7 +46,7 @@ async def list(
     pagination: PaginationParamsQuery,
     sorting: sorting.ListSorting,
     filters: Annotated[DiscountListParams, Query()],
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncReadSession = Depends(get_db_read_session),
 ) -> ListResource[DiscountSchema]:
     """List discounts."""
     results, count = await discount_service.list(
@@ -76,7 +81,7 @@ async def list(
 async def get(
     id: DiscountID,
     auth_subject: auth.DiscountRead,
-    session: AsyncSession = Depends(get_db_session),
+    session: AsyncReadSession = Depends(get_db_read_session),
 ) -> Discount:
     """Get a discount by ID."""
     discount = await discount_service.get_by_id(session, auth_subject, id)

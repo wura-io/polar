@@ -8,6 +8,26 @@ import type { EventInput } from "../event";
 import type { EventQueue } from "./index";
 import { RedisEventQueue } from "./redis";
 
+it("does not flush sandbox entries through the production transport", async () => {
+  const server = await startRedisServer();
+  const live = new RedisEventQueue(server.socket, { stream: "usage" });
+  const sandbox = new RedisEventQueue(server.socket, { stream: "usage" });
+  const liveIngest = vi.fn().mockResolvedValue(undefined);
+  const testIngest = vi.fn().mockResolvedValue(undefined);
+  try {
+    await live.start({ ingest: liveIngest });
+    await sandbox.start({ ingest: testIngest, environment: "sandbox" });
+    await sandbox.enqueue({ name: "call", external_customer_id: "alice" });
+    await live.flush();
+    await sandbox.flush();
+    expect(liveIngest).not.toHaveBeenCalled();
+    expect(testIngest).toHaveBeenCalledOnce();
+  } finally {
+    await Promise.all([live.close(), sandbox.close()]);
+    await server.stop();
+  }
+});
+
 it("skips periodic drains until the queue has work", async () => {
   const server = await startRedisServer();
   const ingest = vi.fn().mockResolvedValue(undefined);

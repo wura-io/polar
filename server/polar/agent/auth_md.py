@@ -3,27 +3,15 @@ from pathlib import Path
 from string import Template
 
 from polar.config import settings
-from polar.oauth2.constants import SERVICE_DOCUMENTATION
 
 _TEMPLATE = Template((Path(__file__).parent / "auth.md").read_text())
 
-SANDBOX_AUTH_MD = "https://sandbox.polar.sh/auth.md"
-PRODUCTION_AUTH_MD = "https://polar.sh/auth.md"
-
-_SANDBOX_FIRST = f"""\
+_SANDBOX_FIRST = """\
 ## Step 0: Start in the sandbox
 
-Build and test in Polar's sandbox first. It works the same way, checkout takes test cards and no
-real money moves. Follow {SANDBOX_AUTH_MD} now, including the claim, and come back here
-once the human has tested the integration and wants to take real payments.
-
-Sandbox and production share nothing: agents, organizations, products, tokens and human accounts
-are separate. Coming back here means signing up again, recreating the setup and a second claim by
-the human, with a Polar account. Keep the sandbox setup in a script or in the app's code, so you
-can replay it here.
-
-Skip to Step 1 only if the human asks to go straight to production, or has already tested in the
-sandbox.
+After creating the organization, send `Polar-Environment: sandbox` on business requests
+using the same API URL and token. Do not retry an unavailable sandbox operation without
+this header: omitting it selects Production. In the dashboard, choose Go to Sandbox.
 
 """
 
@@ -64,5 +52,5 @@ def render_auth_md(url_for: Callable[[str], str]) -> str:
         ),
         cli_environment="POLAR_ENVIRONMENT=sandbox " if is_sandbox else "",
         going_live=_GOING_LIVE if is_sandbox else "",
-        api_documentation=SERVICE_DOCUMENTATION,
+        api_documentation=settings.generate_external_url("/2027-01/openapi.json"),
     )

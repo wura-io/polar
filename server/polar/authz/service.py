@@ -42,7 +42,10 @@ async def get_accessible_org_ids(
     role grants ``permission``.
     """
     if is_organization(auth_subject):
-        return {AccessibleOrganizationID(auth_subject.subject.id)}
+        return {
+            AccessibleOrganizationID(id)
+            for id in auth_subject.operational_ids([auth_subject.subject.id])
+        }
     if is_platform(auth_subject) or is_user(auth_subject) or is_agent(auth_subject):
         repository = AuthzRepository.from_session(session)
         raw_ids = await repository.get_accessible_org_ids(

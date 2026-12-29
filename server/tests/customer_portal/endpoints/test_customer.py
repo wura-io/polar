@@ -13,6 +13,7 @@ from polar.models import Customer, Organization, PaymentMethod, Product
 from polar.models.customer_email_verification import CustomerEmailVerification
 from polar.models.payment_method import SHARED_PAYMENT_TOKEN_TYPE
 from polar.models.subscription import SubscriptionStatus
+from polar.organization.repository import OrganizationRepository
 from polar.postgres import AsyncSession
 from polar.version import V2026_04, V2026_10, V2027_01
 from tests.fixtures.auth import (
@@ -485,6 +486,36 @@ async def _create_verification(
 
 @pytest.mark.anyio
 class TestRequestEmailUpdate:
+    @pytest.mark.auth(CUSTOMER_AUTH_SUBJECT)
+    @pytest.mark.keep_session_state
+    async def test_sandbox_cannot_email_an_arbitrary_address(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        customer: Customer,
+        organization: Organization,
+        mocker: MockerFixture,
+    ) -> None:
+        send = mocker.patch(
+            "polar.customer_email_update.service.enqueue_email_template"
+        )
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        sandbox.customer_portal_settings = {
+            **sandbox.customer_portal_settings,
+            "customer": {"allow_email_change": True},
+        }
+        customer.organization = sandbox
+        await session.flush()
+        response = await client.post(
+            "/v1/customer-portal/customers/me/email-update/request",
+            json={"email": "new@example.com"},
+        )
+        assert response.status_code == 403
+        send.assert_not_called()
+
     async def test_anonymous(self, client: AsyncClient) -> None:
         response = await client.post(
             "/v1/customer-portal/customers/me/email-update/request",

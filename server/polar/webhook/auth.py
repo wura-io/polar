@@ -5,9 +5,10 @@ from fastapi import Depends, params
 from polar.auth.dependencies import Authenticator
 from polar.auth.models import AuthSubject, Organization, Platform, User
 from polar.auth.scope import Scope
+from polar.authz.dependencies import BusinessAuthenticator
 from polar.exceptions import NotPermitted
 
-_WebhooksRead = Authenticator(
+_WebhooksRead = BusinessAuthenticator(
     required_scopes={
         Scope.webhooks_read,
         Scope.webhooks_write,
@@ -18,7 +19,7 @@ WebhooksRead = Annotated[
     AuthSubject[Platform | User | Organization], Depends(_WebhooksRead)
 ]
 
-_WebhooksWrite = Authenticator(
+_WebhooksWrite = BusinessAuthenticator(
     required_scopes={
         Scope.webhooks_write,
     },

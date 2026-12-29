@@ -2,10 +2,9 @@ from uuid import UUID
 
 from sqlalchemy.orm import joinedload
 
-from polar.config import settings
 from polar.kit.repository import RepositoryBase, RepositorySoftDeletionMixin
 from polar.kit.utils import utc_now
-from polar.models import AbacatePayAttempt, AbacatePayConnection
+from polar.models import AbacatePayAttempt, AbacatePayConnection, Organization
 
 
 class ConnectionRepository(
@@ -18,7 +17,9 @@ class ConnectionRepository(
         return await self.get_one_or_none(
             self.get_base_statement().where(
                 self.model.id == connection_id,
-                self.model.dev_mode == (not settings.is_production()),
+                self.model.organization.has(
+                    self.model.dev_mode != Organization.live_payments
+                ),
             )
         )
 
@@ -26,16 +27,20 @@ class ConnectionRepository(
         return await self.get_one_or_none(
             self.get_base_statement().where(
                 self.model.organization_id == organization_id,
-                self.model.dev_mode == (not settings.is_production()),
+                self.model.organization.has(
+                    self.model.dev_mode != Organization.live_payments
+                ),
                 self.model.enabled,
             )
         )
 
-    async def by_store(self, store_id: str) -> AbacatePayConnection | None:
+    async def by_store(
+        self, store_id: str, dev_mode: bool
+    ) -> AbacatePayConnection | None:
         return await self.get_one_or_none(
             self.get_base_statement().where(
                 self.model.store_id == store_id,
-                self.model.dev_mode == (not settings.is_production()),
+                self.model.dev_mode == dev_mode,
             )
         )
 
@@ -47,7 +52,9 @@ class ConnectionRepository(
             .where(
                 self.model.id == connection_id,
                 self.model.organization_id == organization_id,
-                self.model.dev_mode == (not settings.is_production()),
+                self.model.organization.has(
+                    self.model.dev_mode != Organization.live_payments
+                ),
             )
             .execution_options(populate_existing=True)
         )

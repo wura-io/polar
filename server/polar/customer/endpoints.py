@@ -152,7 +152,12 @@ async def export(
         org_ids = await get_accessible_org_ids(
             session, auth_subject, permission=OrganizationPermission.customers_read
         )
-        stream = repository.stream_by_organization(org_ids, filters.organization_id)
+        selected = (
+            tuple(auth_subject.operational_ids(filters.organization_id))
+            if filters.organization_id is not None
+            else None
+        )
+        stream = repository.stream_by_organization(org_ids, selected)
 
         async for customer in stream:
             billing_address = customer.billing_address

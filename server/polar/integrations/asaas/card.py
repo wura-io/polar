@@ -107,10 +107,22 @@ class AsaasPaymentList(BaseModel):
     data: list[AsaasPayment]
 
 
+class SandboxAccountKey(SecretStr):
+    def __init__(self, organization_id: UUID, value: str):
+        super().__init__(value)
+        self.organization_id = organization_id
+
+
 class AsaasSandboxCards:
     def __init__(self, organization_id: UUID, api_key: SecretStr) -> None:
         key = api_key.get_secret_value()
-        if settings.is_production() or not key.startswith("$aact_hmlg_"):
+        if not key.startswith("$aact_hmlg_") or (
+            settings.is_production()
+            and (
+                not isinstance(api_key, SandboxAccountKey)
+                or api_key.organization_id != organization_id
+            )
+        ):
             raise AsaasClientError("Asaas sandbox is not configured", status_code=503)
         self.organization_id = organization_id
         self.client = httpx2.AsyncClient(

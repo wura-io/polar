@@ -3,7 +3,7 @@ from typing import Any
 from fastapi import Depends, Request
 from pydantic import ValidationError
 
-from polar.authz.dependencies import AuthorizeOrgManageUser, AuthorizeOrgManageUserRead
+from polar.authz.dependencies import AuthorizeProviderRead, AuthorizeProviderWrite
 from polar.exceptions import BadRequest, NotPermitted, ResourceNotFound
 from polar.openapi import APITag
 from polar.postgres import (
@@ -18,6 +18,8 @@ from .client import AsaasClientError
 from .schemas import (
     AsaasConnectionTest,
     AsaasNotification,
+    PaymentProviderOverview,
+    PaymentProviderSelection,
     PaymentProviderSettings,
     PaymentProviderUpdate,
 )
@@ -42,21 +44,30 @@ connection_errors: dict[int | str, dict[str, Any]] = {
 
 @router.get(
     "/",
-    response_model=PaymentProviderSettings,
+    response_model=PaymentProviderOverview,
     responses={404: {"model": ResourceNotFound.schema()}},
 )
 async def get_payment_providers(
-    authz: AuthorizeOrgManageUserRead,
+    authz: AuthorizeProviderRead,
     session: AsyncReadSession = Depends(get_db_read_session),
-) -> PaymentProviderSettings:
+) -> PaymentProviderOverview:
     return await asaas_connection_service.get_settings(session, authz.organization.id)
+
+
+@router.patch("/", response_model=PaymentProviderOverview, responses=connection_errors)
+async def select_payment_provider(
+    authz: AuthorizeProviderWrite,
+    data: PaymentProviderSelection,
+    session: AsyncSession = Depends(get_db_session),
+) -> PaymentProviderOverview:
+    return await asaas_connection_service.select(session, authz.organization.id, data)
 
 
 @router.post(
     "/asaas/test", response_model=PaymentProviderSettings, responses=connection_errors
 )
 async def verify_asaas_connection(
-    authz: AuthorizeOrgManageUser,
+    authz: AuthorizeProviderWrite,
     data: AsaasConnectionTest,
     session: AsyncReadSession = Depends(get_db_read_session),
 ) -> PaymentProviderSettings:
@@ -67,7 +78,7 @@ async def verify_asaas_connection(
 
 @router.put("/", response_model=PaymentProviderSettings, responses=connection_errors)
 async def update_payment_providers(
-    authz: AuthorizeOrgManageUser,
+    authz: AuthorizeProviderWrite,
     data: PaymentProviderUpdate,
     session: AsyncSession = Depends(get_db_session),
 ) -> PaymentProviderSettings:

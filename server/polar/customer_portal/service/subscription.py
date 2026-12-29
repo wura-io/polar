@@ -116,7 +116,9 @@ class CustomerSubscriptionService(ResourceServiceReader[Subscription]):
                 joinedload(Subscription.customer).joinedload(Customer.organization),
                 contains_eager(Subscription.product).options(
                     selectinload(Product.product_medias),
-                    contains_eager(Product.organization),
+                    contains_eager(Product.organization).joinedload(
+                        Organization.sandbox_of
+                    ),
                 ),
                 selectinload(Subscription.meters).joinedload(SubscriptionMeter.meter),
                 joinedload(Subscription.pending_update),
@@ -165,10 +167,14 @@ class CustomerSubscriptionService(ResourceServiceReader[Subscription]):
             .where(Subscription.id == id)
             .options(
                 joinedload(Subscription.customer),
-                joinedload(Subscription.organization),
+                joinedload(Subscription.organization).joinedload(
+                    Organization.sandbox_of
+                ),
                 joinedload(Subscription.product).options(
                     selectinload(Product.product_medias),
-                    joinedload(Product.organization),
+                    joinedload(Product.organization).joinedload(
+                        Organization.sandbox_of
+                    ),
                 ),
                 selectinload(Subscription.meters).joinedload(SubscriptionMeter.meter),
                 joinedload(Subscription.pending_update),

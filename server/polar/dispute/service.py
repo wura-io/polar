@@ -88,7 +88,11 @@ class DisputeService:
         )
 
         if organization_id is not None:
-            statement = statement.where(Payment.organization_id.in_(organization_id))
+            statement = statement.where(
+                Payment.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if order_id is not None:
             statement = statement.where(Dispute.order_id.in_(order_id))

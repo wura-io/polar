@@ -1,7 +1,13 @@
 import type { ClientBase, RequestOptions } from "../../base";
 import type { ListResourceRefund, Refund, RefundCreate, RefundSortProperty } from "../models";
 
-import { HTTPValidationError, RefundPendingCreation, RefundedAlready } from "../errors";
+import {
+  HTTPValidationError,
+  InvalidRequestedEnvironment,
+  RefundPendingCreation,
+  RefundedAlready,
+  SandboxUnavailable,
+} from "../errors";
 
 export const listRefunds = (client: ClientBase) => {
   /**
@@ -15,6 +21,8 @@ export const listRefunds = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -48,6 +56,8 @@ export const listRefunds = (client: ClientBase) => {
     const request = client.buildRequest("GET", "/v1/refunds/", pathParams, queryParams, undefined);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceRefund>(response, "json", {
+      400: InvalidRequestedEnvironment,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -63,6 +73,8 @@ export const listRefunds = (client: ClientBase) => {
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListRefunds = (client: ClientBase) => {
@@ -110,6 +122,7 @@ export const createRefunds = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {RefundedAlready} Order is already fully refunded.
    * @throws {RefundPendingCreation} A request is pending or the key was used for a different refund.
    * @throws {HTTPValidationError} Validation Error
@@ -120,6 +133,7 @@ export const createRefunds = (client: ClientBase) => {
     const request = client.buildRequest("POST", "/v1/refunds/", pathParams, queryParams, body);
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<Refund>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: RefundedAlready,
       409: RefundPendingCreation,
       422: HTTPValidationError,

@@ -312,7 +312,7 @@ class Settings(BaseSettings):
     EMAIL_FROM_DOMAIN: str = "notifications.polar.sh"
     EMAIL_FROM_LOCAL: str = "mail"
     EMAIL_DEFAULT_REPLY_TO_NAME: str = "Polar Support"
-    EMAIL_DEFAULT_REPLY_TO_EMAIL_ADDRESS: str = "support@polar.sh"
+    EMAIL_DEFAULT_REPLY_TO_EMAIL_ADDRESS: str | None = None
     EMAIL_LOG_RETENTION_PERIOD: timedelta = timedelta(days=660)
 
     EXTERNAL_EVENT_RETENTION_PERIOD: timedelta = timedelta(days=30)
@@ -526,7 +526,7 @@ class Settings(BaseSettings):
         state="US-CA",
         country=CountryAlpha2("US"),
     )
-    INVOICES_ADDITIONAL_INFO: str | None = "[support@polar.sh](mailto:support@polar.sh)"
+    INVOICES_ADDITIONAL_INFO: str | None = None
 
     # Application behaviours
     ORGANIZATION_DEFAULT_PRODUCTS_LIMIT: int = 1000

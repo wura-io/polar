@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 
 from polar.models import Customer, Organization, Product, User, UserOrganization
 from polar.models.organization import OrganizationStatus
@@ -17,6 +19,69 @@ from tests.fixtures.random_objects import (
     create_canceled_subscription,
     create_subscription,
 )
+
+
+@pytest.mark.anyio
+class TestSandbox:
+    async def test_provision_only_missing_pairs(
+        self,
+        session: AsyncSession,
+        organization: Organization,
+        organization_second: Organization,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        assert await repository.provision_sandboxes([organization.id]) == 1
+        batch = await repository.get_missing_sandbox_ids(after=None, limit=100)
+        assert set(batch) == {organization_second.id}
+        assert await repository.provision_sandboxes(batch) == 1
+        assert await repository.provision_sandboxes(batch) == 0
+        assert not await repository.get_missing_sandbox_ids(after=None, limit=100)
+        sandbox = await repository.get_sandbox(organization.id)
+        other = await repository.get_sandbox(organization_second.id)
+        assert sandbox is not None
+        assert other is not None
+        assert sandbox.id != other.id
+
+    async def test_cannot_nest_or_reassign(
+        self,
+        session: AsyncSession,
+        organization: Organization,
+        organization_second: Organization,
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        with pytest.raises(IntegrityError):
+            async with session.begin_nested():
+                await repository.provision_sandboxes([sandbox.id])
+        for source, target in (
+            (sandbox.id, sandbox.id),
+            (sandbox.id, organization_second.id),
+            (organization.id, sandbox.id),
+            (sandbox.id, None),
+        ):
+            with pytest.raises(IntegrityError):
+                async with session.begin_nested():
+                    await session.execute(
+                        update(Organization)
+                        .where(Organization.id == source)
+                        .values(sandbox_of_id=target)
+                    )
+
+    async def test_principal_controls_access(
+        self, session: AsyncSession, organization: Organization
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        organization.slug = "renamed"
+        await session.flush()
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        assert sandbox.dashboard_slug == "renamed"
+        organization.set_status(OrganizationStatus.BLOCKED)
+        await session.flush()
+        assert await repository.get_sandbox(organization.id) is None
 
 
 @pytest.mark.anyio

@@ -6,6 +6,7 @@ from fastapi.openapi.utils import get_openapi as _get_openapi
 from fastapi.routing import RouteContext
 from starlette.routing import BaseRoute
 
+from polar.auth.environment import add_environment_responses
 from polar.config import settings
 from polar.kit.metadata import add_metadata_query_schema
 from polar.kit.versioning import api_version_context, prune_version_omitted_schemas
@@ -235,6 +236,7 @@ def get_openapi(
             openapi_schema["servers"] = [{"url": settings.BASE_URL}]
         openapi_schema = add_metadata_query_schema(openapi_schema)
         openapi_schema = add_oauth2_form_schemas(openapi_schema)
+        add_environment_responses(openapi_schema)
     openapi_schema = prune_version_omitted_schemas(openapi_schema, version)
     openapi_schema = add_destructive_tool_annotations(openapi_schema)
 

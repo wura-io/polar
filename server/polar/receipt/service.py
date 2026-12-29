@@ -77,7 +77,7 @@ class ReceiptService:
             pdf_bytes = await render_receipt_pdf(receipt)
 
         timestamp = utc_now().strftime("%Y%m%dT%H%M%SZ")
-        key = f"{order.organization_id}/{order.id}/{timestamp}.pdf"
+        key = f"{order.organization.public_id}/{order.id}/{timestamp}.pdf"
 
         s3 = S3Service(settings.S3_CUSTOMER_RECEIPTS_BUCKET_NAME)
         with logfire.span("Upload receipt PDF"):

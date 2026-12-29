@@ -234,7 +234,7 @@ class EmailFromReply(TypedDict):
     from_name: str
     from_email_addr: str
     reply_to_name: str
-    reply_to_email_addr: str
+    reply_to_email_addr: str | None
 
 
 def enqueue_email_template(

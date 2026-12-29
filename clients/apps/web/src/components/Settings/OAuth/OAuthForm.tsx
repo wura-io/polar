@@ -76,16 +76,7 @@ export const FieldClientType = () => {
           <FormDescription>
             If you intend to perform authentication on public clients, like SPA
             or mobile app, select <em>Public Client</em>. Otherwise, choose{' '}
-            <em>Confidential Client</em>.{' '}
-            <a
-              className="text-blue-500 hover:text-blue-400 dark:text-blue-400 dark:hover:text-blue-300"
-              href="https://polar.sh/docs/integrate/authentication"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Read more
-            </a>
-            .
+            <em>Confidential Client</em>.
           </FormDescription>
         </FormItem>
       )}
@@ -113,16 +104,7 @@ export const FieldClientSecret = ({
       <CopyToClipboardInput value={clientSecret} variant="mono" />
       <FormDescription>
         This is a sensitive value. Don&apos;t embed it in a public client like a
-        SPA or mobile app.{' '}
-        <a
-          className="text-blue-500 hover:text-blue-400 dark:text-blue-400 dark:hover:text-blue-300"
-          href="https://polar.sh/docs/integrate/authentication"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Read more
-        </a>
-        .
+        SPA or mobile app.
       </FormDescription>
     </FormItem>
   )

@@ -4,8 +4,8 @@ import LogoIcon from '@/components/Brand/logos/LogoIcon'
 import { Modal } from '@polar-sh/orbit'
 import { useModal } from '@/components/Modal/useModal'
 import { useOptionalDashboardOrganization } from '@/hooks/dashboardOrganization'
-import { CONFIG } from '@/utils/config'
-import { setLastVisitedEnv, setLastVisitedOrg } from '@/utils/cookies'
+import { setLastVisitedOrg } from '@/utils/cookies'
+import { publicSlug } from '@/utils/dashboardEnvironment'
 import { ViewSidebarOutlined } from '@polar-sh/orbit/icons'
 import { Button } from '@polar-sh/orbit'
 import { SidebarTrigger } from '@polar-sh/ui/components/atoms/Sidebar'
@@ -25,9 +25,8 @@ const DashboardLayout = (
   const organization = useOptionalDashboardOrganization()
 
   useEffect(() => {
-    setLastVisitedEnv(CONFIG.IS_SANDBOX ? 'sandbox' : 'production')
     if (organization) {
-      setLastVisitedOrg(organization.slug)
+      setLastVisitedOrg(publicSlug(organization.slug))
     }
   }, [organization])
 

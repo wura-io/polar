@@ -175,7 +175,11 @@ class ProductService:
             statement = statement.where(Product.external_id.in_(external_id))
 
         if organization_id is not None:
-            statement = statement.where(Product.organization_id.in_(organization_id))
+            statement = statement.where(
+                Product.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if query is not None:
             statement = statement.where(Product.name.ilike(f"%{query}%"))
@@ -1211,7 +1215,9 @@ class ProductService:
         ],
     ) -> None:
         organization_repository = OrganizationRepository.from_session(session)
-        organization = await organization_repository.get_by_id(product.organization_id)
+        organization = await organization_repository.get_operational_by_id(
+            product.organization_id
+        )
         if organization is not None:
             await webhook_service.send(session, organization, event_type, product)
 

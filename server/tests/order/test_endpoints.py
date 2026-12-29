@@ -12,10 +12,13 @@ from polar.models import Customer, Order, Organization, Product, User, UserOrgan
 from polar.models.discount import DiscountDuration, DiscountType
 from polar.models.order import OrderBillingReasonInternal, OrderStatus
 from polar.order.service import PaymentFailed, PaymentFailedReason
+from polar.organization.repository import OrganizationRepository
+from polar.postgres import AsyncSession
 from polar.version import V2026_10, V2027_01
 from tests.fixtures.auth import AuthSubjectFixture
 from tests.fixtures.database import SaveFixture
 from tests.fixtures.random_objects import (
+    create_customer,
     create_discount,
     create_order,
     create_product,
@@ -45,6 +48,46 @@ async def order_organization_second(
 
 @pytest.mark.anyio
 class TestListOrders:
+    @pytest.mark.auth(
+        AuthSubjectFixture(subject="organization", scopes={Scope.orders_read})
+    )
+    async def test_environment_ownership(
+        self,
+        client: AsyncClient,
+        session: AsyncSession,
+        save_fixture: SaveFixture,
+        organization: Organization,
+        orders: list[Order],
+    ) -> None:
+        repository = OrganizationRepository.from_session(session)
+        await repository.provision_sandboxes([organization.id])
+        sandbox = await repository.get_sandbox(organization.id)
+        assert sandbox is not None
+        customer = await create_customer(save_fixture, organization=sandbox)
+        product = await create_product(
+            save_fixture, organization=sandbox, recurring_interval=None
+        )
+        test_order = await create_order(
+            save_fixture, product=product, customer=customer
+        )
+        for headers, expected, hidden in (
+            ({}, orders[0], test_order),
+            ({"Polar-Environment": "sandbox"}, test_order, orders[0]),
+        ):
+            response = await client.get(
+                "/v1/orders/",
+                params={"organization_id": str(organization.id)},
+                headers=headers,
+            )
+            assert response.status_code == 200
+            assert [item["id"] for item in response.json()["items"]] == [
+                str(expected.id)
+            ]
+            assert str(sandbox.id) not in response.text
+            assert (
+                await client.get(f"/v1/orders/{hidden.id}", headers=headers)
+            ).status_code == 404
+
     @pytest.mark.auth(
         AuthSubjectFixture(subject="platform", scopes={Scope.orders_read})
     )

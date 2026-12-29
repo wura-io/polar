@@ -39,7 +39,7 @@ oat_scheme = HTTPBearer(
 pat_scheme = HTTPBearer(
     scheme_name="pat",
     auto_error=False,
-    description="You can generate a **Personal Access Token** from your [settings](https://polar.sh/settings).",
+    description="You can generate a **Personal Access Token** from your account settings.",
 )
 customer_session_scheme = HTTPBearer(
     scheme_name="customer_session",

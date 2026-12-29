@@ -5,10 +5,7 @@ import { formatCurrency } from '@polar-sh/currency'
 import { Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
 import FormattedDateTime from '@polar-sh/ui/components/atoms/FormattedDateTime'
-import { ExternalLink as ExternalLinkIcon } from '@polar-sh/orbit/icons'
 import type { ReactNode } from 'react'
-
-const REFUNDS_DOCS_URL = 'https://polar.sh/docs/features/refunds'
 
 const BannerColumn = ({
   divided = false,
@@ -97,24 +94,6 @@ export const ChargebackPreventionBanner = ({
               costly outcome.
             </Text>
           </Box>
-          <a
-            href={REFUNDS_DOCS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-fit"
-          >
-            <Box
-              as="span"
-              display="inline-flex"
-              alignItems="center"
-              columnGap="xs"
-            >
-              <Text as="span">
-                <span className="underline">Learn more</span>
-              </Text>
-              <ExternalLinkIcon className="h-3.5 w-3.5 shrink-0" />
-            </Box>
-          </a>
         </BannerColumn>
       </Box>
     </Box>

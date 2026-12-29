@@ -107,7 +107,11 @@ class LicenseKeyService:
         )
 
         if organization_id is not None:
-            statement = statement.where(LicenseKey.organization_id.in_(organization_id))
+            statement = statement.where(
+                LicenseKey.organization_id.in_(
+                    auth_subject.operational_ids(organization_id)
+                )
+            )
 
         if benefit_id is not None:
             statement = statement.where(LicenseKey.benefit_id.in_(benefit_id))

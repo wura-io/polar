@@ -406,7 +406,7 @@ const customerArguments = (customer: string): Customer => {
 export interface OutpostOptions {
   client: Pick<
     ClientBase,
-    "buildRequest" | "sendRequest" | "parseResponse" | "workloadIdentityResource"
+    "buildRequest" | "sendRequest" | "parseResponse" | "workloadIdentityResource" | "environment"
   >;
   /** How long a read of a cold customer waits for its first snapshot, in milliseconds. */
   snapshotTimeout?: number;
@@ -757,8 +757,11 @@ export class Outpost {
    *
    * @internal
    */
-  async apply(event: { type: string }): Promise<void> {
+  async apply(event: { type: string; environment?: string }): Promise<void> {
     if (event.type !== "customer.state_changed") return;
+    if (event.environment !== this.options.client.environment) {
+      throw new TypeError("Webhook environment does not match the Outpost client");
+    }
     const stateChanged = event as unknown as CustomerStateChanged;
     const snapshots = grantsSnapshots(stateChanged);
     this.requireRunning();
@@ -872,19 +875,24 @@ export class Outpost {
   }
 
   // Share configuration across instances using the same token or WIF resource.
-  private get configurationKey(): string {
+  private get configurationCache() {
     const [url, { headers }] = this.options.client.buildRequest("GET", "/v1/outpost/configuration");
     const sent = new Headers(headers);
+    const environment = sent.get("polar-environment") ?? "production";
     const identity = createHash("sha256")
       .update(
         JSON.stringify([
           url,
           this.options.client.workloadIdentityResource ?? sent.get("authorization"),
           sent.get("polar-organization"),
+          environment,
         ]),
       )
       .digest("hex");
-    return `${KEY_VERSION}:configuration:${identity}`;
+    return {
+      key: `${KEY_VERSION}:configuration:${identity}`,
+      namespace: environment === "sandbox" ? `${KEY_VERSION}:sandbox` : KEY_VERSION,
+    };
   }
 
   private telemetryKey(kind: "spans" | "metrics"): string {
@@ -927,7 +935,8 @@ export class Outpost {
     const unavailable = (error: unknown) => {
       throw redisUnavailable(error);
     };
-    const key = from === "redis" ? `${this.prefix}:configuration` : this.configurationKey;
+    const cache = this.configurationCache;
+    const key = from === "redis" ? `${this.prefix}:configuration` : cache.key;
     const stored = from === "polar" ? null : await redis.get(key).catch(unavailable);
     if (!stored && from === "redis") return false;
     const configuration: {
@@ -936,14 +945,14 @@ export class Outpost {
       benefits?: GrantedBenefit[];
     } = stored ? JSON.parse(stored) : await this.request("GET", "/v1/outpost/configuration");
     const { organization_id, reducers, benefits = [] } = configuration;
+    const prefix = `${cache.namespace}:${organization_id}`;
     if (!stored) {
       const json = JSON.stringify(configuration);
-      await redis.set(this.configurationKey, json).catch(unavailable);
+      await redis.set(cache.key, json).catch(unavailable);
       // Only the pull writes the organization's copy: a fetch at start may be older than it.
-      if (from === "polar")
-        await redis.set(`${KEY_VERSION}:${organization_id}:configuration`, json).catch(unavailable);
+      if (from === "polar") await redis.set(`${prefix}:configuration`, json).catch(unavailable);
     }
-    this.prefix = `${KEY_VERSION}:${organization_id}`;
+    this.prefix = prefix;
     this.reducers = reducers.filter(isReducible);
     this.matchers = withMatchers(this.reducers);
     this.benefits = new Map(benefits.map((benefit) => [benefit.id, benefit]));

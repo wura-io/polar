@@ -5,8 +5,9 @@ from fastapi import Depends
 from polar.auth.dependencies import Authenticator
 from polar.auth.models import Agent, AuthSubject, Organization, Platform, User
 from polar.auth.scope import Scope
+from polar.authz.dependencies import BusinessAuthenticator
 
-_BenefitsRead = Authenticator(
+_BenefitsRead = BusinessAuthenticator(
     required_scopes={
         Scope.benefits_read,
         Scope.benefits_write,
@@ -17,7 +18,7 @@ BenefitsRead = Annotated[
     AuthSubject[Platform | User | Organization | Agent], Depends(_BenefitsRead)
 ]
 
-_BenefitsWrite = Authenticator(
+_BenefitsWrite = BusinessAuthenticator(
     required_scopes={
         Scope.benefits_write,
     },
@@ -29,7 +30,7 @@ BenefitsWrite = Annotated[
 
 # Not for unclaimed agents: grants expose the customers they're granted to, and a
 # Slack benefit needs a Slack integration, which only a user can install.
-_BenefitGrantsRead = Authenticator(
+_BenefitGrantsRead = BusinessAuthenticator(
     required_scopes={
         Scope.benefits_read,
         Scope.benefits_write,
@@ -43,7 +44,7 @@ BenefitGrantsRead = Annotated[
 BenefitGrantsWrite = Annotated[
     AuthSubject[Platform | User | Organization],
     Depends(
-        Authenticator(
+        BusinessAuthenticator(
             required_scopes={Scope.benefits_write},
             allowed_subjects={Platform, User, Organization},
         )

@@ -25,7 +25,7 @@ from slugify import slugify
 
 
 @dataclasses.dataclass
-class _AttributeOverlay:
+class AttributeOverlay:
     _obj: Any
     _extras: dict[str, Any]
 
@@ -40,7 +40,7 @@ class Schema(BaseModel):
 
     @classmethod
     def model_validate_overlay(cls, obj: Any, **extras: Any) -> Self:
-        return cls.model_validate(_AttributeOverlay(obj, extras))
+        return cls.model_validate(AttributeOverlay(obj, extras))
 
     @classmethod
     def __get_pydantic_json_schema__(

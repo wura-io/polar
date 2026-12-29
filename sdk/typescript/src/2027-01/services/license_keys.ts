@@ -18,9 +18,11 @@ import type {
 import {
   BadRequest,
   HTTPValidationError,
+  InvalidRequestedEnvironment,
   NotPermitted,
   ResourceNotFound,
   RotateNotPermitted,
+  SandboxUnavailable,
   Unauthorized,
 } from "../errors";
 
@@ -36,8 +38,10 @@ export const listLicenseKeys = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {Unauthorized} Not authorized to manage license key.
    * @throws {ResourceNotFound} License key not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -67,8 +71,10 @@ export const listLicenseKeys = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<ListResourceLicenseKeyRead>(response, "json", {
+      400: InvalidRequestedEnvironment,
       401: Unauthorized,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -84,8 +90,10 @@ export const listLicenseKeys = (client: ClientBase) => {
  * @throws {PolarNetworkError} When a network error occurs
  * @throws {PolarRateLimitError} When the rate limit is exceeded
  * @throws {PolarServerError} When the server returns a 5xx error
+ * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
  * @throws {Unauthorized} Not authorized to manage license key.
  * @throws {ResourceNotFound} License key not found.
+ * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
  * @throws {HTTPValidationError} Validation Error
  */
 export const iterListLicenseKeys = (client: ClientBase) => {
@@ -128,8 +136,10 @@ export const getLicenseKeys = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {Unauthorized} Not authorized to manage license key.
    * @throws {ResourceNotFound} License key not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -149,8 +159,10 @@ export const getLicenseKeys = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<LicenseKeyWithActivations>(response, "json", {
+      400: InvalidRequestedEnvironment,
       401: Unauthorized,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -168,9 +180,11 @@ export const updateLicenseKeys = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {Unauthorized} Not authorized to manage license key.
    * @throws {NotPermitted} Cannot reactivate a license key for a manually revoked benefit grant.
    * @throws {ResourceNotFound} License key not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -191,9 +205,11 @@ export const updateLicenseKeys = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<LicenseKeyRead>(response, "json", {
+      400: InvalidRequestedEnvironment,
       401: Unauthorized,
       403: NotPermitted,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -217,6 +233,7 @@ export const rotateLicenseKeys = (client: ClientBase) => {
    * @throws {RotateNotPermitted} License key cannot be rotated in its current status. Allowed statuses: disabled, granted.
    * @throws {Unauthorized} Not authorized to manage license key.
    * @throws {ResourceNotFound} License key not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (id: string, requestOptions?: RequestOptions): Promise<RotatedLicenseKey> => {
@@ -236,6 +253,7 @@ export const rotateLicenseKeys = (client: ClientBase) => {
       400: RotateNotPermitted,
       401: Unauthorized,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -253,8 +271,10 @@ export const getActivationLicenseKeys = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {Unauthorized} Not authorized to manage license key.
    * @throws {ResourceNotFound} License key or activation not found, or activation does not belong to the license key.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -276,8 +296,10 @@ export const getActivationLicenseKeys = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<LicenseKeyActivationRead>(response, "json", {
+      400: InvalidRequestedEnvironment,
       401: Unauthorized,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -296,6 +318,7 @@ export const validateLicenseKeys = <R extends References = NoConfig>(client: Cli
    * @throws {PolarServerError} When the server returns a 5xx error
    * @throws {BadRequest} The requested usage increment exceeds the license key's remaining usage allowance.
    * @throws {ResourceNotFound} License key not found, revoked, disabled, or expired, or the supplied activation is missing or does not match, or the conditions, benefit, or customer do not match.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -315,6 +338,7 @@ export const validateLicenseKeys = <R extends References = NoConfig>(client: Cli
     return client.parseResponse<ValidatedLicenseKey>(response, "json", {
       400: BadRequest,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -331,8 +355,10 @@ export const activateLicenseKeys = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {NotPermitted} License key is revoked, disabled, or expired, does not support activations, or has reached its activation limit. Use /validate for licenses without activations.
    * @throws {ResourceNotFound} License key not found.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (
@@ -350,8 +376,10 @@ export const activateLicenseKeys = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<LicenseKeyActivationCreated>(response, "json", {
+      400: InvalidRequestedEnvironment,
       403: NotPermitted,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };
@@ -368,7 +396,9 @@ export const deactivateLicenseKeys = (client: ClientBase) => {
    * @throws {PolarNetworkError} When a network error occurs
    * @throws {PolarRateLimitError} When the rate limit is exceeded
    * @throws {PolarServerError} When the server returns a 5xx error
+   * @throws {InvalidRequestedEnvironment} Send Polar-Environment exactly once with 'production' or 'sandbox'.
    * @throws {ResourceNotFound} License key or activation not found, or activation does not belong to the license key.
+   * @throws {SandboxUnavailable} Sandbox is unavailable for this operation.
    * @throws {HTTPValidationError} Validation Error
    */
   return async (body: LicenseKeyDeactivate, requestOptions?: RequestOptions): Promise<void> => {
@@ -383,7 +413,9 @@ export const deactivateLicenseKeys = (client: ClientBase) => {
     );
     const response = await client.sendRequest(request, requestOptions);
     return client.parseResponse<void>(response, "none", {
+      400: InvalidRequestedEnvironment,
       404: ResourceNotFound,
+      409: SandboxUnavailable,
       422: HTTPValidationError,
     });
   };

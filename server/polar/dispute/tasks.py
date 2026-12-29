@@ -109,6 +109,8 @@ async def notify_opened(dispute_id: Annotated[uuid.UUID, LoggableField]) -> None
         return
 
     organization = dispute.order.organization
+    if organization.sandbox_of_id is not None:
+        return
     amount = format_currency(dispute.amount, dispute.currency)
     respond_by = dispute.merchant_evidence_due_by
 
@@ -190,6 +192,8 @@ async def send_response_reminder(
         return
 
     organization = dispute.order.organization
+    if organization.sandbox_of_id is not None:
+        return
     amount = format_currency(dispute.amount, dispute.currency)
     await _email_managers(
         session,
@@ -246,6 +250,8 @@ async def notify_status_changed(
         return
 
     organization = dispute.order.organization
+    if organization.sandbox_of_id is not None:
+        return
     amount = format_currency(dispute.amount, dispute.currency)
     await _email_managers(
         session,

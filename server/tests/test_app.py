@@ -9,6 +9,7 @@ from pytest_mock import MockerFixture
 from starlette.types import Message
 
 from polar.app import configure_cors, create_app
+from polar.auth.models import ENVIRONMENT_HEADER
 from polar.config import settings
 from polar.kit import jwt
 from polar.kit.signer import get_signer
@@ -121,10 +122,14 @@ def test_external_cors_allows_and_exposes_version_header() -> None:
         headers={
             "Origin": origin,
             "Access-Control-Request-Method": "GET",
-            "Access-Control-Request-Headers": VERSION_HEADER,
+            "Access-Control-Request-Headers": f"{VERSION_HEADER}, {ENVIRONMENT_HEADER}",
         },
     )
     assert preflight_response.status_code == 200
+    assert (
+        ENVIRONMENT_HEADER.lower()
+        in preflight_response.headers["Access-Control-Allow-Headers"].lower()
+    )
     assert (
         VERSION_HEADER.lower()
         in preflight_response.headers["Access-Control-Allow-Headers"].lower()

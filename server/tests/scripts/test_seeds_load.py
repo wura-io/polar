@@ -139,9 +139,11 @@ class TestSeedsLoad:
         assert elapsed <= 60, elapsed
 
         organizations = (await session.execute(select(Organization))).scalars().all()
-        assert {organization.slug for organization in organizations} == (
-            EXPECTED_ORGANIZATION_SLUGS
-        )
+        principals = [org for org in organizations if org.sandbox_of_id is None]
+        assert {org.slug for org in principals} == EXPECTED_ORGANIZATION_SLUGS
+        assert {org.sandbox_of_id for org in organizations if org.sandbox_of_id} == {
+            org.id for org in principals
+        }
         assert await session.scalar(select(func.count(UserOrganization.user_id))) == 8
         expected_product_count = 30
         assert await session.scalar(select(func.count(Product.id))) == (

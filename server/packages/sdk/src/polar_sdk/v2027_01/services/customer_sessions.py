@@ -4,6 +4,7 @@ import typing
 
 from polar_sdk.base import (
     AsyncServiceBase,
+    BusinessEnvironment,
     RequestTimeout,
     SyncServiceBase,
     parse_response_json,
@@ -12,6 +13,7 @@ from polar_sdk.v2027_01.errors import (
     AmbiguousExternalCustomerID,
     HostedPortalUnavailable,
     HTTPValidationError,
+    InvalidRequestedEnvironment,
 )
 from polar_sdk.v2027_01.inputs import (
     CustomerSessionCustomerExternalIDCreate,
@@ -29,6 +31,7 @@ class CustomerSessionsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerSessionCustomerIDCreate],
     ) -> CustomerSession: ...
 
@@ -38,6 +41,7 @@ class CustomerSessionsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerSessionCustomerExternalIDCreate],
     ) -> CustomerSession: ...
 
@@ -46,6 +50,7 @@ class CustomerSessionsSync(SyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> CustomerSession:
         """
@@ -60,10 +65,12 @@ class CustomerSessionsSync(SyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             HostedPortalUnavailable: Hosted portal unavailable.
             AmbiguousExternalCustomerID: The external customer ID matches customers in several accessible organizations.
             HTTPValidationError: Validation Error
@@ -78,10 +85,12 @@ class CustomerSessionsSync(SyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: HostedPortalUnavailable,
             409: AmbiguousExternalCustomerID,
             422: HTTPValidationError,
@@ -96,6 +105,7 @@ class CustomerSessionsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerSessionCustomerIDCreate],
     ) -> CustomerSession: ...
 
@@ -105,6 +115,7 @@ class CustomerSessionsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Unpack[CustomerSessionCustomerExternalIDCreate],
     ) -> CustomerSession: ...
 
@@ -113,6 +124,7 @@ class CustomerSessionsAsync(AsyncServiceBase):
         *,
         request_timeout: RequestTimeout | None = None,
         request_access_token: str | None = None,
+        request_environment: BusinessEnvironment | None = None,
         **kwargs: typing.Any,
     ) -> CustomerSession:
         """
@@ -127,10 +139,12 @@ class CustomerSessionsAsync(AsyncServiceBase):
         Args:
             request_timeout: Timeout override for this request, in seconds or as an HTTPX or HTTPX2 Timeout instance.
             request_access_token: Access token override for this request.
+            request_environment: Select business data for this request without changing the API URL.
 
             **kwargs: Request body parameters
 
         Raises:
+            InvalidRequestedEnvironment: Send Polar-Environment exactly once with 'production' or 'sandbox'.
             HostedPortalUnavailable: Hosted portal unavailable.
             AmbiguousExternalCustomerID: The external customer ID matches customers in several accessible organizations.
             HTTPValidationError: Validation Error
@@ -145,10 +159,12 @@ class CustomerSessionsAsync(AsyncServiceBase):
             query_params={},
             request_timeout=request_timeout,
             request_access_token=request_access_token,
+            request_environment=request_environment,
             body=kwargs,
         )
         response = await self.client.send_request(request)
         method_errors = {
+            400: InvalidRequestedEnvironment,
             403: HostedPortalUnavailable,
             409: AmbiguousExternalCustomerID,
             422: HTTPValidationError,

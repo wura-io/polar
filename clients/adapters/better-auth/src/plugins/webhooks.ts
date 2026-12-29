@@ -107,6 +107,14 @@ export const webhooks =
             })
           }
 
+          const environment =
+            'environment' in event ? event.environment : 'production'
+          if (environment !== polar.environment) {
+            throw new APIError('FORBIDDEN', {
+              message: 'Webhook environment does not match the Polar client',
+            })
+          }
+
           try {
             const organizationOptions =
               rootOptions?.experimental_organizationSync

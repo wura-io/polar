@@ -232,8 +232,6 @@ export interface paths {
     /**
      * Ingest Events
      * @description Ingest batch of events.
-     *
-     *     **Scopes**: `events:write`
      */
     post: operations['events:ingest']
     delete?: never
@@ -2436,8 +2434,6 @@ export interface paths {
     /**
      * Update Order
      * @description Update an order.
-     *
-     *     **Scopes**: `orders:write`
      */
     patch: operations['orders:update']
     trace?: never
@@ -2465,8 +2461,6 @@ export interface paths {
      *     the customer portal.
      *
      *     The request fails with 412 if the order is not in `draft` status.
-     *
-     *     **Scopes**: `orders:write`
      */
     post: operations['orders:finalize']
     delete?: never
@@ -2525,6 +2519,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/organizations/{id}/environment': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Environment */
+    get: operations['organizations:get_environment']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/organizations/': {
     parameters: {
       query?: never
@@ -2563,8 +2574,6 @@ export interface paths {
     /**
      * Get Organization
      * @description Get an organization by ID.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
      */
     get: operations['organizations:get']
     put?: never
@@ -2583,8 +2592,6 @@ export interface paths {
     /**
      * Update Organization
      * @description Update an organization.
-     *
-     *     **Scopes**: `organizations:write`
      */
     patch: operations['organizations:update']
     trace?: never
@@ -2599,8 +2606,6 @@ export interface paths {
     /**
      * Get Organization by External ID
      * @description Get an organization by external ID.
-     *
-     *     **Scopes**: `organizations:read` `organizations:write`
      */
     get: operations['organizations:get_external']
     put?: never
@@ -2611,8 +2616,6 @@ export interface paths {
     /**
      * Update Organization by External ID
      * @description Update an organization by external ID.
-     *
-     *     **Scopes**: `organizations:write`
      */
     patch: operations['organizations:update_external']
     trace?: never
@@ -3583,15 +3586,9 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /**
-     * Get Abacatepay Connection
-     * @description **Scopes**: `organizations:read` `organizations:write`
-     */
+    /** Get Abacatepay Connection */
     get: operations['integrations_abacatepay:get_abacatepay_connection']
-    /**
-     * Update Abacatepay Connection
-     * @description **Scopes**: `organizations:write`
-     */
+    /** Update Abacatepay Connection */
     put: operations['integrations_abacatepay:update_abacatepay_connection']
     post?: never
     delete?: never
@@ -3609,10 +3606,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /**
-     * Verify Abacatepay Connection
-     * @description **Scopes**: `organizations:write`
-     */
+    /** Verify Abacatepay Connection */
     post: operations['integrations_abacatepay:verify_abacatepay_connection']
     delete?: never
     options?: never
@@ -3663,10 +3657,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /**
-     * Test Mercadopago
-     * @description **Scopes**: `organizations:write`
-     */
+    /** Test Mercadopago */
     post: operations['integrations_mercadopago:test_mercadopago']
     delete?: never
     options?: never
@@ -3682,10 +3673,7 @@ export interface paths {
       cookie?: never
     }
     get?: never
-    /**
-     * Connect Mercadopago
-     * @description **Scopes**: `organizations:write`
-     */
+    /** Connect Mercadopago */
     put: operations['integrations_mercadopago:connect_mercadopago']
     post?: never
     delete?: never
@@ -3705,6 +3693,23 @@ export interface paths {
     put?: never
     /** Mercadopago Webhook */
     post: operations['integrations_mercadopago:mercadopago_webhook']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/integrations/mercadopago/webhook/{seller_id}/{connection_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Mercadopago Connection Webhook */
+    post: operations['integrations_mercadopago:mercadopago_connection_webhook']
     delete?: never
     options?: never
     head?: never
@@ -3986,21 +3991,16 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /**
-     * Get Payment Providers
-     * @description **Scopes**: `organizations:read` `organizations:write`
-     */
+    /** Get Payment Providers */
     get: operations['payment_providers:get_payment_providers']
-    /**
-     * Update Payment Providers
-     * @description **Scopes**: `organizations:write`
-     */
+    /** Update Payment Providers */
     put: operations['payment_providers:update_payment_providers']
     post?: never
     delete?: never
     options?: never
     head?: never
-    patch?: never
+    /** Select Payment Provider */
+    patch: operations['payment_providers:select_payment_provider']
     trace?: never
   }
   '/v1/organizations/{id}/payment-providers/asaas/test': {
@@ -4012,10 +4012,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /**
-     * Verify Asaas Connection
-     * @description **Scopes**: `organizations:write`
-     */
+    /** Verify Asaas Connection */
     post: operations['payment_providers:verify_asaas_connection']
     delete?: never
     options?: never
@@ -6737,8 +6734,6 @@ export interface paths {
      * @description The snapshots that changed since the cursor.
      *
      *     When no cursor is provided, returns the cursor to start pulling from.
-     *
-     *     **Scopes**: `events:write`
      */
     get: operations['outpost:changes']
     put?: never
@@ -6759,8 +6754,6 @@ export interface paths {
     /**
      * Configuration
      * @description The reducers Outpost runs.
-     *
-     *     **Scopes**: `events:write`
      */
     get: operations['outpost:configuration']
     put?: never
@@ -6784,8 +6777,6 @@ export interface paths {
      * Meter Usage
      * @description The snapshot of every identity of each requested customer. An identity whose
      *     reducer Polar does not know has none.
-     *
-     *     **Scopes**: `events:write`
      */
     post: operations['outpost:meter_usage']
     delete?: never
@@ -6806,8 +6797,6 @@ export interface paths {
     /**
      * Benefit Grants
      * @description The benefits granted to each requested customer, under every identity.
-     *
-     *     **Scopes**: `events:write`
      */
     post: operations['outpost:benefit_grants']
     delete?: never
@@ -6828,8 +6817,6 @@ export interface paths {
     /**
      * Confirm
      * @description The pending ids Polar counts, with the snapshot that counts them.
-     *
-     *     **Scopes**: `events:write`
      */
     post: operations['outpost:confirm']
     delete?: never
@@ -15549,6 +15536,11 @@ export interface components {
         [key: string]: string | number | boolean | null
       }
       /**
+       * Payment Provider
+       * @description BRL provider for this checkout. Omit to use the selected environment's default.
+       */
+      payment_provider?: ('asaas' | 'abacatepay' | 'mercadopago') | null
+      /**
        * Discount Id
        * @description ID of the discount to apply to the checkout.
        */
@@ -15729,6 +15721,11 @@ export interface components {
       custom_field_data?: {
         [key: string]: string | number | boolean | null
       }
+      /**
+       * Payment Provider
+       * @description BRL provider for this checkout. Omit to use the selected environment's default.
+       */
+      payment_provider?: ('asaas' | 'abacatepay' | 'mercadopago') | null
       /**
        * Discount Id
        * @description ID of the discount to apply to the checkout.
@@ -16107,6 +16104,11 @@ export interface components {
       /** @description Determine which billing address fields should be disabled, optional or required in the checkout form. */
       billing_address_fields: components['schemas']['CheckoutBillingAddressFields']
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Products
        * @description List of products available to select.
        */
@@ -16387,6 +16389,11 @@ export interface components {
       }
       /** @description Determine which billing address fields should be disabled, optional or required in the checkout form. */
       billing_address_fields: components['schemas']['CheckoutBillingAddressFields']
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Products
        * @description List of products available to select.
@@ -33954,6 +33961,28 @@ export interface components {
      * @enum {string}
      */
     PaymentProcessor: 'stripe' | 'asaas' | 'abacatepay' | 'mercadopago'
+    /** PaymentProviderOverview */
+    PaymentProviderOverview: {
+      processor: components['schemas']['PaymentProcessor'] | null
+      environment: components['schemas']['AsaasEnvironment']
+      /** Account Suffix */
+      account_suffix: string | null
+      /** Connections */
+      connections: components['schemas']['PaymentProviderSettings'][]
+    }
+    /** PaymentProviderSelection */
+    PaymentProviderSelection: {
+      /**
+       * Processor
+       * @enum {string}
+       */
+      processor: 'asaas' | 'abacatepay' | 'mercadopago'
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: 'default' | 'disconnect'
+    }
     /** PaymentProviderSettings */
     PaymentProviderSettings: {
       processor: components['schemas']['PaymentProcessor'] | null
@@ -41125,6 +41154,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41165,6 +41199,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -41208,6 +41247,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41248,6 +41292,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -41290,6 +41339,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41331,6 +41385,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41371,6 +41430,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -41415,6 +41479,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41454,6 +41523,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -41500,6 +41574,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41539,6 +41618,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -41581,6 +41665,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41621,6 +41710,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41660,6 +41754,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -41707,6 +41806,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41750,6 +41854,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -41832,6 +41941,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41872,6 +41986,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -41914,6 +42033,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41955,6 +42079,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -41994,6 +42123,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -42381,6 +42515,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -42424,6 +42563,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -42466,6 +42610,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -42517,6 +42666,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -42559,6 +42713,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -42598,6 +42757,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -42644,6 +42808,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -42683,6 +42852,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -42724,6 +42898,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -42763,6 +42942,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -42804,6 +42988,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -42843,6 +43032,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -42885,6 +43079,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -42925,6 +43124,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -42967,6 +43171,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -43016,6 +43225,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -43059,6 +43273,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -43117,6 +43336,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -43160,6 +43384,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -43201,6 +43430,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -43244,6 +43478,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -43289,6 +43528,11 @@ export interface components {
        */
       timestamp: string
       /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
        * Organization Id
        * Format: uuid
        * @description The ID of the organization that triggered the event.
@@ -43332,6 +43576,11 @@ export interface components {
        * @example 2026-01-01T00:00:00.000000Z
        */
       timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
       /**
        * Organization Id
        * Format: uuid
@@ -43442,6 +43691,28 @@ export interface components {
       /** Client Secret */
       client_secret: string
     }
+    /** InvalidRequestedEnvironment */
+    InvalidRequestedEnvironment: {
+      /**
+       * Error
+       * @example InvalidRequestedEnvironment
+       * @constant
+       */
+      error: 'InvalidRequestedEnvironment'
+      /** Detail */
+      detail: string
+    }
+    /** SandboxUnavailable */
+    SandboxUnavailable: {
+      /**
+       * Error
+       * @example SandboxUnavailable
+       * @constant
+       */
+      error: 'SandboxUnavailable'
+      /** Detail */
+      detail: string
+    }
   }
   responses: never
   parameters: never
@@ -43490,7 +43761,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -43505,6 +43779,24 @@ export interface operations {
           'application/json':
             | components['schemas']['ListResource_Event_']
             | components['schemas']['ListResourceWithCursorPagination_Event_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -43543,7 +43835,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -43556,6 +43851,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListEventTypeStatistics']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -43598,7 +43911,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -43611,6 +43927,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['EventHistogram']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -44243,7 +44577,10 @@ export interface operations {
         /** @description Metadata property path to group by (e.g., _llm.model, _llm.vendor). */
         property: components['schemas']['AggregateField']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -44256,6 +44593,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListPropertyGroupStats']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -44886,7 +45241,10 @@ export interface operations {
         aggregate_fields?: components['schemas']['AggregateField'][]
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -44899,6 +45257,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListCustomerStats']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -45531,7 +45907,10 @@ export interface operations {
         /** @description Filter by event name. */
         name?: string | string[] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -45544,6 +45923,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListVarianceEvents']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -46194,7 +46591,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -46207,6 +46607,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListStatisticsTimeseries']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -46243,7 +46661,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['EventNamesSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -46256,6 +46677,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_EventName_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -46272,7 +46711,10 @@ export interface operations {
   'events:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The event ID. */
         id: string
@@ -46290,6 +46732,15 @@ export interface operations {
           'application/json': components['schemas']['Event']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Event not found. */
       404: {
         headers: {
@@ -46297,6 +46748,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -46313,7 +46773,10 @@ export interface operations {
   'events:ingest': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -46332,6 +46795,15 @@ export interface operations {
           'application/json': components['schemas']['EventsIngestResponse']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Forbidden */
       403: {
         headers: {
@@ -46339,6 +46811,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['NotPermitted']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49195,7 +49676,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -49208,6 +49692,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Customer_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49224,7 +49726,10 @@ export interface operations {
   'customers:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -49241,6 +49746,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Customer']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49260,7 +49783,10 @@ export interface operations {
         /** @description Filter by organization ID. */
         organization_id?: string | string[] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -49273,6 +49799,24 @@ export interface operations {
         }
         content: {
           'text/csv': string
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49298,7 +49842,10 @@ export interface operations {
         /** @description The interval between each period. */
         interval: components['schemas']['TimeInterval']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -49311,6 +49858,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CustomerGrowthPeriod'][]
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49336,7 +49901,10 @@ export interface operations {
         /** @description How many customers to rank. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -49349,6 +49917,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['TopCustomer'][]
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49365,7 +49951,10 @@ export interface operations {
   'customers:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -49383,6 +49972,15 @@ export interface operations {
           'application/json': components['schemas']['Customer']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49390,6 +49988,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49409,7 +50016,10 @@ export interface operations {
         /** @description If true, also anonymize the customer's personal data for GDPR compliance. This replaces email with a hashed version, hashes name and billing name, clears billing address, and removes OAuth account data. */
         anonymize?: boolean
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -49425,6 +50035,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49432,6 +50051,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49448,7 +50076,10 @@ export interface operations {
   'customers:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -49470,6 +50101,15 @@ export interface operations {
           'application/json': components['schemas']['Customer']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49477,6 +50117,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49493,7 +50142,10 @@ export interface operations {
   'customers:get_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -49511,6 +50163,15 @@ export interface operations {
           'application/json': components['schemas']['Customer']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49518,6 +50179,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49537,7 +50207,10 @@ export interface operations {
         /** @description If true, also anonymize the customer's personal data for GDPR compliance. */
         anonymize?: boolean
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -49553,6 +50226,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49560,6 +50242,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49576,7 +50267,10 @@ export interface operations {
   'customers:update_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -49598,6 +50292,15 @@ export interface operations {
           'application/json': components['schemas']['Customer']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49605,6 +50308,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49621,7 +50333,10 @@ export interface operations {
   'customers:get_state': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -49639,6 +50354,15 @@ export interface operations {
           'application/json': components['schemas']['CustomerState']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49646,6 +50370,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49662,7 +50395,10 @@ export interface operations {
   'customers:get_state_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -49680,6 +50416,15 @@ export interface operations {
           'application/json': components['schemas']['CustomerState']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49687,6 +50432,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49708,7 +50462,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -49726,6 +50483,15 @@ export interface operations {
           'application/json': components['schemas']['ListResource_PaymentMethod_']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49733,6 +50499,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49754,7 +50529,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -49772,6 +50550,15 @@ export interface operations {
           'application/json': components['schemas']['ListResource_PaymentMethod_']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -49779,6 +50566,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49823,7 +50619,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['CheckoutSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -49836,6 +50635,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Checkout_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49852,7 +50669,10 @@ export interface operations {
   'checkouts:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -49871,6 +50691,24 @@ export interface operations {
           'application/json': components['schemas']['Checkout']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -49885,7 +50723,10 @@ export interface operations {
   'checkouts:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The checkout session ID. */
         id: string
@@ -49903,6 +50744,15 @@ export interface operations {
           'application/json': components['schemas']['Checkout']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Checkout session not found. */
       404: {
         headers: {
@@ -49910,6 +50760,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -49926,7 +50785,10 @@ export interface operations {
   'checkouts:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The checkout session ID. */
         id: string
@@ -49948,6 +50810,15 @@ export interface operations {
           'application/json': components['schemas']['Checkout']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description The checkout is expired, the customer already has an active subscription, or the organization is not ready to accept payments. */
       403: {
         headers: {
@@ -49964,6 +50835,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50376,7 +51256,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -50389,6 +51272,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Subscription_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50405,7 +51306,10 @@ export interface operations {
   'subscriptions:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -50425,6 +51329,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Subscription']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Conflict */
@@ -50477,7 +51390,10 @@ export interface operations {
           | components['schemas']['SubscriptionExportColumn'][]
           | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -50490,6 +51406,24 @@ export interface operations {
         }
         content: {
           'text/csv': string
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50506,7 +51440,10 @@ export interface operations {
   'subscriptions:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The subscription ID. */
         id: string
@@ -50524,6 +51461,15 @@ export interface operations {
           'application/json': components['schemas']['Subscription']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Subscription not found. */
       404: {
         headers: {
@@ -50531,6 +51477,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50547,7 +51502,10 @@ export interface operations {
   'subscriptions:revoke': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The subscription ID. */
         id: string
@@ -50563,6 +51521,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Subscription']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description This subscription is already revoked. */
@@ -50606,7 +51573,10 @@ export interface operations {
   'subscriptions:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The subscription ID. */
         id: string
@@ -50626,6 +51596,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Subscription']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description The charge failed, or requires customer authentication that can't be completed off-session. */
@@ -50685,7 +51664,10 @@ export interface operations {
   'subscriptions:get_charge_preview': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The subscription ID. */
         id: string
@@ -50703,6 +51685,15 @@ export interface operations {
           'application/json': components['schemas']['SubscriptionChargePreview']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Subscription not found. */
       404: {
         headers: {
@@ -50710,6 +51701,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50726,7 +51726,10 @@ export interface operations {
   'subscriptions:get_meter_charge_preview': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The subscription ID. */
         id: string
@@ -50744,6 +51747,15 @@ export interface operations {
           'application/json': components['schemas']['SubscriptionMeterChargePreview']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Subscription not found. */
       404: {
         headers: {
@@ -50751,6 +51763,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50767,7 +51788,10 @@ export interface operations {
   'subscriptions:list_billing_intervals': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The subscription ID. */
         id: string
@@ -50785,6 +51809,15 @@ export interface operations {
           'application/json': components['schemas']['SubscriptionBillingIntervalUsage'][]
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Subscription not found. */
       404: {
         headers: {
@@ -50792,6 +51825,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50808,7 +51850,10 @@ export interface operations {
   'subscriptions:get_cancel_preview': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The subscription ID. */
         id: string
@@ -50826,6 +51871,15 @@ export interface operations {
           'application/json': components['schemas']['SubscriptionCancelPreview']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Subscription not found. */
       404: {
         headers: {
@@ -50833,6 +51887,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50849,7 +51912,10 @@ export interface operations {
   'subscriptions:preview_change': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The subscription ID. */
         id: string
@@ -50871,6 +51937,15 @@ export interface operations {
           'application/json': components['schemas']['SubscriptionChangePreview']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Forbidden */
       403: {
         headers: {
@@ -50887,6 +51962,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50939,7 +52023,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -50952,6 +52039,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Product_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -50968,7 +52073,10 @@ export interface operations {
   'products:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -50987,6 +52095,15 @@ export interface operations {
           'application/json': components['schemas']['Product']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Organization product limit reached. */
       403: {
         headers: {
@@ -50994,6 +52111,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['NotPermitted']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -51010,7 +52136,10 @@ export interface operations {
   'products:get_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         external_id: string
       }
@@ -51025,6 +52154,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Product']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Product not found. */
@@ -51059,7 +52197,10 @@ export interface operations {
   'products:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -51076,6 +52217,15 @@ export interface operations {
           'application/json': components['schemas']['Product']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Product not found. */
       404: {
         headers: {
@@ -51083,6 +52233,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -51099,7 +52258,10 @@ export interface operations {
   'products:delete': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -51113,6 +52275,15 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
       }
       /** @description You don't have the permission to delete this product. */
       403: {
@@ -51155,7 +52326,10 @@ export interface operations {
   'products:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -51176,6 +52350,15 @@ export interface operations {
           'application/json': components['schemas']['Product']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description You don't have the permission to update this product. */
       403: {
         headers: {
@@ -51194,6 +52377,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -51208,7 +52400,10 @@ export interface operations {
   'products:update_benefits': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -51229,6 +52424,15 @@ export interface operations {
           'application/json': components['schemas']['Product']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description You don't have the permission to update this product. */
       403: {
         headers: {
@@ -51245,6 +52449,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -51504,7 +52717,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -51517,6 +52733,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_LicenseKeyRead_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not authorized to manage license key. */
@@ -51535,6 +52760,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -51551,7 +52785,10 @@ export interface operations {
   'license_keys:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -51566,6 +52803,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['LicenseKeyWithActivations']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not authorized to manage license key. */
@@ -51586,6 +52832,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -51600,7 +52855,10 @@ export interface operations {
   'license_keys:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -51619,6 +52877,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['LicenseKeyRead']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not authorized to manage license key. */
@@ -51648,6 +52915,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -51662,7 +52938,10 @@ export interface operations {
   'license_keys:rotate': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -51706,6 +52985,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -51720,7 +53008,10 @@ export interface operations {
   'license_keys:get_activation': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
         activation_id: string
@@ -51736,6 +53027,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['LicenseKeyActivationRead']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not authorized to manage license key. */
@@ -51756,6 +53056,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -51770,7 +53079,10 @@ export interface operations {
   'license_keys:validate': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -51807,6 +53119,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -51821,7 +53142,10 @@ export interface operations {
   'license_keys:activate': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -51838,6 +53162,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['LicenseKeyActivationCreated']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description License key is revoked, disabled, or expired, does not support activations, or has reached its activation limit. Use /validate for licenses without activations. */
@@ -51858,6 +53191,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -51872,7 +53214,10 @@ export interface operations {
   'license_keys:deactivate': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -51889,6 +53234,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description License key or activation not found, or activation does not belong to the license key. */
       404: {
         headers: {
@@ -51896,6 +53250,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -51960,7 +53323,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -51973,6 +53339,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Order_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -51989,7 +53373,10 @@ export interface operations {
   'orders:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -52012,6 +53399,15 @@ export interface operations {
           'application/json': components['schemas']['Order']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Off-session charges are not enabled for this organization. */
       403: {
         headers: {
@@ -52019,6 +53415,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['OffSessionChargesNotEnabled']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -52058,7 +53463,10 @@ export interface operations {
           | components['schemas']['OrderExportColumn'][]
           | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -52071,6 +53479,24 @@ export interface operations {
         }
         content: {
           'text/csv': string
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -52087,7 +53513,10 @@ export interface operations {
   'orders:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The order ID. */
         id: string
@@ -52105,6 +53534,15 @@ export interface operations {
           'application/json': components['schemas']['Order']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Order not found. */
       404: {
         headers: {
@@ -52112,6 +53550,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -52128,7 +53575,10 @@ export interface operations {
   'orders:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The order ID. */
         id: string
@@ -52150,6 +53600,15 @@ export interface operations {
           'application/json': components['schemas']['Order']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Order not found. */
       404: {
         headers: {
@@ -52157,6 +53616,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -52173,7 +53641,10 @@ export interface operations {
   'orders:finalize': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The order ID. */
         id: string
@@ -52193,6 +53664,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Order']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description The charge failed, or requires customer authentication (e.g. a 3DS challenge) that can't be completed off-session. */
@@ -52226,6 +53706,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description The order is not in `draft` status. */
       412: {
         headers: {
@@ -52249,7 +53738,10 @@ export interface operations {
   'orders:invoice': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The order ID. */
         id: string
@@ -52267,6 +53759,15 @@ export interface operations {
           'application/json': components['schemas']['OrderInvoice']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Order not found. */
       404: {
         headers: {
@@ -52274,6 +53775,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -52290,7 +53800,10 @@ export interface operations {
   'orders:generate_invoice': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The order ID. */
         id: string
@@ -52306,6 +53819,15 @@ export interface operations {
         }
         content: {
           'application/json': unknown
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Order not found. */
@@ -52340,7 +53862,10 @@ export interface operations {
   'orders:receipt': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The order ID. */
         id: string
@@ -52365,6 +53890,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Order not found. */
       404: {
         headers: {
@@ -52372,6 +53906,67 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'organizations:get_environment': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': 'production' | 'sandbox'
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -52470,7 +54065,10 @@ export interface operations {
   'organizations:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -52487,6 +54085,15 @@ export interface operations {
           'application/json': components['schemas']['Organization']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Organization not found. */
       404: {
         headers: {
@@ -52494,6 +54101,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -52559,7 +54175,10 @@ export interface operations {
   'organizations:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -52578,6 +54197,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Organization']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description You don't have the permission to update this organization, or dispute auto-accept isn't enabled for it. */
@@ -52625,7 +54253,10 @@ export interface operations {
   'organizations:get_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         external_id: string
       }
@@ -52640,6 +54271,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Organization']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Organization not found. */
@@ -52674,7 +54314,10 @@ export interface operations {
   'organizations:update_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         external_id: string
       }
@@ -52693,6 +54336,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Organization']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description You don't have the permission to update this organization, or dispute auto-accept isn't enabled for it. */
@@ -53457,7 +55109,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['CustomerMeterSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -53470,6 +55125,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_CustomerMeter_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -53486,7 +55159,10 @@ export interface operations {
   'customer_meters:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer meter ID. */
         id: string
@@ -53504,6 +55180,15 @@ export interface operations {
           'application/json': components['schemas']['CustomerMeter']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer meter not found. */
       404: {
         headers: {
@@ -53511,6 +55196,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -53527,7 +55221,10 @@ export interface operations {
   'customer_meters:credits': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -53546,6 +55243,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MeterCreditEvent']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description You don't have permission to manage customers. */
@@ -53582,7 +55288,10 @@ export interface operations {
   'customer_meters:reverse_credit': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The ID of the `meter.credited` event returned when the credit was granted. */
         id: string
@@ -53598,6 +55307,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MeterCreditEvent']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description You don't have permission to manage customers. */
@@ -53649,7 +55367,10 @@ export interface operations {
         product_id?: string | null
         connection_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -53662,6 +55383,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['NetSalesReport']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -53686,7 +55425,10 @@ export interface operations {
         product_id?: string | null
         connection_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -53699,6 +55441,24 @@ export interface operations {
         }
         content: {
           'text/csv': string
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -53723,7 +55483,10 @@ export interface operations {
         product_id?: string | null
         connection_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -53736,6 +55499,24 @@ export interface operations {
         }
         content: {
           'text/csv': string
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -54374,7 +56155,10 @@ export interface operations {
         /** @description List of metric slugs to focus on. When provided, only the queries needed for these metrics will be executed, improving performance. If not provided, all metrics are returned. */
         metrics?: string[] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -54387,6 +56171,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MetricsResponse']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55025,7 +56827,10 @@ export interface operations {
         /** @description List of metric slugs to include in the export. If not provided, all metrics are exported. */
         metrics?: string[] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -55038,6 +56843,24 @@ export interface operations {
         }
         content: {
           'text/csv': string
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55054,7 +56877,10 @@ export interface operations {
   'metrics:limits': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -55069,6 +56895,33 @@ export interface operations {
           'application/json': components['schemas']['MetricsLimits']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
     }
   }
   'metrics:list_dashboards': {
@@ -55077,7 +56930,10 @@ export interface operations {
         /** @description Filter by organization ID. */
         organization_id?: string | string[] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -55090,6 +56946,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MetricDashboardSchema'][]
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55106,7 +56980,10 @@ export interface operations {
   'metrics:create_dashboard': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -55125,6 +57002,24 @@ export interface operations {
           'application/json': components['schemas']['MetricDashboardSchema']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -55139,7 +57034,10 @@ export interface operations {
   'metrics:get_dashboard': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The metric dashboard ID. */
         id: string
@@ -55157,6 +57055,24 @@ export interface operations {
           'application/json': components['schemas']['MetricDashboardSchema']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -55171,7 +57087,10 @@ export interface operations {
   'metrics:delete_dashboard': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The metric dashboard ID. */
         id: string
@@ -55187,6 +57106,24 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -55201,7 +57138,10 @@ export interface operations {
   'metrics:update_dashboard': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The metric dashboard ID. */
         id: string
@@ -55221,6 +57161,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MetricDashboardSchema']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55248,7 +57206,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['DiscountSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -55261,6 +57222,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Discount_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55277,7 +57256,10 @@ export interface operations {
   'discounts:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -55296,6 +57278,24 @@ export interface operations {
           'application/json': components['schemas']['Discount']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -55310,7 +57310,10 @@ export interface operations {
   'discounts:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The discount ID. */
         id: string
@@ -55328,6 +57331,15 @@ export interface operations {
           'application/json': components['schemas']['Discount']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Discount not found. */
       404: {
         headers: {
@@ -55335,6 +57347,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55351,7 +57372,10 @@ export interface operations {
   'discounts:delete': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The discount ID. */
         id: string
@@ -55367,6 +57391,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Discount not found. */
       404: {
         headers: {
@@ -55374,6 +57407,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55390,7 +57432,10 @@ export interface operations {
   'discounts:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The discount ID. */
         id: string
@@ -55412,6 +57457,15 @@ export interface operations {
           'application/json': components['schemas']['Discount']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Discount not found. */
       404: {
         headers: {
@@ -55419,6 +57473,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55752,7 +57815,10 @@ export interface operations {
         /** @description The meters to get the activity of. */
         id: string | string[]
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -55765,6 +57831,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MeterActivity'][]
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55805,7 +57889,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -55818,6 +57905,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Meter_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55834,7 +57939,10 @@ export interface operations {
   'meters:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -55853,6 +57961,24 @@ export interface operations {
           'application/json': components['schemas']['Meter']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -55867,7 +57993,10 @@ export interface operations {
   'meters:get_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         external_id: string
       }
@@ -55882,6 +58011,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Meter']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Meter not found. */
@@ -55916,7 +58054,10 @@ export interface operations {
   'meters:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The meter ID. */
         id: string
@@ -55934,6 +58075,15 @@ export interface operations {
           'application/json': components['schemas']['Meter']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Meter not found. */
       404: {
         headers: {
@@ -55941,6 +58091,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -55957,7 +58116,10 @@ export interface operations {
   'meters:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The meter ID. */
         id: string
@@ -55979,6 +58141,15 @@ export interface operations {
           'application/json': components['schemas']['Meter']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Meter not found. */
       404: {
         headers: {
@@ -55986,6 +58157,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -56619,7 +58799,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The meter ID. */
         id: string
@@ -56637,6 +58820,15 @@ export interface operations {
           'application/json': components['schemas']['MeterQuantities']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Meter not found. */
       404: {
         headers: {
@@ -56644,6 +58836,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -56660,7 +58861,10 @@ export interface operations {
   'integrations_abacatepay:get_abacatepay_connection': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -56677,6 +58881,24 @@ export interface operations {
           'application/json': components['schemas']['AbacatePaySettings'] | null
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -56691,7 +58913,10 @@ export interface operations {
   'integrations_abacatepay:update_abacatepay_connection': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -56753,7 +58978,10 @@ export interface operations {
   'integrations_abacatepay:verify_abacatepay_connection': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -56886,7 +59114,10 @@ export interface operations {
   'integrations_mercadopago:test_mercadopago': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -56916,6 +59147,15 @@ export interface operations {
           'application/json': components['schemas']['BadRequest']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -56930,7 +59170,10 @@ export interface operations {
   'integrations_mercadopago:connect_mercadopago': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -56980,10 +59223,53 @@ export interface operations {
   }
   'integrations_mercadopago:mercadopago_webhook': {
     parameters: {
+      query?: {
+        connection_id?: string | null
+      }
+      header?: never
+      path: {
+        seller_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidWebhook']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'integrations_mercadopago:mercadopago_connection_webhook': {
+    parameters: {
       query?: never
       header?: never
       path: {
         seller_id: string
+        connection_id: string | null
       }
       cookie?: never
     }
@@ -57052,7 +59338,10 @@ export interface operations {
         /** @description Filter by metadata key-value pairs. It uses the `deepObject` style, e.g. `?metadata[key]=value`. */
         metadata?: components['schemas']['MetadataQuery']
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -57065,6 +59354,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Benefit_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57081,7 +59388,10 @@ export interface operations {
   'benefits:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -57100,6 +59410,15 @@ export interface operations {
           'application/json': components['schemas']['Benefit']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Organization benefit limit reached. */
       403: {
         headers: {
@@ -57107,6 +59426,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['NotPermitted']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57123,7 +59451,10 @@ export interface operations {
   'benefits:get_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         external_id: string
       }
@@ -57138,6 +59469,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Benefit']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Benefit not found. */
@@ -57172,7 +59512,10 @@ export interface operations {
   'benefits:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -57189,6 +59532,15 @@ export interface operations {
           'application/json': components['schemas']['Benefit']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Benefit not found. */
       404: {
         headers: {
@@ -57196,6 +59548,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57212,7 +59573,10 @@ export interface operations {
   'benefits:delete': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -57226,6 +59590,15 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
       }
       /** @description This benefit is not deletable. */
       403: {
@@ -57245,6 +59618,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -57259,7 +59641,10 @@ export interface operations {
   'benefits:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -57288,6 +59673,15 @@ export interface operations {
           'application/json': components['schemas']['Benefit']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Benefit not found. */
       404: {
         headers: {
@@ -57295,6 +59689,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57316,7 +59719,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -57333,6 +59739,15 @@ export interface operations {
           'application/json': components['schemas']['ListResource_BenefitDownloadableFile_']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Benefit not found. */
       404: {
         headers: {
@@ -57340,6 +59755,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57367,7 +59791,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -57384,6 +59811,15 @@ export interface operations {
           'application/json': components['schemas']['ListResource_BenefitGrant_']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Benefit not found. */
       404: {
         headers: {
@@ -57391,6 +59827,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57592,7 +60037,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['PaymentSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -57605,6 +60053,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Payment_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57621,7 +60087,10 @@ export interface operations {
   'payments:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The payment ID. */
         id: string
@@ -57639,6 +60108,15 @@ export interface operations {
           'application/json': components['schemas']['Payment']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Payment not found. */
       404: {
         headers: {
@@ -57646,6 +60124,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57662,7 +60149,10 @@ export interface operations {
   'payment_providers:get_payment_providers': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -57676,7 +60166,16 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['PaymentProviderSettings']
+          'application/json': components['schemas']['PaymentProviderOverview']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not Found */
@@ -57686,6 +60185,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57702,7 +60210,10 @@ export interface operations {
   'payment_providers:update_payment_providers': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -57770,10 +60281,87 @@ export interface operations {
       }
     }
   }
+  'payment_providers:select_payment_provider': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PaymentProviderSelection']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaymentProviderOverview']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ConnectionConflict']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description Bad Gateway */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AsaasClientError']
+        }
+      }
+    }
+  }
   'payment_providers:verify_asaas_connection': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -57860,7 +60448,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['DisputeSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -57873,6 +60464,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Dispute_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57889,7 +60498,10 @@ export interface operations {
   'disputes:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The dispute ID. */
         id: string
@@ -57907,6 +60519,15 @@ export interface operations {
           'application/json': components['schemas']['Dispute']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Dispute not found. */
       404: {
         headers: {
@@ -57914,6 +60535,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57951,7 +60581,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['RefundSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -57964,6 +60597,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Refund_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -57980,7 +60631,10 @@ export interface operations {
   'refunds:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -57997,6 +60651,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Refund']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Order is already fully refunded. */
@@ -58043,7 +60706,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -58056,6 +60722,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_WebhookEndpoint_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58072,7 +60756,10 @@ export interface operations {
   'webhooks:create_webhook_endpoint': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -58091,6 +60778,24 @@ export interface operations {
           'application/json': components['schemas']['WebhookEndpointWithSecret']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -58105,7 +60810,10 @@ export interface operations {
   'webhooks:get_webhook_endpoint': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The webhook endpoint ID. */
         id: string
@@ -58123,6 +60831,15 @@ export interface operations {
           'application/json': components['schemas']['WebhookEndpoint']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Webhook endpoint not found. */
       404: {
         headers: {
@@ -58130,6 +60847,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58146,7 +60872,10 @@ export interface operations {
   'webhooks:delete_webhook_endpoint': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The webhook endpoint ID. */
         id: string
@@ -58162,6 +60891,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Webhook endpoint not found. */
       404: {
         headers: {
@@ -58169,6 +60907,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58185,7 +60932,10 @@ export interface operations {
   'webhooks:update_webhook_endpoint': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The webhook endpoint ID. */
         id: string
@@ -58207,6 +60957,15 @@ export interface operations {
           'application/json': components['schemas']['WebhookEndpoint']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Webhook endpoint not found. */
       404: {
         headers: {
@@ -58214,6 +60973,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58230,7 +60998,10 @@ export interface operations {
   'webhooks:reset_webhook_endpoint_secret': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The webhook endpoint ID. */
         id: string
@@ -58248,6 +61019,15 @@ export interface operations {
           'application/json': components['schemas']['WebhookEndpointWithSecret']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Webhook endpoint not found. */
       404: {
         headers: {
@@ -58255,6 +61035,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58293,7 +61082,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -58306,6 +61098,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_WebhookDelivery_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58322,7 +61132,10 @@ export interface operations {
   'webhooks:redeliver_webhook_event': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The webhook event ID. */
         id: string
@@ -58340,6 +61153,15 @@ export interface operations {
           'application/json': unknown
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Webhook event not found. */
       404: {
         headers: {
@@ -58347,6 +61169,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58688,7 +61519,10 @@ export interface operations {
   'mcp_events:list_mcp_events': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -58703,12 +61537,42 @@ export interface operations {
           'application/json': components['schemas']['MCPEventList']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
     }
   }
   'mcp_events:subscribe_mcp_event': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -58745,6 +61609,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -58759,7 +61632,10 @@ export interface operations {
   'mcp_events:unsubscribe_mcp_event': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -58776,6 +61652,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Unknown event. */
       404: {
         headers: {
@@ -58783,6 +61668,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58822,7 +61716,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['BenefitGrantSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -58835,6 +61732,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_BenefitGrant_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58851,7 +61766,10 @@ export interface operations {
   'benefit-grants:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -58870,6 +61788,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['BenefitGrant']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Conflict */
@@ -58895,7 +61822,10 @@ export interface operations {
   'benefit-grants:revoke': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -58912,6 +61842,15 @@ export interface operations {
           'application/json': components['schemas']['BenefitGrant']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Not Found */
       404: {
         headers: {
@@ -58919,6 +61858,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -58935,7 +61883,10 @@ export interface operations {
   'benefit-grants:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -58954,6 +61905,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['BenefitGrant']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Forbidden */
@@ -59008,7 +61968,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['CheckoutLinkSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -59021,6 +61984,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_CheckoutLink_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -59037,7 +62018,10 @@ export interface operations {
   'checkout-links:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -59056,6 +62040,24 @@ export interface operations {
           'application/json': components['schemas']['CheckoutLink']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -59070,7 +62072,10 @@ export interface operations {
   'checkout-links:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The checkout link ID. */
         id: string
@@ -59088,6 +62093,15 @@ export interface operations {
           'application/json': components['schemas']['CheckoutLink']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Checkout link not found. */
       404: {
         headers: {
@@ -59095,6 +62109,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -59111,7 +62134,10 @@ export interface operations {
   'checkout-links:delete': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The checkout link ID. */
         id: string
@@ -59127,6 +62153,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Checkout link not found. */
       404: {
         headers: {
@@ -59134,6 +62169,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -59150,7 +62194,10 @@ export interface operations {
   'checkout-links:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The checkout link ID. */
         id: string
@@ -59172,6 +62219,15 @@ export interface operations {
           'application/json': components['schemas']['CheckoutLink']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Checkout link not found. */
       404: {
         headers: {
@@ -59179,6 +62235,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -59695,7 +62760,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['SupportCaseSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -59708,6 +62776,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_SupportCaseListItem_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -59724,7 +62810,10 @@ export interface operations {
   'support-cases:get_support_case': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The support case ID. */
         id: string
@@ -59742,6 +62831,15 @@ export interface operations {
           'application/json': components['schemas']['SupportCaseThread']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Support case not found. */
       404: {
         headers: {
@@ -59749,6 +62847,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -59765,7 +62872,10 @@ export interface operations {
   'support-cases:reply_to_support_case': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The support case ID. */
         id: string
@@ -59785,6 +62895,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SupportCaseMessage']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Support case not found. */
@@ -59821,7 +62940,10 @@ export interface operations {
   'support-cases:download_support_case_attachment': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The support case ID. */
         id: string
@@ -59848,6 +62970,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Support case not found. */
       404: {
         headers: {
@@ -59855,6 +62986,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -59871,7 +63011,10 @@ export interface operations {
   'customer-sessions:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -59890,6 +63033,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CustomerSession']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Hosted portal unavailable. */
@@ -59933,7 +63085,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -59946,6 +63101,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_FileRead_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -59962,7 +63135,10 @@ export interface operations {
   'files:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -59981,6 +63157,24 @@ export interface operations {
           'application/json': components['schemas']['FileUpload']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -59995,7 +63189,10 @@ export interface operations {
   'files:download': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The file ID. */
         id: string
@@ -60011,6 +63208,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['FileDownload']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description You don't have the permission to download this file. */
@@ -60031,6 +63237,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -60045,7 +63260,10 @@ export interface operations {
   'files:uploaded': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The file ID. */
         id: string
@@ -60067,6 +63285,15 @@ export interface operations {
           'application/json': components['schemas']['FileRead']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description You don't have the permission to update this file. */
       403: {
         headers: {
@@ -60085,6 +63312,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -60099,7 +63335,10 @@ export interface operations {
   'files:delete': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -60113,6 +63352,15 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
       }
       /** @description You don't have the permission to delete this file. */
       403: {
@@ -60132,6 +63380,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -60146,7 +63403,10 @@ export interface operations {
   'files:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The file ID. */
         id: string
@@ -60168,6 +63428,15 @@ export interface operations {
           'application/json': components['schemas']['FileRead']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description You don't have the permission to update this file. */
       403: {
         headers: {
@@ -60184,6 +63453,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -60213,7 +63491,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['MemberSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -60226,6 +63507,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Member_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -60242,7 +63541,10 @@ export interface operations {
   'members:create_member': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -60261,6 +63563,15 @@ export interface operations {
           'application/json': components['schemas']['Member']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Not permitted to add members. */
       403: {
         headers: {
@@ -60277,6 +63588,15 @@ export interface operations {
           'application/json': components['schemas']['ResourceNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -60291,7 +63611,10 @@ export interface operations {
   'members:get_member': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -60308,6 +63631,15 @@ export interface operations {
           'application/json': components['schemas']['Member']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Member not found. */
       404: {
         headers: {
@@ -60315,6 +63647,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -60331,7 +63672,10 @@ export interface operations {
   'members:delete_member': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -60346,6 +63690,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Member not found. */
       404: {
         headers: {
@@ -60353,6 +63706,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -60369,7 +63731,10 @@ export interface operations {
   'members:update_member': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -60390,6 +63755,15 @@ export interface operations {
           'application/json': components['schemas']['Member']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Member not found. */
       404: {
         headers: {
@@ -60397,6 +63771,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -60418,7 +63801,10 @@ export interface operations {
         /** @description The customer external ID. */
         external_customer_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The member external ID. */
         external_id: string
@@ -60436,6 +63822,15 @@ export interface operations {
           'application/json': components['schemas']['Member']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Member not found. */
       404: {
         headers: {
@@ -60443,6 +63838,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -60464,7 +63868,10 @@ export interface operations {
         /** @description The customer external ID. */
         external_customer_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The member external ID. */
         external_id: string
@@ -60480,6 +63887,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Member not found. */
       404: {
         headers: {
@@ -60487,6 +63903,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -60508,7 +63933,10 @@ export interface operations {
         /** @description The customer external ID. */
         external_customer_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The member external ID. */
         external_id: string
@@ -60530,6 +63958,15 @@ export interface operations {
           'application/json': components['schemas']['Member']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Member not found. */
       404: {
         headers: {
@@ -60537,6 +63974,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -60556,7 +64002,10 @@ export interface operations {
         subscription_id?: string | null
         order_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -60569,6 +64018,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SeatsList']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Authentication required */
@@ -60592,6 +64050,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -60606,7 +64073,10 @@ export interface operations {
   'customer-seats:assign_seat': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -60653,6 +64123,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -60667,7 +64146,10 @@ export interface operations {
   'customer-seats:revoke_seat': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         seat_id: string
       }
@@ -60682,6 +64164,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CustomerSeat']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Authentication required */
@@ -60705,6 +64196,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -60719,7 +64219,10 @@ export interface operations {
   'customer-seats:resend_invitation': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         seat_id: string
       }
@@ -60763,6 +64266,15 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
       }
       /** @description Validation Error */
       422: {
@@ -61141,7 +64653,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['CustomFieldSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -61154,6 +64669,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_CustomField_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -61170,7 +64703,10 @@ export interface operations {
   'custom-fields:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -61189,6 +64725,24 @@ export interface operations {
           'application/json': components['schemas']['CustomField']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -61203,7 +64757,10 @@ export interface operations {
   'custom-fields:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The custom field ID. */
         id: string
@@ -61221,6 +64778,15 @@ export interface operations {
           'application/json': components['schemas']['CustomField']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Custom field not found. */
       404: {
         headers: {
@@ -61228,6 +64794,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -61244,7 +64819,10 @@ export interface operations {
   'custom-fields:delete': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The custom field ID. */
         id: string
@@ -61260,6 +64838,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Custom field not found. */
       404: {
         headers: {
@@ -61267,6 +64854,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -61283,7 +64879,10 @@ export interface operations {
   'custom-fields:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The custom field ID. */
         id: string
@@ -61305,6 +64904,15 @@ export interface operations {
           'application/json': components['schemas']['CustomField']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Custom field not found. */
       404: {
         headers: {
@@ -61312,6 +64920,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -61796,7 +65413,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['EventTypesSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -61809,6 +65429,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_EventTypeWithStats_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -61825,7 +65463,10 @@ export interface operations {
   'event-types:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The event type ID. */
         id: string
@@ -61847,12 +65488,30 @@ export interface operations {
           'application/json': components['schemas']['EventType']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Not Found */
       404: {
         headers: {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
       }
       /** @description Validation Error */
       422: {
@@ -61877,7 +65536,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['MemberSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -61895,6 +65557,15 @@ export interface operations {
           'application/json': components['schemas']['ListResource_Member_']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Customer not found. */
       404: {
         headers: {
@@ -61902,6 +65573,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -61918,7 +65598,10 @@ export interface operations {
   'customers:members:create': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -61940,6 +65623,15 @@ export interface operations {
           'application/json': components['schemas']['Member']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Not permitted to add members. */
       403: {
         headers: {
@@ -61956,6 +65648,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -61981,7 +65682,10 @@ export interface operations {
         /** @description Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before the criteria name to sort by descending order. */
         sorting?: components['schemas']['MemberSortProperty'][] | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -61997,6 +65701,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Member_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Customer not found. */
@@ -62031,7 +65744,10 @@ export interface operations {
   'customers:members:create_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -62051,6 +65767,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Member']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not permitted to add members. */
@@ -62094,7 +65819,10 @@ export interface operations {
   'customers:members:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -62113,6 +65841,15 @@ export interface operations {
           'application/json': components['schemas']['Member']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Member not found. */
       404: {
         headers: {
@@ -62120,6 +65857,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -62136,7 +65882,10 @@ export interface operations {
   'customers:members:delete': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -62153,6 +65902,15 @@ export interface operations {
         }
         content?: never
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Member not found. */
       404: {
         headers: {
@@ -62160,6 +65918,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -62176,7 +65943,10 @@ export interface operations {
   'customers:members:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer ID. */
         id: string
@@ -62199,6 +65969,15 @@ export interface operations {
           'application/json': components['schemas']['Member']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Member not found. */
       404: {
         headers: {
@@ -62206,6 +65985,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -62222,7 +66010,10 @@ export interface operations {
   'customers:members:get_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -62240,6 +66031,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Member']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Member not found. */
@@ -62274,7 +66074,10 @@ export interface operations {
   'customers:members:delete_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -62291,6 +66094,15 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
       }
       /** @description Member not found. */
       404: {
@@ -62324,7 +66136,10 @@ export interface operations {
   'customers:members:update_external': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         /** @description The customer external ID. */
         external_id: string
@@ -62346,6 +66161,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Member']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Member not found. */
@@ -62387,7 +66211,10 @@ export interface operations {
         /** @description Maximum number of results */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -62400,6 +66227,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SearchResults']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -62970,7 +66815,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -62983,6 +66831,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_CatalogMigration_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -62999,7 +66865,10 @@ export interface operations {
   'catalogs:create_migration': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63027,6 +66896,15 @@ export interface operations {
           'application/json':
             | components['schemas']['CatalogMigration']
             | components['schemas']['CatalogMigrationPreview']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description You can't move this organization's subscriptions, or it doesn't use config as code. */
@@ -63063,7 +66941,10 @@ export interface operations {
   'catalogs:get_migration': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -63080,6 +66961,15 @@ export interface operations {
           'application/json': components['schemas']['CatalogMigration']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Catalog migration not found. */
       404: {
         headers: {
@@ -63087,6 +66977,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -63119,7 +67018,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63132,6 +67034,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ListResource_Catalog_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -63150,7 +67070,10 @@ export interface operations {
       query: {
         organization_id: string
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63163,6 +67086,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['RemovedCatalogItem'][]
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -63182,7 +67123,10 @@ export interface operations {
         /** @description The organization to check. Required unless you use an organization token. */
         organization_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63195,6 +67139,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CatalogOutdatedSummary']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description You can't read this organization's subscriptions, or it doesn't use config as code. */
@@ -63241,7 +67194,10 @@ export interface operations {
         /** @description Size of a page, defaults to 10. Maximum is 100. */
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63256,6 +67212,15 @@ export interface operations {
           'application/json': components['schemas']['ListResource_Subscription_']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description You can't read this organization's subscriptions, or it doesn't use config as code. */
       403: {
         headers: {
@@ -63263,6 +67228,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['NotPermitted']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -63279,7 +67253,10 @@ export interface operations {
   'catalogs:get': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -63296,6 +67273,15 @@ export interface operations {
           'application/json': components['schemas']['CatalogVersion']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Catalog not found. */
       404: {
         headers: {
@@ -63303,6 +67289,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -63319,7 +67314,10 @@ export interface operations {
   'catalogs:update': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -63340,6 +67338,15 @@ export interface operations {
           'application/json': components['schemas']['Catalog']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description No catalog with this ID. */
       404: {
         headers: {
@@ -63347,6 +67354,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CatalogNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -63363,7 +67379,10 @@ export interface operations {
   'catalogs:publish': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path: {
         id: string
       }
@@ -63382,6 +67401,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Catalog']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not allowed to publish this organization's catalog. */
@@ -63433,7 +67461,10 @@ export interface operations {
         /** @description ID of a catalog, published or draft. Defaults to the live catalog. */
         catalog_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63446,6 +67477,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ConfigExport']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not authenticated. */
@@ -63501,7 +67541,10 @@ export interface operations {
   'config:init': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63517,6 +67560,15 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
       }
       /** @description Not allowed to manage this organization. */
       403: {
@@ -63556,7 +67608,10 @@ export interface operations {
   'config:disable': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63572,6 +67627,15 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
       }
       /** @description Not allowed to manage this organization, or config as code isn't enabled for it. */
       403: {
@@ -63607,7 +67671,10 @@ export interface operations {
   'config:draft': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63624,6 +67691,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ConfigApplyResult']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not authenticated. */
@@ -63672,7 +67748,10 @@ export interface operations {
         /** @description ID of a catalog, published or draft. Defaults to the live catalog. */
         catalog_id?: string | null
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63689,6 +67768,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ConfigPlan']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not authenticated. */
@@ -63720,6 +67808,15 @@ export interface operations {
           'application/json': components['schemas']['CatalogNotFound']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -63734,7 +67831,10 @@ export interface operations {
   'config:prune': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -63751,6 +67851,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ConfigPrune']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
         }
       }
       /** @description Not authenticated. */
@@ -63771,6 +67880,15 @@ export interface operations {
           'application/json':
             | components['schemas']['NotPermitted']
             | components['schemas']['ConfigAsCodeNotEnabled']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -64830,7 +68948,10 @@ export interface operations {
         cursor?: string | null
         limit?: number
       }
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -64843,6 +68964,24 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Changes']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -64859,7 +68998,10 @@ export interface operations {
   'outpost:configuration': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -64874,6 +69016,15 @@ export interface operations {
           'application/json': components['schemas']['Configuration']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Forbidden */
       403: {
         headers: {
@@ -64883,12 +69034,33 @@ export interface operations {
           'application/json': components['schemas']['NotPermitted']
         }
       }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
     }
   }
   'outpost:meter_usage': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -64907,6 +69079,24 @@ export interface operations {
           'application/json': components['schemas']['Snapshot'][]
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -64921,7 +69111,10 @@ export interface operations {
   'outpost:benefit_grants': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -64940,6 +69133,24 @@ export interface operations {
           'application/json': components['schemas']['GrantsSnapshot'][]
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -64954,7 +69165,10 @@ export interface operations {
   'outpost:confirm': {
     parameters: {
       query?: never
-      header?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
       path?: never
       cookie?: never
     }
@@ -64975,6 +69189,15 @@ export interface operations {
           'application/json': components['schemas']['Confirmation']
         }
       }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
       /** @description Reducer not found. */
       404: {
         headers: {
@@ -64982,6 +69205,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
         }
       }
       /** @description Validation Error */
@@ -66491,6 +70723,15 @@ type FlattenedDeepRequired<T> = {
 type ReadonlyArray<T> = [Exclude<T, undefined>] extends [unknown[]]
   ? Readonly<Exclude<T, undefined>>
   : Readonly<Exclude<T, undefined>[]>
+export const pathsV1EventsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1EventsStatisticsByTypeGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/statistics/by-type']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1EventsStatisticsHistogramGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/statistics/histogram']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const pathsV1EventsStatisticsByPropertyGetParametersQueryTimezoneValues: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/events/statistics/by-property']['get']['parameters']['query']['timezone']
 > = [
@@ -67093,6 +71334,9 @@ export const pathsV1EventsStatisticsByPropertyGetParametersQueryTimezoneValues: 
   'WET',
   'Zulu',
 ]
+export const pathsV1EventsStatisticsByPropertyGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/statistics/by-property']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const pathsV1EventsStatisticsByCustomerGetParametersQueryTimezoneValues: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/events/statistics/by-customer']['get']['parameters']['query']['timezone']
 > = [
@@ -67695,6 +71939,9 @@ export const pathsV1EventsStatisticsByCustomerGetParametersQueryTimezoneValues: 
   'WET',
   'Zulu',
 ]
+export const pathsV1EventsStatisticsByCustomerGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/statistics/by-customer']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const pathsV1EventsStatisticsByVarianceGetParametersQueryTimezoneValues: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/events/statistics/by-variance']['get']['parameters']['query']['timezone']
 > = [
@@ -68297,6 +72544,9 @@ export const pathsV1EventsStatisticsByVarianceGetParametersQueryTimezoneValues: 
   'WET',
   'Zulu',
 ]
+export const pathsV1EventsStatisticsByVarianceGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/statistics/by-variance']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const pathsV1EventsStatisticsTimeseriesGetParametersQueryTimezoneValues: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/events/statistics/timeseries']['get']['parameters']['query']['timezone']
 > = [
@@ -68899,6 +73149,219 @@ export const pathsV1EventsStatisticsTimeseriesGetParametersQueryTimezoneValues: 
   'WET',
   'Zulu',
 ]
+export const pathsV1EventsStatisticsTimeseriesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/statistics/timeseries']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1EventsNamesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/names']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1EventsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1EventsIngestPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/events/ingest']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExportGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/export']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersGrowthGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/growth']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersTopGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/top']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdStateGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}/state']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idStateGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}/state']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdPaymentMethodsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}/payment-methods']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idPaymentMethodsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}/payment-methods']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CheckoutsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/checkouts/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CheckoutsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/checkouts/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CheckoutsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/checkouts/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CheckoutsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/checkouts/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsExportGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/export']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsIdChargePreviewGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/{id}/charge-preview']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsIdMeterChargePreviewGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/{id}/meter-charge-preview']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsIdBillingIntervalsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/{id}/billing-intervals']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsIdCancelPreviewGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/{id}/cancel-preview']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SubscriptionsIdChangePreviewPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/subscriptions/{id}/change-preview']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ProductsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/products/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ProductsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/products/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ProductsExternalExternal_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/products/external/{external_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ProductsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/products/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ProductsIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/products/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ProductsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/products/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ProductsIdBenefitsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/products/{id}/benefits']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1LicenseKeysGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/license-keys/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1LicenseKeysIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/license-keys/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1LicenseKeysIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/license-keys/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1LicenseKeysIdRotatePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/license-keys/{id}/rotate']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1LicenseKeysIdActivationsActivation_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/license-keys/{id}/activations/{activation_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1LicenseKeysValidatePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/license-keys/validate']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1LicenseKeysActivatePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/license-keys/activate']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1LicenseKeysDeactivatePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/license-keys/deactivate']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrdersGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/orders/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrdersPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/orders/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrdersExportGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/orders/export']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrdersIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/orders/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrdersIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/orders/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrdersIdFinalizePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/orders/{id}/finalize']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrdersIdInvoiceGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/orders/{id}/invoice']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrdersIdInvoicePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/orders/{id}/invoice']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrdersIdReceiptGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/orders/{id}/receipt']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdEnvironmentGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/environment']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdEnvironmentGetResponses200ContentApplicationJsonValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/environment']['get']['responses']['200']['content']['application/json']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsExternalExternal_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/external/{external_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsExternalExternal_idPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/external/{external_id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerMetersGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-meters/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerMetersIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-meters/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerMetersCreditsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-meters/credits']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerMetersCreditsIdReversePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-meters/credits/{id}/reverse']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetricsNetSalesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/net-sales']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetricsNetSalesExportGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/net-sales/export']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetricsNetSalesActivityGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/net-sales/activity']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const pathsV1MetricsGetParametersQueryTimezoneValues: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/metrics/']['get']['parameters']['query']['timezone']
 > = [
@@ -69501,6 +73964,9 @@ export const pathsV1MetricsGetParametersQueryTimezoneValues: ReadonlyArray<
   'WET',
   'Zulu',
 ]
+export const pathsV1MetricsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const pathsV1MetricsExportGetParametersQueryTimezoneValues: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/metrics/export']['get']['parameters']['query']['timezone']
 > = [
@@ -70103,6 +74569,60 @@ export const pathsV1MetricsExportGetParametersQueryTimezoneValues: ReadonlyArray
   'WET',
   'Zulu',
 ]
+export const pathsV1MetricsExportGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/export']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetricsLimitsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/limits']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetricsDashboardsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/dashboards']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetricsDashboardsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/dashboards']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetricsDashboardsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/dashboards/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetricsDashboardsIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/dashboards/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetricsDashboardsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/metrics/dashboards/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1DiscountsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/discounts/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1DiscountsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/discounts/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1DiscountsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/discounts/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1DiscountsIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/discounts/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1DiscountsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/discounts/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetersActivityGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/meters/activity']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetersGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/meters/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetersPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/meters/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetersExternalExternal_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/meters/external/{external_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetersIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/meters/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MetersIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/meters/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const pathsV1MetersIdQuantitiesGetParametersQueryTimezoneValues: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/meters/{id}/quantities']['get']['parameters']['query']['timezone']
 > = [
@@ -70705,12 +75225,330 @@ export const pathsV1MetersIdQuantitiesGetParametersQueryTimezoneValues: Readonly
   'WET',
   'Zulu',
 ]
+export const pathsV1MetersIdQuantitiesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/meters/{id}/quantities']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPaymentProvidersAbacatepayGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/payment-providers/abacatepay']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPaymentProvidersAbacatepayPutParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/payment-providers/abacatepay']['put']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPaymentProvidersAbacatepayTestPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/payment-providers/abacatepay/test']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPaymentProvidersMercadopagoTestPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/payment-providers/mercadopago/test']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPaymentProvidersMercadopagoPutParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/payment-providers/mercadopago']['put']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefits/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefits/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitsExternalExternal_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefits/external/{external_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefits/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitsIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefits/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefits/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitsIdFilesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefits/{id}/files']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitsIdGrantsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefits/{id}/grants']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1PaymentsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/payments/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1PaymentsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/payments/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPaymentProvidersGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/payment-providers/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPaymentProvidersPutParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/payment-providers/']['put']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPaymentProvidersPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/payment-providers/']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdPaymentProvidersAsaasTestPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/payment-providers/asaas/test']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1DisputesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/disputes/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1DisputesIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/disputes/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1RefundsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/refunds/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1RefundsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/refunds/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1WebhooksEndpointsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/webhooks/endpoints']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1WebhooksEndpointsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/webhooks/endpoints']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1WebhooksEndpointsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/webhooks/endpoints/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1WebhooksEndpointsIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/webhooks/endpoints/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1WebhooksEndpointsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/webhooks/endpoints/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1WebhooksEndpointsIdSecretPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/webhooks/endpoints/{id}/secret']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const pathsV1WebhooksDeliveriesGetParametersQueryHttp_code_classAnyOf0Values: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/webhooks/deliveries']['get']['parameters']['query']['http_code_class']
 > = ['2xx', '3xx', '4xx', '5xx']
+export const pathsV1WebhooksDeliveriesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/webhooks/deliveries']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1WebhooksEventsIdRedeliverPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/webhooks/events/{id}/redeliver']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const pathsV1PlatformsWebhooksDeliveriesGetParametersQueryHttp_code_classAnyOf0Values: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/platforms/webhooks/deliveries']['get']['parameters']['query']['http_code_class']
 > = ['2xx', '3xx', '4xx', '5xx']
+export const pathsV1McpEventsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/mcp/events/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1McpEventsSubscribePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/mcp/events/subscribe']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1McpEventsUnsubscribePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/mcp/events/unsubscribe']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitGrantsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefit-grants/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitGrantsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefit-grants/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitGrantsIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefit-grants/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1BenefitGrantsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/benefit-grants/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CheckoutLinksGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/checkout-links/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CheckoutLinksPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/checkout-links/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CheckoutLinksIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/checkout-links/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CheckoutLinksIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/checkout-links/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CheckoutLinksIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/checkout-links/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SupportCasesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/support-cases/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SupportCasesIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/support-cases/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SupportCasesIdMessagesPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/support-cases/{id}/messages']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SupportCasesIdAttachmentsAttachment_idDownloadGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/support-cases/{id}/attachments/{attachment_id}/download']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerSessionsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-sessions/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1FilesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/files/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1FilesPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/files/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1FilesIdDownloadGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/files/{id}/download']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1FilesIdUploadedPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/files/{id}/uploaded']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1FilesIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/files/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1FilesIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/files/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MembersGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/members/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MembersPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/members/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MembersIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/members/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MembersIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/members/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MembersIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/members/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MembersExternalExternal_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/members/external/{external_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MembersExternalExternal_idDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/members/external/{external_id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1MembersExternalExternal_idPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/members/external/{external_id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerSeatsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-seats']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerSeatsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-seats']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerSeatsSeat_idDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-seats/{seat_id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerSeatsSeat_idResendPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-seats/{seat_id}/resend']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomFieldsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/custom-fields/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomFieldsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/custom-fields/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomFieldsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/custom-fields/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomFieldsIdDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/custom-fields/{id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomFieldsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/custom-fields/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1EventTypesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/event-types/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1EventTypesIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/event-types/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdMembersGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}/members']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdMembersPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}/members']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idMembersGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}/members']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idMembersPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}/members']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdMembersMember_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}/members/{member_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdMembersMember_idDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}/members/{member_id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersIdMembersMember_idPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/{id}/members/{member_id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idMembersMember_external_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}/members/{member_external_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idMembersMember_external_idDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}/members/{member_external_id}']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomersExternalExternal_idMembersMember_external_idPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customers/external/{external_id}/members/{member_external_id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1SearchGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/search']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsMigrationsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/migrations/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsMigrationsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/migrations/']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsMigrationsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/migrations/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsRemovedGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/removed']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsOutdatedGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/outdated']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsOutdatedSubscriptionsGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/outdated/subscriptions']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsIdGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/{id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsIdPatchParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/{id}']['patch']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CatalogsIdPublishPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/catalogs/{id}/publish']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ConfigGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/config/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ConfigInitPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/config/init']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ConfigDisablePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/config/disable']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ConfigDraftPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/config/draft']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ConfigValidatePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/config/validate']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1ConfigPrunePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/config/prune']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OutpostChangesGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/outpost/changes']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OutpostConfigurationGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/outpost/configuration']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OutpostMeterUsagePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/outpost/meter-usage']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OutpostBenefitGrantsPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/outpost/benefit-grants']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OutpostConfirmPostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/outpost/confirm']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
 export const addressCountryValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['Address']['country']
 > = [
@@ -71466,6 +76304,18 @@ export const checkoutLinkSortPropertyValues: ReadonlyArray<
   'allow_discount_codes',
   '-allow_discount_codes',
 ]
+export const checkoutProductsCreatePayment_providerAnyOf0Values: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CheckoutProductsCreate']['payment_provider']
+> = ['asaas', 'abacatepay', 'mercadopago']
+export const checkoutProductsExternalCreatePayment_providerAnyOf0Values: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CheckoutProductsExternalCreate']['payment_provider']
+> = ['asaas', 'abacatepay', 'mercadopago']
+export const checkoutPublicEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CheckoutPublic']['environment']
+> = ['production', 'sandbox']
+export const checkoutPublicConfirmedEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CheckoutPublicConfirmed']['environment']
+> = ['production', 'sandbox']
 export const checkoutSortPropertyValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CheckoutSortProperty']
 > = [
@@ -73831,6 +78681,12 @@ export const outdatedSubscriptionOutcomeValues: ReadonlyArray<
 export const paymentProcessorValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PaymentProcessor']
 > = ['stripe', 'asaas', 'abacatepay', 'mercadopago']
+export const paymentProviderSelectionProcessorValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['PaymentProviderSelection']['processor']
+> = ['asaas', 'abacatepay', 'mercadopago']
+export const paymentProviderSelectionActionValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['PaymentProviderSelection']['action']
+> = ['default', 'disconnect']
 export const paymentSortPropertyValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['PaymentSortProperty']
 > = [
@@ -74605,6 +79461,69 @@ export const userUpdateCountryAnyOf0Values: ReadonlyArray<
 export const visibilityValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['Visibility']
 > = ['draft', 'private', 'public']
+export const webhookBenefitCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookBenefitCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookBenefitGrantCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookBenefitGrantCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookBenefitGrantCycledPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookBenefitGrantCycledPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookBenefitGrantRevokedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookBenefitGrantRevokedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookBenefitGrantUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookBenefitGrantUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookBenefitUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookBenefitUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCheckoutCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCheckoutCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCheckoutExpiredPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCheckoutExpiredPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCheckoutUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCheckoutUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCustomerCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCustomerCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCustomerDeletedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCustomerDeletedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCustomerSeatAssignedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCustomerSeatAssignedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCustomerSeatClaimedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCustomerSeatClaimedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCustomerSeatRevokedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCustomerSeatRevokedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCustomerStateChangedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCustomerStateChangedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookCustomerUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookCustomerUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookDiscountCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookDiscountCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookDiscountDeletedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookDiscountDeletedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookDiscountUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookDiscountUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookDisputeCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookDisputeCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookDisputeUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookDisputeUpdatedPayload']['environment']
+> = ['production', 'sandbox']
 export const webhookEndpointCreateApi_versionValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['WebhookEndpointCreate']['api_version']
 > = ['2026-04', '2026-10', '2027-01']
@@ -74668,6 +79587,75 @@ export const webhookEventTypeValues: ReadonlyArray<
 export const webhookFormatValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['WebhookFormat']
 > = ['raw', 'discord', 'slack', 'mcp']
+export const webhookMemberCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookMemberCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookMemberDeletedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookMemberDeletedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookMemberUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookMemberUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookOrderCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookOrderCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookOrderPaidPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookOrderPaidPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookOrderRefundedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookOrderRefundedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookOrderUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookOrderUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookOrganizationUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookOrganizationUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookProductCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookProductCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookProductUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookProductUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookRefundCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookRefundCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookRefundUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookRefundUpdatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionActivePayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionActivePayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionCanceledPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionCanceledPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionCycledPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionCycledPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionMigratedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionMigratedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionPastDuePayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionPastDuePayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionPausedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionPausedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionResumedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionResumedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionRevokedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionRevokedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionUncanceledPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionUncanceledPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookSubscriptionUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookSubscriptionUpdatedPayload']['environment']
+> = ['production', 'sandbox']
 export const webTokenRequestSub_typeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['WebTokenRequest']['sub_type']
 > = ['user', 'organization']

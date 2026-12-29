@@ -92,6 +92,14 @@ class OrderRepository(
 ):
     model = Order
 
+    async def last_production_order_at(self) -> datetime | None:
+        statement = (
+            select(func.max(Order.created_at))
+            .join(Organization, Organization.id == Order.organization_id)
+            .where(Organization.sandbox_of_id.is_(None))
+        )
+        return await self.session.scalar(statement)
+
     async def has_draft_for_subscription(self, subscription_id: UUID) -> bool:
         statement = select(
             self.get_base_statement()
@@ -487,7 +495,8 @@ class OrderRepository(
             )
         elif is_organization(auth_subject):
             statement = statement.where(
-                Order.organization_id == auth_subject.subject.id,
+                Order.organization_id
+                == auth_subject.operational_id(auth_subject.subject.id),
             )
         elif is_customer(auth_subject):
             customer = auth_subject.subject
@@ -509,7 +518,7 @@ class OrderRepository(
     ) -> Options:
         return (
             joinedload(Order.customer),
-            joinedload(Order.organization),
+            joinedload(Order.organization).joinedload(Organization.sandbox_of),
             joinedload(Order.discount),
             product_load if product_load else joinedload(Order.product),
             joinedload(Order.subscription).joinedload(Subscription.customer),

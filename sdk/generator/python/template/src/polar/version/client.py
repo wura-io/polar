@@ -48,6 +48,7 @@ class Polar(PolarSyncBase):
         super().__init__(
             resolved_base_url, access_token, timeout,
             resolve_organization(organization_id, organization_external_id),
+            environment=environment,
         )
 {% for service in api.services %}
         self.{{ service.name | service_name }} = {{ service.name }}Sync(self._client)
@@ -125,6 +126,7 @@ class PolarAsync(PolarAsyncBase):
         super().__init__(
             resolved_base_url, access_token, timeout,
             resolve_organization(organization_id, organization_external_id),
+            environment=environment,
             event_queue=event_queue, on_event_ack=on_event_ack,
             on_event_rejected=on_event_rejected, outpost=outpost,
         )

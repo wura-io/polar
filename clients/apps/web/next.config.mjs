@@ -22,7 +22,7 @@ const POLAR_AUTH_COOKIE_KEY =
   process.env.POLAR_AUTH_COOKIE_KEY || 'polar_session'
 const defaultFrontendHostname = process.env.NEXT_PUBLIC_FRONTEND_BASE_URL
   ? new URL(process.env.NEXT_PUBLIC_FRONTEND_BASE_URL).hostname
-  : 'polar.sh'
+  : '127.0.0.1'
 const proxyAPI =
   process.env.POLAR_API_URL &&
   process.env.NEXT_PUBLIC_API_URL ===
@@ -165,32 +165,9 @@ const nextConfig = {
 
   async redirects() {
     return [
-      // dashboard.polar.sh redirections
-      {
-        source: '/',
-        destination: '/auth',
-        has: [
-          {
-            type: 'host',
-            value: 'dashboard.polar.sh',
-          },
-        ],
-        permanent: false,
-      },
-      {
-        source: '/:path*',
-        destination: 'https://polar.sh/:path*',
-        has: [
-          {
-            type: 'host',
-            value: 'dashboard.polar.sh',
-          },
-        ],
-        permanent: false,
-      },
       {
         source: '/careers',
-        destination: 'https://polar.sh/company',
+        destination: '/company',
         permanent: false,
       },
       {
@@ -222,28 +199,6 @@ const nextConfig = {
         source: '/legal/privacy',
         destination: '/legal/privacy-policy',
         permanent: false,
-      },
-      {
-        source: '/llms.txt',
-        destination: 'https://polar.sh/docs/llms.txt',
-        permanent: true,
-        has: [
-          {
-            type: 'host',
-            value: 'polar.sh',
-          },
-        ],
-      },
-      {
-        source: '/llms-full.txt',
-        destination: 'https://polar.sh/docs/llms-full.txt',
-        permanent: true,
-        has: [
-          {
-            type: 'host',
-            value: 'polar.sh',
-          },
-        ],
       },
       {
         source: '/auth.md',
@@ -390,19 +345,6 @@ const nextConfig = {
       {
         source: '/polarsource/posts/:path(.*)',
         destination: '/blog/:path*',
-        permanent: false,
-      },
-
-      // Fallback blog redirect
-      {
-        source: '/:path*',
-        destination: 'https://polar.sh/blog',
-        has: [
-          {
-            type: 'host',
-            value: 'blog.polar.sh',
-          },
-        ],
         permanent: false,
       },
 

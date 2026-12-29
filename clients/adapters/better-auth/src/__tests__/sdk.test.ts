@@ -26,7 +26,11 @@ describe('SDK transport', () => {
     vi.stubGlobal('fetch', fetch)
 
     await ensureTeamCustomer(
-      createPolarCore({ accessToken: 'test-token', environment: 'sandbox' }),
+      createPolarCore({
+        accessToken: 'test-token',
+        baseUrl: 'https://polar.example.com/api',
+        environment: 'sandbox',
+      }),
       { enabled: true },
       {
         organization: {
@@ -47,10 +51,15 @@ describe('SDK transport', () => {
     )
 
     expect(fetch.mock.calls[0]![0]).toBe(
-      'https://sandbox-api.polar.sh/v1/customers/external/org-123',
+      'https://polar.example.com/api/v1/customers/external/org-123',
     )
     const [url, init] = fetch.mock.calls[1]!
-    expect(url).toBe('https://sandbox-api.polar.sh/v1/customers/')
+    expect(url).toBe('https://polar.example.com/api/v1/customers/')
+    for (const [, request] of fetch.mock.calls) {
+      expect(new Headers(request.headers).get('Polar-Environment')).toBe(
+        'sandbox',
+      )
+    }
     expect(init.method).toBe('POST')
     expect(JSON.parse(init.body)).toEqual({
       external_id: 'org-123',
@@ -74,6 +83,7 @@ describe('SDK transport', () => {
     const client = createPolarCore({
       accessToken: 'organization-token',
       baseUrl: 'https://polar.example.com/api',
+      environment: 'sandbox',
     })
     const endpoints = portal()(client)
 
@@ -104,5 +114,10 @@ describe('SDK transport', () => {
     expect(new Headers(benefitsInit.headers).get('Authorization')).toBe(
       'Bearer session-token',
     )
+    for (const request of [sessionInit, benefitsInit]) {
+      expect(new Headers(request.headers).get('Polar-Environment')).toBe(
+        'sandbox',
+      )
+    }
   })
 })
