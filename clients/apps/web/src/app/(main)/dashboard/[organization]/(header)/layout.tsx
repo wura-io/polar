@@ -6,7 +6,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <ImpersonationBanner />
-      <SidebarProvider open>
+      <SidebarProvider open className="min-h-0 grow md:overflow-clip">
         <DashboardLayout>{children}</DashboardLayout>
       </SidebarProvider>
     </>
