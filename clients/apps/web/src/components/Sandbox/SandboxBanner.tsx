@@ -1,7 +1,7 @@
 'use client'
 
 import { switchEnvironmentPath } from '@/utils/dashboardEnvironment'
-import { Button, Text } from '@polar-sh/orbit'
+import { Text } from '@polar-sh/orbit'
 import { Box } from '@polar-sh/orbit/Box'
 import { FlaskConical } from '@polar-sh/orbit/icons'
 
@@ -26,21 +26,14 @@ const SandboxBanner = ({ checkout = false }: { checkout?: boolean }) => (
     py="s"
   >
     <Box flexShrink={0} color="text-warning">
-      <FlaskConical size={18} />
+      <FlaskConical size={14} />
     </Box>
-    <Text variant="body">
+    <Text variant="caption" wrap="balance">
       <strong>Sandbox</strong> &mdash;{' '}
       {checkout
         ? 'Test checkout. No real payment will be taken.'
         : "You're viewing and editing test data."}
     </Text>
-    {!checkout && (
-      <Box flexShrink={0}>
-        <Button size="sm" variant="secondary" onClick={switchEnvironment}>
-          Exit Sandbox
-        </Button>
-      </Box>
-    )}
   </Box>
 )
 
