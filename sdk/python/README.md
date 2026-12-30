@@ -3,7 +3,8 @@
 This is the [Wura fork](https://github.com/wura-io/polar) of the Polar client.
 Install the wheel from [GitHub Releases](https://github.com/wura-io/polar/releases),
 not the upstream PyPI package. Both distributions use the same import path.
-The Asaas integration is for sandbox cards only.
+Production is the default and can charge real cards. Before testing, verify that
+your server honors `Polar-Environment: sandbox` on the configured API URL.
 
 ## Test a Wura checkout
 
@@ -50,13 +51,13 @@ The SDK requires Python 3.11 or later.
 To install it with `uv`:
 
 ```bash
-uv add ./wura_polar_sdk-1.0.0-py3-none-any.whl
+uv add ./wura_polar_sdk-1.1.0-py3-none-any.whl
 ```
 
 or, with `pip`:
 
 ```bash
-python -m pip install ./wura_polar_sdk-1.0.0-py3-none-any.whl
+python -m pip install ./wura_polar_sdk-1.1.0-py3-none-any.whl
 ```
 
 ## Upstream Polar examples
@@ -129,9 +130,9 @@ You can pass the same identity to `PolarAsync`. Import built-in providers from
 | --- | --- | --- |
 | Polar CLI | `PolarCLI()` | [Install the Polar CLI](https://polar.sh/docs/integrate/cli/introduction) |
 | GitHub Actions | `GitHubActions()` | Included in `wura-polar-sdk` |
-| AWS | `AWS()` | `uv add './wura_polar_sdk-1.0.0-py3-none-any.whl[aws]'` |
-| Google Cloud | `GCP()` | `uv add './wura_polar_sdk-1.0.0-py3-none-any.whl[gcp]'` |
-| Vercel | `Vercel()` | `uv add './wura_polar_sdk-1.0.0-py3-none-any.whl[vercel]'` |
+| AWS | `AWS()` | `uv add './wura_polar_sdk-1.1.0-py3-none-any.whl[aws]'` |
+| Google Cloud | `GCP()` | `uv add './wura_polar_sdk-1.1.0-py3-none-any.whl[gcp]'` |
+| Vercel | `Vercel()` | `uv add './wura_polar_sdk-1.1.0-py3-none-any.whl[vercel]'` |
 
 For a custom provider, pass a callable that takes the audience and returns a fresh OIDC
 ID token with a unique `jti` claim. `PolarAsync` also accepts async callables.
@@ -326,7 +327,7 @@ counts. Without one, any grant of the benefit counts.
 Pass `outpost={"redis": redis_url}` to `PolarAsync` to enable local meter reads and benefit checks.
 Outpost applies events locally after enqueue succeeds. If it cannot answer a
 meter read or a benefit check, the client queries the Polar API. Install the `outpost` extra with
-`uv add "./wura_polar_sdk-1.0.0-py3-none-any.whl[outpost]"`.
+`uv add "./wura_polar_sdk-1.1.0-py3-none-any.whl[outpost]"`.
 With `RedisEventQueue`, `track()` raises the Redis error when Redis fails, after one retry on
 a new connection. Redis may still hold the event: track it again with the same `external_id`,
 and Polar keeps one. Stop taking new events until Redis is back.
@@ -458,7 +459,7 @@ Outpost sends its metrics and traces to Polar. Set `POLAR_OUTPOST_TELEMETRY=0` t
 Install the `fastapi` extra and set `POLAR_ACCESS_TOKEN` to your organization access token.
 
 ```bash
-uv add "./wura_polar_sdk-1.0.0-py3-none-any.whl[fastapi]"
+uv add "./wura_polar_sdk-1.1.0-py3-none-any.whl[fastapi]"
 ```
 
 `PolarMiddleware` opens the client at startup and closes it at shutdown. Use
@@ -515,7 +516,7 @@ the flush before handing control back to the runtime.
 Install both extras and set `REDIS_URL`.
 
 ```bash
-uv add "./wura_polar_sdk-1.0.0-py3-none-any.whl[fastapi,outpost]"
+uv add "./wura_polar_sdk-1.1.0-py3-none-any.whl[fastapi,outpost]"
 ```
 
 Pass the queue and Outpost options to the same `PolarMiddleware` registration.

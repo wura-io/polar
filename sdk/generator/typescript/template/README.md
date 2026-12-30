@@ -2,7 +2,8 @@
 
 This is the [Wura fork](https://github.com/wura-io/polar) of the Polar client.
 Install `@wura-io/polar-sdk` from GitHub Packages, not the upstream npm package.
-The Asaas integration is for sandbox cards only.
+Production is the default and can charge real cards. Before testing, verify that
+your server honors `Polar-Environment: sandbox` on the configured API URL.
 
 ## Test a Wura checkout
 

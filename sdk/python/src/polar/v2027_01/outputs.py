@@ -3281,7 +3281,7 @@ class CheckoutPublic:
     organization: CheckoutOrganization
 
     asaas_auto_renew_required: bool
-    """Whether confirmation requires consent to automatic Asaas sandbox renewals."""
+    """Whether confirmation requires consent to automatic Asaas renewals."""
 
     attached_custom_fields: list[AttachedCustomField] | None
 
@@ -3460,7 +3460,7 @@ class CheckoutPublicConfirmed:
     organization: CheckoutOrganization
 
     asaas_auto_renew_required: bool
-    """Whether confirmation requires consent to automatic Asaas sandbox renewals."""
+    """Whether confirmation requires consent to automatic Asaas renewals."""
 
     attached_custom_fields: list[AttachedCustomField] | None
 

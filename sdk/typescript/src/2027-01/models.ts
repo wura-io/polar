@@ -8347,7 +8347,7 @@ export interface CheckoutPublic {
    */
   organization: CheckoutOrganization;
   /**
-   * Whether confirmation requires consent to automatic Asaas sandbox renewals.
+   * Whether confirmation requires consent to automatic Asaas renewals.
    */
   asaas_auto_renew_required: boolean;
   /**
@@ -8599,7 +8599,7 @@ export interface CheckoutPublicConfirmed {
    */
   organization: CheckoutOrganization;
   /**
-   * Whether confirmation requires consent to automatic Asaas sandbox renewals.
+   * Whether confirmation requires consent to automatic Asaas renewals.
    */
   asaas_auto_renew_required: boolean;
   /**

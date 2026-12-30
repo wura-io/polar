@@ -218,7 +218,7 @@ export class ClientBase {
       "Content-Type": "application/json",
       "Polar-Version": this.options.version,
       "Polar-Environment": this.environment,
-      "User-Agent": "polar-sdk-typescript/1.0.0",
+      "User-Agent": "polar-sdk-typescript/1.1.0",
     });
     if (typeof this.options.accessToken === "string") {
       headers.set("Authorization", `Bearer ${this.options.accessToken}`);

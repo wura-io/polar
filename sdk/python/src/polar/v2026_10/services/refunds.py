@@ -175,7 +175,7 @@ class RefundsSync(SyncServiceBase):
         **kwargs: typing.Unpack[RefundCreate],
     ) -> Refund:
         """
-        Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.
+        Refund a payment on its original connection. Mercado Pago and production Asaas cards support partial refunds. Asaas Sandbox and AbacatePay require the full payment amount.
 
         **Scopes**: `refunds:write`
 
@@ -362,7 +362,7 @@ class RefundsAsync(AsyncServiceBase):
         **kwargs: typing.Unpack[RefundCreate],
     ) -> Refund:
         """
-        Refund a payment on its original connection. Mercado Pago supports partial refunds. Asaas and AbacatePay require the full payment amount.
+        Refund a payment on its original connection. Mercado Pago and production Asaas cards support partial refunds. Asaas Sandbox and AbacatePay require the full payment amount.
 
         **Scopes**: `refunds:write`
 

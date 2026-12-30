@@ -1,5 +1,15 @@
 # Changelog
 
+## [Wura 1.1.0](https://github.com/wura-io/polar/compare/sdk%2F1.0.0...sdk%2F1.1.0) - 2026-12-30
+
+- Both SDKs now send `Polar-Environment` even with a custom API URL. Production is the default. Set `environment` on the client or override a single request with `environment` (TypeScript) or `request_environment` (Python).
+- Verify that your server honors the header before using Sandbox. Older servers may ignore it and process requests in Production. The same token can access both environments.
+- Outpost now separates cached data by environment. Use separate Redis event streams for each environment and organization.
+- API `2027-01`: webhook payloads and public checkout responses now require `environment`. Update fixtures accordingly. The generated `Environment` type now means `production` or `sandbox`; Stripe handler configurations still use `testmode` or `livemode`.
+- API `2027-01`: select a BRL checkout provider with `payment_provider` or omit it to use the environment's default.
+
+## Upstream Polar history
+
 All notable changes to the Polar SDKs will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
