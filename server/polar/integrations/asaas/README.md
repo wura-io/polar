@@ -22,20 +22,12 @@ access. Do not also schedule a subscription in Asaas.
    server to trust only the reverse proxy. Strip forwarded headers from
    untrusted clients. Check that the proxy forwards the buyer's public IPv4.
    Do not substitute the worker's address or a previous checkout's address.
-4. **Sandbox only:** choose the renewal mode on **both** the API and workers. Restart both after
-   changes. Check for existing subscriptions due before enabling automatic
-   charges. Both flags default to `false`.
+4. Sandbox and Production subscriptions renew automatically by default. Both
+   require explicit consent to save the card and collect renewals, including
+   after a trial. A previously saved card without consent stays manual.
 
-| Mode | Setting | Expected behavior |
-| --- | --- | --- |
-| One-time only | Both flags off | No Asaas subscription checkout |
-| Automatic | `POLAR_ASAAS_SANDBOX_AUTO_RENEWALS=true` | Buyer must consent before confirmation, including for a trial |
-| Manual | `POLAR_ASAAS_LOCAL_MANUAL_RENEWALS=true` | Development and automated tests only; buyer pays each invoice in the portal |
-
-Automatic mode takes precedence for new checkouts. A previously saved card
-without consent does not authorize an automatic renewal. Neither test flag
-enables a Production debit. Production subscriptions require explicit consent
-to save the card and collect renewals, including after a trial.
+In development and automated tests only, set `POLAR_ASAAS_LOCAL_MANUAL_RENEWALS=true`
+on the API and workers to rehearse paying each invoice in the portal.
 
 ## Connect one organization
 
@@ -141,7 +133,7 @@ original reference). Compare provider history with the locked order and last
 processed event. A missing result is not a decline. Retry reads and inspect
 the worker queue before intervening. See the [pending payment runbook](../EXTENDING.md#when-a-payment-is-stuck).
 
-In Sandbox, disable the automatic flag on both services to stop automatic dispatch.
+Cancel a test subscription to stop future renewals.
 If Asaas is the default and other providers are connected, select another
 default before disconnecting it. Disconnecting Asaas blocks new charges
 and refund requests on the disabled connection. Keep its credentials, webhook,
@@ -151,6 +143,8 @@ tables or redirect existing subscriptions to another account.
 ## Rollout and rollback
 
 No new migration is required beyond the organization environment rollout.
+Before updating workers, check for Sandbox subscriptions with prior consent
+that are due to renew. The former Sandbox opt-in flag no longer blocks them.
 Keep Production disconnected while updating workers, then API, then the
 checkout, portal and dashboard. Verify the shared encryption key, Redis,
 public HTTPS URLs, webhook delivery and Sandbox flows before connecting

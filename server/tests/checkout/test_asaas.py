@@ -242,18 +242,19 @@ class TestAsaasCheckout:
         trial = scenario in {"trial", "automatic_trial", "automatic_production_trial"}
         automatic = scenario.startswith("automatic")
         manual = scenario.startswith("manual") or scenario == "trial"
-        if automatic and not live:
-            mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
-        elif manual:
+        if manual:
             mocker.patch.object(settings, "ASAAS_LOCAL_MANUAL_RENEWALS", True)
+        interval = None
+        if trial:
+            interval = SubscriptionRecurringInterval.year
+        elif manual or automatic:
+            interval = SubscriptionRecurringInterval.month
+        elif scenario == "weekly":
+            interval = SubscriptionRecurringInterval.week
         product = await create_product(
             save_fixture,
             organization=organization,
-            recurring_interval=SubscriptionRecurringInterval.year
-            if trial
-            else SubscriptionRecurringInterval.month
-            if manual or automatic or scenario == "recurring"
-            else None,
+            recurring_interval=interval,
             trial_interval=TrialInterval.day if trial else None,
             trial_interval_count=7 if trial else None,
             prices=[(2990, "brl")],
@@ -276,7 +277,7 @@ class TestAsaasCheckout:
         assert checkout.payment_processor == PaymentProcessor.asaas
         assert checkout.asaas_connection_id is not None
         assert checkout.payment_method_types == (
-            [] if scenario == "recurring" else ["card"]
+            [] if scenario == "weekly" else ["card"]
         )
         assert checkout.payment_processor_metadata == (
             {"environment": "production"} if live else {}
@@ -982,7 +983,7 @@ class TestAsaasCheckout:
             "crash_after_charge",
             "mismatch",
             "risk",
-            "recurring",
+            "weekly",
             "existing",
             "ambiguous",
             "wrong_method",
@@ -1013,7 +1014,7 @@ class TestAsaasCheckout:
                 )
             assert checkout.status == CheckoutStatus.open
             return
-        if scenario == "recurring":
+        if scenario == "weekly":
             with pytest.raises(
                 PaymentError, match="does not support Asaas card payments"
             ):
