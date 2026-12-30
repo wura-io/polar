@@ -254,14 +254,6 @@ class Checkout(
             and self.payment_processor_metadata.get("environment") == "production"
         )
 
-    @property
-    def _asaas_renewals_enabled(self) -> bool:
-        if self.asaas_live:
-            return self.organization.live_payments
-        return settings.asaas_auto_renewals_enabled or (
-            settings.ASAAS_SANDBOX_AUTO_RENEWALS and self.environment == "sandbox"
-        )
-
     product_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("products.id", ondelete="cascade"), nullable=True
     )
@@ -487,13 +479,7 @@ class Checkout(
             and (
                 not self.product.is_recurring
                 or (
-                    (
-                        self._asaas_renewals_enabled
-                        or (
-                            settings.ASAAS_LOCAL_MANUAL_RENEWALS
-                            and (settings.is_development() or settings.is_testing())
-                        )
-                    )
+                    self.asaas_live == self.organization.live_payments
                     and self.subscription_id is None
                     and self.product.recurring_interval
                     in {RecurringInterval.month, RecurringInterval.year}
@@ -509,7 +495,7 @@ class Checkout(
             self.payment_processor == PaymentProcessor.asaas
             and self.product is not None
             and self.product.is_recurring
-            and self._asaas_renewals_enabled
+            and not settings.asaas_manual_renewals_enabled
             and self.supports_asaas_card
         )
 
@@ -518,7 +504,8 @@ class Checkout(
         return (
             self.payment_processor == PaymentProcessor.asaas
             and self.payment_processor_metadata.get("asaas_auto_renew") == "true"
-            and self._asaas_renewals_enabled
+            and self.asaas_live == self.organization.live_payments
+            and not settings.asaas_manual_renewals_enabled
         )
 
     @property

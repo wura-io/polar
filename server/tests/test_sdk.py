@@ -208,8 +208,6 @@ class TestSDK:
                 "polar.kit.encryption.get_key_provider", return_value=get_key_provider()
             )
             mocker.patch.object(settings, "ENV", Environment.production)
-        else:
-            mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
         await save_fixture(
             UserOrganization(user=user, organization=organization_second)
         )

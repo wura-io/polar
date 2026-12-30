@@ -17,5 +17,5 @@ Paths below are relative to the repository root.
 - Extend [Polar billing](../../polar-billing.md), not a second billing engine.
   Read `server/polar/integrations/asaas/` and its tests before inferring support.
   Follow the [sandbox setup](../../../../server/polar/integrations/asaas/README.md)
-  for fixed BRL purchases and opt-in monthly or yearly card subscriptions.
+  for fixed BRL purchases and monthly or yearly card subscriptions with buyer consent.
   Pix and boleto remain roadmap items.

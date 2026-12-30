@@ -245,7 +245,6 @@ class TestPortalRenewal:
         checkout.status = CheckoutStatus.succeeded
         assert checkout.product is not None
         assert checkout.product_price is not None
-        mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
         if scenario in {"automatic", "free"}:
             checkout.payment_processor_metadata = {
                 **checkout.payment_processor_metadata,
@@ -430,7 +429,6 @@ class TestPlanChange:
         http_mocks: dict[tuple[str, str], Mock],
         mocker: MockerFixture,
     ) -> None:
-        mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
         mocker.patch.object(RedisMiddleware, "get", return_value=redis)
         mocker.patch.object(
             SQLAlchemyMiddleware,
@@ -674,10 +672,8 @@ class TestRenewal:
         session: AsyncSession,
         renewal_order: Order,
         recurring_checkout: Checkout,
-        mocker: MockerFixture,
         http_mocks: dict[tuple[str, str], Mock],
     ) -> Payment:
-        mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", True)
         checkout = recurring_checkout
         checkout.payment_processor_metadata = {
             **checkout.payment_processor_metadata,
@@ -725,7 +721,7 @@ class TestRenewal:
             "debit_timeout",
             "challenge",
             "capture_refused",
-            "disabled",
+            "manual_mode",
             "wrong_amount",
             "cancel_after_creation",
             "no_consent",
@@ -798,8 +794,8 @@ class TestRenewal:
             assert order.payment_lock_acquired_at is not None
             assert "issuer.invalid" not in str(order.payment_processor_metadata)
             return
-        if scenario == "disabled":
-            mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", False)
+        if scenario == "manual_mode":
+            mocker.patch.object(settings, "ASAAS_LOCAL_MANUAL_RENEWALS", True)
         if scenario == "cancel_after_creation":
             assert order.subscription is not None
             order.subscription.status = SubscriptionStatus.canceled
@@ -814,7 +810,7 @@ class TestRenewal:
             )
             pay.assert_not_called()
         await renewal(attempt.id)
-        if scenario in {"disabled", "cancel_after_creation"}:
+        if scenario in {"manual_mode", "cancel_after_creation"}:
             pay.assert_not_called()
             await session.refresh(order)
             assert order.payment_lock_acquired_at is None
@@ -858,7 +854,7 @@ class TestRenewal:
         lookup.return_value = httpx2.Response(
             200, json={"totalCount": 1, "data": [confirmed]}
         )
-        mocker.patch.object(settings, "ASAAS_SANDBOX_AUTO_RENEWALS", False)
+        mocker.patch.object(settings, "ASAAS_LOCAL_MANUAL_RENEWALS", True)
         await renewal(attempt.id)
         await session.refresh(order)
         assert order.paid

@@ -69,10 +69,9 @@ uv run pytest tests/integrations/asaas/test_subscription_card.py -k declined_ren
 It covers saved-card retry, distinct replacement, and token collision followed
 by a separate saved-card choice. The Asaas responses and webhook are simulated.
 
-For a local sandbox run, record the prior flags and use an isolated test buyer.
+For a local sandbox run, use an isolated test buyer.
 Check the connection against `/myAccount/status`, confirm no other eligible
-cycles are due and set `POLAR_ASAAS_SANDBOX_AUTO_RENEWALS=true` on API and worker.
-Verify the effective setting in both processes after reloading. Use
+cycles are due and leave manual mode off on the API and worker. Use
 `dev docker ports` for the web origin and database; do not assume host defaults.
 
 1. Create a checkout for one fixed monthly BRL product with a test benefit,
@@ -120,6 +119,6 @@ Verify the effective setting in both processes after reloading. Use
    the next invoice, new reference, selected card, fees and absence of extra
    debits. Our BRL 29.90 trial run ended with three invoice numbers (including
    the zero invoice), two confirmed charges and BRL 57.04 net. Cancel the
-   test subscription, check pending entries and grants, restore the prior
-   flags and verify API, web, worker and scheduler health. Report simulated
+   test subscription, check pending entries and grants, and verify API,
+   web, worker and scheduler health. Report simulated
    responses separately from sandbox results.

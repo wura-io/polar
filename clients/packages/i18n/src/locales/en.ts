@@ -76,7 +76,7 @@ export default {
       paymentUnavailable:
         'Payment is unavailable for this currency. Contact the seller.',
       asaasUnsupported:
-        'This checkout does not support Asaas card payments. Use a fixed price in BRL and enable renewals for subscriptions.',
+        'This checkout does not support Asaas card payments. Use a fixed price in BRL and a monthly or yearly interval for subscriptions.',
       email: 'Email',
       cardholderName: 'Cardholder name',
       purchasingAsBusiness: "I'm purchasing as a business",

@@ -169,9 +169,8 @@ customer, amount and final refund array with the Polar order.
    and the original local configuration restored. This run used provider
    reads, not a second external webhook delivery rehearsal.
 
-Deploy compatible workers and API before enabling sandbox opt-in. Older
-workers do not recognize plan invoices. Keep new changes disabled while
-versions are mixed. Do not roll back with an unresolved plan charge.
+Deploy compatible workers before the API. Older workers do not recognize
+plan invoices. Do not roll back with an unresolved plan charge.
 
 ## Two independent sandbox accounts (2026-12-28)
 
