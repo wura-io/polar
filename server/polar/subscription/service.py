@@ -4999,6 +4999,8 @@ class SubscriptionService:
         )
 
         assert subscription.canceled_at is not None
+        if subscription.currency == "brl":
+            enqueue_job("fiscal.review", subscription.id, "subscription_canceled", True)
         metadata = SubscriptionCanceledMetadata(
             subscription_id=str(subscription.id),
             product_id=str(subscription.product_id),

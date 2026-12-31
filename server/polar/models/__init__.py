@@ -53,6 +53,7 @@ from .external_event import ExternalEvent
 from .federation_policy import FederationPolicy
 from .feedback import Feedback, FeedbackStatus, FeedbackType
 from .file import File
+from .fiscal import FiscalDocument, FiscalSettings
 from .license_key import LicenseKey
 from .license_key_activation import LicenseKeyActivation
 from .member import Member, MemberRole
@@ -183,6 +184,8 @@ __all__ = [
     "FeedbackStatus",
     "FeedbackType",
     "File",
+    "FiscalDocument",
+    "FiscalSettings",
     "LicenseKey",
     "LicenseKeyActivation",
     "LoginCode",

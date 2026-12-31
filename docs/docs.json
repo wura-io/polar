@@ -65,6 +65,7 @@
                   "concepts/customers",
                   "concepts/checkout",
                   "concepts/orders-and-subscriptions",
+                  "concepts/brazilian-service-invoices",
                   "concepts/money-flow"
                 ]
               },
@@ -1472,6 +1473,14 @@
                     ]
                   },
                   {
+                    "group": "NFS-e",
+                    "pages": [
+                      "GET /v1/fiscal/",
+                      "GET /v1/fiscal/{document_id}",
+                      "GET /v1/fiscal/{document_id}/{extension}"
+                    ]
+                  },
+                  {
                     "group": "Orders",
                     "pages": [
                       "GET /v1/orders/{id}",
@@ -1677,6 +1686,14 @@
                     ]
                   },
                   {
+                    "group": "NFS-e",
+                    "pages": [
+                      "GET /v1/customer-portal/fiscal/",
+                      "GET /v1/customer-portal/fiscal/{document_id}/{extension}",
+                      "PUT /v1/customer-portal/fiscal/subscriptions/{subscription_id}/recipient"
+                    ]
+                  },
+                  {
                     "group": "Orders",
                     "pages": [
                       "GET /v1/customer-portal/orders/{id}",
@@ -1794,6 +1811,17 @@
                               "webhook subscription.paused",
                               "webhook subscription.resumed",
                               "webhook subscription.migrated"
+                            ]
+                          },
+                          {
+                            "group": "NFS-e",
+                            "pages": [
+                              "webhook fiscal.created",
+                              "webhook fiscal.updated",
+                              "webhook fiscal.authorized",
+                              "webhook fiscal.rejected",
+                              "webhook fiscal.canceled",
+                              "webhook fiscal.replaced"
                             ]
                           },
                           {

@@ -13953,6 +13953,862 @@
         ]
       }
     },
+    "/v1/fiscal/": {
+      "get": {
+        "tags": [
+          "fiscal",
+          "public"
+        ],
+        "summary": "List Invoices",
+        "description": "**Scopes**: `orders:read`",
+        "operationId": "fiscal:list_invoices",
+        "security": [
+          {
+            "oidc": [
+              "orders:read"
+            ]
+          },
+          {
+            "pat": [
+              "orders:read"
+            ]
+          },
+          {
+            "oat": [
+              "orders:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization Id"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Id"
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "subscription_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subscription Id"
+            }
+          },
+          {
+            "name": "competence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competence"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FiscalStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Page number, defaults to 1.",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number, defaults to 1."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Size of a page, defaults to 10. Maximum is 100.",
+              "default": 10,
+              "title": "Limit"
+            },
+            "description": "Size of a page, defaults to 10. Maximum is 100."
+          },
+          {
+            "name": "Polar-Environment",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "enum": [
+                "production",
+                "sandbox"
+              ],
+              "type": "string",
+              "description": "Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production.",
+              "default": "production",
+              "title": "Polar-Environment"
+            },
+            "description": "Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResource_FiscalInvoice_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Send Polar-Environment exactly once with 'production' or 'sandbox'.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestedEnvironment"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sandbox is unavailable for this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxUnavailable"
+                }
+              }
+            }
+          }
+        },
+        "x-polar-allowed-subjects": [
+          "Organization",
+          "Platform",
+          "User"
+        ],
+        "x-polar-pagination": {
+          "type": "page_limit",
+          "item_schema": {
+            "$ref": "#/components/schemas/FiscalInvoice"
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "python",
+            "source": "from polar.v2027_01 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nfor item in polar.fiscal.iter_list_invoices(\n    page=1,\n    limit=10,\n):\n    print(item)\n"
+          },
+          {
+            "lang": "typescript",
+            "source": "import { createPolar } from \"@wura-io/polar-sdk/2027-01\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nfor await (const item of polar.fiscal.iterListInvoices(\n  {\n    \"page\": 1,\n    \"limit\": 10\n  },\n)) {\n  console.log(item);\n}\n"
+          }
+        ]
+      }
+    },
+    "/v1/fiscal/{document_id}": {
+      "get": {
+        "tags": [
+          "fiscal",
+          "public"
+        ],
+        "summary": "Get Invoice",
+        "description": "**Scopes**: `orders:read`",
+        "operationId": "fiscal:get_invoice",
+        "security": [
+          {
+            "oidc": [
+              "orders:read"
+            ]
+          },
+          {
+            "pat": [
+              "orders:read"
+            ]
+          },
+          {
+            "oat": [
+              "orders:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "Polar-Environment",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "enum": [
+                "production",
+                "sandbox"
+              ],
+              "type": "string",
+              "description": "Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production.",
+              "default": "production",
+              "title": "Polar-Environment"
+            },
+            "description": "Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalInvoice"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceNotFound"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Send Polar-Environment exactly once with 'production' or 'sandbox'.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestedEnvironment"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sandbox is unavailable for this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxUnavailable"
+                }
+              }
+            }
+          }
+        },
+        "x-polar-allowed-subjects": [
+          "Organization",
+          "Platform",
+          "User"
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "python",
+            "source": "from polar.v2027_01 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.fiscal.get_invoice(\n    '00000000-0000-4000-8000-000000000000',\n)\nprint(response)\n"
+          },
+          {
+            "lang": "typescript",
+            "source": "import { createPolar } from \"@wura-io/polar-sdk/2027-01\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.fiscal.getInvoice(\n  \"00000000-0000-4000-8000-000000000000\",\n);\nconsole.log(response);\n"
+          }
+        ]
+      }
+    },
+    "/v1/fiscal/{document_id}/{extension}": {
+      "get": {
+        "tags": [
+          "fiscal",
+          "public"
+        ],
+        "summary": "Download Invoice",
+        "description": "**Scopes**: `orders:read`",
+        "operationId": "fiscal:download_invoice",
+        "security": [
+          {
+            "oidc": [
+              "orders:read"
+            ]
+          },
+          {
+            "pat": [
+              "orders:read"
+            ]
+          },
+          {
+            "oat": [
+              "orders:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "extension",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "xml",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Extension"
+            }
+          },
+          {
+            "name": "Polar-Environment",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "enum": [
+                "production",
+                "sandbox"
+              ],
+              "type": "string",
+              "description": "Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production.",
+              "default": "production",
+              "title": "Polar-Environment"
+            },
+            "description": "Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalDownload"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceNotFound"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Send Polar-Environment exactly once with 'production' or 'sandbox'.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestedEnvironment"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sandbox is unavailable for this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxUnavailable"
+                }
+              }
+            }
+          }
+        },
+        "x-polar-allowed-subjects": [
+          "Organization",
+          "Platform",
+          "User"
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "python",
+            "source": "from polar.v2027_01 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.fiscal.download_invoice(\n    '00000000-0000-4000-8000-000000000000',\n    'xml',\n)\nprint(response)\n"
+          },
+          {
+            "lang": "typescript",
+            "source": "import { createPolar } from \"@wura-io/polar-sdk/2027-01\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.fiscal.downloadInvoice(\n  \"00000000-0000-4000-8000-000000000000\",\n  \"xml\",\n);\nconsole.log(response);\n"
+          }
+        ]
+      }
+    },
+    "/v1/customer-portal/fiscal/": {
+      "get": {
+        "tags": [
+          "customer_portal",
+          "public"
+        ],
+        "summary": "List Fiscal Invoices",
+        "operationId": "customer_portal:list_fiscal_invoices",
+        "security": [
+          {
+            "customer_session": [
+              "customer_portal:read",
+              "customer_portal:write"
+            ]
+          },
+          {
+            "member_session": [
+              "customer_portal:read",
+              "customer_portal:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization Id"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Id"
+            }
+          },
+          {
+            "name": "order_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "subscription_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subscription Id"
+            }
+          },
+          {
+            "name": "competence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competence"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FiscalStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Page number, defaults to 1.",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number, defaults to 1."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Size of a page, defaults to 10. Maximum is 100.",
+              "default": 10,
+              "title": "Limit"
+            },
+            "description": "Size of a page, defaults to 10. Maximum is 100."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResource_CustomerFiscalInvoice_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-polar-pagination": {
+          "type": "page_limit",
+          "item_schema": {
+            "$ref": "#/components/schemas/CustomerFiscalInvoice"
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "python",
+            "source": "from polar.v2027_01 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nfor item in polar.customer_portal.iter_list_fiscal_invoices(\n    page=1,\n    limit=10,\n):\n    print(item)\n"
+          },
+          {
+            "lang": "typescript",
+            "source": "import { createPolar } from \"@wura-io/polar-sdk/2027-01\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nfor await (const item of polar.customerPortal.iterListFiscalInvoices(\n  {\n    \"page\": 1,\n    \"limit\": 10\n  },\n)) {\n  console.log(item);\n}\n"
+          }
+        ]
+      }
+    },
+    "/v1/customer-portal/fiscal/{document_id}/{extension}": {
+      "get": {
+        "tags": [
+          "customer_portal",
+          "public"
+        ],
+        "summary": "Download Fiscal Invoice",
+        "operationId": "customer_portal:download_fiscal_invoice",
+        "security": [
+          {
+            "customer_session": [
+              "customer_portal:read",
+              "customer_portal:write"
+            ]
+          },
+          {
+            "member_session": [
+              "customer_portal:read",
+              "customer_portal:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "extension",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "xml",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Extension"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalDownload"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceNotFound"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "python",
+            "source": "from polar.v2027_01 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\nresponse = polar.customer_portal.download_fiscal_invoice(\n    '00000000-0000-4000-8000-000000000000',\n    'xml',\n)\nprint(response)\n"
+          },
+          {
+            "lang": "typescript",
+            "source": "import { createPolar } from \"@wura-io/polar-sdk/2027-01\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nconst response = await polar.customerPortal.downloadFiscalInvoice(\n  \"00000000-0000-4000-8000-000000000000\",\n  \"xml\",\n);\nconsole.log(response);\n"
+          }
+        ]
+      }
+    },
+    "/v1/customer-portal/fiscal/subscriptions/{subscription_id}/recipient": {
+      "put": {
+        "tags": [
+          "customer_portal",
+          "public"
+        ],
+        "summary": "Update Fiscal Recipient",
+        "operationId": "customer_portal:update_fiscal_recipient",
+        "security": [
+          {
+            "customer_session": [
+              "customer_portal:write"
+            ]
+          },
+          {
+            "member_session": [
+              "customer_portal:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "subscription_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Subscription Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FiscalRecipient"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceNotFound"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "python",
+            "source": "from polar.v2027_01 import Polar\n\npolar = Polar(\"polar_oat_xxx\")\n\npolar.customer_portal.update_fiscal_recipient(\n    '00000000-0000-4000-8000-000000000000',\n    name='string',\n    tax_id='string',\n)\n"
+          },
+          {
+            "lang": "typescript",
+            "source": "import { createPolar } from \"@wura-io/polar-sdk/2027-01\";\n\nconst polar = createPolar({\n  accessToken: \"polar_oat_xxx\",\n});\n\nawait polar.customerPortal.updateFiscalRecipient(\n  \"00000000-0000-4000-8000-000000000000\",\n  {\n    \"name\": \"string\",\n    \"tax_id\": \"string\"\n  },\n);\n"
+          }
+        ]
+      }
+    },
     "/v1/organizations/": {
       "get": {
         "tags": [
@@ -32011,6 +32867,264 @@
         }
       }
     },
+    "fiscal.created": {
+      "post": {
+        "summary": "fiscal_created",
+        "description": "A Brazilian service invoice obligation was recorded.",
+        "operationId": "_endpointfiscal_created_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookFiscalCreatedPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-mint": {
+          "metadata": {
+            "title": "fiscal.created",
+            "sidebarTitle": "fiscal.created"
+          }
+        }
+      }
+    },
+    "fiscal.updated": {
+      "post": {
+        "summary": "fiscal_updated",
+        "description": "A Brazilian service invoice changed status.",
+        "operationId": "_endpointfiscal_updated_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookFiscalUpdatedPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-mint": {
+          "metadata": {
+            "title": "fiscal.updated",
+            "sidebarTitle": "fiscal.updated"
+          }
+        }
+      }
+    },
+    "fiscal.authorized": {
+      "post": {
+        "summary": "fiscal_authorized",
+        "description": "A Brazilian service invoice was authorized.",
+        "operationId": "_endpointfiscal_authorized_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookFiscalAuthorizedPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-mint": {
+          "metadata": {
+            "title": "fiscal.authorized",
+            "sidebarTitle": "fiscal.authorized"
+          }
+        }
+      }
+    },
+    "fiscal.rejected": {
+      "post": {
+        "summary": "fiscal_rejected",
+        "description": "A Brazilian service invoice was rejected.",
+        "operationId": "_endpointfiscal_rejected_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookFiscalRejectedPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-mint": {
+          "metadata": {
+            "title": "fiscal.rejected",
+            "sidebarTitle": "fiscal.rejected"
+          }
+        }
+      }
+    },
+    "fiscal.canceled": {
+      "post": {
+        "summary": "fiscal_canceled",
+        "description": "A Brazilian service invoice was canceled.",
+        "operationId": "_endpointfiscal_canceled_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookFiscalCanceledPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-mint": {
+          "metadata": {
+            "title": "fiscal.canceled",
+            "sidebarTitle": "fiscal.canceled"
+          }
+        }
+      }
+    },
+    "fiscal.replaced": {
+      "post": {
+        "summary": "fiscal_replaced",
+        "description": "A Brazilian service invoice was replaced.",
+        "operationId": "_endpointfiscal_replaced_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookFiscalReplacedPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-mint": {
+          "metadata": {
+            "title": "fiscal.replaced",
+            "sidebarTitle": "fiscal.replaced"
+          }
+        }
+      }
+    },
     "order.updated": {
       "post": {
         "summary": "order_updated",
@@ -44080,6 +45194,9 @@
             "title": "Allow Trial",
             "description": "Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."
           },
+          "fiscal_recipient": {
+            "$ref": "#/components/schemas/FiscalRecipient"
+          },
           "abacatepay": {
             "anyOf": [
               {
@@ -44255,6 +45372,9 @@
             "const": false,
             "title": "Allow Trial",
             "description": "Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."
+          },
+          "fiscal_recipient": {
+            "$ref": "#/components/schemas/FiscalRecipient"
           },
           "asaas_test_card": {
             "type": "string",
@@ -44434,6 +45554,9 @@
             "const": false,
             "title": "Allow Trial",
             "description": "Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."
+          },
+          "fiscal_recipient": {
+            "$ref": "#/components/schemas/FiscalRecipient"
           },
           "mercadopago_card": {
             "anyOf": [
@@ -44616,6 +45739,9 @@
             "title": "Allow Trial",
             "description": "Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."
           },
+          "fiscal_recipient": {
+            "$ref": "#/components/schemas/FiscalRecipient"
+          },
           "shared_payment_token_id": {
             "type": "string",
             "pattern": "^spt_[A-Za-z0-9_]+$",
@@ -44787,6 +45913,9 @@
             "const": false,
             "title": "Allow Trial",
             "description": "Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."
+          },
+          "fiscal_recipient": {
+            "$ref": "#/components/schemas/FiscalRecipient"
           },
           "confirmation_token_id": {
             "type": "string",
@@ -47882,6 +49011,10 @@
             "$ref": "#/components/schemas/CheckoutBillingAddressFields",
             "description": "Determine which billing address fields should be disabled, optional or required in the checkout form."
           },
+          "fiscal_required": {
+            "type": "boolean",
+            "title": "Fiscal Required"
+          },
           "environment": {
             "type": "string",
             "enum": [
@@ -48055,6 +49188,7 @@
           "payment_method_type",
           "payment_processor_metadata",
           "billing_address_fields",
+          "fiscal_required",
           "environment",
           "products",
           "product",
@@ -48521,6 +49655,10 @@
             "$ref": "#/components/schemas/CheckoutBillingAddressFields",
             "description": "Determine which billing address fields should be disabled, optional or required in the checkout form."
           },
+          "fiscal_required": {
+            "type": "boolean",
+            "title": "Fiscal Required"
+          },
           "environment": {
             "type": "string",
             "enum": [
@@ -48705,6 +49843,7 @@
           "payment_method_type",
           "payment_processor_metadata",
           "billing_address_fields",
+          "fiscal_required",
           "environment",
           "products",
           "product",
@@ -53750,6 +54889,120 @@
           "token"
         ],
         "title": "CustomerEmailUpdateVerifyResponse"
+      },
+      "CustomerFiscalInvoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid4",
+            "title": "Id",
+            "description": "The ID of the object."
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Order Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FiscalStatus"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Customer Id"
+          },
+          "subscription_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscription Id"
+          },
+          "competence": {
+            "type": "string",
+            "format": "date",
+            "title": "Competence"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "recipient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Name"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "simulation",
+              "restricted",
+              "production"
+            ],
+            "title": "Environment"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "access_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Key"
+          },
+          "replaces_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_id",
+          "status",
+          "customer_id",
+          "subscription_id",
+          "competence",
+          "amount",
+          "recipient_name",
+          "environment",
+          "number",
+          "access_key",
+          "replaces_id"
+        ],
+        "title": "CustomerFiscalInvoice"
       },
       "CustomerIndividual": {
         "properties": {
@@ -64253,6 +65506,268 @@
         ],
         "title": "FilterOperator"
       },
+      "FiscalDownload": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "examples": [
+              "2026-01-01T00:00:00.000000Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "FiscalDownload"
+      },
+      "FiscalEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid4",
+            "title": "Id",
+            "description": "The ID of the object."
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Order Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FiscalStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_id",
+          "status"
+        ],
+        "title": "FiscalEvent"
+      },
+      "FiscalInvoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid4",
+            "title": "Id",
+            "description": "The ID of the object."
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Order Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FiscalStatus"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Customer Id"
+          },
+          "subscription_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subscription Id"
+          },
+          "competence": {
+            "type": "string",
+            "format": "date",
+            "title": "Competence"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "recipient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Name"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "simulation",
+              "restricted",
+              "production"
+            ],
+            "title": "Environment"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "access_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Key"
+          },
+          "replaces_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Id"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review"
+          },
+          "dps_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dps Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_id",
+          "status",
+          "customer_id",
+          "subscription_id",
+          "competence",
+          "amount",
+          "recipient_name",
+          "environment",
+          "number",
+          "access_key",
+          "replaces_id",
+          "history",
+          "review",
+          "dps_id"
+        ],
+        "title": "FiscalInvoice"
+      },
+      "FiscalParty": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "tax_id": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Tax Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "tax_id"
+        ],
+        "title": "FiscalParty"
+      },
+      "FiscalRecipient": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "tax_id": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Tax Id"
+          },
+          "beneficiary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FiscalParty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Service destination, only if different from the acquirer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "tax_id"
+        ],
+        "title": "FiscalRecipient"
+      },
+      "FiscalStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "processing",
+          "reconciling",
+          "rejected",
+          "authorized",
+          "canceled",
+          "replaced"
+        ],
+        "title": "FiscalStatus"
+      },
       "GenericPayment": {
         "properties": {
           "created_at": {
@@ -66533,6 +68048,26 @@
         ],
         "title": "ListResource[CustomerCustomerMeter]"
       },
+      "ListResource_CustomerFiscalInvoice_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerFiscalInvoice"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "ListResource[CustomerFiscalInvoice]"
+      },
       "ListResource_CustomerMeter_": {
         "properties": {
           "items": {
@@ -66794,6 +68329,26 @@
           "pagination"
         ],
         "title": "ListResource[FileRead]"
+      },
+      "ListResource_FiscalInvoice_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FiscalInvoice"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "ListResource[FiscalInvoice]"
       },
       "ListResource_LicenseKeyRead_": {
         "properties": {
@@ -88622,6 +90177,12 @@
           "order.updated",
           "order.paid",
           "order.refunded",
+          "fiscal.created",
+          "fiscal.updated",
+          "fiscal.authorized",
+          "fiscal.rejected",
+          "fiscal.canceled",
+          "fiscal.replaced",
           "subscription.created",
           "subscription.updated",
           "subscription.active",
@@ -88651,6 +90212,432 @@
           "organization.updated"
         ],
         "title": "WebhookEventType"
+      },
+      "WebhookFiscalAuthorizedPayload": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id",
+            "description": "The ID of the event. Use it to discard duplicate deliveries."
+          },
+          "type": {
+            "type": "string",
+            "const": "fiscal.authorized",
+            "title": "Type",
+            "examples": [
+              "fiscal.authorized"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "examples": [
+              "2026-01-01T00:00:00.000000Z"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "sandbox"
+            ],
+            "title": "Environment"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id",
+            "description": "The ID of the organization that triggered the event."
+          },
+          "external_organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Organization Id",
+            "description": "The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."
+          },
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FiscalEvent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "timestamp",
+          "environment",
+          "organization_id",
+          "external_organization_id",
+          "api_version",
+          "data"
+        ],
+        "title": "WebhookFiscalAuthorizedPayload",
+        "description": "A Brazilian service invoice was authorized."
+      },
+      "WebhookFiscalCanceledPayload": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id",
+            "description": "The ID of the event. Use it to discard duplicate deliveries."
+          },
+          "type": {
+            "type": "string",
+            "const": "fiscal.canceled",
+            "title": "Type",
+            "examples": [
+              "fiscal.canceled"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "examples": [
+              "2026-01-01T00:00:00.000000Z"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "sandbox"
+            ],
+            "title": "Environment"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id",
+            "description": "The ID of the organization that triggered the event."
+          },
+          "external_organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Organization Id",
+            "description": "The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."
+          },
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FiscalEvent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "timestamp",
+          "environment",
+          "organization_id",
+          "external_organization_id",
+          "api_version",
+          "data"
+        ],
+        "title": "WebhookFiscalCanceledPayload",
+        "description": "A Brazilian service invoice was canceled."
+      },
+      "WebhookFiscalCreatedPayload": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id",
+            "description": "The ID of the event. Use it to discard duplicate deliveries."
+          },
+          "type": {
+            "type": "string",
+            "const": "fiscal.created",
+            "title": "Type",
+            "examples": [
+              "fiscal.created"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "examples": [
+              "2026-01-01T00:00:00.000000Z"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "sandbox"
+            ],
+            "title": "Environment"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id",
+            "description": "The ID of the organization that triggered the event."
+          },
+          "external_organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Organization Id",
+            "description": "The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."
+          },
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FiscalEvent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "timestamp",
+          "environment",
+          "organization_id",
+          "external_organization_id",
+          "api_version",
+          "data"
+        ],
+        "title": "WebhookFiscalCreatedPayload",
+        "description": "A Brazilian service invoice obligation was recorded."
+      },
+      "WebhookFiscalRejectedPayload": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id",
+            "description": "The ID of the event. Use it to discard duplicate deliveries."
+          },
+          "type": {
+            "type": "string",
+            "const": "fiscal.rejected",
+            "title": "Type",
+            "examples": [
+              "fiscal.rejected"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "examples": [
+              "2026-01-01T00:00:00.000000Z"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "sandbox"
+            ],
+            "title": "Environment"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id",
+            "description": "The ID of the organization that triggered the event."
+          },
+          "external_organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Organization Id",
+            "description": "The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."
+          },
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FiscalEvent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "timestamp",
+          "environment",
+          "organization_id",
+          "external_organization_id",
+          "api_version",
+          "data"
+        ],
+        "title": "WebhookFiscalRejectedPayload",
+        "description": "A Brazilian service invoice was rejected."
+      },
+      "WebhookFiscalReplacedPayload": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id",
+            "description": "The ID of the event. Use it to discard duplicate deliveries."
+          },
+          "type": {
+            "type": "string",
+            "const": "fiscal.replaced",
+            "title": "Type",
+            "examples": [
+              "fiscal.replaced"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "examples": [
+              "2026-01-01T00:00:00.000000Z"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "sandbox"
+            ],
+            "title": "Environment"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id",
+            "description": "The ID of the organization that triggered the event."
+          },
+          "external_organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Organization Id",
+            "description": "The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."
+          },
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FiscalEvent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "timestamp",
+          "environment",
+          "organization_id",
+          "external_organization_id",
+          "api_version",
+          "data"
+        ],
+        "title": "WebhookFiscalReplacedPayload",
+        "description": "A Brazilian service invoice was replaced."
+      },
+      "WebhookFiscalUpdatedPayload": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id",
+            "description": "The ID of the event. Use it to discard duplicate deliveries."
+          },
+          "type": {
+            "type": "string",
+            "const": "fiscal.updated",
+            "title": "Type",
+            "examples": [
+              "fiscal.updated"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "examples": [
+              "2026-01-01T00:00:00.000000Z"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "sandbox"
+            ],
+            "title": "Environment"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id",
+            "description": "The ID of the organization that triggered the event."
+          },
+          "external_organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Organization Id",
+            "description": "The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."
+          },
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FiscalEvent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "timestamp",
+          "environment",
+          "organization_id",
+          "external_organization_id",
+          "api_version",
+          "data"
+        ],
+        "title": "WebhookFiscalUpdatedPayload",
+        "description": "A Brazilian service invoice changed status."
       },
       "WebhookFormat": {
         "type": "string",

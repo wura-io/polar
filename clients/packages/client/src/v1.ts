@@ -2553,6 +2553,170 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/v1/fiscal/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List Invoices
+     * @description **Scopes**: `orders:read`
+     */
+    get: operations['fiscal:list_invoices']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/fiscal/{document_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Invoice
+     * @description **Scopes**: `orders:read`
+     */
+    get: operations['fiscal:get_invoice']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/fiscal/{document_id}/{extension}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Download Invoice
+     * @description **Scopes**: `orders:read`
+     */
+    get: operations['fiscal:download_invoice']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/organizations/{id}/fiscal/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Settings */
+    get: operations['fiscal_settings:get_settings']
+    /** Configure */
+    put: operations['fiscal_settings:configure']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/organizations/{id}/fiscal/certificate': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Register Certificate */
+    put: operations['fiscal_settings:register_certificate']
+    post?: never
+    /** Deactivate Certificate */
+    delete: operations['fiscal_settings:deactivate_certificate']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/organizations/{id}/fiscal/{document_id}/resolve': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Resolve */
+    post: operations['fiscal_settings:resolve']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/customer-portal/fiscal/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** List Fiscal Invoices */
+    get: operations['customer_portal:list_fiscal_invoices']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/customer-portal/fiscal/{document_id}/{extension}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Download Fiscal Invoice */
+    get: operations['customer_portal:download_fiscal_invoice']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/v1/customer-portal/fiscal/subscriptions/{subscription_id}/recipient': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Update Fiscal Recipient */
+    put: operations['customer_portal:update_fiscal_recipient']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/v1/organizations/{id}/environment': {
     parameters: {
       query?: never
@@ -7240,6 +7404,126 @@ export interface webhooks {
      *     **Discord & Slack support:** Full
      */
     post: operations['_endpointorder_created_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  'fiscal.created': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * fiscal_created
+     * @description A Brazilian service invoice obligation was recorded.
+     */
+    post: operations['_endpointfiscal_created_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  'fiscal.updated': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * fiscal_updated
+     * @description A Brazilian service invoice changed status.
+     */
+    post: operations['_endpointfiscal_updated_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  'fiscal.authorized': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * fiscal_authorized
+     * @description A Brazilian service invoice was authorized.
+     */
+    post: operations['_endpointfiscal_authorized_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  'fiscal.rejected': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * fiscal_rejected
+     * @description A Brazilian service invoice was rejected.
+     */
+    post: operations['_endpointfiscal_rejected_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  'fiscal.canceled': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * fiscal_canceled
+     * @description A Brazilian service invoice was canceled.
+     */
+    post: operations['_endpointfiscal_canceled_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  'fiscal.replaced': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * fiscal_replaced
+     * @description A Brazilian service invoice was replaced.
+     */
+    post: operations['_endpointfiscal_replaced_post']
     delete?: never
     options?: never
     head?: never
@@ -14548,6 +14832,7 @@ export interface components {
        * @constant
        */
       allow_trial?: false
+      fiscal_recipient?: components['schemas']['FiscalRecipient']
       abacatepay: components['schemas']['AbacatePayCard'] | null
     }
     /**
@@ -14611,6 +14896,7 @@ export interface components {
        * @constant
        */
       allow_trial?: false
+      fiscal_recipient?: components['schemas']['FiscalRecipient']
       /**
        * Asaas Test Card
        * @enum {string}
@@ -14682,6 +14968,7 @@ export interface components {
        * @constant
        */
       allow_trial?: false
+      fiscal_recipient?: components['schemas']['FiscalRecipient']
       /**
        * Asaas Auto Renew
        * @default false
@@ -14749,6 +15036,7 @@ export interface components {
        * @constant
        */
       allow_trial?: false
+      fiscal_recipient?: components['schemas']['FiscalRecipient']
       mercadopago_card: components['schemas']['CardToken'] | null
       /**
        * Mercadopago Auto Renew
@@ -14821,6 +15109,7 @@ export interface components {
        * @constant
        */
       allow_trial?: false
+      fiscal_recipient?: components['schemas']['FiscalRecipient']
       /**
        * Shared Payment Token Id
        * @description ID of the Stripe shared payment token (`spt_...`).
@@ -14888,6 +15177,7 @@ export interface components {
        * @constant
        */
       allow_trial?: false
+      fiscal_recipient?: components['schemas']['FiscalRecipient']
       /**
        * Confirmation Token Id
        * @description ID of the Stripe confirmation token. Required for fixed prices and custom prices.
@@ -16258,6 +16548,8 @@ export interface components {
       }
       /** @description Determine which billing address fields should be disabled, optional or required in the checkout form. */
       billing_address_fields: components['schemas']['CheckoutBillingAddressFields']
+      /** Fiscal Required */
+      fiscal_required: boolean
       /**
        * Environment
        * @enum {string}
@@ -16544,6 +16836,8 @@ export interface components {
       }
       /** @description Determine which billing address fields should be disabled, optional or required in the checkout form. */
       billing_address_fields: components['schemas']['CheckoutBillingAddressFields']
+      /** Fiscal Required */
+      fiscal_required: boolean
       /**
        * Environment
        * @enum {string}
@@ -21077,6 +21371,48 @@ export interface components {
     CustomerEmailUpdateVerifyResponse: {
       /** Token */
       token: string
+    }
+    /** CustomerFiscalInvoice */
+    CustomerFiscalInvoice: {
+      /**
+       * Id
+       * Format: uuid4
+       * @description The ID of the object.
+       */
+      id: string
+      /**
+       * Order Id
+       * Format: uuid
+       */
+      order_id: string
+      status: components['schemas']['FiscalStatus']
+      /**
+       * Customer Id
+       * Format: uuid
+       */
+      customer_id: string
+      /** Subscription Id */
+      subscription_id: string | null
+      /**
+       * Competence
+       * Format: date
+       */
+      competence: string
+      /** Amount */
+      amount: number
+      /** Recipient Name */
+      recipient_name: string | null
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'simulation' | 'restricted' | 'production'
+      /** Number */
+      number: string | null
+      /** Access Key */
+      access_key: string | null
+      /** Replaces Id */
+      replaces_id: string | null
     }
     /** CustomerGrowthPeriod */
     CustomerGrowthPeriod: {
@@ -26672,6 +27008,222 @@ export interface components {
       | 'lte'
       | 'like'
       | 'not_like'
+    /** FiscalAction */
+    FiscalAction: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: 'retry' | 'cancel' | 'replace' | 'keep'
+      recipient?: components['schemas']['FiscalRecipient'] | null
+      /** Reason */
+      reason: string
+    }
+    /** FiscalConfiguration */
+    FiscalConfiguration: {
+      /** Enabled */
+      enabled: boolean
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'simulation' | 'restricted' | 'production'
+      issuer: components['schemas']['FiscalIssuer']
+      /** Series */
+      series: number
+      /** First Number */
+      first_number: number
+      /**
+       * Starts On
+       * Format: date
+       */
+      starts_on: string
+      default_profile: components['schemas']['FiscalProfile']
+      /** Products */
+      products: {
+        [key: string]: components['schemas']['FiscalProfile'] | null
+      }
+      /**
+       * Simulation
+       * @default authorize
+       * @enum {string}
+       */
+      simulation:
+        | 'authorize'
+        | 'reject'
+        | 'expired'
+        | 'unavailable'
+        | 'timeout'
+        | 'duplicate'
+    }
+    /** FiscalDownload */
+    FiscalDownload: {
+      /** Url */
+      url: string
+      /**
+       * Expires At
+       * Format: date-time
+       * @example 2026-01-01T00:00:00.000000Z
+       */
+      expires_at: string
+    }
+    /** FiscalEvent */
+    FiscalEvent: {
+      /**
+       * Id
+       * Format: uuid4
+       * @description The ID of the object.
+       */
+      id: string
+      /**
+       * Order Id
+       * Format: uuid
+       */
+      order_id: string
+      status: components['schemas']['FiscalStatus']
+    }
+    /** FiscalInvoice */
+    FiscalInvoice: {
+      /**
+       * Id
+       * Format: uuid4
+       * @description The ID of the object.
+       */
+      id: string
+      /**
+       * Order Id
+       * Format: uuid
+       */
+      order_id: string
+      status: components['schemas']['FiscalStatus']
+      /**
+       * Customer Id
+       * Format: uuid
+       */
+      customer_id: string
+      /** Subscription Id */
+      subscription_id: string | null
+      /**
+       * Competence
+       * Format: date
+       */
+      competence: string
+      /** Amount */
+      amount: number
+      /** Recipient Name */
+      recipient_name: string | null
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'simulation' | 'restricted' | 'production'
+      /** Number */
+      number: string | null
+      /** Access Key */
+      access_key: string | null
+      /** Replaces Id */
+      replaces_id: string | null
+      /** History */
+      history: {
+        [key: string]: string
+      }[]
+      /** Review */
+      review: string | null
+      /** Dps Id */
+      dps_id: string | null
+    }
+    /** FiscalIssuer */
+    FiscalIssuer: {
+      /** Name */
+      name: string
+      /** Tax Id */
+      tax_id: string
+      /**
+       * Size
+       * @enum {string}
+       */
+      size: 'ME' | 'EPP'
+      /** Municipality */
+      municipality: string
+      /** Registration */
+      registration?: string | null
+      /** Postal Code */
+      postal_code: string
+      /** Street */
+      street: string
+      /** Number */
+      number: string
+      /** Neighborhood */
+      neighborhood: string
+    }
+    /** FiscalOverview */
+    FiscalOverview: {
+      configuration: components['schemas']['FiscalConfiguration'] | null
+      /** Next Number */
+      next_number: number | null
+      /** Expires At */
+      expires_at: string | null
+      /** Sandbox */
+      sandbox: boolean
+      /** Audit */
+      audit: {
+        [key: string]: string
+      }[]
+    }
+    /** FiscalParty */
+    FiscalParty: {
+      /** Name */
+      name: string
+      /** Tax Id */
+      tax_id: string
+    }
+    /** FiscalProfile */
+    FiscalProfile: {
+      /** Description */
+      description: string
+      /** National Code */
+      national_code: string
+      /** Municipal Code */
+      municipal_code?: string | null
+      /** Municipality */
+      municipality: string
+      /**
+       * Service
+       * @enum {string}
+       */
+      service: 'continuous' | 'on_delivery'
+      /** Iss Withheld */
+      iss_withheld: boolean
+      /** Iss Rate Bps */
+      iss_rate_bps?: number | null
+      /**
+       * Simples Rate Bps
+       * @description Approximate total Simples Nacional tax rate in basis points (pTotTribSN). Required to enable issuance.
+       */
+      simples_rate_bps?: number | null
+      ibs_cbs?: components['schemas']['IBSCBS'] | null
+    }
+    /** FiscalRecipient */
+    FiscalRecipient: {
+      /** Name */
+      name: string
+      /** Tax Id */
+      tax_id: string
+      /** @description Service destination, only if different from the acquirer. */
+      beneficiary?: components['schemas']['FiscalParty'] | null
+    }
+    /**
+     * FiscalStatus
+     * @enum {string}
+     */
+    FiscalStatus:
+      | 'pending'
+      | 'processing'
+      | 'reconciling'
+      | 'rejected'
+      | 'authorized'
+      | 'canceled'
+      | 'replaced'
     /**
      * GenericPayment
      * @description Schema of a payment with a generic payment method.
@@ -26924,6 +27476,15 @@ export interface components {
       error: 'HostedPortalUnavailable'
       /** Detail */
       detail: string
+    }
+    /** IBSCBS */
+    IBSCBS: {
+      /** Operation */
+      operation: string
+      /** Cst */
+      cst: string
+      /** Classification */
+      classification: string
     }
     /** InactiveSubscription */
     InactiveSubscription: {
@@ -27826,6 +28387,12 @@ export interface components {
       items: components['schemas']['CustomerCustomerMeter'][]
       pagination: components['schemas']['Pagination']
     }
+    /** ListResource[CustomerFiscalInvoice] */
+    ListResource_CustomerFiscalInvoice_: {
+      /** Items */
+      items: components['schemas']['CustomerFiscalInvoice'][]
+      pagination: components['schemas']['Pagination']
+    }
     /** ListResource[CustomerMeter] */
     ListResource_CustomerMeter_: {
       /** Items */
@@ -27908,6 +28475,12 @@ export interface components {
     ListResource_FileRead_: {
       /** Items */
       items: components['schemas']['FileRead'][]
+      pagination: components['schemas']['Pagination']
+    }
+    /** ListResource[FiscalInvoice] */
+    ListResource_FiscalInvoice_: {
+      /** Items */
+      items: components['schemas']['FiscalInvoice'][]
       pagination: components['schemas']['Pagination']
     }
     /** ListResource[LicenseKeyRead] */
@@ -42609,6 +43182,12 @@ export interface components {
       | 'order.updated'
       | 'order.paid'
       | 'order.refunded'
+      | 'fiscal.created'
+      | 'fiscal.updated'
+      | 'fiscal.authorized'
+      | 'fiscal.rejected'
+      | 'fiscal.canceled'
+      | 'fiscal.replaced'
       | 'subscription.created'
       | 'subscription.updated'
       | 'subscription.active'
@@ -42636,6 +43215,264 @@ export interface components {
       | 'benefit_grant.updated'
       | 'benefit_grant.revoked'
       | 'organization.updated'
+    /**
+     * WebhookFiscalAuthorizedPayload
+     * @description A Brazilian service invoice was authorized.
+     */
+    WebhookFiscalAuthorizedPayload: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description The ID of the event. Use it to discard duplicate deliveries.
+       */
+      event_id?: string
+      /**
+       * Type
+       * @example fiscal.authorized
+       * @constant
+       */
+      type: 'fiscal.authorized'
+      /**
+       * Timestamp
+       * Format: date-time
+       * @example 2026-01-01T00:00:00.000000Z
+       */
+      timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
+       * Organization Id
+       * Format: uuid
+       * @description The ID of the organization that triggered the event.
+       */
+      organization_id: string
+      /**
+       * External Organization Id
+       * @description The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+       */
+      external_organization_id: string | null
+      /** Api Version */
+      api_version: string
+      data: components['schemas']['FiscalEvent']
+    }
+    /**
+     * WebhookFiscalCanceledPayload
+     * @description A Brazilian service invoice was canceled.
+     */
+    WebhookFiscalCanceledPayload: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description The ID of the event. Use it to discard duplicate deliveries.
+       */
+      event_id?: string
+      /**
+       * Type
+       * @example fiscal.canceled
+       * @constant
+       */
+      type: 'fiscal.canceled'
+      /**
+       * Timestamp
+       * Format: date-time
+       * @example 2026-01-01T00:00:00.000000Z
+       */
+      timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
+       * Organization Id
+       * Format: uuid
+       * @description The ID of the organization that triggered the event.
+       */
+      organization_id: string
+      /**
+       * External Organization Id
+       * @description The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+       */
+      external_organization_id: string | null
+      /** Api Version */
+      api_version: string
+      data: components['schemas']['FiscalEvent']
+    }
+    /**
+     * WebhookFiscalCreatedPayload
+     * @description A Brazilian service invoice obligation was recorded.
+     */
+    WebhookFiscalCreatedPayload: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description The ID of the event. Use it to discard duplicate deliveries.
+       */
+      event_id?: string
+      /**
+       * Type
+       * @example fiscal.created
+       * @constant
+       */
+      type: 'fiscal.created'
+      /**
+       * Timestamp
+       * Format: date-time
+       * @example 2026-01-01T00:00:00.000000Z
+       */
+      timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
+       * Organization Id
+       * Format: uuid
+       * @description The ID of the organization that triggered the event.
+       */
+      organization_id: string
+      /**
+       * External Organization Id
+       * @description The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+       */
+      external_organization_id: string | null
+      /** Api Version */
+      api_version: string
+      data: components['schemas']['FiscalEvent']
+    }
+    /**
+     * WebhookFiscalRejectedPayload
+     * @description A Brazilian service invoice was rejected.
+     */
+    WebhookFiscalRejectedPayload: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description The ID of the event. Use it to discard duplicate deliveries.
+       */
+      event_id?: string
+      /**
+       * Type
+       * @example fiscal.rejected
+       * @constant
+       */
+      type: 'fiscal.rejected'
+      /**
+       * Timestamp
+       * Format: date-time
+       * @example 2026-01-01T00:00:00.000000Z
+       */
+      timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
+       * Organization Id
+       * Format: uuid
+       * @description The ID of the organization that triggered the event.
+       */
+      organization_id: string
+      /**
+       * External Organization Id
+       * @description The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+       */
+      external_organization_id: string | null
+      /** Api Version */
+      api_version: string
+      data: components['schemas']['FiscalEvent']
+    }
+    /**
+     * WebhookFiscalReplacedPayload
+     * @description A Brazilian service invoice was replaced.
+     */
+    WebhookFiscalReplacedPayload: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description The ID of the event. Use it to discard duplicate deliveries.
+       */
+      event_id?: string
+      /**
+       * Type
+       * @example fiscal.replaced
+       * @constant
+       */
+      type: 'fiscal.replaced'
+      /**
+       * Timestamp
+       * Format: date-time
+       * @example 2026-01-01T00:00:00.000000Z
+       */
+      timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
+       * Organization Id
+       * Format: uuid
+       * @description The ID of the organization that triggered the event.
+       */
+      organization_id: string
+      /**
+       * External Organization Id
+       * @description The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+       */
+      external_organization_id: string | null
+      /** Api Version */
+      api_version: string
+      data: components['schemas']['FiscalEvent']
+    }
+    /**
+     * WebhookFiscalUpdatedPayload
+     * @description A Brazilian service invoice changed status.
+     */
+    WebhookFiscalUpdatedPayload: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description The ID of the event. Use it to discard duplicate deliveries.
+       */
+      event_id?: string
+      /**
+       * Type
+       * @example fiscal.updated
+       * @constant
+       */
+      type: 'fiscal.updated'
+      /**
+       * Timestamp
+       * Format: date-time
+       * @example 2026-01-01T00:00:00.000000Z
+       */
+      timestamp: string
+      /**
+       * Environment
+       * @enum {string}
+       */
+      environment: 'production' | 'sandbox'
+      /**
+       * Organization Id
+       * Format: uuid
+       * @description The ID of the organization that triggered the event.
+       */
+      organization_id: string
+      /**
+       * External Organization Id
+       * @description The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+       */
+      external_organization_id: string | null
+      /** Api Version */
+      api_version: string
+      data: components['schemas']['FiscalEvent']
+    }
     /**
      * WebhookFormat
      * @enum {string}
@@ -54196,6 +55033,600 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'fiscal:list_invoices': {
+    parameters: {
+      query?: {
+        organization_id?: string | null
+        customer_id?: string | null
+        order_id?: string | null
+        subscription_id?: string | null
+        competence?: string | null
+        status?: components['schemas']['FiscalStatus'] | null
+        /** @description Page number, defaults to 1. */
+        page?: number
+        /** @description Size of a page, defaults to 10. Maximum is 100. */
+        limit?: number
+      }
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ListResource_FiscalInvoice_']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'fiscal:get_invoice': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path: {
+        document_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiscalInvoice']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'fiscal:download_invoice': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path: {
+        document_id: string
+        extension: 'xml' | 'pdf'
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiscalDownload']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'fiscal_settings:get_settings': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiscalOverview']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'fiscal_settings:configure': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FiscalConfiguration']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiscalOverview']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'fiscal_settings:register_certificate': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiscalOverview']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'fiscal_settings:deactivate_certificate': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiscalOverview']
+        }
+      }
+      /** @description Send Polar-Environment exactly once with 'production' or 'sandbox'. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InvalidRequestedEnvironment']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'fiscal_settings:resolve': {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description Select business data on the same API URL. Send only once. The token retains its scopes in both environments. Omitting this header selects Production. */
+        'Polar-Environment'?: 'production' | 'sandbox'
+      }
+      path: {
+        document_id: string
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FiscalAction']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiscalInvoice']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BadRequest']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Sandbox is unavailable for this operation. */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SandboxUnavailable']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'customer_portal:list_fiscal_invoices': {
+    parameters: {
+      query?: {
+        organization_id?: string | null
+        customer_id?: string | null
+        order_id?: string | null
+        subscription_id?: string | null
+        competence?: string | null
+        status?: components['schemas']['FiscalStatus'] | null
+        /** @description Page number, defaults to 1. */
+        page?: number
+        /** @description Size of a page, defaults to 10. Maximum is 100. */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ListResource_CustomerFiscalInvoice_']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'customer_portal:download_fiscal_invoice': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        document_id: string
+        extension: 'xml' | 'pdf'
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FiscalDownload']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  'customer_portal:update_fiscal_recipient': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        subscription_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FiscalRecipient']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ResourceNotFound']
         }
       }
       /** @description Validation Error */
@@ -70023,6 +71454,204 @@ export interface operations {
       }
     }
   }
+  _endpointfiscal_created_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WebhookFiscalCreatedPayload']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  _endpointfiscal_updated_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WebhookFiscalUpdatedPayload']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  _endpointfiscal_authorized_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WebhookFiscalAuthorizedPayload']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  _endpointfiscal_rejected_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WebhookFiscalRejectedPayload']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  _endpointfiscal_canceled_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WebhookFiscalCanceledPayload']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  _endpointfiscal_replaced_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WebhookFiscalReplacedPayload']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   _endpointorder_updated_post: {
     parameters: {
       query?: never
@@ -73624,6 +75253,36 @@ export const pathsV1OrdersIdInvoicePostParametersHeaderPolarEnvironmentValues: R
 export const pathsV1OrdersIdReceiptGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/orders/{id}/receipt']['get']['parameters']['header']['Polar-Environment']
 > = ['production', 'sandbox']
+export const pathsV1FiscalGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/fiscal/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1FiscalDocument_idGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/fiscal/{document_id}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1FiscalDocument_idExtensionGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/fiscal/{document_id}/{extension}']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1FiscalDocument_idExtensionGetParametersPathExtensionValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/fiscal/{document_id}/{extension}']['get']['parameters']['path']['extension']
+> = ['xml', 'pdf']
+export const pathsV1OrganizationsIdFiscalGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/fiscal/']['get']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdFiscalPutParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/fiscal/']['put']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdFiscalCertificatePutParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/fiscal/certificate']['put']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdFiscalCertificateDeleteParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/fiscal/certificate']['delete']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1OrganizationsIdFiscalDocument_idResolvePostParametersHeaderPolarEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/organizations/{id}/fiscal/{document_id}/resolve']['post']['parameters']['header']['Polar-Environment']
+> = ['production', 'sandbox']
+export const pathsV1CustomerPortalFiscalDocument_idExtensionGetParametersPathExtensionValues: ReadonlyArray<
+  FlattenedDeepRequired<paths>['/v1/customer-portal/fiscal/{document_id}/{extension}']['get']['parameters']['path']['extension']
+> = ['xml', 'pdf']
 export const pathsV1OrganizationsIdEnvironmentGetParametersHeaderPolarEnvironmentValues: ReadonlyArray<
   FlattenedDeepRequired<paths>['/v1/organizations/{id}/environment']['get']['parameters']['header']['Polar-Environment']
 > = ['production', 'sandbox']
@@ -77393,6 +79052,9 @@ export const customerCustomerMeterSortPropertyValues: ReadonlyArray<
 export const customerDeletedEventNameValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CustomerDeletedEvent']['name']
 > = ['customer.deleted']
+export const customerFiscalInvoiceEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CustomerFiscalInvoice']['environment']
+> = ['simulation', 'restricted', 'production']
 export const customerIndividualTypeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CustomerIndividual']['type']
 > = ['individual']
@@ -77701,6 +79363,35 @@ export const filterConjunctionValues: ReadonlyArray<
 export const filterOperatorValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['FilterOperator']
 > = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'like', 'not_like']
+export const fiscalActionActionValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['FiscalAction']['action']
+> = ['retry', 'cancel', 'replace', 'keep']
+export const fiscalConfigurationEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['FiscalConfiguration']['environment']
+> = ['simulation', 'restricted', 'production']
+export const fiscalConfigurationSimulationValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['FiscalConfiguration']['simulation']
+> = ['authorize', 'reject', 'expired', 'unavailable', 'timeout', 'duplicate']
+export const fiscalInvoiceEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['FiscalInvoice']['environment']
+> = ['simulation', 'restricted', 'production']
+export const fiscalIssuerSizeValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['FiscalIssuer']['size']
+> = ['ME', 'EPP']
+export const fiscalProfileServiceValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['FiscalProfile']['service']
+> = ['continuous', 'on_delivery']
+export const fiscalStatusValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['FiscalStatus']
+> = [
+  'pending',
+  'processing',
+  'reconciling',
+  'rejected',
+  'authorized',
+  'canceled',
+  'replaced',
+]
 export const introspectTokenResponseToken_typeValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['IntrospectTokenResponse']['token_type']
 > = ['access_token', 'refresh_token']
@@ -79857,6 +81548,12 @@ export const webhookEventTypeValues: ReadonlyArray<
   'order.updated',
   'order.paid',
   'order.refunded',
+  'fiscal.created',
+  'fiscal.updated',
+  'fiscal.authorized',
+  'fiscal.rejected',
+  'fiscal.canceled',
+  'fiscal.replaced',
   'subscription.created',
   'subscription.updated',
   'subscription.active',
@@ -79885,6 +81582,24 @@ export const webhookEventTypeValues: ReadonlyArray<
   'benefit_grant.revoked',
   'organization.updated',
 ]
+export const webhookFiscalAuthorizedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookFiscalAuthorizedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookFiscalCanceledPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookFiscalCanceledPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookFiscalCreatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookFiscalCreatedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookFiscalRejectedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookFiscalRejectedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookFiscalReplacedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookFiscalReplacedPayload']['environment']
+> = ['production', 'sandbox']
+export const webhookFiscalUpdatedPayloadEnvironmentValues: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['WebhookFiscalUpdatedPayload']['environment']
+> = ['production', 'sandbox']
 export const webhookFormatValues: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['WebhookFormat']
 > = ['raw', 'discord', 'slack', 'mcp']

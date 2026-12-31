@@ -313,6 +313,10 @@ class Checkout(
     _customer_ip_address: Mapped[str | None] = mapped_column(
         "customer_ip_address", String, nullable=True, default=None
     )
+    fiscal_required = False
+    fiscal_recipient: Mapped[dict[str, object] | None] = mapped_column(
+        JSONB(none_as_null=True)
+    )
     customer_billing_name: Mapped[str | None] = mapped_column(
         String, nullable=True, default=None
     )

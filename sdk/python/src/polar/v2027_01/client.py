@@ -38,6 +38,7 @@ from polar.v2027_01.services.disputes import DisputesAsync, DisputesSync
 from polar.v2027_01.services.event_types import EventTypesAsync, EventTypesSync
 from polar.v2027_01.services.events import EventsAsync, EventsSync
 from polar.v2027_01.services.files import FilesAsync, FilesSync
+from polar.v2027_01.services.fiscal import FiscalAsync, FiscalSync
 from polar.v2027_01.services.license_keys import LicenseKeysAsync, LicenseKeysSync
 from polar.v2027_01.services.meters import MetersAsync, MetersSync
 from polar.v2027_01.services.metrics import MetricsAsync, MetricsSync
@@ -118,6 +119,7 @@ class Polar(PolarSyncBase):
         self.products = ProductsSync(self._client)
         self.license_keys = LicenseKeysSync(self._client)
         self.orders = OrdersSync(self._client)
+        self.fiscal = FiscalSync(self._client)
         self.organizations = OrganizationsSync(self._client)
         self.customer_meters = CustomerMetersSync(self._client)
         self.metrics = MetricsSync(self._client)
@@ -244,6 +246,7 @@ class PolarAsync(PolarAsyncBase):
         self.products = ProductsAsync(self._client)
         self.license_keys = LicenseKeysAsync(self._client)
         self.orders = OrdersAsync(self._client)
+        self.fiscal = FiscalAsync(self._client)
         self.organizations = OrganizationsAsync(self._client)
         self.customer_meters = CustomerMetersAsync(self._client)
         self.metrics = MetricsAsync(self._client)

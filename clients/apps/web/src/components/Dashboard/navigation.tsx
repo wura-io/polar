@@ -264,6 +264,11 @@ const generalRoutesList = (org?: schemas['Organization']): Route[] => [
         icon: <ShoppingBagOutlined fontSize="inherit" />,
       },
       {
+        title: 'Notas fiscais',
+        link: `/dashboard/${org?.slug}/sales/fiscal`,
+        icon: <TextCursorInput size="1em" />,
+      },
+      {
         title: 'Subscriptions',
         link: `/dashboard/${org?.slug}/sales/subscriptions`,
         icon: <AllInclusiveOutlined fontSize="inherit" />,

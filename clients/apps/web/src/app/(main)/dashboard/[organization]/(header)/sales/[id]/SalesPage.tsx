@@ -6,6 +6,7 @@ import { ChargebackPreventionBanner } from '@/components/Orders/ChargebackPreven
 import { OrderSecondaryDetails } from '@/components/Orders/OrderSecondaryDetails'
 import { OrderCalloutBanner } from '@/components/Orders/OrderCalloutBanner'
 import { OrderDetails } from '@/components/Orders/OrderDetails'
+import { Invoices } from '@/components/Fiscal/Invoices'
 import { OrderDisputesTable } from '@/components/Orders/OrderDisputesTable'
 import { OrderPaymentsTable } from '@/components/Orders/OrderPaymentsTable'
 import { OrderRefundsSection } from '@/components/Orders/OrderRefundsSection'
@@ -203,6 +204,9 @@ const ClientPage: React.FC<ClientPageProps> = ({
         product={product}
         organization={organization}
       />
+      {order.currency === 'brl' && (
+        <Invoices orderId={order.id} organization={organization} />
+      )}
 
       <Box
         flexDirection="column"

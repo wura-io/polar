@@ -73,6 +73,9 @@ dependencies = [
   "dnspython>=2.9.2",
   "gunicorn>=27.0.1",
   "uvicorn-worker>=0.4.0",
+  "signxml>=5.6.1",
+  "pyopenssl>=26.5.1",
+  "lxml>=6.2.1",
 ]
 
 [dependency-groups]

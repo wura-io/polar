@@ -420,6 +420,7 @@ async def client_confirm(
         checkout_confirm,
         ip_geolocation_client,
         get_ip_address(request),
+        legacy_confirmation=True,
     )
 
 

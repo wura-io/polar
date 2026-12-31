@@ -1,6 +1,7 @@
 'use client'
 
 import { getCustomerPortalPath } from '@/utils/customerPortalPath'
+import { Invoices } from '@/components/Fiscal/Invoices'
 import { canRetryOrderPayment } from '@/utils/order'
 import { Client, schemas } from '@polar-sh/client'
 import { formatCurrency } from '@polar-sh/currency'
@@ -158,6 +159,7 @@ const CustomerPortalOrder = ({
         )}
       </Box>
 
+      {order.currency === 'brl' && <Invoices orderId={order.id} portal={api} />}
       {hasSeatBasedOrder && showSeatManagement && (
         <SeatManagementTable
           api={api}

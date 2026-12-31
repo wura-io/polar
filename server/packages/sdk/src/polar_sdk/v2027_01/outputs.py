@@ -25,6 +25,7 @@ from polar_sdk.v2027_01.literals import (
     FileServiceTypes,
     FilterConjunction,
     FilterOperator,
+    FiscalStatus,
     Func,
     LicenseKeyStatus,
     MemberRole,
@@ -3256,6 +3257,8 @@ class CheckoutPublic:
     billing_address_fields: CheckoutBillingAddressFields
     """Determine which billing address fields should be disabled, optional or required in the checkout form."""
 
+    fiscal_required: bool
+
     environment: Environment
 
     products: list[CheckoutProduct]
@@ -3281,7 +3284,7 @@ class CheckoutPublic:
     organization: CheckoutOrganization
 
     asaas_auto_renew_required: bool
-    """Whether confirmation requires consent to automatic Asaas sandbox renewals."""
+    """Whether confirmation requires consent to automatic Asaas renewals."""
 
     attached_custom_fields: list[AttachedCustomField] | None
 
@@ -3435,6 +3438,8 @@ class CheckoutPublicConfirmed:
     billing_address_fields: CheckoutBillingAddressFields
     """Determine which billing address fields should be disabled, optional or required in the checkout form."""
 
+    fiscal_required: bool
+
     environment: Environment
 
     products: list[CheckoutProduct]
@@ -3460,7 +3465,7 @@ class CheckoutPublicConfirmed:
     organization: CheckoutOrganization
 
     asaas_auto_renew_required: bool
-    """Whether confirmation requires consent to automatic Asaas sandbox renewals."""
+    """Whether confirmation requires consent to automatic Asaas renewals."""
 
     attached_custom_fields: list[AttachedCustomField] | None
 
@@ -4270,6 +4275,34 @@ class CustomerDeletedMetadata:
 @dataclasses.dataclass(kw_only=True, slots=True)
 class CustomerEmailUpdateVerifyResponse:
     token: str
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class CustomerFiscalInvoice:
+    id: str
+    """The ID of the object."""
+
+    order_id: str
+
+    status: FiscalStatus
+
+    customer_id: str
+
+    subscription_id: str | None
+
+    competence: str
+
+    amount: int
+
+    recipient_name: str | None
+
+    environment: typing.Literal["simulation", "restricted", "production"]
+
+    number: str | None
+
+    access_key: str | None
+
+    replaces_id: str | None
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
@@ -6457,6 +6490,57 @@ class FilterClause:
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
+class FiscalDownload:
+    url: str
+
+    expires_at: str
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class FiscalEvent:
+    id: str
+    """The ID of the object."""
+
+    order_id: str
+
+    status: FiscalStatus
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class FiscalInvoice:
+    id: str
+    """The ID of the object."""
+
+    order_id: str
+
+    status: FiscalStatus
+
+    customer_id: str
+
+    subscription_id: str | None
+
+    competence: str
+
+    amount: int
+
+    recipient_name: str | None
+
+    environment: typing.Literal["simulation", "restricted", "production"]
+
+    number: str | None
+
+    access_key: str | None
+
+    replaces_id: str | None
+
+    history: list[dict[str, str]]
+
+    review: str | None
+
+    dps_id: str | None
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
 class GenericPayment:
     """Schema of a payment with a generic payment method."""
 
@@ -7029,6 +7113,13 @@ class ListResourceCustomerCustomerMeter:
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
+class ListResourceCustomerFiscalInvoice:
+    items: list[CustomerFiscalInvoice]
+
+    pagination: Pagination
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
 class ListResourceCustomerMeter:
     items: list[CustomerMeter]
 
@@ -7108,6 +7199,13 @@ class ListResourceEventTypeWithStats:
 @dataclasses.dataclass(kw_only=True, slots=True)
 class ListResourceFileRead:
     items: list[FileRead]
+
+    pagination: Pagination
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class ListResourceFiscalInvoice:
+    items: list[FiscalInvoice]
 
     pagination: Pagination
 

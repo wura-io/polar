@@ -11,6 +11,7 @@ from polar.config import settings
 from polar.kit.metadata import add_metadata_query_schema
 from polar.kit.versioning import api_version_context, prune_version_omitted_schemas
 from polar.oauth2.schemas import add_oauth2_form_schemas
+from polar.version import V2027_01
 
 if TYPE_CHECKING:
     from polar.kit.versioning import APIVersion
@@ -203,6 +204,12 @@ def get_openapi(
     webhooks: Sequence[BaseRoute],
 ) -> dict[str, Any]:
     with api_version_context(version):
+        if version < V2027_01:
+            webhooks = [
+                route
+                for route in webhooks
+                if not getattr(route, "path", "").startswith("fiscal.")
+            ]
         openapi_schema = _get_openapi(
             title="Polar API",
             version=str(version),
@@ -232,6 +239,12 @@ def get_openapi(
                 },
             ],
         )
+        if version < V2027_01:
+            events = openapi_schema["components"]["schemas"].get("WebhookEventType")
+            if events:
+                events["enum"] = [
+                    event for event in events["enum"] if not event.startswith("fiscal.")
+                ]
         if settings.uses_frontend_proxy():
             openapi_schema["servers"] = [{"url": settings.BASE_URL}]
         openapi_schema = add_metadata_query_schema(openapi_schema)

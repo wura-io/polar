@@ -790,6 +790,7 @@ EventTypesSortProperty: typing.TypeAlias = typing.Annotated[
     ],
     _OPEN_ENUM,
 ]
+Extension: typing.TypeAlias = typing.Annotated[typing.Literal["xml", "pdf"], _OPEN_ENUM]
 FileServiceTypes: typing.TypeAlias = typing.Annotated[
     typing.Literal[
         "downloadable",
@@ -804,6 +805,18 @@ FilterConjunction: typing.TypeAlias = typing.Annotated[
 ]
 FilterOperator: typing.TypeAlias = typing.Annotated[
     typing.Literal["eq", "ne", "gt", "gte", "lt", "lte", "like", "not_like"], _OPEN_ENUM
+]
+FiscalStatus: typing.TypeAlias = typing.Annotated[
+    typing.Literal[
+        "pending",
+        "processing",
+        "reconciling",
+        "rejected",
+        "authorized",
+        "canceled",
+        "replaced",
+    ],
+    _OPEN_ENUM,
 ]
 Format: typing.TypeAlias = typing.Annotated[
     typing.Literal["raw", "discord", "slack"], _OPEN_ENUM
@@ -1899,6 +1912,12 @@ WebhookEventType: typing.TypeAlias = typing.Annotated[
         "order.updated",
         "order.paid",
         "order.refunded",
+        "fiscal.created",
+        "fiscal.updated",
+        "fiscal.authorized",
+        "fiscal.rejected",
+        "fiscal.canceled",
+        "fiscal.replaced",
         "subscription.created",
         "subscription.updated",
         "subscription.active",

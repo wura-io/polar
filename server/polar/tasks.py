@@ -18,6 +18,7 @@ from polar.eventstream import tasks as eventstream
 from polar.external_event import tasks as external_event
 from polar.feedback import tasks as feedback
 from polar.file import tasks as file
+from polar.fiscal import tasks as fiscal
 from polar.integrations.abacatepay import tasks as abacatepay
 from polar.integrations.asaas import tasks as asaas
 from polar.integrations.mercadopago import tasks as mercadopago
@@ -65,6 +66,7 @@ __all__ = [
     "external_event",
     "feedback",
     "file",
+    "fiscal",
     "invariants",
     "license_key",
     "member_session",

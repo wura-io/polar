@@ -39,6 +39,7 @@ from polar.discount.schemas import (
 )
 from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest
+from polar.fiscal.schemas import FiscalRecipient
 from polar.integrations.abacatepay.schemas import AbacatePayCard
 from polar.integrations.asaas.capture import AsaasCapture
 from polar.integrations.mercadopago.schemas import CardToken
@@ -604,7 +605,10 @@ class CheckoutUpdatePublic(CheckoutUpdateBase):
     )
 
 
-class CheckoutConfirmBase(CheckoutUpdatePublic): ...
+class CheckoutConfirmBase(CheckoutUpdatePublic):
+    fiscal_recipient: Annotated[
+        Omissible[FiscalRecipient], Version(starting_from=V2027_01)
+    ] = MISSING
 
 
 class CheckoutConfirmAbacatePay(CheckoutConfirmBase):
@@ -1046,6 +1050,7 @@ class Checkout(MetadataOutputMixin, TrialConfigurationOutputMixin, CheckoutBase)
 class CheckoutPublic(CheckoutBase):
     """Checkout session data retrieved using the client secret."""
 
+    fiscal_required: Annotated[bool, Version(starting_from=V2027_01)]
     environment: Annotated[
         Literal["production", "sandbox"], Version(starting_from=V2027_01)
     ]

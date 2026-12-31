@@ -61,6 +61,7 @@ from polar.exceptions import (
     ResourceNotFound,
     ValidationError,
 )
+from polar.fiscal import billing as fiscal_billing
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.card import (
     AsaasCards,
@@ -1092,6 +1093,9 @@ class CheckoutService:
         self._reset_payment_form_fields_if_needed(checkout)
 
         await self._after_checkout_updated(session, checkout)
+        checkout.fiscal_required = await fiscal_billing.required(
+            session, checkout.organization_id, checkout.product_id, checkout.currency
+        )
         return checkout
 
     async def confirm(
@@ -1102,6 +1106,8 @@ class CheckoutService:
         checkout_confirm: CheckoutConfirm | CheckoutConfirmAsaasProduction,
         ip_geolocation_client: ip_geolocation.IPGeolocationClient | None = None,
         ip_address: str | None = None,
+        *,
+        legacy_confirmation: bool = False,
     ) -> Checkout:
         if isinstance(checkout_confirm, CheckoutConfirmAsaasProduction):
             if not checkout.asaas_live or not checkout.organization.live_payments:
@@ -1111,6 +1117,26 @@ class CheckoutService:
         elif isinstance(checkout_confirm, CheckoutConfirmAsaas) and checkout.asaas_live:
             raise NotPermitted("Test cards require a sandbox checkout.")
         checkout = await self._update_checkout(session, checkout, checkout_confirm)
+        checkout.fiscal_required = await fiscal_billing.required(
+            session, checkout.organization_id, checkout.product_id, checkout.currency
+        )
+        if (
+            checkout.fiscal_required
+            and not legacy_confirmation
+            and checkout_confirm.fiscal_recipient is MISSING
+        ):
+            raise PolarRequestValidationError(
+                [
+                    {
+                        "type": "missing",
+                        "loc": ("body", "fiscal_recipient"),
+                        "msg": "Provide the service recipient for NFS-e.",
+                        "input": None,
+                    }
+                ]
+            )
+        if not checkout.fiscal_required or legacy_confirmation:
+            checkout.fiscal_recipient = None
         if (
             isinstance(
                 checkout_confirm, CheckoutConfirmAsaas | CheckoutConfirmAsaasProduction
@@ -1754,7 +1780,11 @@ class CheckoutService:
         checkout = await repository.get_by_client_secret(
             client_secret, options=repository.get_public_eager_options()
         )
-        return self._check_client_access(checkout)
+        checkout = self._check_client_access(checkout)
+        checkout.fiscal_required = await fiscal_billing.required(
+            session, checkout.organization_id, checkout.product_id, checkout.currency
+        )
+        return checkout
 
     def _check_client_access(self, checkout: Checkout | None) -> Checkout:
         if checkout is None:

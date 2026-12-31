@@ -27,6 +27,7 @@ from polar.customer.schemas.state import CustomerState
 from polar.email.schemas import EmailAdapter
 from polar.email.sender import enqueue_email_template
 from polar.exceptions import PolarError, PolarRequestValidationError, ResourceNotFound
+from polar.fiscal.schemas import FiscalEvent
 from polar.kit.crypto import generate_token
 from polar.kit.db.postgres import AsyncReadSession, AsyncSession
 from polar.kit.pagination import PaginationParams
@@ -713,6 +714,22 @@ class WebhookService:
         self,
         session: AsyncSession,
         target: Organization,
+        event: Literal[
+            WebhookEventType.fiscal_created,
+            WebhookEventType.fiscal_updated,
+            WebhookEventType.fiscal_authorized,
+            WebhookEventType.fiscal_rejected,
+            WebhookEventType.fiscal_canceled,
+            WebhookEventType.fiscal_replaced,
+        ],
+        data: FiscalEvent,
+    ) -> list[WebhookEvent]: ...
+
+    @overload
+    async def send(
+        self,
+        session: AsyncSession,
+        target: Organization,
         event: Literal[WebhookEventType.order_created],
         data: Order,
     ) -> list[WebhookEvent]: ...
@@ -1024,7 +1041,7 @@ class WebhookService:
                     else "production",
                     "data": data,
                     "api_version": V2027_01
-                    if target.sandbox_of_id is not None
+                    if target.sandbox_of_id is not None or isinstance(data, FiscalEvent)
                     else CURRENT_API_VERSION,
                     **payload_fields,
                 }
@@ -1039,6 +1056,8 @@ class WebhookService:
         events: list[WebhookEvent] = []
         repository = WebhookEndpointRepository.from_session(session)
         for endpoint in await repository.get_event_targets(target, event):
+            if isinstance(data, FiscalEvent) and endpoint.api_version < V2027_01:
+                continue
             endpoint_payload = payload.model_copy(
                 update={
                     "api_version": endpoint.api_version,

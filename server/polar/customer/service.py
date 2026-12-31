@@ -24,6 +24,7 @@ from polar.config import settings
 from polar.customer_meter.repository import CustomerMeterRepository
 from polar.customer_session.service import customer_session as customer_session_service
 from polar.exceptions import PolarRequestValidationError, ValidationError
+from polar.fiscal.repository import SettingsRepository as FiscalSettingsRepository
 from polar.kit.address import Address
 from polar.kit.anonymization import (
     ANONYMIZED_EMAIL_DOMAIN,
@@ -642,6 +643,7 @@ class CustomerService:
         """
         if self._is_anonymized(customer):
             return customer
+        await FiscalSettingsRepository.from_session(session).forget_recipient(customer.id)
 
         repository = CustomerRepository.from_session(session)
         update_dict: dict[str, Any] = {}

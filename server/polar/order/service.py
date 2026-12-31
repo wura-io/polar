@@ -52,6 +52,7 @@ from polar.exceptions import (
     ValidationError,
 )
 from polar.file.s3 import S3_SERVICES
+from polar.fiscal import billing as fiscal_billing
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.service import (
     asaas_connection as asaas_connection_service,
@@ -2208,6 +2209,7 @@ class OrderService:
     ) -> Order:
         repository = OrderRepository.from_session(session)
         order.update_refunds(refunded_amount)
+        fiscal_billing.review_order(order, "refund")
         order = await repository.update(order)
         await self.send_webhook(session, order, WebhookEventType.order_updated)
         return order
@@ -2317,6 +2319,8 @@ class OrderService:
         return voided_orders
 
     async def _on_order_created(self, session: AsyncSession, order: Order) -> None:
+        if not order.paid:
+            await fiscal_billing.capture(session, order)
         enqueue_job("order.created", order.id)
         await self.send_webhook(session, order, WebhookEventType.order_created)
 
@@ -2336,6 +2340,8 @@ class OrderService:
     async def _on_order_updated(
         self, session: AsyncSession, order: Order, previous_status: OrderStatus
     ) -> None:
+        if order.status == OrderStatus.void:
+            fiscal_billing.review_order(order, "void")
         await self.send_webhook(session, order, WebhookEventType.order_updated)
 
         became_paid = (
@@ -2346,6 +2352,7 @@ class OrderService:
 
     async def _on_order_paid(self, session: AsyncSession, order: Order) -> None:
         assert order.paid
+        await fiscal_billing.capture(session, order)
 
         enqueue_job("order.confirmation_email", order.id)
 

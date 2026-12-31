@@ -1,6 +1,7 @@
 'use client'
 
 import AccessRestricted from '@/components/Finance/AccessRestricted'
+import FiscalSettings from '@/components/Fiscal/FiscalSettings'
 import { DashboardBody } from '@/components/Layout/DashboardLayout'
 import FeatureSettings from '@/components/Settings/FeatureSettings'
 import FederationPoliciesSettings from '@/components/Settings/FederationPolicies/FederationPoliciesSettings'
@@ -47,6 +48,12 @@ const SectionContent = ({
   readOnly: boolean
 }) => {
   switch (section) {
+    case 'fiscal':
+      return readOnly ? (
+        <AccessRestricted message="You need permission to manage this organization to configure NFS-e." />
+      ) : (
+        <FiscalSettings key={organization.slug} organization={organization} />
+      )
     case 'payment-providers':
       return readOnly ? (
         <AccessRestricted message="You need permission to manage this organization to configure payment providers." />

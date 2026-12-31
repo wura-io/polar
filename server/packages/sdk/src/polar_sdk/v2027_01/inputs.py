@@ -723,6 +723,8 @@ class CheckoutConfirmAbacatePay(typing.TypedDict):
     allow_trial: typing.NotRequired[typing.Literal[False]]
     """Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."""
 
+    fiscal_recipient: typing.NotRequired[FiscalRecipient]
+
     abacatepay: AbacatePayCard | None
 
 
@@ -765,6 +767,8 @@ class CheckoutConfirmAsaas(typing.TypedDict):
 
     allow_trial: typing.NotRequired[typing.Literal[False]]
     """Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."""
+
+    fiscal_recipient: typing.NotRequired[FiscalRecipient]
 
     asaas_test_card: AsaasTestCard
 
@@ -811,6 +815,8 @@ class CheckoutConfirmMercadoPago(typing.TypedDict):
 
     allow_trial: typing.NotRequired[typing.Literal[False]]
     """Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."""
+
+    fiscal_recipient: typing.NotRequired[FiscalRecipient]
 
     mercadopago_card: CardToken | None
 
@@ -861,6 +867,8 @@ class CheckoutConfirmSharedPaymentToken(typing.TypedDict):
     allow_trial: typing.NotRequired[typing.Literal[False]]
     """Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."""
 
+    fiscal_recipient: typing.NotRequired[FiscalRecipient]
+
     shared_payment_token_id: str
     """ID of the Stripe shared payment token (`spt_...`)."""
 
@@ -904,6 +912,8 @@ class CheckoutConfirmStripe(typing.TypedDict):
 
     allow_trial: typing.NotRequired[typing.Literal[False]]
     """Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one."""
+
+    fiscal_recipient: typing.NotRequired[FiscalRecipient]
 
     confirmation_token_id: typing.NotRequired[str]
     """ID of the Stripe confirmation token. Required for fixed prices and custom prices."""
@@ -2614,6 +2624,21 @@ class FilterClause(typing.TypedDict):
     operator: FilterOperator
 
     value: str | int | bool
+
+
+class FiscalParty(typing.TypedDict):
+    name: str
+
+    tax_id: str
+
+
+class FiscalRecipient(typing.TypedDict):
+    name: str
+
+    tax_id: str
+
+    beneficiary: typing.NotRequired[FiscalParty | None]
+    """Service destination, only if different from the acquirer."""
 
 
 class LLMMetadata(typing.TypedDict):

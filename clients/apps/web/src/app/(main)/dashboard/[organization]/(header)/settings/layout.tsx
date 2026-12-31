@@ -9,6 +9,7 @@ import type { PropsWithChildren } from 'react'
 const businessSections = new Set([
   'payments',
   'payment-providers',
+  'fiscal',
   'subscriptions',
   'disputes',
   'customer-portal',

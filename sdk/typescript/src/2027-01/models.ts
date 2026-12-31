@@ -814,6 +814,10 @@ export type EventTypesSortProperty =
   | "last_seen"
   | "-last_seen";
 /**
+ * Extension
+ */
+export type Extension = "xml" | "pdf";
+/**
  * FileServiceTypes
  */
 export type FileServiceTypes =
@@ -829,6 +833,17 @@ export type FilterConjunction = "and" | "or";
  * FilterOperator
  */
 export type FilterOperator = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "like" | "not_like";
+/**
+ * FiscalStatus
+ */
+export type FiscalStatus =
+  | "pending"
+  | "processing"
+  | "reconciling"
+  | "rejected"
+  | "authorized"
+  | "canceled"
+  | "replaced";
 /**
  * The format of the webhook payload.
  */
@@ -1941,6 +1956,12 @@ export type WebhookEventType =
   | "order.updated"
   | "order.paid"
   | "order.refunded"
+  | "fiscal.created"
+  | "fiscal.updated"
+  | "fiscal.authorized"
+  | "fiscal.rejected"
+  | "fiscal.canceled"
+  | "fiscal.replaced"
   | "subscription.created"
   | "subscription.updated"
   | "subscription.active"
@@ -6801,6 +6822,10 @@ export interface CheckoutConfirmAbacatePay<R extends References = NoConfig> {
    */
   allow_trial?: false;
   /**
+   * fiscal_recipient
+   */
+  fiscal_recipient?: FiscalRecipient;
+  /**
    * abacatepay
    */
   abacatepay: AbacatePayCard | null;
@@ -6866,6 +6891,10 @@ export interface CheckoutConfirmAsaas<R extends References = NoConfig> {
    * Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
    */
   allow_trial?: false;
+  /**
+   * fiscal_recipient
+   */
+  fiscal_recipient?: FiscalRecipient;
   /**
    * asaas_test_card
    */
@@ -6936,6 +6965,10 @@ export interface CheckoutConfirmMercadoPago<R extends References = NoConfig> {
    * Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
    */
   allow_trial?: false;
+  /**
+   * fiscal_recipient
+   */
+  fiscal_recipient?: FiscalRecipient;
   /**
    * mercadopago_card
    */
@@ -7011,6 +7044,10 @@ export interface CheckoutConfirmSharedPaymentToken<R extends References = NoConf
    */
   allow_trial?: false;
   /**
+   * fiscal_recipient
+   */
+  fiscal_recipient?: FiscalRecipient;
+  /**
    * ID of the Stripe shared payment token (`spt_...`).
    */
   shared_payment_token_id: string;
@@ -7076,6 +7113,10 @@ export interface CheckoutConfirmStripe<R extends References = NoConfig> {
    * Disable the trial period for the checkout session. It's mainly useful when the trial is blocked because the customer already redeemed one.
    */
   allow_trial?: false;
+  /**
+   * fiscal_recipient
+   */
+  fiscal_recipient?: FiscalRecipient;
   /**
    * ID of the Stripe confirmation token. Required for fixed prices and custom prices.
    */
@@ -8312,6 +8353,10 @@ export interface CheckoutPublic {
    */
   billing_address_fields: CheckoutBillingAddressFields;
   /**
+   * fiscal_required
+   */
+  fiscal_required: boolean;
+  /**
    * environment
    */
   environment: Environment;
@@ -8347,7 +8392,7 @@ export interface CheckoutPublic {
    */
   organization: CheckoutOrganization;
   /**
-   * Whether confirmation requires consent to automatic Asaas sandbox renewals.
+   * Whether confirmation requires consent to automatic Asaas renewals.
    */
   asaas_auto_renew_required: boolean;
   /**
@@ -8564,6 +8609,10 @@ export interface CheckoutPublicConfirmed {
    */
   billing_address_fields: CheckoutBillingAddressFields;
   /**
+   * fiscal_required
+   */
+  fiscal_required: boolean;
+  /**
    * environment
    */
   environment: Environment;
@@ -8599,7 +8648,7 @@ export interface CheckoutPublicConfirmed {
    */
   organization: CheckoutOrganization;
   /**
-   * Whether confirmation requires consent to automatic Asaas sandbox renewals.
+   * Whether confirmation requires consent to automatic Asaas renewals.
    */
   asaas_auto_renew_required: boolean;
   /**
@@ -10669,6 +10718,60 @@ export interface CustomerEmailUpdateVerifyResponse {
    * token
    */
   token: string;
+}
+
+/**
+ * CustomerFiscalInvoice
+ */
+export interface CustomerFiscalInvoice {
+  /**
+   * The ID of the object.
+   */
+  id: string;
+  /**
+   * order_id
+   */
+  order_id: string;
+  /**
+   * status
+   */
+  status: FiscalStatus;
+  /**
+   * customer_id
+   */
+  customer_id: string;
+  /**
+   * subscription_id
+   */
+  subscription_id: string | null;
+  /**
+   * competence
+   */
+  competence: string;
+  /**
+   * amount
+   */
+  amount: number;
+  /**
+   * recipient_name
+   */
+  recipient_name: string | null;
+  /**
+   * environment
+   */
+  environment: "simulation" | "restricted" | "production";
+  /**
+   * number
+   */
+  number: string | null;
+  /**
+   * access_key
+   */
+  access_key: string | null;
+  /**
+   * replaces_id
+   */
+  replaces_id: string | null;
 }
 
 /**
@@ -14988,6 +15091,136 @@ export interface FilterClause {
 }
 
 /**
+ * FiscalDownload
+ */
+export interface FiscalDownload {
+  /**
+   * url
+   */
+  url: string;
+  /**
+   * expires_at
+   */
+  expires_at: string;
+}
+
+/**
+ * FiscalEvent
+ */
+export interface FiscalEvent {
+  /**
+   * The ID of the object.
+   */
+  id: string;
+  /**
+   * order_id
+   */
+  order_id: string;
+  /**
+   * status
+   */
+  status: FiscalStatus;
+}
+
+/**
+ * FiscalInvoice
+ */
+export interface FiscalInvoice {
+  /**
+   * The ID of the object.
+   */
+  id: string;
+  /**
+   * order_id
+   */
+  order_id: string;
+  /**
+   * status
+   */
+  status: FiscalStatus;
+  /**
+   * customer_id
+   */
+  customer_id: string;
+  /**
+   * subscription_id
+   */
+  subscription_id: string | null;
+  /**
+   * competence
+   */
+  competence: string;
+  /**
+   * amount
+   */
+  amount: number;
+  /**
+   * recipient_name
+   */
+  recipient_name: string | null;
+  /**
+   * environment
+   */
+  environment: "simulation" | "restricted" | "production";
+  /**
+   * number
+   */
+  number: string | null;
+  /**
+   * access_key
+   */
+  access_key: string | null;
+  /**
+   * replaces_id
+   */
+  replaces_id: string | null;
+  /**
+   * history
+   */
+  history: Record<string, string>[];
+  /**
+   * review
+   */
+  review: string | null;
+  /**
+   * dps_id
+   */
+  dps_id: string | null;
+}
+
+/**
+ * FiscalParty
+ */
+export interface FiscalParty {
+  /**
+   * name
+   */
+  name: string;
+  /**
+   * tax_id
+   */
+  tax_id: string;
+}
+
+/**
+ * FiscalRecipient
+ */
+export interface FiscalRecipient {
+  /**
+   * name
+   */
+  name: string;
+  /**
+   * tax_id
+   */
+  tax_id: string;
+  /**
+   * Service destination, only if different from the acquirer.
+   */
+  beneficiary?: FiscalParty | null;
+}
+
+/**
  * Schema of a payment with a generic payment method.
  */
 export interface GenericPayment {
@@ -16076,6 +16309,20 @@ export interface ListResourceCustomerCustomerMeter {
 }
 
 /**
+ * ListResourceCustomerFiscalInvoice
+ */
+export interface ListResourceCustomerFiscalInvoice {
+  /**
+   * items
+   */
+  items: CustomerFiscalInvoice[];
+  /**
+   * pagination
+   */
+  pagination: Pagination;
+}
+
+/**
  * ListResourceCustomerMeter
  */
 export interface ListResourceCustomerMeter {
@@ -16237,6 +16484,20 @@ export interface ListResourceFileRead {
    * items
    */
   items: FileRead[];
+  /**
+   * pagination
+   */
+  pagination: Pagination;
+}
+
+/**
+ * ListResourceFiscalInvoice
+ */
+export interface ListResourceFiscalInvoice {
+  /**
+   * items
+   */
+  items: FiscalInvoice[];
   /**
    * pagination
    */

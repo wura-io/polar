@@ -106,6 +106,15 @@ const BaseCheckoutForm = ({
   const { errors } = useFormState({ control })
 
   const { trialUnavailable } = useCheckoutForm()
+  const [recipientName, setRecipientName] = useState('')
+  const [recipientTaxId, setRecipientTaxId] = useState('')
+  const [beneficiary, setBeneficiary] = useState<schemas['FiscalParty']>()
+  const [useBilling, setUseBilling] = useState(false)
+  const billingName = useWatch({ control, name: 'customer_billing_name' })
+  const customerName = useWatch({ control, name: 'customer_name' })
+  const fiscalName = useBilling
+    ? billingName || customerName || ''
+    : recipientName
 
   const discount = checkout.discount
   const isDiscountWithoutCode = discount && discount.code === null
@@ -273,6 +282,13 @@ const BaseCheckoutForm = ({
     try {
       await confirm({
         ...data,
+        ...(checkout.fiscal_required && {
+          fiscal_recipient: {
+            name: fiscalName,
+            tax_id: recipientTaxId,
+            beneficiary,
+          },
+        }),
         locale: localeProp,
         custom_field_data: cleanedFieldData,
       })
@@ -765,6 +781,93 @@ const BaseCheckoutForm = ({
                   ),
                 )}
             </div>
+            {checkout.fiscal_required && (
+              <fieldset
+                className="ph-no-capture flex flex-col gap-3"
+                data-sentry-block
+              >
+                <legend>{t('checkout.form.fiscalRecipient')}</legend>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={useBilling}
+                    onChange={(e) => setUseBilling(e.target.checked)}
+                  />
+                  {t('checkout.form.fiscalUseBilling')}
+                </label>
+                <label>
+                  {t('checkout.form.fiscalName')}
+                  <Input
+                    required
+                    minLength={2}
+                    readOnly={useBilling && !!fiscalName}
+                    value={fiscalName}
+                    onChange={(e) => {
+                      setUseBilling(false)
+                      setRecipientName(e.target.value)
+                    }}
+                  />
+                </label>
+                <label>
+                  {t('checkout.form.fiscalDocument')}
+                  <Input
+                    required
+                    maxLength={20}
+                    autoComplete="off"
+                    value={recipientTaxId}
+                    onChange={(e) => setRecipientTaxId(e.target.value)}
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!beneficiary}
+                    onChange={(e) =>
+                      setBeneficiary(
+                        e.target.checked ? { name: '', tax_id: '' } : undefined,
+                      )
+                    }
+                  />
+                  {t('checkout.form.fiscalDifferentDestination')}
+                </label>
+                {beneficiary && (
+                  <>
+                    <label>
+                      {t('checkout.form.fiscalDestinationName')}
+                      <Input
+                        required
+                        minLength={2}
+                        value={beneficiary.name}
+                        onChange={(e) =>
+                          setBeneficiary({
+                            ...beneficiary,
+                            name: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      {t('checkout.form.fiscalDestinationTaxId')}
+                      <Input
+                        required
+                        autoComplete="off"
+                        maxLength={20}
+                        value={beneficiary.tax_id}
+                        onChange={(e) =>
+                          setBeneficiary({
+                            ...beneficiary,
+                            tax_id: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                  </>
+                )}
+                {'fiscal_recipient' in errors && (
+                  <p role="alert">{t('checkout.form.fiscalInvalid')}</p>
+                )}
+              </fieldset>
+            )}
             {beforeSubmit}
             {trialUnavailable && (
               <CheckoutBanner

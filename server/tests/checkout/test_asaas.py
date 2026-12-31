@@ -26,8 +26,12 @@ from polar.checkout.service import checkout as checkout_service
 from polar.checkout.tasks import checkout_success, verify_asaas_card
 from polar.config import Environment, settings
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
-from polar.exceptions import NotPermitted
+from polar.exceptions import NotPermitted, PolarRequestValidationError
 from polar.external_event.service import external_event as external_event_service
+from polar.fiscal.repository import FiscalRepository
+from polar.fiscal.schemas import FiscalRecipient
+from polar.fiscal.service import fiscal as fiscal_service
+from polar.fiscal.tasks import prepare, submit
 from polar.integrations.asaas.capture import AsaasCardInput, AsaasDevice
 from polar.integrations.asaas.challenge import consume_renewal_challenge
 from polar.integrations.asaas.client import (
@@ -60,6 +64,7 @@ from polar.subscription.tasks import subscription_cycle
 from polar.version import V2027_01
 from polar.worker import RedisMiddleware, SQLAlchemyMiddleware
 from tests.fixtures.database import SaveFixture
+from tests.fixtures.fiscal import fiscal_configuration
 from tests.fixtures.random_objects import create_checkout_link, create_product
 
 CARD = {
@@ -260,6 +265,13 @@ class TestAsaasCheckout:
             prices=[(2990, "brl")],
         )
         if scenario == "automatic_sandbox" or live:
+            if scenario == "automatic_sandbox":
+                await fiscal_service.configure(
+                    session,
+                    organization,
+                    auth_subject.subject.id,
+                    fiscal_configuration(product.id),
+                )
             link = await create_checkout_link(save_fixture, products=[product])
             checkout = await checkout_service.checkout_link_create(session, link)
             session.expunge_all()
@@ -686,6 +698,21 @@ class TestAsaasCheckout:
         if scenario == "automatic_sandbox":
             assert checkout.environment == "sandbox"
             assert checkout.supports_asaas_card
+            public = await checkout_service.get_public_by_client_secret(
+                session, checkout.client_secret
+            )
+            assert public.fiscal_required
+            with pytest.raises(PolarRequestValidationError) as missing_recipient:
+                await checkout_service.confirm(
+                    session, auth_subject, checkout, confirm, ip_address="192.0.2.2"
+                )
+            assert missing_recipient.value.errors()[0]["loc"] == (
+                "body",
+                "fiscal_recipient",
+            )
+            confirm.fiscal_recipient = FiscalRecipient(
+                name="Service Recipient", tax_id="52998224725"
+            )
         elif automatic and not live:
             production = mocker.patch.object(settings, "ENV", Environment.production)
             assert not checkout.supports_asaas_card
@@ -972,6 +999,19 @@ class TestAsaasCheckout:
         assert sum(p.is_succeeded for p in attempts) == 1
         create.assert_called_once()
         assert pay.call_count == (2 if recovery else 1)
+        if scenario == "automatic_sandbox":
+            documents = FiscalRepository.from_session(session)
+            upload = mocker.patch("polar.integrations.aws.s3.S3Service.upload")
+            with time_machine.travel(period_end):
+                for order in (first, invoice):
+                    [doc] = await documents.affected(order.id, False)
+                    assert doc.recipient_name == "Service Recipient"
+                    assert doc.amount == 2990
+                    await prepare(doc.id)
+                    await submit(doc.id)
+                    await session.refresh(doc)
+                    assert doc.access_key is not None
+            assert upload.call_count == 4
 
     @pytest.mark.auth
     @pytest.mark.parametrize(
