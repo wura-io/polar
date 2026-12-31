@@ -35,6 +35,25 @@ Open `checkout.url` without logging it. This example requires a connected
 Asaas test account. Omit `payment_provider` to use the Sandbox default.
 Native checkout collects renewal consent.
 
+Only a client calling `checkouts.clientConfirm` receives the confirmation
+error. Hosted checkout displays it to the buyer instead. With API `2027-01`,
+check for a card rejection before payment submission:
+
+```typescript
+import { errors } from "@wura-io/polar-sdk/2027-01";
+
+function rejectedBeforePayment(err: unknown): boolean {
+  return err instanceof errors.CheckoutsClientConfirm400Error &&
+    err.error.error === "PaymentError" &&
+    err.error.code === "card_tokenization_declined";
+}
+```
+
+If true, let the buyer correct the card in the same unexpired `open` session.
+Don't wait for `failed` or replay confirmation automatically. For a timeout,
+conflict or unknown outcome, reconcile the original checkout, order and
+subscription. See the [sandbox guide](https://github.com/wura-io/polar/blob/main/docs/integrate/sandbox.mdx).
+
 ## Building with a coding agent
 
 Polar has skills for coding agents that cover setup, checkout, webhooks, billing config, testing and migrations. Install them with the [Polar CLI](https://polar.sh/docs/integrate/cli/introduction):

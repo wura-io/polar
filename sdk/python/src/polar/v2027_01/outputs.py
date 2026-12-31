@@ -3042,6 +3042,23 @@ class CheckoutOrganization:
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
+class CheckoutPaymentFailure:
+    error: typing.Literal["PaymentError"]
+
+    detail: str
+
+    code: (
+        typing.Literal[
+            "card_tokenization_declined",
+            "card_tokenization_invalid",
+            "card_tokenization_unknown",
+        ]
+        | None
+    )
+    """Only card_tokenization_declined indicates a card rejection before payment submission. Never retry confirmation automatically."""
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
 class CheckoutProduct:
     """Product data for a checkout session."""
 
@@ -11510,7 +11527,9 @@ CheckoutForbiddenError: typing.TypeAlias = (
     | DiscountRedemptionLimitReached
 )
 
-CheckoutPaymentError: typing.TypeAlias = PaymentError | SharedPaymentTokenError
+CheckoutPaymentError: typing.TypeAlias = (
+    CheckoutPaymentFailure | SharedPaymentTokenError
+)
 
 CustomField: typing.TypeAlias = typing.Annotated[
     CustomFieldText

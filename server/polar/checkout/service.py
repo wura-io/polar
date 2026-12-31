@@ -64,6 +64,8 @@ from polar.exceptions import (
 from polar.integrations.abacatepay.service import abacatepay as abacatepay_service
 from polar.integrations.asaas.card import (
     AsaasCards,
+    AsaasTokenizationError,
+    TokenizationErrorCode,
     valid_buyer_ip,
 )
 from polar.integrations.asaas.client import AsaasClientError
@@ -169,14 +171,21 @@ class AlreadyActiveSubscriptionError(CheckoutError):
 
 class PaymentError(CheckoutError):
     def __init__(
-        self, checkout: Checkout, error_type: str | None, error: str | None
+        self,
+        checkout: Checkout,
+        error_type: TokenizationErrorCode | None,
+        error: str | None,
     ) -> None:
         self.checkout = checkout
         self.error_type = error_type
         self.error = error
         message = (
-            f"The payment failed{f': {error}' if error else '.'} "
-            "Please try again with a different payment method."
+            error
+            if error_type and error
+            else (
+                f"The payment failed{f': {error}' if error else '.'} "
+                "Please try again with a different payment method."
+            )
         )
         super().__init__(message, 400)
 
@@ -1380,6 +1389,8 @@ class CheckoutService:
                         if isinstance(confirmation, CheckoutConfirmAsaas)
                         else confirmation,
                     )
+                except AsaasTokenizationError as exc:
+                    raise PaymentError(checkout, exc.code, exc.message) from None
                 except AsaasClientError as exc:
                     raise PaymentError(checkout, None, exc.message) from None
                 checkout.payment_method_type = "card"
