@@ -18,6 +18,7 @@ from polar.v2027_01.outputs import (
     CustomerState,
     Discount,
     Dispute,
+    FiscalEvent,
     Member,
     Order,
     Organization,
@@ -597,6 +598,150 @@ class WebhookDisputeUpdatedPayload:
     api_version: str
 
     data: Dispute
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class WebhookFiscalAuthorizedPayload:
+    """A Brazilian service invoice was authorized."""
+
+    event_id: str | None = None
+    """The ID of the event. Use it to discard duplicate deliveries."""
+
+    type: typing.Literal["fiscal.authorized"]
+
+    timestamp: str
+
+    environment: Environment
+
+    organization_id: str
+    """The ID of the organization that triggered the event."""
+
+    external_organization_id: str | None
+    """The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."""
+
+    api_version: str
+
+    data: FiscalEvent
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class WebhookFiscalCanceledPayload:
+    """A Brazilian service invoice was canceled."""
+
+    event_id: str | None = None
+    """The ID of the event. Use it to discard duplicate deliveries."""
+
+    type: typing.Literal["fiscal.canceled"]
+
+    timestamp: str
+
+    environment: Environment
+
+    organization_id: str
+    """The ID of the organization that triggered the event."""
+
+    external_organization_id: str | None
+    """The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."""
+
+    api_version: str
+
+    data: FiscalEvent
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class WebhookFiscalCreatedPayload:
+    """A Brazilian service invoice obligation was recorded."""
+
+    event_id: str | None = None
+    """The ID of the event. Use it to discard duplicate deliveries."""
+
+    type: typing.Literal["fiscal.created"]
+
+    timestamp: str
+
+    environment: Environment
+
+    organization_id: str
+    """The ID of the organization that triggered the event."""
+
+    external_organization_id: str | None
+    """The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."""
+
+    api_version: str
+
+    data: FiscalEvent
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class WebhookFiscalRejectedPayload:
+    """A Brazilian service invoice was rejected."""
+
+    event_id: str | None = None
+    """The ID of the event. Use it to discard duplicate deliveries."""
+
+    type: typing.Literal["fiscal.rejected"]
+
+    timestamp: str
+
+    environment: Environment
+
+    organization_id: str
+    """The ID of the organization that triggered the event."""
+
+    external_organization_id: str | None
+    """The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."""
+
+    api_version: str
+
+    data: FiscalEvent
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class WebhookFiscalReplacedPayload:
+    """A Brazilian service invoice was replaced."""
+
+    event_id: str | None = None
+    """The ID of the event. Use it to discard duplicate deliveries."""
+
+    type: typing.Literal["fiscal.replaced"]
+
+    timestamp: str
+
+    environment: Environment
+
+    organization_id: str
+    """The ID of the organization that triggered the event."""
+
+    external_organization_id: str | None
+    """The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."""
+
+    api_version: str
+
+    data: FiscalEvent
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class WebhookFiscalUpdatedPayload:
+    """A Brazilian service invoice changed status."""
+
+    event_id: str | None = None
+    """The ID of the event. Use it to discard duplicate deliveries."""
+
+    type: typing.Literal["fiscal.updated"]
+
+    timestamp: str
+
+    environment: Environment
+
+    organization_id: str
+    """The ID of the organization that triggered the event."""
+
+    external_organization_id: str | None
+    """The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null."""
+
+    api_version: str
+
+    data: FiscalEvent
 
 
 @dataclasses.dataclass(kw_only=True, slots=True)
@@ -1290,6 +1435,12 @@ WebhookPayload: typing.TypeAlias = typing.Annotated[
     | WebhookDiscountUpdatedPayload
     | WebhookDisputeCreatedPayload
     | WebhookDisputeUpdatedPayload
+    | WebhookFiscalAuthorizedPayload
+    | WebhookFiscalCanceledPayload
+    | WebhookFiscalCreatedPayload
+    | WebhookFiscalRejectedPayload
+    | WebhookFiscalReplacedPayload
+    | WebhookFiscalUpdatedPayload
     | WebhookMemberCreatedPayload
     | WebhookMemberDeletedPayload
     | WebhookMemberUpdatedPayload
@@ -1337,6 +1488,12 @@ WebhookPayload: typing.TypeAlias = typing.Annotated[
             ("discount.updated", WebhookDiscountUpdatedPayload),
             ("dispute.created", WebhookDisputeCreatedPayload),
             ("dispute.updated", WebhookDisputeUpdatedPayload),
+            ("fiscal.authorized", WebhookFiscalAuthorizedPayload),
+            ("fiscal.canceled", WebhookFiscalCanceledPayload),
+            ("fiscal.created", WebhookFiscalCreatedPayload),
+            ("fiscal.rejected", WebhookFiscalRejectedPayload),
+            ("fiscal.replaced", WebhookFiscalReplacedPayload),
+            ("fiscal.updated", WebhookFiscalUpdatedPayload),
             ("member.created", WebhookMemberCreatedPayload),
             ("member.deleted", WebhookMemberDeletedPayload),
             ("member.updated", WebhookMemberUpdatedPayload),
@@ -1387,6 +1544,12 @@ _KNOWN_EVENT_TYPES = frozenset(
         "discount.updated",
         "dispute.created",
         "dispute.updated",
+        "fiscal.authorized",
+        "fiscal.canceled",
+        "fiscal.created",
+        "fiscal.rejected",
+        "fiscal.replaced",
+        "fiscal.updated",
         "member.created",
         "member.deleted",
         "member.updated",
@@ -1453,6 +1616,12 @@ __all__ = [
     "WebhookDiscountUpdatedPayload",
     "WebhookDisputeCreatedPayload",
     "WebhookDisputeUpdatedPayload",
+    "WebhookFiscalAuthorizedPayload",
+    "WebhookFiscalCanceledPayload",
+    "WebhookFiscalCreatedPayload",
+    "WebhookFiscalRejectedPayload",
+    "WebhookFiscalReplacedPayload",
+    "WebhookFiscalUpdatedPayload",
     "WebhookMemberCreatedPayload",
     "WebhookMemberDeletedPayload",
     "WebhookMemberUpdatedPayload",

@@ -26,6 +26,7 @@ import { createDisputesService } from "./services/disputes";
 import { createEventTypesService } from "./services/event_types";
 import { createEventsService } from "./services/events";
 import { createFilesService } from "./services/files";
+import { createFiscalService } from "./services/fiscal";
 import { createLicenseKeysService } from "./services/license_keys";
 import { createMetersService } from "./services/meters";
 import { createMetricsService } from "./services/metrics";
@@ -105,6 +106,7 @@ export function createPolar<Config extends HasCatalogReferences | undefined = un
     products: createProductsService(client),
     licenseKeys: createLicenseKeysService<CatalogReferencesOf<Config>>(client),
     orders: createOrdersService<CatalogReferencesOf<Config>>(client),
+    fiscal: createFiscalService(client),
     organizations: createOrganizationsService(client),
     customerMeters: createCustomerMetersService<CatalogReferencesOf<Config>>(client),
     metrics: createMetricsService<CatalogReferencesOf<Config>>(client),

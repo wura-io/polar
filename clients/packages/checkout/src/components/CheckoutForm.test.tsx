@@ -410,6 +410,7 @@ describe('CheckoutForm', () => {
 
   it('requires fresh consent to charge the sandbox card on renewal', async () => {
     const checkout = createCheckout({
+      fiscal_required: true,
       payment_processor: 'asaas',
       currency: 'brl',
       product: recurringProduct,
@@ -435,6 +436,15 @@ describe('CheckoutForm', () => {
     fireEvent.click(
       screen.getByRole('checkbox', { name: /I authorize automatic/ }),
     )
+    fireEvent.change(
+      screen.getByLabelText('Full name or legal business name'),
+      {
+        target: { value: 'Service Recipient' },
+      },
+    )
+    fireEvent.change(screen.getByLabelText('Recipient CPF or CNPJ'), {
+      target: { value: '12.ABC.345/01DE-35' },
+    })
     expect(submit).toBeEnabled()
     await act(async () => {
       fireEvent.click(submit)
@@ -443,6 +453,10 @@ describe('CheckoutForm', () => {
       expect.objectContaining({
         asaas_auto_renew: true,
         asaas_test_card: 'visa',
+        fiscal_recipient: {
+          name: 'Service Recipient',
+          tax_id: '12.ABC.345/01DE-35',
+        },
       }),
       null,
       null,

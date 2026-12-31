@@ -38,7 +38,9 @@ export function switchEnvironmentPath(path: string) {
         'custom-fields',
       ].includes(page)) ||
     (area === 'sales' &&
-      ['subscriptions', 'checkouts', 'disputes', 'refunds'].includes(page)) ||
+      ['subscriptions', 'checkouts', 'disputes', 'refunds', 'fiscal'].includes(
+        page,
+      )) ||
     ['analytics', 'settings', 'finance'].includes(area)
   return ['/dashboard', target, ...section.slice(0, keepPage ? 2 : 1)].join('/')
 }

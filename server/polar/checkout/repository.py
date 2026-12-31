@@ -173,6 +173,7 @@ class CheckoutRepository(
                     Checkout._customer_ip_address: null(),
                     Checkout.customer_signals: null(),
                     Checkout.customer_billing_name: null(),
+                    Checkout.fiscal_recipient: null(),
                     Checkout.customer_billing_address: null(),
                     Checkout.customer_metadata: {},
                     Checkout.custom_field_data: {},

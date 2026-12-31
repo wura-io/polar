@@ -36,6 +36,7 @@ from polar.customer_seat.schemas import CustomerSeat as CustomerSeatSchema
 from polar.discount.schemas import Discount as DiscountSchema
 from polar.dispute.schemas import Dispute as DisputeSchema
 from polar.exceptions import PolarError
+from polar.fiscal.schemas import FiscalEvent
 from polar.integrations.discord.webhook import (
     DiscordEmbedField,
     DiscordPayload,
@@ -92,6 +93,17 @@ WebhookTypeObject = (
     | tuple[Literal[WebhookEventType.member_updated], Member]
     | tuple[Literal[WebhookEventType.member_deleted], Member]
     | tuple[Literal[WebhookEventType.order_created], Order]
+    | tuple[
+        Literal[
+            WebhookEventType.fiscal_created,
+            WebhookEventType.fiscal_updated,
+            WebhookEventType.fiscal_authorized,
+            WebhookEventType.fiscal_rejected,
+            WebhookEventType.fiscal_canceled,
+            WebhookEventType.fiscal_replaced,
+        ],
+        FiscalEvent,
+    ]
     | tuple[Literal[WebhookEventType.order_updated], Order]
     | tuple[Literal[WebhookEventType.order_paid], Order]
     | tuple[Literal[WebhookEventType.order_refunded], Order]
@@ -458,6 +470,48 @@ class WebhookMemberDeletedPayload(BaseWebhookPayload):
 
     type: Literal[WebhookEventType.member_deleted]
     data: MemberSchema
+
+
+class WebhookFiscalCreatedPayload(BaseWebhookPayload):
+    """A Brazilian service invoice obligation was recorded."""
+
+    type: Literal[WebhookEventType.fiscal_created]
+    data: FiscalEvent
+
+
+class WebhookFiscalUpdatedPayload(BaseWebhookPayload):
+    """A Brazilian service invoice changed status."""
+
+    type: Literal[WebhookEventType.fiscal_updated]
+    data: FiscalEvent
+
+
+class WebhookFiscalAuthorizedPayload(BaseWebhookPayload):
+    """A Brazilian service invoice was authorized."""
+
+    type: Literal[WebhookEventType.fiscal_authorized]
+    data: FiscalEvent
+
+
+class WebhookFiscalRejectedPayload(BaseWebhookPayload):
+    """A Brazilian service invoice was rejected."""
+
+    type: Literal[WebhookEventType.fiscal_rejected]
+    data: FiscalEvent
+
+
+class WebhookFiscalCanceledPayload(BaseWebhookPayload):
+    """A Brazilian service invoice was canceled."""
+
+    type: Literal[WebhookEventType.fiscal_canceled]
+    data: FiscalEvent
+
+
+class WebhookFiscalReplacedPayload(BaseWebhookPayload):
+    """A Brazilian service invoice was replaced."""
+
+    type: Literal[WebhookEventType.fiscal_replaced]
+    data: FiscalEvent
 
 
 class WebhookOrderPayloadBase(BaseWebhookPayload):
@@ -1794,6 +1848,12 @@ WebhookPayload = Annotated[
     | WebhookMemberUpdatedPayload
     | WebhookMemberDeletedPayload
     | WebhookOrderCreatedPayload
+    | WebhookFiscalCreatedPayload
+    | WebhookFiscalUpdatedPayload
+    | WebhookFiscalAuthorizedPayload
+    | WebhookFiscalRejectedPayload
+    | WebhookFiscalCanceledPayload
+    | WebhookFiscalReplacedPayload
     | WebhookOrderUpdatedPayload
     | WebhookOrderPaidPayload
     | WebhookOrderRefundedPayload

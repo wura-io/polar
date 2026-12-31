@@ -16,6 +16,7 @@ from polar.customer_seat.service import seat_service as customer_seat_service
 from polar.dispute.dispute_case import dispute_case as dispute_case_service
 from polar.enums import PaymentProcessor
 from polar.exceptions import PolarError
+from polar.fiscal.billing import review_order
 from polar.integrations.stripe.utils import get_expandable_id
 from polar.kit.pagination import PaginationParams
 from polar.kit.sorting import Sorting
@@ -319,6 +320,8 @@ class DisputeService:
     ) -> None:
         await session.flush()
         await session.refresh(dispute, {"case_id"})
+        if event == WebhookEventType.dispute_created:
+            review_order(dispute.order, "chargeback")
         await webhook_service.send(session, dispute.order.organization, event, dispute)
 
     async def _sync_support_case(

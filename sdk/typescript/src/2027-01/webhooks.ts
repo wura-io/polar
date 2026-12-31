@@ -8,6 +8,7 @@ import type {
   Discount,
   Dispute,
   Environment,
+  FiscalEvent,
   Member,
   Order,
   Organization,
@@ -862,6 +863,228 @@ export interface WebhookDisputeUpdatedPayload {
    * data
    */
   data: Dispute;
+}
+/**
+ * A Brazilian service invoice was authorized.
+ */
+export interface WebhookFiscalAuthorizedPayload {
+  /**
+   * The ID of the event. Use it to discard duplicate deliveries.
+   */
+  event_id?: string;
+  /**
+   * type
+   */
+  type: "fiscal.authorized";
+  /**
+   * timestamp
+   */
+  timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
+  /**
+   * The ID of the organization that triggered the event.
+   */
+  organization_id: string;
+  /**
+   * The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+   */
+  external_organization_id: string | null;
+  /**
+   * api_version
+   */
+  api_version: string;
+  /**
+   * data
+   */
+  data: FiscalEvent;
+}
+/**
+ * A Brazilian service invoice was canceled.
+ */
+export interface WebhookFiscalCanceledPayload {
+  /**
+   * The ID of the event. Use it to discard duplicate deliveries.
+   */
+  event_id?: string;
+  /**
+   * type
+   */
+  type: "fiscal.canceled";
+  /**
+   * timestamp
+   */
+  timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
+  /**
+   * The ID of the organization that triggered the event.
+   */
+  organization_id: string;
+  /**
+   * The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+   */
+  external_organization_id: string | null;
+  /**
+   * api_version
+   */
+  api_version: string;
+  /**
+   * data
+   */
+  data: FiscalEvent;
+}
+/**
+ * A Brazilian service invoice obligation was recorded.
+ */
+export interface WebhookFiscalCreatedPayload {
+  /**
+   * The ID of the event. Use it to discard duplicate deliveries.
+   */
+  event_id?: string;
+  /**
+   * type
+   */
+  type: "fiscal.created";
+  /**
+   * timestamp
+   */
+  timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
+  /**
+   * The ID of the organization that triggered the event.
+   */
+  organization_id: string;
+  /**
+   * The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+   */
+  external_organization_id: string | null;
+  /**
+   * api_version
+   */
+  api_version: string;
+  /**
+   * data
+   */
+  data: FiscalEvent;
+}
+/**
+ * A Brazilian service invoice was rejected.
+ */
+export interface WebhookFiscalRejectedPayload {
+  /**
+   * The ID of the event. Use it to discard duplicate deliveries.
+   */
+  event_id?: string;
+  /**
+   * type
+   */
+  type: "fiscal.rejected";
+  /**
+   * timestamp
+   */
+  timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
+  /**
+   * The ID of the organization that triggered the event.
+   */
+  organization_id: string;
+  /**
+   * The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+   */
+  external_organization_id: string | null;
+  /**
+   * api_version
+   */
+  api_version: string;
+  /**
+   * data
+   */
+  data: FiscalEvent;
+}
+/**
+ * A Brazilian service invoice was replaced.
+ */
+export interface WebhookFiscalReplacedPayload {
+  /**
+   * The ID of the event. Use it to discard duplicate deliveries.
+   */
+  event_id?: string;
+  /**
+   * type
+   */
+  type: "fiscal.replaced";
+  /**
+   * timestamp
+   */
+  timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
+  /**
+   * The ID of the organization that triggered the event.
+   */
+  organization_id: string;
+  /**
+   * The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+   */
+  external_organization_id: string | null;
+  /**
+   * api_version
+   */
+  api_version: string;
+  /**
+   * data
+   */
+  data: FiscalEvent;
+}
+/**
+ * A Brazilian service invoice changed status.
+ */
+export interface WebhookFiscalUpdatedPayload {
+  /**
+   * The ID of the event. Use it to discard duplicate deliveries.
+   */
+  event_id?: string;
+  /**
+   * type
+   */
+  type: "fiscal.updated";
+  /**
+   * timestamp
+   */
+  timestamp: string;
+  /**
+   * environment
+   */
+  environment: Environment;
+  /**
+   * The ID of the organization that triggered the event.
+   */
+  organization_id: string;
+  /**
+   * The external ID the platform set when it created the organization. It cannot be changed. If the platform omitted it, this field is null.
+   */
+  external_organization_id: string | null;
+  /**
+   * api_version
+   */
+  api_version: string;
+  /**
+   * data
+   */
+  data: FiscalEvent;
 }
 /**
  * Sent when a new member is created.
@@ -1855,6 +2078,12 @@ export type WebhookPayload =
   | WebhookDiscountUpdatedPayload
   | WebhookDisputeCreatedPayload
   | WebhookDisputeUpdatedPayload
+  | WebhookFiscalAuthorizedPayload
+  | WebhookFiscalCanceledPayload
+  | WebhookFiscalCreatedPayload
+  | WebhookFiscalRejectedPayload
+  | WebhookFiscalReplacedPayload
+  | WebhookFiscalUpdatedPayload
   | WebhookMemberCreatedPayload
   | WebhookMemberDeletedPayload
   | WebhookMemberUpdatedPayload
@@ -1901,6 +2130,12 @@ const knownEventTypes = new Set<string>([
   "discount.updated",
   "dispute.created",
   "dispute.updated",
+  "fiscal.authorized",
+  "fiscal.canceled",
+  "fiscal.created",
+  "fiscal.rejected",
+  "fiscal.replaced",
+  "fiscal.updated",
   "member.created",
   "member.deleted",
   "member.updated",

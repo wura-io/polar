@@ -1,0 +1,91 @@
+---
+title: Brazilian service invoices
+description: Learn when Polar prepares an NFS-e for a BRL service order, how to test it and where to download the XML and DANFSe.
+---
+
+A **Nota Fiscal de Serviço eletrônica (NFS-e)** is a Brazilian tax document for services.
+Your organization is the issuer. An NFS-e is separate from the receipt and commercial invoice.
+Polar prepares a service declaration (DPS) from an order. It doesn't create another charge or subscription.
+
+<Warning>
+  Automation is off by default. Turning it off doesn't change your legal obligations.
+  No production scenario is approved by default. A successful simulation isn't government authorization.
+</Warning>
+
+## Coverage
+
+Polar supports one issuer CNPJ per organization and environment. The issuer must be a microenterprise (ME)
+or small business (EPP) under Simples Nacional. The service must be sold through Polar in BRL to an individual
+or business in Brazil. MEI, goods, foreign recipients and marketplace transactions aren't covered.
+
+In **Settings > Fiscal**, select the products and start date. Enter the issuer's address, IBGE municipality
+code and municipal registration if required. Check the DPS series and next number against any other issuer software.
+Review each product's effective service description, national and municipal codes, location, ISS withholding and
+applicable IBS/CBS fields. A product inherits the organization profile unless you override it.
+Before enabling issuance, enter the approximate total Simples Nacional tax rate for the default service
+and each product override. Use basis points: for example, enter `637` for 6.37%. This rate goes on the
+DPS as `pTotTribSN`. It's separate from the ISS rate and doesn't change the checkout price.
+Confirm classification, tax rules and effective dates with your accountant. There isn't one code for all software.
+
+Only new covered orders qualify. At checkout, enter the service recipient's name and CPF or CNPJ.
+The cardholder isn't the recipient by default. Billing name reuse is optional. Enter a separate beneficiary
+when the destination differs. Changing a subscription's recipient in the Customer Portal affects future invoices only.
+
+## Timing
+
+For continuous services where the contractual amount falls due at the start of the billing period,
+the earlier of payment and that due date determines the tax date. Polar uses the Brazilian calendar date.
+For delivery at payment, issuance waits for payment. Don't use this profile if delivery occurs independently.
+
+| Contract | Tax document |
+| --- | --- |
+| BRL 100 due monthly | One for BRL 100 each month, including renewals |
+| BRL 1,200 due annually | One for BRL 1,200 per year, even with card installments |
+| Annual access billed as 12 monthly obligations | One per monthly obligation recorded by billing |
+| Renewal due on the 10th and paid on the 13th | One for the 10th, not another on the 13th |
+| Free trial or declined purchase without a contract | None until a payable obligation exists |
+
+## Test environments
+
+**Simulation** uses fictitious data without a certificate or government request. Test authorization, rejection,
+expired certificates, outages, duplicate requests and timeouts. Test documents say **SEM VALOR FISCAL**.
+
+**Produção Restrita** contacts the official test service. It requires a valid ICP-Brasil A1 certificate
+(`.pfx` or `.p12`) for the issuer CNPJ. Save the issuer before uploading the certificate. An A3 won't work.
+Use a separate Sandbox organization for this test if you've already bound your Sandbox to simulation.
+Production doesn't inherit Sandbox settings, sequences, certificates or documents.
+
+## Track an invoice
+
+Open **Sales > Notas fiscais** or the order. Issuance runs in the background and doesn't delay access to the product.
+
+| Status | What to do |
+| --- | --- |
+| Pending | Check missing recipient data, certificate alerts and the due date. |
+| Processing | Wait for submission. |
+| Reconciling | Polar checks the same DPS. Don't submit a new sale. |
+| Rejected | Review the rejection, correct the recipient or profile and retry. |
+| Authorized | Download the XML and DANFSe PDF from the order or Customer Portal. |
+| Canceled or replaced | Check the document history before acting on the original. |
+
+Refunds, chargebacks, subscription cancellations and prorated changes need review.
+A financial reversal doesn't cancel an authorized NFS-e. Record a reason for your decision.
+Only request cancellation or replacement when the applicable rules allow it.
+To correct a recipient's name on a replacement, enter the original CPF or CNPJ. A replacement must keep
+the same recipient tax ID, tax date and gross service amount. To change who receives future invoices,
+update the subscription in the Customer Portal instead.
+
+Use API version `2027-01`. Send `Polar-Environment: sandbox` for Sandbox organization requests.
+Filter `GET /v1/fiscal/` by `order_id`, `customer_id`, `subscription_id`, `competence` or `status`.
+Use `GET /v1/fiscal/{document_id}/xml` or `/pdf` for a download URL valid for 60 seconds.
+Treat the URL as private. Subscribe to `fiscal.created`, `fiscal.updated`, `fiscal.authorized`,
+`fiscal.rejected`, `fiscal.canceled` and `fiscal.replaced`. Fetch the latest status by document ID
+if events arrive more than once or out of order.
+
+## Learn more
+
+| Resource | Description |
+| --- | --- |
+| [Orders and subscriptions](/concepts/orders-and-subscriptions) | How Polar records a sale and renewals |
+| [Checkout](/concepts/checkout) | How customers confirm a purchase |
+| [National NFS-e APIs](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/apis-prod-restrita-e-producao) | Official test and production services |

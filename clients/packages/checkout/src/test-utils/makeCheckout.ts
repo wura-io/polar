@@ -133,6 +133,7 @@ const defaults: ProductCheckoutPublic = {
   // SDK CheckoutPublic required fields
   id: 'checkout_1',
   environment: 'production',
+  fiscal_required: false,
   created_at: now.toISOString(),
   modified_at: null,
   payment_processor: 'stripe',

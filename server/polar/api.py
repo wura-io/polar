@@ -30,6 +30,7 @@ from polar.eventstream.endpoints import router as stream_router
 from polar.federation_policy.endpoints import router as federation_policy_router
 from polar.feedback.endpoints import router as feedback_router
 from polar.file.endpoints import router as files_router
+from polar.fiscal import endpoints as fiscal
 from polar.integrations.abacatepay.endpoints import router as abacatepay_router
 from polar.integrations.asaas.endpoints import router as payment_providers_router
 from polar.integrations.asaas.endpoints import webhook_router as asaas_webhook_router
@@ -97,6 +98,9 @@ router.include_router(user_router)
 router.include_router(license_key_router)
 # /orders
 router.include_router(order_router)
+router.include_router(fiscal.router)
+router.include_router(fiscal.management)
+router.include_router(fiscal.portal)
 # /organizations
 router.include_router(organization_router)
 # /customer-meters

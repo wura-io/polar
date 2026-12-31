@@ -361,6 +361,8 @@ class Settings(BaseSettings):
     ORGANIZATION_SUBSCRIPTION_CANCELLATION_DELAY: timedelta = timedelta(days=7)
 
     ASAAS_LOCAL_MANUAL_RENEWALS: bool = False
+    NFSE_ICP_BUNDLE: str | None = None
+    NFSE_APPROVED_PROFILES: set[str] = set()
     MERCADOPAGO_SANDBOX_AUTOMATIC_PAYMENTS: set[str] = set()
     MERCADOPAGO_PRODUCTION_SELLERS: set[str] = set()
     MERCADOPAGO_PRODUCTION_AUTOMATIC_PAYMENTS: set[str] = set()
