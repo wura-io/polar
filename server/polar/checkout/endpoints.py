@@ -2,7 +2,7 @@ from typing import Annotated
 
 import structlog
 from fastapi import Depends, Header, Path, Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import UUID4
 from sqlalchemy.orm import joinedload
 from sse_starlette.sse import EventSourceResponse
@@ -11,6 +11,7 @@ from polar.auth.permission import OrganizationPermission
 from polar.authz.service import assert_resource_permission
 from polar.eventstream.endpoints import subscribe
 from polar.eventstream.service import Receivers
+from polar.exception_handlers import polar_exception_handler
 from polar.exceptions import BadRequest, NotPermitted, PaymentNotReady, ResourceNotFound
 from polar.integrations.asaas.capture import capture_ip
 from polar.integrations.asaas.challenge import consume_challenge
@@ -47,6 +48,7 @@ from .schemas import (
     CheckoutEmbedPolicy,
     CheckoutListParams,
     CheckoutOpened,
+    CheckoutPaymentFailure,
     CheckoutPublic,
     CheckoutPublicConfirmed,
     CheckoutUpdate,
@@ -86,7 +88,7 @@ CheckoutPaymentError = {
 CheckoutPaymentOrSharedPaymentTokenError = {
     "description": "The payment failed or the shared payment token was rejected.",
     "model": Annotated[
-        PaymentError.schema() | SharedPaymentTokenError.schema(),
+        CheckoutPaymentFailure | SharedPaymentTokenError.schema(),
         SetSchemaReference("CheckoutPaymentError"),
     ],
 }
@@ -383,6 +385,16 @@ async def client_update_v2027_01(
     )
 
 
+async def payment_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, PaymentError)
+    if request.state.api_version < V2027_01:
+        return await polar_exception_handler(request, exc)
+    failure = CheckoutPaymentFailure(
+        error="PaymentError", detail=exc.message, code=exc.error_type
+    )
+    return JSONResponse(status_code=exc.status_code, content=failure.model_dump())
+
+
 @inner_router.post(
     "/client/{client_secret}/confirm",
     response_model=CheckoutPublicConfirmed,
@@ -470,7 +482,7 @@ async def client_confirm_v2027_01(
     tags=[APITag.private],
     response_model=CheckoutPublicConfirmed,
     responses={
-        400: {"model": PaymentError.schema() | BadRequest.schema()},
+        400: {"model": CheckoutPaymentFailure | BadRequest.schema()},
         404: CheckoutNotFound,
         403: CheckoutForbiddenError,
         409: CheckoutLockedError,

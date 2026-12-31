@@ -1,4 +1,7 @@
+import asyncio
 import json
+from collections.abc import AsyncIterator
+from datetime import timedelta
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -6,12 +9,14 @@ import httpx2
 import pytest
 import time_machine
 from dramatiq import Retry
+from fastapi import FastAPI
 from polar_currency import PresentmentCurrency
 from pydantic import SecretStr, TypeAdapter, ValidationError
 from pytest_mock import MockerFixture
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from polar.auth.models import AuthSubject
+from polar.benefit.grant.repository import BenefitGrantRepository
 from polar.checkout.schemas import (
     CheckoutConfirm,
     CheckoutConfirmAsaas,
@@ -23,7 +28,12 @@ from polar.checkout.schemas import (
 )
 from polar.checkout.service import NotOpenCheckout, PaymentError
 from polar.checkout.service import checkout as checkout_service
-from polar.checkout.tasks import checkout_success, verify_asaas_card
+from polar.checkout.tasks import (
+    checkout_expired,
+    checkout_success,
+    expire_open_checkouts,
+    verify_asaas_card,
+)
 from polar.config import Environment, settings
 from polar.enums import PaymentProcessor, SubscriptionRecurringInterval
 from polar.exceptions import NotPermitted
@@ -39,6 +49,7 @@ from polar.integrations.asaas.renewal import request_renewal
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
 from polar.integrations.asaas.service import asaas_connection
 from polar.integrations.asaas.tasks import initial_payment, payment_webhook, renewal
+from polar.kit.db.postgres import create_async_sessionmaker
 from polar.kit.encryption import get_key_provider
 from polar.kit.trial import TrialInterval
 from polar.models import Checkout, Organization, User, UserOrganization
@@ -53,15 +64,32 @@ from polar.order.service import order as order_service
 from polar.order.tasks import create_subscription_order
 from polar.organization.repository import OrganizationRepository
 from polar.payment.repository import PaymentRepository
-from polar.postgres import AsyncSession
+from polar.payment_method.repository import PaymentMethodRepository
+from polar.postgres import AsyncSession, get_db_session
 from polar.redis import Redis
 from polar.subscription.repository import SubscriptionRepository
 from polar.subscription.tasks import subscription_cycle
 from polar.version import V2027_01
-from polar.worker import RedisMiddleware, SQLAlchemyMiddleware
-from tests.fixtures.database import SaveFixture
-from tests.fixtures.random_objects import create_checkout_link, create_product
+from polar.webhook.service import webhook as webhook_service
+from polar.worker import JobQueueManager, RedisMiddleware, SQLAlchemyMiddleware
+from tests.fixtures.database import SaveFixture, save_fixture_factory
+from tests.fixtures.random_objects import (
+    create_checkout_link,
+    create_organization,
+    create_product,
+)
 
+BUYER = {
+    "customer_email": "buyer@example.com",
+    "customer_name": "Test Buyer",
+    "customer_billing_address": {
+        "country": "BR",
+        "state": "SP",
+        "city": "Sao Paulo",
+        "postal_code": "01001-000",
+        "line1": "Praca da Se, 100",
+    },
+}
 CARD = {
     "holder_name": "Synthetic Holder",
     "number": "4111111111111111",
@@ -284,15 +312,7 @@ class TestAsaasCheckout:
         )
         confirm = CheckoutConfirmAsaas.model_validate(
             {
-                "customer_email": "buyer@example.com",
-                "customer_name": "Test Buyer",
-                "customer_billing_address": {
-                    "country": "BR",
-                    "state": "SP",
-                    "city": "Sao Paulo",
-                    "postal_code": "01001-000",
-                    "line1": "Praca da Se, 100",
-                },
+                **BUYER,
                 "asaas_test_card": "visa_declined" if scenario == "decline" else "visa",
             }
         )
@@ -323,6 +343,228 @@ class TestAsaasCheckout:
             },
         }
         return checkout, confirm, charge
+
+    @pytest.mark.api_version(V2027_01)
+    @pytest.mark.auth
+    @pytest.mark.parametrize("scenario", ["automatic"])
+    @pytest.mark.parametrize(
+        ("status", "provider_code", "code"),
+        [
+            (400, "invalid_creditCard", "card_tokenization_declined"),
+            (400, "invalid_customer", "card_tokenization_invalid"),
+            (400, "unrecognized", "card_tokenization_unknown"),
+            (503, "invalid_creditCard", "card_tokenization_unknown"),
+            (None, None, "card_tokenization_unknown"),
+        ],
+    )
+    async def test_tokenization_failure(
+        self,
+        client: httpx2.AsyncClient,
+        session: AsyncSession,
+        card_checkout: tuple[Checkout, CheckoutConfirmAsaas, dict[str, object]],
+        http_mocks: dict[tuple[str, str], Mock],
+        mocker: MockerFixture,
+        status: int | None,
+        provider_code: str | None,
+        code: str,
+    ) -> None:
+        checkout, confirm, _ = card_checkout
+        base = SANDBOX_API_BASE_URL
+        error = {"code": provider_code, "description": "private invalid_creditCard"}
+        failure = (
+            httpx2.Response(status, json={"errors": [error]})
+            if status
+            else httpx2.ReadTimeout("private")
+        )
+        tokenize = http_mocks["POST", f"{base}/creditCard/tokenizeCreditCard"] = Mock(
+            side_effect=[failure]
+        )
+        post = http_mocks["POST", f"{base}/payments"] = Mock()
+        queued = mocker.patch("polar.checkout.service.enqueue_job")
+        webhook = mocker.spy(webhook_service, "send")
+        path = f"/v1/checkouts/client/{checkout.client_secret}/confirm"
+        confirm.asaas_auto_renew = True
+        confirm.asaas_test_card = "visa_declined"
+        body = confirm.model_dump(mode="json")
+        response = await client.post(path, json=body)
+        assert response.status_code == 400
+        assert response.json()["error"] == "PaymentError"
+        assert response.json()["code"] == code
+        assert "private" not in response.text
+        assert "invalid_creditCard" not in response.text
+        tokenize.assert_called_once()
+        queued.assert_not_called()
+        post.assert_not_called()
+        current = await checkout_service.get_by_client_secret(
+            session, checkout.client_secret
+        )
+        assert current.status == CheckoutStatus.open
+        assert current.payment_processor_metadata == {}
+        methods = PaymentMethodRepository.from_session(session)
+        grants = BenefitGrantRepository.from_session(session)
+        assert not await methods.get_all_by_processor_id(
+            PaymentProcessor.asaas, str(checkout.id)
+        )
+        assert not await grants.count(grants.get_base_statement())
+        assert not await OrderRepository.from_session(
+            session
+        ).get_earliest_by_checkout_id(checkout.id)
+        assert not await SubscriptionRepository.from_session(
+            session
+        ).get_by_checkout_id(checkout.id)
+        assert not any(
+            call.args[2] == WebhookEventType.checkout_updated
+            for call in webhook.await_args_list
+        )
+        if code == "card_tokenization_declined":
+            with time_machine.travel(checkout.expires_at + timedelta(seconds=1)):
+                await expire_open_checkouts()
+                await checkout_expired(checkout.id)
+                assert (await client.post(path, json=body)).status_code == 410
+            tokenize.assert_called_once()
+            expired = [
+                call.args[3]
+                for call in webhook.await_args_list
+                if call.args[2] == WebhookEventType.checkout_expired
+            ]
+            assert [(item.id, item.status) for item in expired] == [
+                (checkout.id, CheckoutStatus.expired)
+            ]
+
+    @pytest.mark.api_version(V2027_01)
+    async def test_concurrent_card_correction_and_lost_payment_response(
+        self,
+        isolated_database_engine: AsyncEngine,
+        app: FastAPI,
+        client: httpx2.AsyncClient,
+        mocker: MockerFixture,
+        http_mocks: dict[tuple[str, str], Mock],
+    ) -> None:
+        sessions = create_async_sessionmaker(isolated_database_engine)
+
+        async def request_session() -> AsyncIterator[AsyncSession]:
+            async with sessions.begin() as session:
+                yield session
+
+        mocker.patch.dict(app.dependency_overrides, {get_db_session: request_session})
+        mocker.patch.object(
+            SQLAlchemyMiddleware, "get_async_session", side_effect=sessions
+        )
+        base = SANDBOX_API_BASE_URL
+        http_mocks["GET", f"{base}/myAccount/status"] = Mock(
+            return_value=httpx2.Response(200, json={"id": str(uuid4())})
+        )
+        async with sessions.begin() as setup:
+            save = save_fixture_factory(setup)
+            organization = await create_organization(
+                save, default_presentment_currency=PresentmentCurrency.brl
+            )
+            await asaas_connection.update(
+                setup,
+                organization,
+                PaymentProviderUpdate(
+                    processor=PaymentProcessor.asaas,
+                    api_key=SecretStr("$aact_hmlg_test"),
+                ),
+            )
+            product = await create_product(
+                save,
+                organization=organization,
+                recurring_interval=SubscriptionRecurringInterval.month,
+                prices=[(2990, "brl")],
+            )
+            link = await create_checkout_link(save, products=[product])
+            checkout = await checkout_service.checkout_link_create(setup, link)
+
+        http_mocks["GET", f"{base}/customers"] = Mock(
+            side_effect=lambda req: httpx2.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "id": "cus_test",
+                            "externalReference": req.url.params["externalReference"],
+                        }
+                    ]
+                },
+            )
+        )
+        card = {"creditCardNumber": "2220", "creditCardBrand": "VISA"}
+        tokenize = http_mocks["POST", f"{base}/creditCard/tokenizeCreditCard"] = Mock(
+            side_effect=[
+                httpx2.Response(400, json={"errors": [{"code": "invalid_creditCard"}]}),
+                httpx2.Response(200, json={**card, "creditCardToken": "sandbox-only"}),
+            ]
+        )
+        queued = mocker.patch("polar.checkout.service.enqueue_job")
+        path = f"/v1/checkouts/client/{checkout.client_secret}/confirm"
+        body = {
+            **BUYER,
+            "asaas_auto_renew": True,
+            "asaas_test_card": "visa_declined",
+        }
+        rejected = await client.post(path, json=body)
+        assert rejected.json()["code"] == "card_tokenization_declined"
+        queued.assert_not_called()
+        body["asaas_test_card"] = "visa"
+        results = await asyncio.gather(
+            client.post(path, json=body), client.post(path, json=body)
+        )
+        assert sorted(response.status_code for response in results) in (
+            [200, 409],
+            [200, 403],
+        )
+        assert tokenize.call_count == 2
+        queued.assert_called_once_with("asaas.initial_payment", checkout.id)
+
+        charge = {
+            "id": "pay_test",
+            "customer": "cus_test",
+            "billingType": "CREDIT_CARD",
+            "value": 29.90,
+            "netValue": 28.61,
+            "status": "CONFIRMED",
+            "deleted": False,
+            "externalReference": str(checkout.id),
+            "creditCard": card,
+        }
+        lookup = http_mocks["GET", f"{base}/payments"] = Mock(
+            return_value=httpx2.Response(200, json={"totalCount": 0, "data": []})
+        )
+        post = http_mocks["POST", f"{base}/payments"] = Mock(
+            side_effect=httpx2.ReadTimeout("lost")
+        )
+        await initial_payment(checkout.id)
+        with pytest.raises(Retry):
+            await initial_payment(checkout.id)
+        async with sessions() as observer:
+            current = await checkout_service.get_by_client_secret(
+                observer, checkout.client_secret
+            )
+            assert current.status == CheckoutStatus.confirmed
+            assert current.payment_processor_metadata["asaas_submitted"] == "true"
+            assert not await OrderRepository.from_session(
+                observer
+            ).get_earliest_by_checkout_id(checkout.id)
+        lookup.return_value = httpx2.Response(
+            200, json={"totalCount": 1, "data": [charge]}
+        )
+        await initial_payment(checkout.id)
+        await initial_payment(checkout.id)
+        post.assert_called_once()
+        async with sessions() as observer:
+            subscription = await SubscriptionRepository.from_session(
+                observer
+            ).get_by_checkout_id(checkout.id)
+            assert subscription is not None
+            (order,) = await OrderRepository.from_session(
+                observer
+            ).get_all_by_subscription(subscription.id)
+            assert order.paid
+            (payment,) = await PaymentRepository.from_session(
+                observer
+            ).get_all_by_order(order.id)
+            assert payment.processor == PaymentProcessor.asaas
 
     @pytest.mark.api_version(V2027_01)
     @pytest.mark.auth
@@ -456,10 +698,10 @@ class TestAsaasCheckout:
             )
         post.assert_not_called()
         if scenario == "production_token_timeout":
-            assert "Unable to tokenize" in response.text
+            assert response.json()["code"] == "card_tokenization_unknown"
             return
         if scenario == "production_denied":
-            assert "permissions" in response.text
+            assert response.json()["code"] == "card_tokenization_invalid"
             return
         assert response.json()["payment_processor_metadata"] == {
             "environment": "production"
@@ -663,6 +905,7 @@ class TestAsaasCheckout:
         scenario: str,
         mocker: MockerFixture,
         session: AsyncSession,
+        client: httpx2.AsyncClient,
         auth_subject: AuthSubject[User],
         card_checkout: tuple[Checkout, CheckoutConfirmAsaas, dict[str, object]],
         http_mocks: dict[tuple[str, str], Mock],
@@ -770,7 +1013,10 @@ class TestAsaasCheckout:
                 }
                 await session.flush()
             if scenario == "manual_declined":
-                post.return_value = httpx2.Response(400)
+                post.return_value = httpx2.Response(
+                    400, json={"errors": [{"code": "invalid_creditCard"}]}
+                )
+            webhook = mocker.spy(webhook_service, "send")
             await initial_payment(checkout.id)
             if scenario in {"manual_declined", "manual_expired"}:
                 await initial_payment(checkout.id)
@@ -778,6 +1024,35 @@ class TestAsaasCheckout:
                 assert checkout.status == CheckoutStatus.failed
                 assert post.call_count == (0 if scenario == "manual_expired" else 1)
                 assert await orders.get_earliest_by_checkout_id(checkout.id) is None
+                assert not await SubscriptionRepository.from_session(
+                    session
+                ).get_by_checkout_id(checkout.id)
+                assert [
+                    call.args[3].status
+                    for call in webhook.await_args_list
+                    if call.args[2] == WebhookEventType.checkout_updated
+                ] == [CheckoutStatus.failed]
+                if scenario == "manual_declined":
+                    with pytest.raises(NotOpenCheckout):
+                        await checkout_service.confirm(
+                            session,
+                            auth_subject,
+                            checkout,
+                            confirm,
+                            ip_address="192.0.2.2",
+                        )
+                    JobQueueManager.set()
+                    replacement = await client.post(
+                        "/v1/checkouts/",
+                        json={
+                            "products": [str(checkout.product_id)],
+                            "currency": "brl",
+                        },
+                    )
+                    assert replacement.status_code == 201
+                    assert replacement.json()["id"] != str(checkout.id)
+                    assert replacement.json()["status"] == "open"
+                    assert replacement.json()["payment_processor"] == "asaas"
                 return
             body = json.loads(post.call_args.args[0].content)
             assert "creditCard" not in body

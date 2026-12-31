@@ -112,8 +112,13 @@ invoice. For a multi-currency checkout link, select BRL with `?currency=brl`.
   without an enabled connection return `unconfigured`. Only free purchases
   can complete without a connection. No checkout falls back to Stripe.
 - Complete an approved test purchase. `confirmed` means processing. Wait for
-  `succeeded`, one paid order and the expected access. Try a declined card:
-  a failed charge must not grant access. Start a fresh checkout after failure.
+  `succeeded`, one paid order and the expected access.
+- [Test a recurring card decline](../../../../docs/integrate/sandbox.mdx#test-a-recurring-card-decline).
+  Only a tokenization HTTP 400 with a single
+  [`invalid_creditCard`](https://docs.asaas.com/docs/cobrancas-via-cartao-de-credito)
+  error signals `card_tokenization_declined`. The buyer can correct the card
+  in the same valid, open checkout. A definitive refusal **after dispatch**
+  fails the checkout instead. Neither outcome grants access.
 - Run a trial and a paid renewal. Expect no debit at trial signup and one
   payment per positive invoice. Test recovery in the authenticated portal.
   A denied upgrade must leave the previously paid plan intact.

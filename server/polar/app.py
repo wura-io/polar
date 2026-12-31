@@ -22,6 +22,8 @@ from polar.auth.middlewares import AuthSubjectMiddleware
 from polar.auth.models import ENVIRONMENT_HEADER, ORGANIZATION_HEADER
 from polar.backoffice.app import app as backoffice_app
 from polar.checkout import ip_geolocation
+from polar.checkout.endpoints import payment_error_handler
+from polar.checkout.service import PaymentError
 from polar.checkout_link.app import app as checkout_link_redirect_app
 from polar.config import Environment, settings
 from polar.exception_handlers import add_exception_handlers
@@ -287,6 +289,7 @@ def create_app(
     )
     app.add_exception_handler(PolicyChangedException, policy_changed_exception_handler)
     app.add_exception_handler(SSORequired, sso_required_exception_handler)
+    app.add_exception_handler(PaymentError, payment_error_handler)
 
     # /.well-known
     app.include_router(well_known_router)

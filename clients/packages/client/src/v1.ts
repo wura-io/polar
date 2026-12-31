@@ -15550,8 +15550,29 @@ export interface components {
         | null
     }
     CheckoutPaymentError:
-      | components['schemas']['PaymentError']
+      | components['schemas']['CheckoutPaymentFailure']
       | components['schemas']['SharedPaymentTokenError']
+    /** CheckoutPaymentFailure */
+    CheckoutPaymentFailure: {
+      /**
+       * Error
+       * @constant
+       */
+      error: 'PaymentError'
+      /** Detail */
+      detail: string
+      /**
+       * Code
+       * @description Only card_tokenization_declined indicates a card rejection before payment submission. Never retry confirmation automatically.
+       */
+      code:
+        | (
+            | 'card_tokenization_declined'
+            | 'card_tokenization_invalid'
+            | 'card_tokenization_unknown'
+          )
+        | null
+    }
     /**
      * CheckoutProduct
      * @description Product data for a checkout session.
@@ -51365,7 +51386,7 @@ export interface operations {
         }
         content: {
           'application/json':
-            | components['schemas']['PaymentError']
+            | components['schemas']['CheckoutPaymentFailure']
             | components['schemas']['BadRequest']
         }
       }
@@ -76604,6 +76625,13 @@ export const checkoutLinkSortPropertyValues: ReadonlyArray<
   '-success_url',
   'allow_discount_codes',
   '-allow_discount_codes',
+]
+export const checkoutPaymentFailureCodeAnyOf0Values: ReadonlyArray<
+  FlattenedDeepRequired<components>['schemas']['CheckoutPaymentFailure']['code']
+> = [
+  'card_tokenization_declined',
+  'card_tokenization_invalid',
+  'card_tokenization_unknown',
 ]
 export const checkoutProductsCreatePayment_providerAnyOf0Values: ReadonlyArray<
   FlattenedDeepRequired<components>['schemas']['CheckoutProductsCreate']['payment_provider']

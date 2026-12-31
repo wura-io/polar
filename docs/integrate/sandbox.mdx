@@ -13,3 +13,23 @@ A **sandbox** uses its own provider accounts, tokens, notifications and billing 
 4. Verify the order, signed notifications and [net sales](/features/finance/net-sales). Test a decline and check that it doesn't create a sale.
 
 Sandbox access doesn't enable production payments. See [Go live](/quickstart/go-live).
+
+## Test a recurring card decline
+
+Use a monthly BRL product and collect the buyer's renewal consent. Try `visa_declined` in a fresh sandbox checkout. Check **where** the card was rejected. The test card, HTTP 400 and an `open` checkout don't identify the failure on their own.
+
+If you confirm the checkout directly with API `2027-01`, inspect `code` on the HTTP 400 `PaymentError`. Don't parse `detail`.
+
+- `card_tokenization_declined`: the card was rejected before payment submission. No payment method was saved and no charge was scheduled. Check that the same session is still `open` and unexpired. Let the buyer correct the card and submit again.
+- `card_tokenization_invalid`: check the request and account permissions. Don't treat this as a card decline.
+- `card_tokenization_unknown`: the response was missing or inconclusive. Reconcile the original checkout. A missing or `null` code also isn't a decline signal.
+
+With hosted checkout, the form receives the error, not your backend. Tokenization doesn't produce a `checkout.updated` event with `failed`. Let the buyer resume the same protected checkout URL. Don't log it or send them through a checkout link that creates a new session.
+
+## Decide when to start over
+
+Never replay confirmation automatically. After a timeout, HTTP 499, 5xx, concurrent submission or `confirmed` status, read the original checkout, order and subscription. A payment can settle after the response is lost. If the result is unclear, ask the operator to check the checkout reference on the original connection. An empty lookup doesn't prove failure.
+
+A definitive charge refusal produces `checkout.updated` with `failed`. An unused session that expires produces `checkout.expired`. After terminal failure or reconciled expiration, serialize checkout creation per purchase so only one replacement can be active.
+
+For a paid subscription, verify the paid order and active subscription before granting access. A redirect, error or missing grant doesn't establish the payment outcome.

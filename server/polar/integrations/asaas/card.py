@@ -45,6 +45,21 @@ class AsaasCardDeclined(AsaasClientError):
         super().__init__("Asaas declined the card payment.", status_code=400)
 
 
+TokenizationErrorCode = Literal[
+    "card_tokenization_declined",
+    "card_tokenization_invalid",
+    "card_tokenization_unknown",
+]
+
+
+class AsaasTokenizationError(AsaasClientError):
+    def __init__(
+        self, code: TokenizationErrorCode, message: str, status_code: int
+    ) -> None:
+        self.code = code
+        super().__init__(message, status_code)
+
+
 class AsaasCard(BaseModel):
     creditCardNumber: str = Field(pattern=r"^\d{4}$")
     creditCardBrand: str = Field(pattern=r"^[A-Za-z][A-Za-z_ -]{0,39}$")
@@ -276,6 +291,48 @@ class AsaasCards:
             },
         }
 
+    async def _tokenize(self, payload: dict[str, object]) -> AsaasTokenizedCard:
+        try:
+            response = await self.client.post(
+                "/creditCard/tokenizeCreditCard", json=payload
+            )
+            if response.status_code in (401, 403):
+                raise AsaasTokenizationError(
+                    "card_tokenization_invalid",
+                    "Asaas denied card tokenization. Check account permissions.",
+                    502,
+                )
+            if response.status_code == 400:
+                match response.json():
+                    case {"errors": [{"code": "invalid_creditCard"}]}:
+                        raise AsaasTokenizationError(
+                            "card_tokenization_declined",
+                            "Card declined before payment. Check the card or use a different one.",
+                            400,
+                        )
+                    case {
+                        "errors": [
+                            {
+                                "code": "invalid_customer"
+                                | "invalid_access_token"
+                                | "invalid_action"
+                            }
+                        ]
+                    }:
+                        raise AsaasTokenizationError(
+                            "card_tokenization_invalid",
+                            "Card setup was rejected. Check the payment details and configuration.",
+                            400,
+                        )
+            response.raise_for_status()
+            return AsaasTokenizedCard.model_validate_json(response.content)
+        except httpx2.HTTPError, ValueError:
+            raise AsaasTokenizationError(
+                "card_tokenization_unknown",
+                "Unable to verify card setup. Check the checkout status before taking further action.",
+                502,
+            ) from None
+
     async def tokenize_live(
         self, customer_id: str, card: AsaasCardInput, ip_address: str
     ) -> AsaasTokenizedCard:
@@ -283,38 +340,28 @@ class AsaasCards:
             raise BadRequest(
                 "A production account and buyer IPv4 address are required."
             )
-        try:
-            response = await self.client.post(
-                "/creditCard/tokenizeCreditCard",
-                json={
-                    "customer": customer_id,
-                    "remoteIp": ip_address,
-                    "creditCard": {
-                        "holderName": card.holder_name,
-                        "number": card.number,
-                        "expiryMonth": card.expiry_month,
-                        "expiryYear": card.expiry_year,
-                        "ccv": card.ccv,
-                    },
-                    "creditCardHolderInfo": card.holder(),
+        result = await self._tokenize(
+            {
+                "customer": customer_id,
+                "remoteIp": ip_address,
+                "creditCard": {
+                    "holderName": card.holder_name,
+                    "number": card.number,
+                    "expiryMonth": card.expiry_month,
+                    "expiryYear": card.expiry_year,
+                    "ccv": card.ccv,
                 },
-            )
-            if response.status_code in (400, 422):
-                raise AsaasCardDeclined()
-            if response.status_code in (401, 403):
-                raise AsaasClientError(
-                    "Asaas denied card tokenization. Check account permissions.", 502
-                )
-            response.raise_for_status()
-            result = AsaasTokenizedCard.model_validate_json(response.content)
-        except httpx2.HTTPError, ValidationError:
-            raise AsaasClientError("Unable to tokenize Asaas card.", 502) from None
+                "creditCardHolderInfo": card.holder(),
+            }
+        )
         if (
             result.creditCardNumber != card.number[-4:]
             or not result.creditCardToken.get_secret_value().strip()
             or card.number in result.creditCardToken.get_secret_value()
         ):
-            raise AsaasClientError("Invalid Asaas card response.", 502)
+            raise AsaasTokenizationError(
+                "card_tokenization_unknown", "Invalid Asaas card response.", 502
+            )
         return result
 
     async def tokenize(
@@ -326,24 +373,18 @@ class AsaasCards:
         expiry_year: int,
     ) -> AsaasTokenizedCard:
         fixture = self._test_card(test_card, expiry_year)
-        try:
-            response = await self.client.post(
-                "/creditCard/tokenizeCreditCard",
-                json={"customer": customer_id, "remoteIp": ip_address, **fixture},
-            )
-            if response.status_code == 400:
-                raise AsaasCardDeclined()
-            response.raise_for_status()
-            card = AsaasTokenizedCard.model_validate_json(response.content)
-        except httpx2.HTTPError, ValidationError:
-            raise AsaasClientError("Unable to tokenize Asaas card.", 502) from None
+        card = await self._tokenize(
+            {"customer": customer_id, "remoteIp": ip_address, **fixture}
+        )
         if (
             card.creditCardNumber != fixture["creditCard"]["number"][-4:]
             or card.creditCardBrand.upper()
             != ("MASTERCARD" if test_card == "mastercard" else "VISA")
             or not card.creditCardToken.get_secret_value().strip()
         ):
-            raise AsaasClientError("Invalid Asaas sandbox card.", 502)
+            raise AsaasTokenizationError(
+                "card_tokenization_unknown", "Invalid Asaas sandbox card.", 502
+            )
         return card
 
     async def charge(

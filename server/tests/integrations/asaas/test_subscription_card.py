@@ -21,7 +21,7 @@ from polar.enums import (
 )
 from polar.exceptions import BadRequest, NotPermitted, PolarTaskError
 from polar.external_event.service import external_event as external_event_service
-from polar.integrations.asaas.card import AsaasCardDeclined
+from polar.integrations.asaas.card import AsaasTokenizationError
 from polar.integrations.asaas.client import SANDBOX_API_BASE_URL, AsaasClientError
 from polar.integrations.asaas.renewal import process_renewal, request_renewal
 from polar.integrations.asaas.schemas import PaymentProviderUpdate
@@ -148,7 +148,8 @@ def tokenize(
 @pytest.mark.anyio
 class TestPrepare:
     @pytest.mark.parametrize(
-        "failure", ["decline", "timeout", "invalid_card", "missing_token"]
+        "failure",
+        ["decline", "malformed", "mixed", "timeout", "invalid_card", "missing_token"],
     )
     async def test_no_method_on_failure(
         self,
@@ -159,7 +160,22 @@ class TestPrepare:
         failure: str,
     ) -> None:
         if failure == "decline":
+            tokenize.return_value = httpx2.Response(
+                400,
+                json={"errors": [{"code": "invalid_creditCard", "description": TOKEN}]},
+            )
+        elif failure == "malformed":
             tokenize.return_value = httpx2.Response(400, json={"description": TOKEN})
+        elif failure == "mixed":
+            tokenize.return_value = httpx2.Response(
+                400,
+                json={
+                    "errors": [
+                        {"code": "invalid_creditCard"},
+                        {"code": "invalid_customer"},
+                    ]
+                },
+            )
         elif failure == "timeout":
             tokenize.side_effect = httpx2.ReadTimeout(TOKEN)
         elif failure == "invalid_card":
@@ -175,10 +191,13 @@ class TestPrepare:
             tokenize.return_value = httpx2.Response(
                 200, json={"creditCardNumber": "2220", "creditCardBrand": "VISA"}
             )
-        with pytest.raises(
-            AsaasCardDeclined if failure == "decline" else AsaasClientError
-        ) as error:
+        with pytest.raises(AsaasTokenizationError) as error:
             await subscription_card.prepare(session, recurring_checkout.id, "visa")
+        assert error.value.code == (
+            "card_tokenization_declined"
+            if failure == "decline"
+            else "card_tokenization_unknown"
+        )
         assert TOKEN not in str(error.value)
         tokenize.assert_called_once()
         assert not await PaymentMethodRepository.from_session(session).list_by_customer(

@@ -46184,12 +46184,49 @@
       "CheckoutPaymentError": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/PaymentError"
+            "$ref": "#/components/schemas/CheckoutPaymentFailure"
           },
           {
             "$ref": "#/components/schemas/SharedPaymentTokenError"
           }
         ]
+      },
+      "CheckoutPaymentFailure": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "const": "PaymentError",
+            "title": "Error"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "card_tokenization_declined",
+                  "card_tokenization_invalid",
+                  "card_tokenization_unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "Only card_tokenization_declined indicates a card rejection before payment submission. Never retry confirmation automatically."
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "detail",
+          "code"
+        ],
+        "title": "CheckoutPaymentFailure"
       },
       "CheckoutProduct": {
         "properties": {

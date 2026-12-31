@@ -7676,6 +7676,26 @@ export interface CheckoutOrganization {
 }
 
 /**
+ * CheckoutPaymentFailure
+ */
+export interface CheckoutPaymentFailure {
+  /**
+   * error
+   */
+  error: "PaymentError";
+  /**
+   * detail
+   */
+  detail: string;
+  /**
+   * Only card_tokenization_declined indicates a card rejection before payment submission. Never retry confirmation automatically.
+   */
+  code:
+    | ("card_tokenization_declined" | "card_tokenization_invalid" | "card_tokenization_unknown")
+    | null;
+}
+
+/**
  * Product data for a checkout session.
  */
 export interface CheckoutProduct {
@@ -25400,7 +25420,7 @@ export type CheckoutForbiddenError =
 /**
  * CheckoutPaymentError
  */
-export type CheckoutPaymentError = PaymentError | SharedPaymentTokenError;
+export type CheckoutPaymentError = CheckoutPaymentFailure | SharedPaymentTokenError;
 /**
  * CustomField
  */

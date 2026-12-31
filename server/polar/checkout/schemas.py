@@ -41,6 +41,7 @@ from polar.enums import PaymentProcessor
 from polar.exceptions import BadRequest
 from polar.integrations.abacatepay.schemas import AbacatePayCard
 from polar.integrations.asaas.capture import AsaasCapture
+from polar.integrations.asaas.card import TokenizationErrorCode
 from polar.integrations.mercadopago.schemas import CardToken
 from polar.kit.address import Address, AddressInput
 from polar.kit.catalog_reference import CatalogReference
@@ -601,6 +602,17 @@ class CheckoutUpdatePublic(CheckoutUpdateBase):
             "It's mainly useful when the trial is blocked because the customer "
             "already redeemed one."
         ),
+    )
+
+
+class CheckoutPaymentFailure(Schema):
+    error: Literal["PaymentError"]
+    detail: str
+    code: TokenizationErrorCode | None = Field(
+        description=(
+            "Only card_tokenization_declined indicates a card rejection before "
+            "payment submission. Never retry confirmation automatically."
+        )
     )
 
 
